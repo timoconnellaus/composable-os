@@ -126,12 +126,13 @@ export function privateStaffRows(
 
 /**
  * Every live row of an object, private ones included, as the text after FROM: for the host's own
- * statement about one record it is already writing (its open history row), never for a read.
+ * statement about one record it is already writing (its open history row), and for counting how
+ * many a person has done (tally.ts, ADR 2440), which tells nobody else what they are.
  */
-export function everyLiveRow(object: ObjectDefinition): string {
+export function everyLiveRow(object: ObjectDefinition, alias = "every"): string {
   return keepsPrivate(object)
-    ? `(SELECT * FROM ${object.source} UNION ALL SELECT * FROM ${privateViewOf(object.name)}) AS every`
-    : object.source;
+    ? `(SELECT * FROM ${object.source} UNION ALL SELECT * FROM ${privateViewOf(object.name)}) AS ${alias}`
+    : `${object.source} AS ${alias}`;
 }
 
 /**

@@ -17,11 +17,14 @@ import {
   anywaySchema,
   defineTool,
   type ExtensionContext,
+  heldFields,
+  holdToPay,
   needsIn,
   needsRefusal,
   needsRefusalOf,
   OpsCallError,
   PERSON_RULES,
+  payNowInput,
   throughAnyway,
   z,
 } from "@composable-os/sdk";
@@ -37,6 +40,7 @@ import {
   lateWords,
   staffLateWords,
 } from "./cancel-cost.ts";
+import { classDays, dayOut, marksOf, marksOut } from "./class-day.ts";
 import {
   gearIn,
   gearLine,
@@ -65,7 +69,10 @@ import {
   notCovered,
   withoutNeeds,
 } from "./needs.ts";
-import { heldFields, holdToPay, payNowInput } from "./pay-now.ts";
+import { GIVEN_AWAY, NO_SHOW_GIVEN } from "./on-the-day.ts";
+import { costNow, costWords, oneToOneCost } from "./one-to-one-cost.ts";
+import { FREE_SESSION } from "./one-to-one-objects.ts";
+import { secondKept } from "./one-to-one-rules.ts";
 import { refuseOverBooked, sayWhoHas } from "./room-claims.ts";
 import {
   cannotPayWords,
@@ -115,6 +122,7 @@ export interface RecordShape {
   title?: string | null;
   values: Record<string, unknown>;
   createdAt?: string | null;
+  updatedAt?: string | null;
 }
 
 export interface ListShape {
@@ -231,6 +239,9 @@ export const classOutput = z.object({
       "Nobody books it themselves: they ask for a place (askPlace) and staff say yes or no",
     ),
   asked: askOf,
+  turnUp: z
+    .boolean()
+    .describe("Nobody books it: whoever comes is ticked in when they arrive (stage 173)"),
   cancelBy: z
     .string()
     .nullable()
@@ -270,7 +281,7 @@ export const classOutput = z.object({
         "hold (ISO 8601); in the past once it is open, null when not known.",
     ),
 });
-type ClassOut = z.infer<typeof classOutput>;
+export type ClassOut = z.infer<typeof classOutput>;
 
 /** The ids a relation to many holds. */
 const ids = (value: unknown): string[] =>
@@ -525,6 +536,7 @@ export async function describeClasses(
     const usual = text(v.usualStaffMember);
     const cancelled = text(v.state) === "cancelled";
     const mode = onlineMode(v, types.get(text(v.classType) ?? ""));
+    const turnUp = flag(types.get(text(v.classType) ?? "")?.turnUp);
     const { link, ...counts } = await placesOf(ctx, klass.id);
     out.push({
       id: klass.id,
@@ -547,7 +559,9 @@ export async function describeClasses(
         : null,
       notes: text(v.notes),
       ...counts,
-      opensAt: entries.get(klass.id)?.opensAt ?? null,
+      // Nobody books one people just turn up to, so nobody waits for it to open.
+      opensAt: turnUp ? null : (entries.get(klass.id)?.opensAt ?? null),
+      turnUp,
       state: cancelled ? "cancelled" : "scheduled",
       running:
         !cancelled &&
@@ -984,7 +998,7 @@ const daysOn = (date: string, days: number): string =>
 /** Everything a read answers, page by page: a filter is of the whole window, never of one page. */
 export async function everyPage(
   ctx: Ctx,
-  operation: "public.list",
+  operation: "public.list" | "record.list",
   input: Record<string, unknown>,
 ) {
   const items: RecordShape[] = [];
@@ -2518,6 +2532,25 @@ export const findPeople = defineTool({
   },
 });
 
+/** Whether somebody with no place may be added as they walk in: always, to a class nobody books. */
+async function takesWalkIns(ctx: Ctx, classId: string): Promise<boolean> {
+  const { values } = await ctx.ops.call<{ values: Record<string, unknown> }>(
+    "extensionSettings.mine",
+    {},
+  );
+  if (values.walkIns !== false) return true;
+  const klass = await readClass(ctx, "record.get", classId);
+  const types = await byIds(ctx, "record.list", CLASS_TYPE, [text(klass?.classType)]);
+  return [...types.values()].some((type) => flag(type.turnUp));
+}
+
+/** A walk-in is ticked as they are added; before the list opens they are booked and no more. */
+async function tickedIn(ctx: Ctx, walkIn: boolean, made: { result: string; bookingId: string }) {
+  if (!walkIn || made.result !== "booked") return {};
+  const out = await markBooking(ctx, made.bookingId, "attended", ["booked"]);
+  return { ticked: out.result === "attended" };
+}
+
 export const bookFor = defineTool({
   description:
     "Staff book a person into a class: someone on file (`personId`; look them up with " +
@@ -2546,9 +2579,14 @@ export const bookFor = defineTool({
         givenName: z.string().trim().min(1).max(100),
         familyName: z.string().trim().max(100).optional(),
         email: z.string().trim().email().max(320).optional(),
+        phone: z.string().trim().min(5).max(40).optional(),
       })
       .optional()
       .describe("A walk-in who is not on file yet"),
+    walkIn: z
+      .boolean()
+      .default(false)
+      .describe("They are here now: tick them in as well, where the business takes walk-ins"),
     confirmNew: z
       .boolean()
       .default(false)
@@ -2566,9 +2604,15 @@ export const bookFor = defineTool({
     gear: gearIn,
   }),
   output: z.union([
-    booked.extend({ personId: z.string() }),
+    booked.extend({
+      personId: z.string(),
+      ticked: z.boolean().optional().describe("With walkIn: whether they are ticked in"),
+    }),
     waiting.extend({ personId: z.string() }),
     refused,
+    refused.extend({
+      reason: z.literal("no_walk_ins").describe("The business has walk-ins turned off"),
+    }),
     passesRules,
   ]),
   risk: "write",
@@ -2588,6 +2632,9 @@ export const bookFor = defineTool({
         "invalid_input",
         "paidAtDesk is for a free place taken now; put them on the waitlist without it",
       );
+    }
+    if (input.walkIn && !(await takesWalkIns(ctx, input.classId))) {
+      return refuse("no_walk_ins", "Walk-ins are off. Someone with a place already can come in.");
     }
     const staff = ctx.caller?.kind === "staff" ? ctx.caller : null;
     const values = {
@@ -2619,7 +2666,8 @@ export const bookFor = defineTool({
         );
         if ("asks" in past) return past.asks;
         if ("held" in past) return heldRefusal(ctx, past.held);
-        return { ...(await answerOf(ctx, input.classId, past.made)), personId: input.personId };
+        const answer = await answerOf(ctx, input.classId, past.made);
+        return { ...answer, personId: person, ...(await tickedIn(ctx, input.walkIn, answer)) };
       }
       const walkIn = input.newPerson as NonNullable<typeof input.newPerson>;
       // The person and the booking in one batch, after the duplicate check (ADR 0507).
@@ -2630,6 +2678,7 @@ export const bookFor = defineTool({
               givenName: walkIn.givenName,
               ...(walkIn.familyName ? { familyName: walkIn.familyName } : {}),
               ...(walkIn.email ? { emails: [{ email: walkIn.email }] } : {}),
+              ...(walkIn.phone ? { phones: [{ number: walkIn.phone }] } : {}),
             },
             object: BOOKING,
             field: "person",
@@ -2642,13 +2691,14 @@ export const bookFor = defineTool({
         object: BOOKING,
         id: made.id,
       });
-      return {
+      const answer = {
         result: "booked" as const,
         bookingId: made.id,
         classId: input.classId,
         personId: made.personId,
         holderId: text(booking.values.holder),
       };
+      return { ...answer, ...(await tickedIn(ctx, input.walkIn, answer)) };
     } catch (error) {
       const both = await noRoomForBoth(ctx, error, input);
       if (both) return both;
@@ -2841,6 +2891,7 @@ const staffClass = z.object({
       link: z.string().nullable().describe("This class's own link; null: its class type's"),
     })
     .describe("Whether it is joined online"),
+  day: dayOut,
 });
 
 const MODES = ["in_person", "also", "only"] as const;
@@ -2867,6 +2918,9 @@ async function staffClasses(ctx: Ctx, classes: RecordShape[]) {
   const locations = await locationsOf(ctx, "location.list", classes);
   const name = (found: Map<string, Record<string, unknown>>, id: unknown) =>
     text(found.get(text(id) ?? "")?.name);
+  const days = await classDays(ctx, classes, types, (who) =>
+    byIds(ctx, "record.list", STAFF_MEMBER, who),
+  );
   return classes.map((klass) => {
     const v = klass.values;
     const typeId = text(v.classType);
@@ -2907,6 +2961,7 @@ async function staffClasses(ctx: Ctx, classes: RecordShape[]) {
         mode: modeOf(onlineMode(v, type)) ?? "in_person",
         link: text(v.onlineLink),
       },
+      day: days.get(klass.id) as z.infer<typeof dayOut>,
     };
   });
 }
@@ -4307,6 +4362,11 @@ const passedOverForCoach = (
 ): "on_hold" | "other" | null =>
   reason === null ? null : reason === "on_hold" && onHoldNow ? "on_hold" : "other";
 
+const groupOut = z
+  .string()
+  .nullable()
+  .describe("The group or lane staff put them in, for this class only");
+
 /** When a waiter's turn is: staff moved them up, else when they joined (ADR 2252). */
 const turnOf = (booking: RecordShape) =>
   text(booking.values.queuedAt) ?? text(booking.createdAt) ?? "";
@@ -4363,6 +4423,8 @@ export const classList = defineTool({
         gear: listedGear,
         gearDue: z.number().describe("What the gear comes to, in the currency's major unit"),
         gearPaid: z.enum(["with_booking", "at_desk"]).nullable(),
+        marks: marksOut,
+        group: groupOut,
       }),
     ),
     gearLine: gearLine,
@@ -4376,11 +4438,12 @@ export const classList = defineTool({
     const { klass, bookings, names } = await listOf(ctx, input.classId);
     ctx.live.watch(BOOKING, "class", klass.id);
     const booked = bookings.filter((b) => text(b.values.state) === "booked").map((b) => b.id);
-    const [notes, care, held, { words: needs, without }, inTimeUntil] = await Promise.all([
+    const [notes, care, held, { words: needs, without }, marks, inTimeUntil] = await Promise.all([
       healthNotesOf(ctx, klass.id, names),
       careMarksOf(ctx, klass.id, names),
       onHoldOf(ctx, names),
       missingOf(ctx, klass, names),
+      marksOf(ctx, klass, names.size > 0),
       // Until when a cancel is in time: the host's answer for each booked one, as mine gives it.
       Promise.all(booked.map((id) => cancelInTimeUntil(ctx, id))),
     ]);
@@ -4434,6 +4497,8 @@ export const classList = defineTool({
           gear: gearOn(booking.values),
           gearDue: num(booking.values.gearDue) ?? 0,
           gearPaid: paidHow(booking.values.gearPaid),
+          marks: marks(personId),
+          group: text(booking.values.group),
         };
       }),
       gearLine: gearLineOf(bookings),
@@ -4469,7 +4534,7 @@ const listRefused = z.object({
   reason: z
     .enum(["not_found", "not_started", "not_booked", "changed", "not_today"])
     .describe(
-      "not_started: the list opens an hour before the class (see opensAt). not_booked: the " +
+      "not_started: the list is not open yet (see opensAt). not_booked: the " +
         "booking is not one that can be marked (cancelled, waiting, moved…; see state). changed: " +
         "it changed meanwhile; look again. not_today: a staff member marks names on today's classes " +
         "only; another day's are the desk's.",
@@ -4494,8 +4559,21 @@ const STATE_WORDS: Record<string, string> = {
   left: "off the waitlist",
   pending: "held while paying",
   expired: "expired",
+  [GIVEN_AWAY]: "without a place: it went to someone else",
+  [NO_SHOW_GIVEN]: "marked as not come, and the place went to someone else",
 };
+/** Of a booking whose place went to someone else because they had not come. */
+const GONE = new Set([GIVEN_AWAY, NO_SHOW_GIVEN]);
 const words = (state: string | null) => STATE_WORDS[state ?? ""] ?? state ?? "unknown";
+
+const sameMoment = (a: string, b: string | null) => b !== null && Date.parse(a) === Date.parse(b);
+
+/** When a name was ticked: when the phone says, if it was today and not ahead of this clock. */
+function whenMarked(at: string | undefined): string {
+  const now = Date.now();
+  const said = at ? Date.parse(at) : Number.NaN;
+  return new Date(said <= now && said > now - DAY ? said : now).toISOString();
+}
 
 type MarkOut = z.infer<typeof marked> | z.infer<typeof alreadyMarked> | z.infer<typeof listRefused>;
 
@@ -4510,6 +4588,7 @@ async function markBooking(
   bookingId: string,
   to: "attended" | "no_show" | "booked",
   from: readonly string[],
+  seen: { at?: string | undefined; markedAt?: string | undefined } = {},
 ): Promise<MarkOut> {
   const no = (
     reason: z.infer<typeof listRefused>["reason"],
@@ -4540,13 +4619,17 @@ async function markBooking(
   };
   const state = text(record.values.state) ?? "";
   if (state === to) return already(record);
+  // Unticked on a phone with no signal: only the tick that phone saw, never one made since.
+  if (seen.markedAt && !sameMoment(seen.markedAt, text(record.values.markedAt))) {
+    return already(record);
+  }
   if (!from.includes(state)) {
     return no("not_booked", `This booking is ${words(state)}: it cannot be marked.`, state);
   }
   const values =
     to === "booked"
       ? { state: to, markedAt: null, markedBy: null, markedByName: null }
-      : { state: to, markedAt: new Date().toISOString(), ...marker(ctx) };
+      : { state: to, markedAt: whenMarked(seen.at), ...marker(ctx) };
   try {
     await ctx.ops.call("record.update", { object: BOOKING, id: bookingId, from: state, values });
   } catch (error) {
@@ -4560,7 +4643,7 @@ async function markBooking(
         "not_started",
         to === "no_show"
           ? "A no-show is marked once the class has started."
-          : "The class's list opens an hour before it starts.",
+          : "The list for this class is not open yet.",
         state,
         text(details.opensAt),
       );
@@ -4597,22 +4680,38 @@ export const markAttended = defineTool({
     "after it (a late correction: a no-show ticked becomes attended). Of two staff members ticking one " +
     "name at once, one tick is made and the other is told who was first. A booking that is " +
     "cancelled, waiting or moved cannot be ticked. The use it spent stays spent.",
-  input: z.object({ bookingId: z.string().min(1).max(64) }),
+  input: z.object({
+    bookingId: z.string().min(1).max(64),
+    at: z
+      .string()
+      .datetime({ offset: true })
+      .optional()
+      .describe("When they were ticked, on a phone that had no signal then; left out: now"),
+  }),
   output: markOutput,
   risk: "write",
   permission: "bookings:staffmember",
-  handler: (input, ctx) => markBooking(ctx, input.bookingId, "attended", ["booked", "no_show"]),
+  handler: (input, ctx) =>
+    markBooking(ctx, input.bookingId, "attended", ["booked", "no_show"], { at: input.at }),
 });
 
 export const undoAttended = defineTool({
   description:
     "Untick a booking ticked by mistake: it is booked again (and, once the class is 30 minutes " +
     "over with others ticked, the host makes it a no-show). Who ticked it and when are cleared.",
-  input: z.object({ bookingId: z.string().min(1).max(64) }),
+  input: z.object({
+    bookingId: z.string().min(1).max(64),
+    markedAt: z
+      .string()
+      .datetime({ offset: true })
+      .optional()
+      .describe("Undo only the tick made at this moment; one made since is left as it is"),
+  }),
   output: markOutput,
   risk: "write",
   permission: "bookings:staffmember",
-  handler: (input, ctx) => markBooking(ctx, input.bookingId, "booked", ["attended"]),
+  handler: (input, ctx) =>
+    markBooking(ctx, input.bookingId, "booked", ["attended"], { markedAt: input.markedAt }),
 });
 
 export const markNoShow = defineTool({
@@ -4773,9 +4872,20 @@ export const roster = defineTool({
         adult: adultShown,
         gear: listedGearOnly,
         missing,
+        marks: marksOut,
+        group: groupOut,
+        goneAt: z
+          .string()
+          .nullable()
+          .describe("Of one whose place was given away because they had not come: when it went"),
       }),
     ),
     gearLine: gearLine,
+    reader: z
+      .string()
+      .nullable()
+      .describe("The account reading it: ticks a device keeps until there is a signal are theirs"),
+    walkIns: z.boolean().describe("Whether somebody not booked may be added as they walk in"),
   }),
   risk: "read",
   permission: "bookings:staffmember",
@@ -4784,11 +4894,13 @@ export const roster = defineTool({
   async handler(input, ctx) {
     const { klass, bookings, names } = await listOf(ctx, input.classId);
     ctx.live.watch(BOOKING, "class", klass.id);
-    const [notes, care, held, { words: needs, without }] = await Promise.all([
+    const [notes, care, held, { words: needs, without }, marks, walkIns] = await Promise.all([
       healthNotesOf(ctx, klass.id, names),
       careMarksOf(ctx, klass.id, names),
       onHoldOf(ctx, names),
       missingOf(ctx, klass, names),
+      marksOf(ctx, klass, names.size > 0),
+      klass.day.turnUp || takesWalkIns(ctx, klass.id),
     ]);
     return {
       class: klass,
@@ -4815,9 +4927,14 @@ export const roster = defineTool({
           adult: adultOn(booking.values),
           gear: gearOnlyOn(booking.values),
           missing: personId !== null && without.has(personId),
+          marks: marks(personId),
+          group: text(booking.values.group),
+          goneAt: GONE.has(text(booking.values.state) ?? "") ? (booking.updatedAt ?? null) : null,
         };
       }),
       gearLine: gearLineOf(bookings),
+      reader: marker(ctx).markedBy,
+      walkIns,
     };
   },
 });
@@ -5121,13 +5238,14 @@ const appointmentRefusal = z
     "not_started",
     "same_time",
     "changed",
+    "second_person",
     ...AGE_RULES,
     "needs",
     "on_hold",
     "limited",
   ])
   .describe(
-    "needs: they need a level or a skill first (see needs). ages: the service is for other ages (see ages). birth_date_needed: the service has ages and " +
+    "second_person: the service is for two people, so name both. needs: they need a level or a skill first (see needs). ages: the service is for other ages (see ages). birth_date_needed: the service has ages and " +
       "no date of birth is held (see ages): add it to the person. " +
       "on_hold: the client's bookings are on hold. limited: it is outside what this one client can " +
       "book. " +
@@ -5196,6 +5314,9 @@ export function appointmentRefusalOf(
   if (rule === "staffed_account") return noAppointment("no_account", error.message);
   if (rule === "state_closed") {
     return noAppointment("not_offered", "This service is no longer offered: it cannot be booked.");
+  }
+  if (rule === "state_requires_one") {
+    return noAppointment("second_person", "This one is for two people. Add who else is coming.");
   }
   if (rule === "allowance") {
     const reason = text(details.reason);
@@ -5359,6 +5480,13 @@ export const bookAppointment = defineTool({
     holderId: z.string().min(1).max(64).optional().describe("A pass or membership to spend"),
     paidAtDesk: z.boolean().default(false).describe("Paid at the desk: it spends no session"),
     note: z.string().max(2000).optional().describe("A staff note, never shown to the client"),
+    secondPersonId: z
+      .string()
+      .min(1)
+      .max(64)
+      .optional()
+      .describe("Who comes with them, where the service is for two"),
+    secondName: z.string().trim().min(1).max(80).optional().describe("Or their name alone"),
     anyway: anywaySchema.optional(),
   }),
   output: z.union([appointmentBooked, appointmentRefused]),
@@ -5400,6 +5528,8 @@ export const bookAppointment = defineTool({
             ...(input.location ? { location: input.location } : {}),
             ...(input.holderId ? { holder: input.holderId } : {}),
             ...(input.paidAtDesk ? { paidOtherwise: true } : {}),
+            ...(input.secondPersonId ? { secondPerson: input.secondPersonId } : {}),
+            ...(input.secondName ? { secondName: input.secondName } : {}),
             ...(staff?.userId ? { bookedBy: staff.userId } : {}),
             ...(input.note ? { note: input.note } : {}),
             ...past,
@@ -5503,6 +5633,8 @@ export const moveAppointment = defineTool({
         // What they were told it costs, and that they have paid it, move with it (stage 152).
         ...(amount !== null ? { amount } : {}),
         ...(paidAt ? { paidAt } : {}),
+        // Who else comes, and who is paid (stage 174).
+        ...secondKept(old.values),
         person: text(old.values.person),
         staffMember,
         startsAt: new Date(starts).toISOString(),
@@ -5543,10 +5675,10 @@ export const cancelAppointment = defineTool({
     "Staff cancel a booked appointment, in time or late by the host's clock: before the " +
     "service's late-cancel point (24 hours before unless the service sets its own) it is " +
     "cancelled and its session given back; from then until it starts it is cancelled late and " +
-    "the session is used, with no fee. With keepUse it is cancelled late whatever the time. " +
+    "costs what the service says: the session, or an amount in place of it. With keepUse it is cancelled late whatever the time. " +
     "After it starts it cannot be cancelled. To give a session back after the late point a " +
     "person excuses it (excuseAppointment); the business cancelling its own appointment is " +
-    "cancelAppointmentByUs. Without confirm it only says which it would be.",
+    "cancelAppointmentByUs. Without confirm it only says which it would be, and what it costs.",
   input: z.object({
     appointmentId: z.string().min(1).max(64),
     confirm: z.boolean().default(false),
@@ -5558,20 +5690,53 @@ export const cancelAppointment = defineTool({
       result: z.enum(["preview", "cancelled", "late_cancelled"]),
       appointmentId: z.string(),
       state: z.enum(["cancelled", "late_cancelled"]),
-      late: z.boolean().describe("A late cancel keeps the session it spent"),
+      late: z.boolean().describe("A late cancel costs what the service says"),
+      message: z.string().describe("What it costs them, in words"),
     }),
     appointmentRefused,
   ]),
   risk: "write",
   permission: ["bookings:desk", "bookings:appointments"],
   async handler(input, ctx) {
+    let message = "";
     const say = (state: "cancelled" | "late_cancelled", done: boolean) => ({
       result: done ? state : ("preview" as const),
       appointmentId: input.appointmentId,
       state,
       late: state === "late_cancelled",
+      message,
     });
     try {
+      const own = await appointmentOf(ctx, input.appointmentId);
+      if (isRefusal(own)) return own;
+      const v = own.values;
+      const cost = await oneToOneCost(ctx, own.id).catch((error: unknown) => {
+        if (error instanceof OpsCallError) return null;
+        throw error;
+      });
+      if (cost) {
+        // One that can only be moved is still the staff's to cancel, and uses the session.
+        const used = { cost: "uses" as const, charge: null, back: null, backTo: null, on: null };
+        const early = input.keepUse && cost.cost === "free";
+        message = costWords(
+          early || cost.cost === "refused" ? used : costNow(cost),
+          {
+            uses: flag(v.owes) || flag(v.paidOtherwise) ? null : (num(v.uses) ?? 1),
+            byCard: Boolean(text(v.paidOrder) && text(v.paidAt)),
+            atDesk: flag(v.paidOtherwise),
+            price: num(v.amount),
+            direct: flag(v.direct)
+              ? (text(
+                  (await byIds(ctx, "record.list", STAFF_MEMBER, [text(v.staffMember)])).get(
+                    text(v.staffMember) ?? "",
+                  )?.name,
+                ) ?? "the {term:staffmember}")
+              : null,
+          },
+          cost.currency,
+          "They",
+        );
+      }
       if (!input.confirm) {
         if (input.keepUse) return say("late_cancelled", false);
         // The host's dry run: the state "cancel" would enter now (ADR 0503).
@@ -5598,19 +5763,81 @@ export const cancelAppointment = defineTool({
   },
 });
 
+/** Whether the business owes a free one for cancelling this now: its service says so, and it is late. */
+async function owesFreeOne(ctx: Ctx, appointment: RecordShape): Promise<boolean> {
+  const serviceId = text(appointment.values.service);
+  const service = (await byIds(ctx, "record.list", SERVICE, [serviceId])).get(serviceId ?? "");
+  if (!flag(service?.freeOnUs)) return false;
+  // Late is what it would have been for the client, by the host's own clock.
+  return (await oneToOneCost(ctx, appointment.id)).cost !== "free";
+}
+
+/** One free one of the same service, for the client of an appointment the business cancelled. */
+async function giveFreeOne(ctx: Ctx, appointment: RecordShape): Promise<string | null> {
+  const [person, service] = [text(appointment.values.person), text(appointment.values.service)];
+  if (!person || !service) return null;
+  const title = (await byIds(ctx, "record.list", SERVICE, [service])).get(service)?.title;
+  const made = await ctx.ops.call<RecordShape>("record.create", {
+    object: FREE_SESSION,
+    values: {
+      title: `Free ${text(title) ?? "session"}`,
+      person,
+      services: [service],
+      cancelled: appointment.id,
+      // A longer one uses more than one: the free one covers the same.
+      uses: num(appointment.values.uses) ?? 1,
+    },
+  });
+  return made.id;
+}
+
+const takeOffFreeOne = (ctx: Ctx, id: string) =>
+  ctx.ops.call("record.update", {
+    object: FREE_SESSION,
+    id,
+    from: "ready",
+    values: { state: "taken_off" },
+  });
+
+export const freeSessionTakeOff = defineTool({
+  description:
+    "A person on the staff takes back a free session a client has not used. A person's own act: " +
+    "the assistant, MCP clients and automations cannot call it.",
+  input: z.object({ freeSessionId: z.string().min(1).max(64) }),
+  output: z.object({ result: z.literal("taken_off"), freeSessionId: z.string() }),
+  risk: "destructive",
+  humanOnly: true,
+  permission: "bookings:appointments",
+  recordAction: { object: FREE_SESSION, idInput: "freeSessionId", label: "Take off" },
+  async handler(input, ctx) {
+    await takeOffFreeOne(ctx, input.freeSessionId);
+    return { result: "taken_off" as const, freeSessionId: input.freeSessionId };
+  },
+});
+
 export const cancelAppointmentByUs = defineTool({
   description:
     "The business cancels an appointment that is booked, held while paying or not paid yet " +
     "(the staff member is ill, the room is closed): it is cancelled by the business and the session " +
-    "it spent is given back, whatever the time, with the reason kept. A person's act: the " +
+    "it spent is given back, whatever the time, with the reason kept. Where the service says so, one " +
+    "cancelled once it was too late for the client to cancel it for free gives them a free one too " +
+    "(free says otherwise). A person's act: the " +
     "assistant, MCP clients and automations may ask, and it waits for a person to approve it. " +
     "Fails with the reason when it cannot be done, so an approved request shows it did not " +
     "apply. The client is emailed when the {term:business}'s One to one emails are on.",
   input: z.object({
     appointmentId: z.string().min(1).max(64),
     reason: z.string().trim().min(3).max(2000),
+    free: z
+      .boolean()
+      .optional()
+      .describe("Give them a free one as well, or not; left out, as the service says"),
   }),
-  output: z.object({ result: z.literal("cancelled_by_us"), appointmentId: z.string() }),
+  output: z.object({
+    result: z.literal("cancelled_by_us"),
+    appointmentId: z.string(),
+    freeSessionId: z.string().nullable().describe("The free one they were given; null for none"),
+  }),
   risk: "destructive",
   personApproves: true,
   permission: "bookings:appointments",
@@ -5625,13 +5852,27 @@ export const cancelAppointmentByUs = defineTool({
         { reason: "not_live", state },
       );
     }
-    await ctx.ops.call("record.update", {
-      object: APPOINTMENT,
-      id: input.appointmentId,
-      from: state,
-      values: { state: "cancelled_by_us", cancelledReason: input.reason },
-    });
-    return { result: "cancelled_by_us" as const, appointmentId: input.appointmentId };
+    const free = input.free ?? (state === "booked" && (await owesFreeOne(ctx, old)));
+    // Theirs before it is cancelled, so the email about it can say so and a failure in between
+    // leaves nobody without it; taken off again when it could not be cancelled after all.
+    const freeSessionId = free ? await giveFreeOne(ctx, old) : null;
+    try {
+      await ctx.ops.call("record.update", {
+        object: APPOINTMENT,
+        id: input.appointmentId,
+        from: state,
+        values: { state: "cancelled_by_us", cancelledReason: input.reason },
+      });
+    } catch (error) {
+      // What stopped the cancel is what staff need to read, whatever happens to this.
+      if (freeSessionId) await takeOffFreeOne(ctx, freeSessionId).catch(() => undefined);
+      throw error;
+    }
+    return {
+      result: "cancelled_by_us" as const,
+      appointmentId: input.appointmentId,
+      freeSessionId,
+    };
   },
 });
 
@@ -5705,7 +5946,8 @@ export const markAppointment = defineTool({
 export const excuseAppointment = defineTool({
   description:
     "A person on the staff gives the session back for a late cancel or a no-show (a client " +
-    "who was ill): it becomes excused and the pass or membership gets its session back. A " +
+    "who was ill): it becomes excused and the pass or membership gets its session back, and an " +
+    "amount a late cancel cost is taken back. A " +
     "person's own act: the assistant, MCP clients, automations and other code cannot call it. " +
     "The reason is kept on the appointment and in the audit log.",
   input: z.object({
@@ -5723,7 +5965,10 @@ export const excuseAppointment = defineTool({
     const record = await appointmentOf(ctx, input.appointmentId);
     if (isRefusal(record)) return record;
     const state = text(record.values.state) ?? "";
-    if (state !== "late_cancelled" && state !== "no_show") {
+    // What a late cancel cost (stage 174) is the host's to undo, the visit back or not.
+    const missed = text(record.values.missedAt) !== null;
+    const charged = state === "excused" && text(record.values.missOutcome) === "fee";
+    if (state !== "late_cancelled" && state !== "no_show" && !charged) {
       return noAppointment(
         "not_booked",
         `This appointment is ${appointmentWords(state)}: only a late cancel or a no-show is excused.`,
@@ -5731,13 +5976,27 @@ export const excuseAppointment = defineTool({
         state,
       );
     }
+    const cancelledReason = `Session given back: ${input.reason}`;
     try {
-      await ctx.ops.call("record.update", {
-        object: APPOINTMENT,
-        id: record.id,
-        from: state,
-        values: { state: "excused", cancelledReason: `Session given back: ${input.reason}` },
-      });
+      if (missed && state !== "no_show") {
+        await ctx.ops.call("misses.letOff", {
+          object: APPOINTMENT,
+          id: record.id,
+          reason: input.reason.slice(0, 300),
+        });
+        await ctx.ops.call("record.update", {
+          object: APPOINTMENT,
+          id: record.id,
+          values: { cancelledReason },
+        });
+      } else {
+        await ctx.ops.call("record.update", {
+          object: APPOINTMENT,
+          id: record.id,
+          from: state,
+          values: { state: "excused", cancelledReason },
+        });
+      }
       return { result: "excused" as const, appointmentId: record.id };
     } catch (error) {
       return appointmentRefusalOf(error, "cancel");

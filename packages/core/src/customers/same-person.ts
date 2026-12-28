@@ -1,7 +1,7 @@
 // Who somebody is, from what is typed about them (ADR 2303, ADR 2411): the same address, the same
 // mobile, or the same name and date of birth. Two ways to ask it:
 //
-//   peopleGiven   everyone on file who could be them, before they are on file themselves
+//   peopleTyped   everyone on file who could be them, before they are on file themselves
 //   codesOf       what was typed, as codes that find the same details again. An address may be on
 //                 file for somebody else, and what a stranger types is not written on that Person as
 //                 fact, so it is kept as codes beside whatever is counted (a guest's visit)
@@ -23,12 +23,14 @@ export interface Given {
   name?: string | null;
   birthDate?: string | null;
 }
+/** All of it, as a form for a first visit asks. */
+export type Typed = { [K in keyof Given]-?: string };
 
 /**
  * Everyone on file who could be who gave this. A mobile shared by people whose dates of birth differ
  * is a family's, and a name says nothing without one.
  */
-export async function peopleGiven(db: Db, given: Given): Promise<string[]> {
+export async function peopleTyped(db: Db, given: Given): Promise<string[]> {
   const mobiles = given.mobile ? [...(await peopleHoldingMobile(db, given.mobile))] : [];
   const email = given.email ? (foldAddress(given.email) ?? given.email) : null;
   const born = given.birthDate ?? null;

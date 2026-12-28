@@ -7,6 +7,7 @@ import { businessDayAt, personAgeOn } from "../ages/store.ts";
 import { VISIT_HOURS } from "../door/hours.ts";
 import type { HandlerContext } from "../operation.ts";
 import { titleOf } from "../operations/record-defaults.ts";
+import { personMay } from "../person-stops/may.ts";
 import { orgReader } from "../visibility/index.ts";
 import { visitNow } from "./moved.ts";
 import { type GuestVisit, limitReached, sameAs, timesSaid } from "./rule.ts";
@@ -113,6 +114,11 @@ export async function* guestStops(
         words: `Guests are ${settings.youngest} and over.`,
       };
     }
+  }
+  // Whoever is on hold or suspended brings nobody, whatever was booked before it.
+  if (visit.member_id && !(await personMay(ctx.db, visit.member_id, ctx.now)).comeIn) {
+    yield { code: "guest_member", step: "message", words: "Come to the desk to get in." };
+    return;
   }
   if (settings.memberThere) {
     const name = await memberFirstName(ctx.db, visit.member_id);

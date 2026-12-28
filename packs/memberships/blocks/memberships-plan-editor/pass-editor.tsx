@@ -4,7 +4,7 @@
 // saves it with `x.memberships.savePassType`; what may be sold and when a pass ends is the host's.
 //
 // Drawn from the mock-up .kim/mockups/gym/passes/gym.html, "New pass".
-import { formatMinuteOfDay } from "@composable-os/client";
+import { formatDay, formatMinuteOfDay, todayIn } from "@composable-os/client";
 import {
   blankPass,
   type MembershipsHooks,
@@ -52,6 +52,7 @@ const NONE = "none";
 const LASTS = [1, 3, 7, 10, 14, 21, 30, 60, 90, 120, 180, 365];
 const WITHIN = [1, 2, 3, 6, 12];
 const AHEAD = [7, 14, 30, 60, 90];
+const AGAIN = [1, 3, 6, 12, 24];
 const SESSION_TAKES = [1, 2, 3, 4, 5];
 const WEEKDAYS: Choice[] = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((label, at) => ({
   value: String(at + 1),
@@ -550,6 +551,21 @@ export function PassEditor({
                 }}
               />
             ) : null}
+            {form.onePerPerson ? (
+              <Sentence
+                before={t("gym.memberships.passes.again")}
+                choices={[
+                  { value: NONE, label: t("gym.memberships.passes.againNever") },
+                  ...numbers(AGAIN, form.onceEvery, (count) =>
+                    count === 1
+                      ? t("gym.memberships.passes.againMonth")
+                      : t("gym.memberships.passes.againAfter", { count }),
+                  ),
+                ]}
+                value={form.onceEvery || NONE}
+                onPick={(value) => set({ onceEvery: value === NONE ? "" : value })}
+              />
+            ) : null}
             <div className="flex flex-wrap gap-x-4">
               {shows.times ? null : (
                 <AddLink onClick={() => open("times")}>{t("gym.memberships.passes.times")}</AddLink>
@@ -657,6 +673,7 @@ export function PassEditor({
           {shows.needs ? (
             <Section title={t("gym.memberships.needs.first")}>
               <NeedsPick
+                days={{ today: todayIn(), words: (day) => formatDay(day) }}
                 lists={needsLists}
                 value={form.needs}
                 onChange={(needs) => {

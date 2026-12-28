@@ -294,7 +294,15 @@ export async function bring(ctx: HandlerContext, input: Bring): Promise<Brought>
     }),
     ...link.statements,
     ...guards(id, personId),
-    ...(cost.pass ? await spend(ctx, id, memberId, cost.pass, target) : []),
+    ...(cost.pass
+      ? await spend(
+          ctx,
+          id,
+          memberId,
+          cost.pass,
+          target.booked ? target.startsAt : later(target.startsAt, ctx.now),
+        )
+      : []),
     // What they come as is what a document asks by.
     bumpRev(db),
   );
@@ -340,19 +348,18 @@ async function newPerson(ctx: HandlerContext, name: string, mobile: string): Pro
 }
 
 /** Takes a visit of the member's pass, for the guest's visit. */
-async function spend(
+export async function spend(
   ctx: HandlerContext,
   visitId: string,
   memberId: string,
   pass: { object: string; id: string },
-  target: Target,
+  at: string,
 ): Promise<CompiledQuery[]> {
   const object = getObject(pass.object);
   const [held] = object
     ? (await theirHolders(ctx, [object], memberId)).filter((c) => c.id === pass.id)
     : [];
   if (!held) throw new NotFoundError(pass.object, pass.id);
-  const at = target.booked ? target.startsAt : later(target.startsAt, ctx.now);
   const { per, zone } = keyingAt(held.terms, at);
   return spendStatements(
     {

@@ -123,6 +123,8 @@ export const doorGym = (id: string, granted = false) =>
           name: { type: "text", label: "Name", required: true },
           startsAt: at("Starts at"),
           endsAt: at("Ends at"),
+          // Checking oneself in closes so long after the start (ADR 2331); empty: never.
+          closesAfter: { type: "number", label: "Check-in closes (minutes after)" },
           ...ageFields(),
           ...adultFields(),
         },
@@ -293,7 +295,12 @@ export const doorGym = (id: string, granted = false) =>
           what: ["klass"],
           cancel: "cancelled",
           anyway: "anywayRules",
-          came: { state: "attended", ends: "klass.endsAt", at: "markedAt" },
+          came: {
+            state: "attended",
+            ends: "klass.endsAt",
+            at: "markedAt",
+            closes: [{ until: { at: "klass.startsAt", minutesAfter: "klass.closesAfter" } }],
+          },
         },
       },
     },

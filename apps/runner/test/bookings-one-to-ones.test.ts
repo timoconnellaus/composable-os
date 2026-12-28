@@ -287,7 +287,9 @@ describe("two members press Book at once (criterion 1)", () => {
     );
     expect(answers.map((x) => x.result).sort()).toEqual(["booked", "refused"]);
     const missed = answers.find((x) => x.result === "refused");
-    expect(missed?.reason).toBe("taken");
+    // Which of the two depends on when the second looked: after the first's booking was in, nobody is
+    // free; before it, the time is taken as the two are written.
+    expect(["nobody_free", "taken"]).toContain(missed?.reason);
     const day = iso(t).slice(0, 10);
     expect(missed?.times?.length).toBeGreaterThan(0);
     expect(missed?.times?.map((s) => s.startsAt)).not.toContain(iso(t));
@@ -435,7 +437,7 @@ describe("what pays, moving and cancelling (criteria 3, 8)", () => {
     60_000,
   );
 
-  it("gives a member an https link to meet by, and no other kind", async () => {
+  it("gives a member an https link to meet by from 15 minutes before, and no other kind", async () => {
     const coach = await newCoach();
     const { serviceId } = await newOneToOne([coach], {
       video: true,
@@ -460,6 +462,17 @@ describe("what pays, moving and cancelling (criteria 3, 8)", () => {
       );
       return mine.oneToOnes[0]?.videoLink;
     };
+    // Five days before there is no link yet, only from a quarter of an hour before (stage 174).
+    expect(await linkWith("https://meet.example/rosa")).toBeNull();
+    const startsIn = (minutes: number) =>
+      rawSql.run(
+        "UPDATE x_bookings_appointment SET starts_at = ? WHERE id = ?",
+        iso(Date.now() + minutes * 60_000),
+        booked.appointmentId as string,
+      );
+    await startsIn(20);
+    expect(await linkWith("https://meet.example/rosa")).toBeNull();
+    await startsIn(14);
     expect(await linkWith("https://meet.example/rosa")).toBe("https://meet.example/rosa");
     for (const link of ["javascript:alert(1)", "http://meet.example/rosa", "tel:000"]) {
       expect(await linkWith(link), link).toBe("https://meet.example/room");

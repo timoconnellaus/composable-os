@@ -34,7 +34,21 @@ A friend should sign before they come, and not need an app or an account to do i
    booking and cancellation emails skip them. A reminder, a new time and a new coach still come from the pack,
    in words that ask nobody to sign in.
 
+10. **The page asks whom to call in an emergency as the gym asks its members** (ADR
+   [2383](2383-an-emergency-contact-and-care-details-are-read-one-person-at-a-time.md)): needed, asked or off.
+   It is kept on their record and never shown on the page again.
+11. **Check-in closes for a guest as for anybody** (ADR
+   [2331](2331-check-in-closes-and-a-place-can-go.md)). After it their page gives no code and
+   says when it closed.
+12. **Whoever is on hold or suspended brings nobody.** The door stops their guest too, even when the bookings
+   were kept.
+13. **What to bring is on the page as a list.** They are not asked how they will get each thing: hire and sale go
+   on an account, and they have none. The desk lends or sells it to them.
+
 ## Considered
+
+- **One link with a guest at an event** (ADR [2433](2433-a-place-is-booked-for-somebody-by-name.md), `/waiver/<id>`). Kept apart: that one is for a ticket somebody paid
+  for, with no limit on how often they come. Both sign through the same code.
 
 - **An account for each guest.** Rejected: most come once.
 - **The waiver link of stage 178 with more on it.** Rejected: that one belongs to a person and lasts two weeks.

@@ -861,7 +861,7 @@ describe("their link", () => {
     expect(page).toMatchObject({
       ready: false,
       title: "Boxing",
-      asks: { email: true, birthDate: true, news: true },
+      asks: { email: true, birthDate: true, news: true, contact: null },
       parentSigns: false,
     });
     expect(page.documents.map((d: Any) => d.id)).toEqual([doc.versionId]);
@@ -882,6 +882,48 @@ describe("their link", () => {
     ).toEqual([]);
     expect((await refusal(confirm(done.link.url))).details).toMatchObject({ rule: "guest_ready" });
     await staff("agreement.retire", { documentId: doc.id });
+  });
+
+  it("asks whom to call as the business asks its members, and keeps it with them", async () => {
+    const care = (emergency: string) =>
+      staff("care.updateSettings", { photos: false, emergency, accidentKind: null, places: false });
+    const contact = {
+      firstName: "Leo",
+      lastName: "Fixture",
+      relation: "Brother",
+      phone: "0400 000 000",
+    };
+    const [who, other] = [await member(), await member()];
+    for (const one of [who, other]) {
+      await care("asked");
+      await staff("person.care.update", { personId: personOf(one), contact });
+    }
+    const [k, next] = [await klass(later(NOW, DAY)), await klass(later(NOW, 2 * DAY))];
+    try {
+      await care("needed");
+      const done = await bring(who, toClass(k), friend());
+      const link = linkOf(done.link.url);
+      expect((await visitor("guest.visit", link)).asks.contact).toBe("needed");
+      expect((await refusal(confirm(done.link.url))).details).toMatchObject({
+        rule: "emergency_contact_needed",
+        field: "contact",
+      });
+      await confirm(done.link.url, { contact });
+      const guest = (await visitRow(done.id)).person_id as string;
+      expect((await staff("person.care", { personId: guest })).contact).toMatchObject(contact);
+      expect(JSON.stringify(await rawSql.all("SELECT * FROM core_audit"))).not.toContain(
+        "0400 000 000",
+      );
+      // Known now, so the next visit asks for nothing and says nothing of whom.
+      const again = await bring(who, toClass(next), { visitId: done.id });
+      expect(again.link).toEqual({ sent: "email", url: null });
+      await care("asked");
+      const theirs = await bring(other, toClass(k), friend());
+      expect((await visitor("guest.visit", linkOf(theirs.link.url))).asks.contact).toBe("asked");
+      await confirm(theirs.link.url);
+    } finally {
+      await care("off");
+    }
   });
 
   it("is emailed to an address on file, and tells the member nothing of whose it is", async () => {

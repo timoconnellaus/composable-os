@@ -28,10 +28,13 @@ import { type AccessWorld, createAccessWorld, fakeStream } from "./access-fixtur
 import {
   CLUB,
   CLUB_BLOCK,
+  CLUB_CHALLENGE,
   CLUB_CHEER,
   CLUB_COMMENT,
+  CLUB_ENTRY,
   CLUB_GROUP,
   CLUB_LIKE,
+  CLUB_LOG,
   CLUB_MEMBER,
   CLUB_MESSAGE,
   CLUB_POST,
@@ -219,6 +222,10 @@ export function isolationSuite(how: string, call: CallFn): void {
     CLUB_MEMBER,
     CLUB_MESSAGE,
     CLUB_CHEER,
+    // A challenge everybody reads, and whose place and numbers in it are each one's own (ADR 2440).
+    CLUB_CHALLENGE,
+    CLUB_ENTRY,
+    CLUB_LOG,
     // A child's grade, read by their guardian only in some bands, and its badge (ADR 2072).
     GRADE,
     BADGE,
@@ -981,6 +988,24 @@ export function isolationSuite(how: string, call: CallFn): void {
       expect(own.map((item) => item.id).sort()).toEqual(
         sorted([a.records[GRADE]?.[2] as string, a.hidden[GRADE]?.[0] as string]),
       );
+    });
+
+    // Stage 175 (ADR 2351): a certificate opens for whoever reads its record, and nobody else.
+    it("a certificate opens for its person, and a guardian who may read the record", async () => {
+      const open = (id: string | undefined, principal: typeof a.principal) =>
+        call("record.certificate", { object: GRADE, id }, outside(principal));
+      for (const id of a.records[GRADE] ?? []) {
+        expect(await open(id, a.principal)).toMatchObject({ ok: true });
+      }
+      const asKid = { ...a.principal, personId: a.dependants[0] as string };
+      expect(await open(a.hidden[GRADE]?.[0], asKid)).toMatchObject({ ok: true });
+      const answers = new Set<string>();
+      for (const id of [a.hidden[GRADE]?.[0], ...(b.records[GRADE] ?? []), b.hidden[GRADE]?.[0]]) {
+        const outcome = await open(id, a.principal);
+        expect(outcome).toMatchObject({ ok: false, error: { code: "not_found" } });
+        answers.add(shape(outcome).replaceAll(id as string, "<id>"));
+      }
+      expect(answers.size).toBe(1);
     });
 
     it("me.calendar holds a customer's own entries and their live dependants', and nobody else's (stage 142)", async () => {

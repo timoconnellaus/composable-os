@@ -501,6 +501,11 @@ export async function runWaitlistDue(
           await passOver(id, r.rule ?? "ages");
           continue;
         }
+        // Too few staff for one more child this young: they wait, and somebody older may go in.
+        if (r.rule === "capacity" && r.reason === "young") {
+          await passOver(id, "young");
+          continue;
+        }
         if (r.rule === "capacity" && (await holdsOn(db.query, t, on)) === 0) {
           // Another promotion took the last hold: nothing is left to give.
           outcome = "taken";

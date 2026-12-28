@@ -138,6 +138,18 @@ afterAll(() => {
   setDeployedProduct(null);
 });
 
+/** Today's page: Bookings' classes, and what waits on the desk about them (stages 157 and 173). */
+const TODAY = [
+  "today",
+  "bookings/small",
+  "bookings/asks",
+  "bookings/coachAsks",
+  "bookings/todayCover",
+  "bookings/todayReviews",
+  "bookings/today",
+  "bookings/stopped",
+];
+
 describe("places.mine with the fixture's menu and packs", () => {
   it("gives an admin the product's places in order, each entry once, and no machinery", async () => {
     const answer = await placesOf(await account("admin"));
@@ -158,7 +170,7 @@ describe("places.mine with the fixture's menu and packs", () => {
     ]);
     expect(tabsOf(answer, "today")).toEqual(["Today", "Tasks", "Waiting for you"]);
     // Today's page from what packs declare (ADR 1410): Bookings' classes are a part of it.
-    expect(todayParts(answer)).toEqual(["today", "bookings/asks", "bookings/today"]);
+    expect(todayParts(answer)).toEqual(TODAY);
     // Slices (stage 86 Part B): Today first, the four slices across the top, the rest across.
     expect(answer.landing).toBe("today");
     expect(answer.slices.map((s) => [s.label, s.places])).toEqual([
@@ -344,7 +356,7 @@ describe("places.mine with the fixture's menu and packs", () => {
     expect(tabsOf(answer, "people")).toEqual(["People"]);
     expect(answer.settings).toEqual([]);
     // The coach reads the day, so today's classes are on their Today too.
-    expect(todayParts(answer)).toEqual(["today", "bookings/today"]);
+    expect(todayParts(answer)).toEqual(["today", "bookings/todayReviews", "bookings/today"]);
   });
 
   it("gives a crew account, which the product gives no menu, the places holding what it passes", async () => {
@@ -461,7 +473,7 @@ describe("places.mine with no preset", () => {
     expect(new Set(all).size).toBe(all.length);
     expect(all).toEqual(expect.arrayContaining(["bookings/desk", "bookings.class", "jobs.job"]));
     // Today's page has the packs' parts with no product either.
-    expect(todayParts(answer)).toEqual(["today", "bookings/asks", "bookings/today"]);
+    expect(todayParts(answer)).toEqual(TODAY);
   });
 });
 

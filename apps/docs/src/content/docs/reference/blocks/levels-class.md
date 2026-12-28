@@ -29,5 +29,11 @@ Through its hooks; the host decides what each caller may do.
 - [`x.levels.untick`](/packs/levels/tools/#untick)
 - [`x.levels.move`](/packs/levels/tools/#move)
 - [`x.levels.undoMove`](/packs/levels/tools/#undomove)
+- [`x.levels.grade`](/packs/levels/tools/#grade)
+- [`x.levels.undoGrade`](/packs/levels/tools/#undograde)
+- [`x.levels.nextGradings`](/packs/levels/tools/#nextgradings)
+- [`x.levels.invite`](/packs/levels/tools/#invite)
+- [`x.levels.uninvite`](/packs/levels/tools/#uninvite)
+- [`record.certificate`](/reference/operations/record/#recordcertificate)
 
 Source: [packs/levels/blocks/levels-class](https://github.com/timoconnellaus/composable-os/tree/main/packs/levels/blocks/levels-class).

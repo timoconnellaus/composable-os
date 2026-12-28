@@ -4,6 +4,7 @@
 // Whether they may come is the host's answer: what is typed is in this page's memory only, and it is
 // all sent once, at the end. A record page, narrow (ADR 1316).
 import { type AgreeInput, guestWhen } from "@composable-os/client";
+import type { CoreInput } from "@composable-os/core";
 import { Alert, AlertDescription } from "@composable-os/ui/components/alert";
 import { BirthDate } from "@composable-os/ui/components/birth-date";
 import { Button } from "@composable-os/ui/components/button";
@@ -33,7 +34,35 @@ interface Typed {
   email: string;
   birthDate: string | null;
   news: "yes" | "no" | null;
+  contact: Contact;
 }
+type Contact = NonNullable<CoreInput<"guest.visit.confirm">["contact"]>;
+
+const NOBODY = { firstName: "", lastName: "", relation: "", phone: "" };
+const CONTACT = [
+  {
+    key: "firstName",
+    label: "Their first name",
+    missing: "Add their first name",
+    type: "text",
+    most: 60,
+  },
+  {
+    key: "lastName",
+    label: "Their last name",
+    missing: "Add their last name",
+    type: "text",
+    most: 60,
+  },
+  {
+    key: "relation",
+    label: "Who they are to you",
+    missing: "Add who they are to you",
+    type: "text",
+    most: 80,
+  },
+  { key: "phone", label: "Their phone", missing: "Add their phone number", type: "tel", most: 40 },
+] as const;
 
 const FAILED = "We could not save this. Try again in a moment.";
 
@@ -63,6 +92,7 @@ export function GuestVisitPage({
     email: "",
     birthDate: null,
     news: null,
+    contact: NOBODY,
   });
   // Which document is being read; null: who they are.
   const [reading, setReading] = useState<number | null>(null);
@@ -89,6 +119,9 @@ export function GuestVisitPage({
         lastName: typed.lastName.trim() || null,
         ...(visit.asks.email ? { email: typed.email.trim() } : {}),
         ...(visit.asks.birthDate ? { birthDate: typed.birthDate } : {}),
+        ...(visit.asks.contact && Object.values(typed.contact).some((value) => value?.trim())
+          ? { contact: typed.contact }
+          : {}),
         ...(visit.asks.news && typed.news
           ? { news: { yes: typed.news === "yes", wording: newsWording } }
           : {}),
@@ -292,6 +325,13 @@ function WhoYouAre({
       {visit.asks.birthDate ? (
         <BirthDate label="Your date of birth" onChange={(birthDate) => onType({ birthDate })} />
       ) : null}
+      {visit.asks.contact ? (
+        <WhoToCall
+          needed={visit.asks.contact === "needed"}
+          contact={typed.contact}
+          onType={(contact) => onType({ contact })}
+        />
+      ) : null}
       {visit.asks.news && !child ? (
         <FieldSet className="gap-1.5">
           <FieldLegend variant="label">{newsWording}</FieldLegend>
@@ -324,6 +364,44 @@ function WhoYouAre({
         {submitLabel}
       </Button>
     </Form>
+  );
+}
+
+/** Whom to call for them in an emergency: all of it, or none where the business only asks. */
+function WhoToCall({
+  needed,
+  contact,
+  onType,
+}: {
+  needed: boolean;
+  contact: Contact;
+  onType: (contact: Contact) => void;
+}) {
+  const id = useId();
+  const some = needed || Object.values(contact).some((value) => value?.trim());
+  return (
+    <FieldSet className="gap-3">
+      <FieldLegend variant="label">In an emergency, call</FieldLegend>
+      {CONTACT.map(({ key, label, missing, type, most }) => (
+        <Field
+          key={key}
+          need={some && key !== "lastName" ? "required" : "optional"}
+          missing={missing}
+          className="gap-1"
+        >
+          <FieldLabel htmlFor={`${id}-${key}`}>{label}</FieldLabel>
+          <Input
+            id={`${id}-${key}`}
+            type={type}
+            autoComplete="off"
+            maxLength={most}
+            placeholder={key === "relation" ? "Mother, partner, friend" : undefined}
+            value={contact[key] ?? ""}
+            onChange={(event) => onType({ ...contact, [key]: event.target.value })}
+          />
+        </Field>
+      ))}
+    </FieldSet>
   );
 }
 

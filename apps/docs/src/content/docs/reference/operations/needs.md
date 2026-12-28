@@ -32,6 +32,10 @@ What some class types, one to ones, plans or passes need first, in words (null: 
 | `items` | array of object | yes |   |   |
 | `items[].id` | string | yes |   |   |
 | `items[].words` | string or null | yes |   | "Needs Reformer Intro"; null: nothing is needed |
+| `items[].needs` | array of object | yes |   | The levels and skills themselves, for finding what a level opens |
+| `items[].needs[].of` | string | yes |   |   |
+| `items[].needs[].id` | string | yes |   |   |
+| `items[].needs[].upTo` | string or null | yes |   |   |
 | `items[].people` | array of object | yes |   |   |
 | `items[].people[].personId` | string | yes |   |   |
 | `items[].people[].met` | boolean or null | yes |   |   |

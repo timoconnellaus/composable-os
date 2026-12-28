@@ -16,6 +16,8 @@ import {
   guestField,
   type MissKind,
   type MissSettings,
+  missedStates,
+  statesOf,
   withChildField,
 } from "./rule.ts";
 
@@ -28,11 +30,6 @@ export function columnOf(object: ObjectDefinition, name: string): string {
   if (!column) throw new Error(`${object.name}.${name} has no column`);
   return column;
 }
-
-const statesOf = (rule: CancelRule, kind: MissKind) =>
-  (kind === "late" ? [rule.late, rule.back.late] : [rule.missed, rule.back.missed]).filter(
-    (s): s is string => s !== undefined,
-  );
 
 /** The outcomes that count towards too many: a free one was still missed. */
 const COUNTED = ["used", "fee", "free"] as const;
@@ -71,7 +68,7 @@ export async function countMisses(
   const together = withChildField(object);
   const due = query.due
     ? sql`OR (${col("missOutcome")} IS NULL AND ${col("missWhy")} IS NULL
-        AND ${state} IN (${sql.join([rule.late, rule.missed].filter((s) => s !== undefined))})
+        AND ${state} IN (${sql.join([rule.late, ...missedStates(rule)])})
         ${query.due.before ? sql`AND CAST(${col("missedAt")} AS timestamptz) < CAST(${query.due.before} AS timestamptz)` : sql``}
         ${query.kind && order ? sql`AND ${col(order)} IS NULL` : sql``}
         ${query.kind && waived ? sql`AND ${col(waived)} IS NOT TRUE` : sql``})`

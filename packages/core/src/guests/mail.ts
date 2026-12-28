@@ -146,6 +146,8 @@ async function message(
     };
   }
   if (visit.state !== "cancelled") return null;
+  if (visit.cancelled_why === "late")
+    return placeGone(mail.what, { guest, member, when, business });
   return mail.what === "off"
     ? {
         subject: oneLine(`Your visit to ${business.name} is cancelled`, 150),
@@ -161,6 +163,41 @@ async function message(
           `Hi ${member === "A friend" ? "there" : member},`,
           "",
           `${guest === "there" ? "Your guest" : guest} was coming with you to ${when}, at ${business.name}. Their place is cancelled.`,
+        ].join("\n"),
+      };
+}
+
+/** Their place went to somebody else: staff may still let them in, so nobody is told to stay away. */
+function placeGone(
+  what: What,
+  {
+    guest,
+    member,
+    when,
+    business,
+  }: Record<"guest" | "member" | "when", string> & {
+    business: { name: string };
+  },
+): { subject: string; text: string } {
+  return what === "off"
+    ? {
+        subject: oneLine(`Your place at ${business.name} has gone`, 150),
+        text: [
+          `Hi ${guest},`,
+          "",
+          `You hadn't checked in for ${when}, at ${business.name}, so your place went to someone else.`,
+          "",
+          "If you're there, ask at the desk. They can let you in if there is still a place.",
+        ].join("\n"),
+      }
+    : {
+        subject: "Your guest's place has gone",
+        text: [
+          `Hi ${member === "A friend" ? "there" : member},`,
+          "",
+          `${guest === "there" ? "Your guest" : guest} hadn't checked in for ${when}, at ${business.name}, so their place went to someone else.`,
+          "",
+          "If they're there, ask at the desk. They can let them in if there is still a place.",
         ].join("\n"),
       };
 }

@@ -116,8 +116,10 @@ async function isChildrens(ctx: ExtensionContext, group: HostRecord): Promise<bo
 const mayAddPhotos = (parents: boolean, settings: Record<string, unknown>): boolean =>
   !parents || settings.childrenPhotos === true;
 
-/** The caller's chats as the host counts them, with what each is and what they chose for it. */
-async function chatsOf(ctx: ExtensionContext, settings: Record<string, unknown>) {
+/** The caller's chats as the host counts them, and what they have read and chosen for each. */
+export async function chatStates(
+  ctx: ExtensionContext,
+): Promise<{ chats: ChatState[]; marks: Page }> {
   const marks = await mine(ctx, CHAT_MARK, { limit: 100 });
   const { chats } = await ctx.ops.call<{ chats: ChatState[] }>("circle.chats", {
     object: MESSAGE,
@@ -126,6 +128,12 @@ async function chatsOf(ctx: ExtensionContext, settings: Record<string, unknown>)
       return at ? [{ group: String(mark.values.group), at: new Date(at).toISOString() }] : [];
     }),
   });
+  return { chats, marks };
+}
+
+/** The same with what each chat is. */
+async function chatsOf(ctx: ExtensionContext, settings: Record<string, unknown>) {
+  const { chats, marks } = await chatStates(ctx);
   if (!chats.length) return [];
   const [groups, places] = await Promise.all([
     mine(ctx, GROUP, {

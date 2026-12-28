@@ -13,7 +13,7 @@ would soon disagree with the first.
    moment its answer could change in the next 72 hours: the place opens or closes, staff come on or
    leave, a plan's times, a booking, a hold's start and end, a pass's first and last day, a pause's, a debt that
    gets old enough, a health answer that is good until a day, a signature or a document that runs out, an
-   adult's visit that is over, midnight. The stretches with a yes are the entry. A new rule in
+   adult's visit that is over, a class's check-in closing (ADR 2331), midnight. The stretches with a yes are the entry. A new rule in
    ADR 2291 is in the list with no change here; one that turns by the clock adds its moment in
    `door/moments.ts`.
 2. **As a door nobody watches** is judged: the staffed hours nobody has said are taken as nobody on.

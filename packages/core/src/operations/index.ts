@@ -38,6 +38,7 @@ import { buildUsageOperations } from "./build-usage.ts";
 import { campaignOperations } from "./campaign.ts";
 import { capacityOperations } from "./capacity.ts";
 import { capacityEntryOperations } from "./capacity-entry.ts";
+import { capacityKeepsOperations } from "./capacity-keeps.ts";
 import { careOperations } from "./care.ts";
 import { carerOperations } from "./carer.ts";
 import { chatOperations } from "./chat.ts";
@@ -88,6 +89,7 @@ import { invoiceOperations } from "./invoice.ts";
 import { invoiceOrderOperations } from "./invoice-orders.ts";
 import { journeyOperations } from "./journey.ts";
 import { judgeOperations } from "./judge.ts";
+import { lendOperations } from "./lends.ts";
 import { locationOperations } from "./location.ts";
 import { locationPriceOperations } from "./location-prices.ts";
 import { locationValueOperations } from "./location-values.ts";
@@ -137,6 +139,7 @@ import { queryOperations } from "./query.ts";
 import { quoteOperations } from "./quote.ts";
 import { recordOperations } from "./record.ts";
 import { recordBriefOperations } from "./record-brief.ts";
+import { recordCertificateOperations } from "./record-certificate.ts";
 import { recordContactsOperations } from "./record-contacts.ts";
 import { recordImportOperations } from "./record-import.ts";
 import { recordVersionOperations } from "./record-versions.ts";
@@ -173,6 +176,7 @@ import { subscriptionOfferOperations } from "./subscription-offer.ts";
 import { suggestionOperations } from "./suggestions.ts";
 import { summaryOperations } from "./summary.ts";
 import { supportOperations } from "./support.ts";
+import { tallyOperations } from "./tally.ts";
 import { taskOperations } from "./task.ts";
 import { textOperations } from "./text.ts";
 import { textBlanksOperations } from "./text-blanks.ts";
@@ -192,6 +196,7 @@ import { waiverOperations } from "./waivers.ts";
 import { warningOperations } from "./warning.ts";
 import { warningBackOperations } from "./warning-back.ts";
 import { warningGiveOperations } from "./warning-give.ts";
+import { whoIsHereOperations } from "./who-is-here.ts";
 
 // biome-ignore format: one spread per line keeps parallel additions conflict-free.
 export const coreOperations = [
@@ -265,6 +270,7 @@ export const coreOperations = [
   ...myWriteOperations,
   ...chatOperations,
   ...circleOperations,
+  ...tallyOperations,
   ...restrictedOperations,
   ...publicReadOperations,
   ...accessOperations,
@@ -303,9 +309,10 @@ export const coreOperations = [
   ...mePortalOperations,
   ...agesOperations,
   ...needsOperations,
+  ...recordCertificateOperations,
   ...personLinkOperations,
-  ...comingOperations,
   ...familyOperations,
+  ...whoIsHereOperations,
   ...waiverOperations,
   ...guestOperations,
   ...careOperations,
@@ -326,6 +333,7 @@ export const coreOperations = [
   ...fileOperations,
   ...photoOperations,
   ...carerOperations,
+  ...comingOperations,
   ...personCodeOperations,
   ...orderOperations,
   ...creditOperations,
@@ -338,6 +346,7 @@ export const coreOperations = [
   ...subscriptionOfferOperations,
   ...myOperations,
   ...capacityOperations,
+  ...capacityKeepsOperations,
   ...capacityEntryOperations,
   ...stockOperations,
   ...recurringOperations,
@@ -370,6 +379,7 @@ export const coreOperations = [
   ...outsideOperations,
   ...allowanceOperations,
   ...bringOperations,
+  ...lendOperations,
   ...waitlistOperations,
   ...waitlistOfferOperations,
   ...repeatOperations,

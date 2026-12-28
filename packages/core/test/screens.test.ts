@@ -99,15 +99,30 @@ const CLASSES = [
   ROOM_DAY,
   "bookings/timetable",
   "bookings/today",
+  // Who is due a review with the signed-in coach (stage 174).
+  "bookings/todayReviews",
 ];
 // Who has asked for a place (stage 157), on Today: whoever holds the desk, a coach only when granted it.
 const ASKS = "bookings/asks";
-/** Who has a class every week, on the class and on the person, for the desk (stage 166). */
-const WEEKLY = ["bookings/classWeekly", "bookings/personMakeUps", "bookings/personWeekly"];
+/** Who has a class every week, on the class and on the person, and a person's coach: the desk's. */
+const WEEKLY = [
+  "bookings/personCoach",
+  "bookings/classWeekly",
+  "bookings/personMakeUps",
+  "bookings/personWeekly",
+];
+// One to ones to cover, and what was asked about a coach (stage 174): whoever runs the one to ones.
+const ONE_TO_ONE_DESK = ["bookings/coachAsks", "bookings/cover", "bookings/todayCover"];
+// On Today (stage 173): who has stopped coming, the desk's; and classes with too few people, whose
+// two answers are for whoever may cancel a class.
+const STOPPED = "bookings/stopped";
 const BOOKINGS = [
   ...CLASSES,
   ...WEEKLY,
+  "bookings/small",
+  STOPPED,
   ASKS,
+  ...ONE_TO_ONE_DESK,
   "bookings/classTypeRules",
   // The words on a coach's page, checked by whoever may change their profile (stage 186).
   "bookings/coachWords",
@@ -305,7 +320,7 @@ describe("screens.mine (ADR 0660)", () => {
     const desk = await account("viewer", "bookings.staffmember", ["bookings:desk"]);
     // The desk grant adds the day of the rooms, where money is taken and bookings are cancelled,
     // who has asked for a place, and the late cancels, where somebody is let off one.
-    expect(await mine(desk)).toEqual([...COACH, ...WEEKLY, ASKS, ...DESK_ONLY].sort());
+    expect(await mine(desk)).toEqual([...COACH, ...WEEKLY, STOPPED, ASKS, ...DESK_ONLY].sort());
     // The grant removed: gone on the next ask.
     await rawSql.run("UPDATE core_user SET granted_permissions = NULL WHERE id = ?", desk.id);
     expect(await mine(desk)).toEqual(COACH);
@@ -416,11 +431,13 @@ describe("screens.mine (ADR 0660)", () => {
       const { screens } = await invoke("screens.mine", {}, context(admin, { actor: "human" }));
       return screens.filter((s) => s.with).map((s) => [`${s.pack}/${s.key}`, s.with]);
     };
-    expect(await given()).toEqual([[ROOM_SETUP, ["memberships"]]]);
+    // The class list shows a person's level where Levels is installed (stage 173).
+    const list = ["bookings/classList", []];
+    expect(await given()).toEqual([list, [ROOM_SETUP, ["memberships"]]]);
     await install("memberships", "disabled");
     try {
       // Listed without it all the same: the screen leaves out what it would show of plans.
-      expect(await given()).toEqual([[ROOM_SETUP, []]]);
+      expect(await given()).toEqual([list, [ROOM_SETUP, []]]);
     } finally {
       await install("memberships");
     }
@@ -438,7 +455,7 @@ describe("screens.mine (ADR 0660)", () => {
     meter.reset();
     const out = (await screensMine.handler({}, ctx as never)) as { screens: { key: string }[] };
     expect(out.screens.map((s) => s.key).sort()).toEqual(
-      [...COACH, ...WEEKLY, ASKS, ...DESK_ONLY].map((ref) => ref.split("/")[1]).sort(),
+      [...COACH, ...WEEKLY, STOPPED, ASKS, ...DESK_ONLY].map((ref) => ref.split("/")[1]).sort(),
     );
     expect(meter.statements).toBe(2);
   });

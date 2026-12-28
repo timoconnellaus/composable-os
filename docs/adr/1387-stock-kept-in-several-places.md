@@ -76,3 +76,8 @@ it subtracted from, so the arithmetic is held by the host and never rests on a s
 A thing sold still names no places of its own. It may be counted as a record that does, and a sale is
 then written there, off the place named for it first
 ([ADR 1930](1930-a-thing-sold-is-counted-as-one-of-stocks-parts.md)).
+
+## Note, 2026-12-26 (stage 185)
+
+A place may be at a location, and a sale made there comes off it first
+([ADR 2452](2452-each-location-has-its-own-stock.md)).

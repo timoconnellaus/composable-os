@@ -29,6 +29,13 @@ const MORE = [
   ["core_person_proof", "person_id"],
   ["core_warning", "person_id"],
   ["core_emergency_contact", "person_id"],
+  ["core_photo_consent", "person_id"],
+  ["core_person_limit", "person_id"],
+  ["core_pending_charge", "person_id"],
+  ["core_gift_card", "buyer_person_id"],
+  ["core_family_request", "guardian_id"],
+  ["core_family_request", "person_id"],
+  ["core_door_key", "person_id"],
   ["core_care_detail", "person_id"],
   ["core_member_file", "person_id"],
   ["core_affiliation", "person_id"],
@@ -41,16 +48,20 @@ export async function onlyAGuest(db: Db, personId: string): Promise<boolean> {
     ([table, column]) =>
       sql`EXISTS (SELECT 1 FROM ${sql.table(table)} t WHERE t.${sql.ref(column)} = ${personId})`,
   );
-  // A pack's records that are theirs: a plan, a pass, a booking that is not a guest's.
+  // A pack's records that name them: a plan, something lent, a challenge, a booking not a guest's.
   for (const object of listObjects()) {
     const table = objectTableOf(object.name);
-    const column = object.fields.find((f) => f.name === object.customer?.field)?.column;
-    if (!table || !column || !object.extension) continue;
+    if (!table || !object.extension) continue;
     const { guests } = object;
     const mark =
       guests?.place === "own" ? object.fields.find((f) => f.name === guests.mark)?.column : null;
-    more.push(sql`EXISTS (SELECT 1 FROM ${sql.table(table)} t WHERE t.${sql.ref(column)} = ${personId}
-      ${mark ? sql`AND t.${sql.ref(mark)} IS NULL` : sql``})`);
+    for (const field of object.fields) {
+      if (field.options?.to !== "person" || !field.column) continue;
+      const visit = mark && field.name === object.personRules?.person;
+      more.push(sql`EXISTS (SELECT 1 FROM ${sql.table(table)} t
+        WHERE t.${sql.ref(field.column)} = ${personId}
+          ${visit ? sql`AND t.${sql.ref(mark)} IS NULL` : sql``})`);
+    }
   }
   const { rows } = await sql<{
     more: boolean;

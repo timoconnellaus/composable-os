@@ -35,3 +35,8 @@ An intro is once each. A past member with a second email address could take it a
 
 Who counts as the same person is in `customers/same-person.ts`, and a gym's limit on guests asks it too
 ([ADR 2411](2411-a-guest-is-known-again-by-what-they-give.md)).
+
+## Amended 2026-12-27: once in so many months, and the free class
+
+"Once every 12 months" is built ([ADR 2471](2471-something-free-taken-by-its-holder.md)). The free first class is
+counted by the same rule ([ADR 2470](2470-a-free-first-one-booked-by-the-host.md)).

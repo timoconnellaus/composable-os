@@ -540,6 +540,11 @@ export function agreementPdfPath(acceptanceId: string): string {
   return `/api/v1/agreements/acceptances/${encodeURIComponent(acceptanceId)}.pdf`;
 }
 
+/** Where a record's certificate downloads from (the host's route, ADR 2351). */
+export function certificatePdfPath(object: string, recordId: string): string {
+  return `/api/v1/certificates/${encodeURIComponent(object)}/${encodeURIComponent(recordId)}.pdf`;
+}
+
 // --- A document's words ----------------------------------------------------------------------------
 
 /** One run of text, as rich text holds it (ADR 0440). */

@@ -1,8 +1,8 @@
 // Settling a late cancel or a no-show, and taking it back (stage 164, ADRs 2240 and 2242).
 //
 // A late cancel is settled when what was booked starts, because only then is it known whether
-// someone else took the place; a no-show half an hour after it ends, when the list has been put
-// right. One that can never count (enforce.ts says why) is settled on the next minute. Each is
+// someone else took the place, or, of something booked by one person alone, on the next minute; a
+// no-show half an hour after it ends, when the list has been put right. One that can never count (enforce.ts says why) is settled on the next minute. Each is
 // settled once: the fee's occasion is the miss, and the batch fails if it was settled meanwhile.
 //
 // Letting someone off undoes all of it, before the fee was paid or after: the amount comes off
@@ -15,11 +15,13 @@ import { type Kysely, sql } from "kysely";
 import { firstNameOf } from "../agreements/copy.ts";
 import { makeUpOf } from "../allowance/make-ups.ts";
 import { rowValues } from "../allowance/records.ts";
+import { keptBack } from "../capacity/keeps.ts";
 import { ConflictError, NotFoundError } from "../errors.ts";
 import type { ObjectDefinition } from "../fields/types.ts";
 import { newId } from "../ids.ts";
 import type { HandlerContext } from "../operation.ts";
 import { loadRecord, updateRecord } from "../operations/record.ts";
+import { oweRefund } from "../orders/moves.ts";
 import { toMinorUnits } from "../orders/settings.ts";
 import { addPendingCharge } from "../owing/charges.ts";
 import { queueStopMail, startMessage, stopRecipients } from "../person-stops/mail.ts";
@@ -43,12 +45,14 @@ import {
 import {
   anyFee,
   type Booked,
+  backFrom,
   creditGiven,
   kindOf,
   major,
   mayBeFree,
   numberOf,
   readBooked,
+  refundsTo,
   textOf,
 } from "./rule.ts";
 import { liftStop, liveStop, occasionOf, undoFee } from "./undo.ts";
@@ -114,7 +118,9 @@ export async function placeTaken(
         String(a.values.missedAt).localeCompare(String(b.values.missedAt)) ||
         a.id.localeCompare(b.id),
     );
-  const gone = Number(counter.held) + Number(counter.taken) + late.length - counter.places;
+  const given = Number(counter.held) + Number(counter.taken);
+  // Places kept back are nobody's: they stand on the counter, but nobody took them (ADR 2333).
+  const gone = given - (await keptBack(ctx.db, claims.object, on)) + late.length - counter.places;
   const mine = late.findIndex((b) => b.id === id);
   return mine >= 0 && mine < gone ? "taken" : null;
 }
@@ -147,7 +153,7 @@ export async function settleMiss(
     ctx.write(unsettledGuard(ctx, object, id, personId, settled));
     queueStillInState(ctx, object, id, state);
   }
-  const back = kind === "late" ? rule.back.late : (rule.back.missed as string);
+  const back = backFrom(rule, state) as string;
   const save = (set: Values, returns: boolean) =>
     updateRecord(ctx, object, id, returns ? { ...set, [stateField]: back } : set, {
       by: "host",
@@ -192,10 +198,25 @@ export async function settleMiss(
       rule: "cancel_rule",
       occasion: occasionOf(object, id, missedAt),
     });
-    await save({ missOutcome: outcome, missCredit: null }, false);
+    // It cost part of the price in place of the visit: the visit goes back.
+    await save({ missOutcome: outcome, missCredit: null }, values.missBack === true);
   } else {
     const credit = currency ? toMinorUnits(numberOf(values.missCredit), currency) : null;
-    if (credit && currency && personId) {
+    const order = refundsTo(object, booked);
+    if (credit && order) {
+      oweRefund(
+        ctx,
+        order,
+        object,
+        id,
+        state as string,
+        `Part of ${booked.title}, cancelled late`,
+        {
+          paymentRef: null,
+          amount: credit,
+        },
+      );
+    } else if (credit && currency && personId) {
       issue(ctx, {
         storedValueId: await ensureCredit(ctx, personId, currency),
         amount: credit,
@@ -312,7 +333,7 @@ export async function letOffMiss(
   const stateField = object.states?.field as string;
   const state = textOf(values[stateField]);
   const kind = booked ? kindOf(booked.rule, state) : null;
-  const given = state === booked?.rule.back.late || state === booked?.rule.back.missed;
+  const given = kind !== null && booked !== null && backFrom(booked.rule, state) === null;
   // A visit staff gave back before it was missed (`returnUse`) was never a miss.
   if (!booked || !kind || values.missOutcome === "let_off" || (given && !values.missedAt)) {
     throw new ConflictError("There is nothing to let them off", { rule: "miss_not_there" });
@@ -339,8 +360,8 @@ export async function letOffMiss(
       why: `Let off: ${reason}`,
     });
   }
-  const back = kind === "late" ? rule.back.late : (rule.back.missed as string);
-  const visit = !part && (state === rule.late || state === rule.missed);
+  const back = backFrom(rule, state);
+  const visit = !part && back !== null;
   // A make-up was given for it: they keep that, and the visit is not back as well (ADR 2422).
   const instead = visit && (await makeUpOf(ctx, object, id)) !== null;
   await updateRecord(

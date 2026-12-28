@@ -16,7 +16,7 @@ import { getObject } from "../fields/index.ts";
 import type { ObjectDefinition } from "../fields/types.ts";
 import type { HandlerContext } from "../operation.ts";
 import { bookedPerson } from "../person-stops/enforce.ts";
-import type { Mover } from "../records/transitions.ts";
+import { callerOf, type Mover } from "../records/transitions.ts";
 
 type Db = Kysely<CoreDatabase>;
 
@@ -70,7 +70,9 @@ export async function requireSigned(ctx: HandlerContext, personId: string | null
   if (!personId) return;
   const signing = (await signingOf(ctx.db, [personId], ctx.now)).get(personId);
   if (!signing || signing.state === "none" || signing.state === "signed") return;
-  const self = ctx.principal.kind === "customer" && ctx.principal.personId === personId;
+  // Inside a member's own write the principal is the host's; the caller is who asked.
+  const caller = callerOf(ctx);
+  const self = caller.kind === "customer" && caller.personId === personId;
   const who = (await firstNameOf(ctx.db, personId)) || "They";
   const waiting = signing.state === "waiting" && signing.by;
   throw new ValidationError(

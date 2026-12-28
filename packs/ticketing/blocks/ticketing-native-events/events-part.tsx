@@ -9,9 +9,13 @@ import type { EventOnSale } from "@composable-os/pack-ticketing/client";
 import { shortMoment } from "@composable-os/pack-ticketing/client";
 import { t } from "@composable-os/pack-ticketing/messages";
 import { ChevronRight } from "lucide-react-native";
-import { type ReactElement, useMemo } from "react";
+import { type ReactElement, type ReactNode, useMemo } from "react";
 import { Image, Pressable, StyleSheet, View } from "react-native";
+import { BackHeader } from "../native-base/back-header.tsx";
+import { Button } from "../native-base/button.tsx";
 import { Icon } from "../native-base/icon.tsx";
+import { PageSkeleton } from "../native-base/page-skeleton.tsx";
+import { Screen } from "../native-base/screen.tsx";
 import type { TabPartContext } from "../native-base/tab-parts.tsx";
 import { Text } from "../native-base/text.tsx";
 import { theme } from "../native-base/theme.ts";
@@ -110,6 +114,40 @@ export function OpenEvent({
       sale={sale}
       onChanged={() => void now.refetch?.()}
     />
+  );
+}
+
+/**
+ * One event's page by its id, for another pack's part that names an event: a grading somebody is
+ * invited to opens here to be booked. `levelsPart(levels, { event: openEvent(events) })`.
+ */
+export const openEvent =
+  (props: EventPageProps) =>
+  (eventId: string, page: { back: string; onBack: () => void }): ReactNode => (
+    <EventNamed {...props} {...page} eventId={eventId} />
+  );
+
+function EventNamed({
+  eventId,
+  back,
+  onBack,
+  ...props
+}: EventPageProps & { eventId: string; back: string; onBack: () => void }) {
+  const found = props.ticketing.useEventsOnSale({ event: eventId });
+  const event = found.data?.events[0];
+  if (event) return <OpenEvent {...props} event={event} back={back} onBack={onBack} />;
+  return (
+    <Screen>
+      <BackHeader back={back} onBack={onBack} title="" />
+      {found.isPending ? (
+        <PageSkeleton shape="record" label={t("event.who")} />
+      ) : (
+        <>
+          <Text tone="muted">{t("event.notLoaded")}</Text>
+          <Button quiet label={t("event.tryAgain")} onPress={() => void found.refetch?.()} />
+        </>
+      )}
+    </Screen>
   );
 }
 

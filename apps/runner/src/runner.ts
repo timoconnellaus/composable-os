@@ -37,6 +37,8 @@ import {
   runFollowUpsDue,
   runGuestsDue,
   runHealthSweep,
+  runKeepsDue,
+  runLendsDue,
   runMissesDue,
   runOutsideListsDue,
   runOwingDue,
@@ -601,9 +603,11 @@ export async function minuteTick(env: Env, at: Date) {
       publishing: null,
       reindex: null,
       recurring: null,
+      keeps: null,
       waitlist: null,
       repeats: null,
       timedMoves: null,
+      lends: null,
       misses: null,
       acknowledgements: null,
       agreements: null,
@@ -677,6 +681,14 @@ export async function minuteTick(env: Env, at: Date) {
       events: jobsEventSink(jobScopeOf(env)),
     }),
   );
+  // Kept places (stage 173, ADR 2333): those kept for staff let go at their time, and a changed
+  // number of places for each coach. Before the waitlists, which give out what comes free.
+  const keeps = await minuteStep("kept places", () =>
+    runKeepsDue(env.DB, {
+      floor: parseFloor(env.APPROVAL_FLOOR),
+      events: jobsEventSink(jobScopeOf(env)),
+    }),
+  );
   // Waitlists (stage 31a, ADR 0520): places handed to a waitlist go to its first waiters, as the
   // host, one batch each; holds nobody can take, and from the cut-off on, go back to everyone.
   // The real clock, not the tick's: a tick that runs late must not promote after the cut-off.
@@ -698,6 +710,14 @@ export async function minuteTick(env: Env, at: Date) {
   // host (a booking still booked after its class, on a class whose list was taken, a no-show).
   const timedMoves = await minuteStep("timed moves", () =>
     runTimedMovesDue(env.DB, {
+      floor: parseFloor(env.APPROVAL_FLOOR),
+      events: jobsEventSink(jobScopeOf(env)),
+    }),
+  );
+  // Things kept until they are given up (stage 185, ADR 2453): the next week or month of a locker,
+  // on its person's next payment. With nothing lent it reads nothing.
+  const lends = await minuteStep("lends", () =>
+    runLendsDue(env.DB, {
       floor: parseFloor(env.APPROVAL_FLOOR),
       events: jobsEventSink(jobScopeOf(env)),
     }),
@@ -923,9 +943,11 @@ export async function minuteTick(env: Env, at: Date) {
     publishing,
     reindex,
     recurring,
+    keeps,
     waitlist,
     repeats,
     timedMoves,
+    lends,
     misses,
     staffing,
     checklists,

@@ -1753,7 +1753,8 @@ half without a public exists; `recurring` (a series that makes dated records, we
 (ADR 0501, with waitlists, ADR 0520) and declared uniqueness (ADR 0502), which exist since stage
 31; `allowance` (ADR 0493), which exists since stage 32b; `staffed` (a shift and its time claim,
 ADR 0621), which exists since stage 45; `circle` (records people make for each other, ADR 2090),
-which exists since stage 149.
+which exists since stage 149; `counted` and `tally` (what a person did, and what it counts towards,
+ADR 2440), which exist since stage 184.
 _Avoid_: hook, trigger (a trigger starts an automation), plugin
 
 **Circle** (stage 149, ADR 2090)
@@ -1771,6 +1772,13 @@ A person is shown to others by their picture and short name ("Priya N"), only wh
 on class lists, on challenge boards, in shout-outs. **Who's going** is the people on a class who said
 yes, never everyone booked. Nobody under 18 is shown.
 _Avoid_: public, attendees, roster (staff's list of everyone booked)
+
+**Challenge** (stage 184, ADR 2440)
+Something a business runs from a day to a day, with a target or as many as people can: 20 classes in
+8 weeks. Someone who joins has an **entry**. Their **count** is worked out by the host each time from
+what other packs say they did, and kept nowhere. The **board** is the people in it who said yes, in
+places or in **bands** ("20 or more").
+_Avoid_: leaderboard, competition, streak, points
 
 **Pack**
 A shipped extension plus its headless client hooks, versioned and released by the platform, turned
@@ -2680,6 +2688,27 @@ supplier. An item with one version still has one variant. "Product" is not used 
 the platform's word for a composition (ADR 0400) (stage 37, ADR 0689). The Equipment pack's
 **item** is something owned and looked after, not sold (below).
 
+**Counted**
+Whether the host keeps how many of a thing sold there are. A new variant is not counted: it is in stock
+with no number until staff start with `stock.count` (stage 185, ADR 2451). With several locations each
+has its own count, on a stock place at that location (ADR 2452).
+_Avoid_: tracked, managed (for stock)
+
+**Hire**, **hire number** and **loan** (the Shop)
+A **hire** is something people bring back (belts, lockers): how long for and what it costs. A **hire
+number** is one numbered thing of it (Locker 12), or a pile of several alike. A **loan** is one of them with
+somebody, or kept for them: since when, due back, what it cost. The host picks, prices, dates and charges
+it (`lends`, stage 185, ADR 2453). Staff read "Gear and hire" and "What's out".
+_Avoid_: rental, checkout (an order's payment page), booking (for a loan)
+
+**Locker**
+A numbered hire of kind `locker`: for a visit, or kept by the week or month with the person's payment
+until it is **given up**, when staff are told to clear it (stage 185).
+
+**Tell me when it's back**
+What somebody asks about a thing sold out: `shop.wanted`, told once when there is one to be had. News,
+not a place kept (stage 185, ADR 2450). A place offered in turn is a **waitlist**.
+
 **Shipment**
 What a paid post or collect order gives staff to do, granted by the host when the order is paid:
 packed, then sent (with a tracking reference) or ready to collect, then collected. The buyer reads
@@ -2853,10 +2882,33 @@ paused) is **passed over**: they stay waiting, first in line, with the reason re
 next is tried. A hold nobody can take goes back to everyone (ADR 0520).
 _Avoid_: upgrade, moving up
 
+**Given away** (Bookings)
+A place whose person had not checked in by a set time before the class starts. It goes to the
+waitlist, or to anyone at the desk. It is a **no-show** only where the business says it counts
+(`no_show_given`); otherwise the class goes back on their plan (`given_away`; stage 173, ADR 2331).
+_Avoid_: released, forfeited, bumped
+
+**Kept places** (a capacity's `keeps`)
+Places a class has that are not given out now: those past what its coaches can take, and those
+only staff give out until a set time. The host holds them on the counter, so what is left already
+leaves them out. A class with more people than it takes now is **over**; nobody loses a place
+(stage 173, ADR 2333).
+_Avoid_: reserved, buffer
+
+**Just turn up** (a class type)
+A class type nobody books. Its classes are on the timetable with no button, and staff tick in
+whoever comes (stage 173).
+_Avoid_: drop-in (somebody who pays for one class), open class
+
+**Walk-in** (Bookings)
+Somebody added to a class from its list with no booking, on file or new, and ticked in as they are
+added (stage 173).
+_Avoid_: drop-in
+
 **Class list** (Bookings)
 A class's bookings as its coach sees them (`roster`): each person's name, booked, **ticked**
-(attended), not come or waiting, and who marked it. A coach **ticks** a name from an hour before
-the class; of two ticks at once one is made and the other is told who was first. Nothing on it says
+(attended), not come or waiting, and who marked it. A coach **ticks** a name from when check-in
+opens (an hour before the class to begin with); of two ticks at once one is made and the other is told who was first. Nothing on it says
 what anyone paid with (stage 31, ADR 0553).
 _Avoid_: roll call, register, check-in (Ticketing's word)
 
@@ -2872,6 +2924,11 @@ What cancelling late, and not turning up, costs for one kind of booking: until w
 visit, a fee, part of the price back, or that it can't be cancelled (`cancelRule`, ADR 2240). The host
 works it out, shows it before anyone confirms, and settles it once.
 _Avoid_: cancellation policy, penalty
+
+**Step** (of a cancel rule, stage 174, ADR 2340)
+From a moment on, what cancelling costs: the visit, a **share** of the price, a **set amount**, or that it can
+only be moved. A share or a set amount takes the place of the visit, which goes back.
+_Avoid_: band, tier
 
 **Free one** (stage 164)
 A late cancel or no-show that costs nothing because the business gives so many a year. The visit comes
@@ -3523,6 +3580,29 @@ only where the business says that service may be (**pay at the gym**, off until 
 Unlike **paid another way**, a customer may ask for it.
 _Avoid_: unpaid, on account, invoice
 
+**Weekly time** (a one to one's, stage 174, ADR 2341)
+A day and time a coach keeps for one client every week (`bookings.weeklytime`): nobody else can book it, and
+each week is booked as its booking opens. A week that can't be is **left out**, and the client is told.
+_Avoid_: standing appointment, recurring booking, a **weekly booking** (a member's place in a class)
+
+**Free session** (stage 174, ADR 2342)
+One session a client has because the business cancelled theirs late (`bookings.freesession`).
+_Avoid_: credit, make-up, **free one** (a late cancel that costs nothing)
+
+**Your coach** (stage 174, ADR 2344)
+Who somebody mostly sees, set by staff (`bookings.clientcoach`). It shows the coach nothing more. A person may
+ask for one, or for a different one, which the coach asked about is never shown (`bookings.coachask`).
+_Avoid_: owner, assigned trainer, account manager
+
+**Stand-in** (for a one to one, stage 174, ADR 2346)
+Somebody free then who gives that service and takes a booking for a coach who is away. The client may say no
+for free. For a class it is Rostering's **cover**.
+_Avoid_: substitute, replacement
+
+**Review** (a one to one's, stage 174, ADR 2347)
+A one to one due every so many weeks for people on chosen plans.
+_Avoid_: check-in (at the door, or a coach's weekly questions), the **Reviews** pack's (what customers write)
+
 **Offer** and **Take** (stage 45, built in step 3: ADR 0623)
 A shift's person **offers** it (or a rosterer offers an uncovered one), to everyone eligible or to
 one named person; a qualified, free person **takes** it, with nobody approving, and rosterers are
@@ -3908,6 +3988,8 @@ give one by hand, a person with `memberships:passes` only, with a reason.
 Its days **start** when it is bought, at the first booking, at the first visit, or the day staff start it
 (stage 182, ADR 2420); until then it has a last day to start, not a last day. A **day pass** is a pass type
 with days and no count: so many days in a row.
+A **free pass** costs nothing and is taken by its holder with no order (`order.takeFree`, ADR 2471), once each,
+or once in so many months. Taking one doesn't count as joining.
 _Avoid_: ticket (a ticket is a place at an event), credit
 
 **Intro offer**
@@ -3916,6 +3998,12 @@ A pass type a Person buys once, across every pass type marked so (`sellable.oneP
 start so two orders at once give one, used when it is paid, given back only when the unpaid order
 expires or is cancelled. "A Person" counts every Person sharing a **folded address** (ADR 0692).
 _Avoid_: trial (a subscription plan's free first days), coupon, discount
+
+**Free first class** (stage 187, ADR 2470)
+One class a person books on the website before they have ever been, paying nothing and making no account.
+What is booked declares it (`freeFirst`); the host decides who has had theirs, by address, mobile, or name with
+date of birth.
+_Avoid_: trial class, free trial (a subscription plan's free first days)
 
 **Folded address**
 An address with its `+tag` dropped, on every domain (`a+1@x` and `a+2@x` are both `a@x`); dots
@@ -4498,10 +4586,34 @@ _Avoid_: competency, requirement, certificate
 Said of a person who has done everything their next level takes. Someone is never ready for a level
 that asks for nothing: staff give it.
 
+**Grading** (the Levels pack; stage 175, ADR 2352)
+An event people are passed at, for a set of levels or some of them (`levels.grading`). Set on the event as
+"Grading for". Only the invited can book it, unless the business opens it to everybody.
+_Avoid_: exam, assessment, test (a test in Programs measures somebody)
+
+**Invitation** (the Levels pack; stage 175)
+That somebody was invited to a grading, for one level (`levels.invitation`). "Not this time" still lets them
+book; one taken back does not.
+
+**Pass** and **not yet** (the Levels pack; stage 175)
+What a grading's result says (`levels.result`). A pass gives the level. A not yet changes nothing. Not a
+pass somebody buys, which is a pass type's.
+_Avoid_: fail
+
+**Certificate** (stage 175, ADR 2351)
+A page that says what somebody reached, read from the record each time it is opened and never stored. Not a
+coach's certificate, which staff keep and which runs out (stage 186).
+
 **Needs** (stage 157, ADR 2170)
 What somebody must have before they book, join, buy or get in: a level or higher, or a skill. All of a
 list or any one, for everyone or for people under an age. Set on a class type, a one to one, a plan, a pass
-type or a location's door, and asked by the host. Shown as "Needs Reformer Intro".
+type or a location's door, and asked by the host. Shown as "Needs Reformer Intro". One may be only for people
+who are new since a day (`since`, ADR 2473).
+
+**Starter course** (stage 187, ADR 2473)
+What a new person does before the group classes: a pass for so many sessions, and a skill that is done by itself
+after them, which those classes need. Not an object of its own.
+_Avoid_: on-ramp, foundations, course (an online course, the Courses pack)
 _Avoid_: prerequisite, requirement, eligibility
 
 **Ask first** and **ask for a place** (the Bookings pack; stage 157, ADR 2172)
@@ -4976,7 +5088,7 @@ step): texts and staff tasks, each after a wait. A **follow-up** (`core_follow_u
 due for one person. A plan's texts are marketing unless a person marks the plan as about the
 person's own enquiry, quote or job; a marketing text goes only with a yes to **offers by text**. One not
 sent because nobody had asked goes when they say yes, if their card is still on the step.
-A reply stops the rest unless the plan says otherwise (stage 103, ADR 1370).
+A reply stops the rest unless the plan says otherwise (stage 103, ADR 1370). A wait is 90 days at most (ADR 2475).
 _Avoid_: sequence, drip, cadence
 
 **Campaign**

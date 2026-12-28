@@ -30,6 +30,7 @@ import { isMinor, peopleFacts } from "../agreements/due.ts";
 import { dueToSign } from "../agreements/links.ts";
 import { addDaysToDate } from "../automations/cron.ts";
 import type { EventSink } from "../automations/types.ts";
+import { contactSchema } from "../care/store.ts";
 import { queueDoorEvent, readCode, SHOWN_SECONDS } from "../door/code.ts";
 import { mayComeIn, placeNow } from "../door/may.ts";
 import { loadDoor, planKey, planSources } from "../door/settings.ts";
@@ -947,7 +948,15 @@ export const guestVisitView = defineOperation({
     bring: z.array(z.string()),
     youngest: z.number().nullable(),
     memberThere: z.boolean().describe("They get in once who brings them has checked in"),
-    asks: z.object({ email: z.boolean(), birthDate: z.boolean(), news: z.boolean() }),
+    asks: z.object({
+      email: z.boolean(),
+      birthDate: z.boolean(),
+      news: z.boolean(),
+      contact: z
+        .enum(["asked", "needed"])
+        .nullable()
+        .describe("Whom to call in an emergency; null when it is not asked for, or is known"),
+    }),
     parentSigns: z.boolean(),
     signingAge: z.number().describe("Younger than this, a parent or guardian signs at the desk"),
     documents: z.array(versionOut).describe("What to read and agree to, in order"),
@@ -994,8 +1003,8 @@ export const guestVisitConfirm = defineOperation({
   ...onLink,
   name: "guest.visit.confirm",
   description:
-    "Say you are coming, from a guest's own link: your name, your email and date of birth when they " +
-    "are asked for, whether you want news and offers by text, and each document the page showed " +
+    "Say you are coming, from a guest's own link: your name, your email, date of birth and whom to " +
+    "call in an emergency when they are asked for, whether you want news and offers by text, and each document the page showed " +
     "(typedName and agreements). Refused when you are too young, or have come as a guest as often " +
     "as the business lets you. A parent or guardian signs for a child, at the desk.",
   input: z
@@ -1005,6 +1014,7 @@ export const guestVisitConfirm = defineOperation({
       lastName: z.string().trim().max(60).nullish(),
       email: z.string().trim().max(200).nullish(),
       birthDate: birthDateSchema.nullish(),
+      contact: contactSchema.nullish().describe("Whom to call for you in an emergency"),
       news: z
         .object({ yes: z.boolean(), wording: z.string().trim().min(1).max(300) })
         .strict()
@@ -1018,7 +1028,7 @@ export const guestVisitConfirm = defineOperation({
   permission: "records:write",
   risk: "write",
   publicLimit: { tier: "write", addressCounts: "invalid" },
-  redact: [...onLink.redact, ...TYPED],
+  redact: [...onLink.redact, ...TYPED, "contact"],
   redactResult: ["firstName"],
   async handler(input, ctx) {
     const visit = await openVisit(ctx, input);
@@ -1078,6 +1088,7 @@ export const guestVisitCode = defineOperation({
     // The link proves nothing of who they are on file, so a hold is never explained to it.
     const { reason, booked, guest } = await mayComeIn(ctx, person, here, {
       asked: "code",
+      self: true,
       why: { why: false },
     });
     if (reason || (!guest && !booked.length)) {

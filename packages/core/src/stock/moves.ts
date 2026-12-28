@@ -215,7 +215,7 @@ export function stockMoveStatements(input: {
         [now, object, json],
       ),
       CompiledQuery.raw(
-        `UPDATE core_capacity SET places = coalesce(places, 0) + (SELECT sum(${at("q")} - ${level}) FROM ${lines("j")} WHERE ${at("r")} = core_capacity.record_id), updated_at = ? WHERE object_type = ? AND record_id IN (${records})`,
+        `UPDATE core_capacity SET places = coalesce(places, taken) + (SELECT sum(${at("q")} - ${level}) FROM ${lines("j")} WHERE ${at("r")} = core_capacity.record_id), updated_at = ? WHERE object_type = ? AND record_id IN (${records})`,
         [object, json, now, object, json],
       ),
       CompiledQuery.raw(
@@ -229,7 +229,7 @@ export function stockMoveStatements(input: {
       counters,
       // Each line's difference from on hand at this point of the batch, where there is one.
       CompiledQuery.raw(
-        `INSERT INTO core_stock_movement (id, object_type, record_id, place, quantity, kind, source_type, source_id, by_user, at, note, unit_cost) SELECT ${at("m")}, CAST(? AS text), c.record_id, CAST(? AS text), ${at("q")} - (coalesce(c.places, 0) - c.taken), CAST(? AS text), CAST(? AS text), ${at("s")}, CAST(? AS text), ${time}, ${at("n")}, NULL FROM ${lines("j")} JOIN core_capacity c ON c.object_type = ? AND c.record_id = ${at("r")} WHERE ${at("q")} - (coalesce(c.places, 0) - c.taken) <> 0`,
+        `INSERT INTO core_stock_movement (id, object_type, record_id, place, quantity, kind, source_type, source_id, by_user, at, note, unit_cost) SELECT ${at("m")}, CAST(? AS text), c.record_id, CAST(? AS text), ${at("q")} - (coalesce(c.places, c.taken) - c.taken), CAST(? AS text), CAST(? AS text), ${at("s")}, CAST(? AS text), ${time}, ${at("n")}, NULL FROM ${lines("j")} JOIN core_capacity c ON c.object_type = ? AND c.record_id = ${at("r")} WHERE ${at("q")} - (coalesce(c.places, c.taken) - c.taken) <> 0`,
         [object, STOCK_PLACE, input.kind, input.source, input.by, now, json, object],
       ),
       CompiledQuery.raw(
@@ -242,7 +242,7 @@ export function stockMoveStatements(input: {
   return [
     counters,
     CompiledQuery.raw(
-      `UPDATE core_capacity SET places = coalesce(places, 0) + ? * (SELECT sum(${at("q")}) FROM ${lines("j")} WHERE ${at("r")} = core_capacity.record_id), updated_at = ? WHERE object_type = ? AND record_id IN (${records})`,
+      `UPDATE core_capacity SET places = coalesce(places, taken) + ? * (SELECT sum(${at("q")}) FROM ${lines("j")} WHERE ${at("r")} = core_capacity.record_id), updated_at = ? WHERE object_type = ? AND record_id IN (${records})`,
       [sign, json, now, object, json],
     ),
     CompiledQuery.raw(

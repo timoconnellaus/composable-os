@@ -14,9 +14,11 @@ import {
   type CalendarEntryManifest,
   type CancelRuleManifest,
   type CapacityManifest,
+  type CertificateManifest,
   type ChecklistsManifest,
   type CircleManifest,
   type ClaimsManifest,
+  type CountedManifest,
   type DiscountManifest,
   type DocumentRuleSpec,
   type DocumentSchema,
@@ -25,6 +27,7 @@ import {
   documentSchemaOf,
   type FieldManifest,
   type FieldTypeName,
+  type FreeFirstManifest,
   formulaTypeOf,
   type GearManifest,
   type GivesManifest,
@@ -34,6 +37,7 @@ import {
   isRestrictedField,
   type JoinedManifest,
   type KeepsHoursManifest,
+  type LendsManifest,
   type LimitsManifest,
   type LocatedManifest,
   type NeededManifest,
@@ -53,6 +57,7 @@ import {
   type StockMovesManifest,
   sellableFinance,
   spendsOnList,
+  type TallyManifest,
   type TeamManifest,
   type UniqueManifest,
   type WhoCanManifest,
@@ -148,14 +153,21 @@ export interface ObjectDefinitionJson {
   bringOf?: BringOfManifest;
   /** Members may bring somebody to it (stage 181, ADR 2410), as declared. */
   guests?: GuestsManifest;
+  lends?: LendsManifest;
   /** Who can have it, and records that mean someone has been here (stage 170, ADR 2300). */
   whoCan?: WhoCanManifest;
   joined?: JoinedManifest;
+  /** Somebody new may book one free, once (stage 187, ADR 2470), as declared. */
+  freeFirst?: FreeFirstManifest;
+  counted?: CountedManifest;
+  tally?: TallyManifest;
   /** What someone must have first, and what can be needed (stage 157, ADR 2170). */
   needs?: NeedsManifest;
   needed?: NeededManifest;
+  /** A certificate its customer keeps (stage 175, ADR 2351), as declared. */
+  certificate?: CertificateManifest;
   /** A health-note list (stage 44, ADR 0643), as declared. */
-  healthNotes?: { list: string; person: string };
+  healthNotes?: { list: string; person: string; states?: string[] | undefined };
   /** Records that book a Person (stage 146, ADR 2060), as declared. */
   personRules?: PersonRulesManifest;
   /** Its records are the business's house rules (stage 180, ADR 2400), as declared. */
@@ -556,7 +568,7 @@ export function buildViews(state: SchemaState): ViewBuild {
     columns.push(...foreign.columns);
     const joins = [...foreign.joins];
     if (object.definition.capacity) {
-      const capacity = capacityView(object.name);
+      const capacity = capacityView(object.name, object.definition.capacity.keeps !== undefined);
       columns.push(...capacity.columns);
       joins.push(...capacity.joins);
     }
@@ -644,7 +656,7 @@ function liveViewSql(object: ObjectState, own: FieldState[]): string {
     `JOIN core_publish_version pub ON pub.object_type = ${sqlString(object.name)} AND pub.record_id = t.id AND ${currentVersion()}`,
   ];
   if (object.definition.capacity) {
-    const view = capacityView(object.name);
+    const view = capacityView(object.name, object.definition.capacity.keeps !== undefined);
     columns.push(...view.columns);
     joins.push(...view.joins);
   }
@@ -751,7 +763,7 @@ function documentPathType(
  * counter, joined by primary key. `available` is the fewer of the record's and the pool's places
  * left, null when both are unlimited.
  */
-function capacityView(object: string): { joins: string[]; columns: string[] } {
+function capacityView(object: string, keeps: boolean): { joins: string[]; columns: string[] } {
   const name = `'${object.replaceAll("'", "''")}'`;
   // SQLite's scalar max and min are Postgres's greatest and least (no argument here is null).
   const [max, min] = ["greatest", "least"];
@@ -762,7 +774,10 @@ function capacityView(object: string): { joins: string[]; columns: string[] } {
       "LEFT JOIN core_capacity capp ON capp.object_type = cap.pool_object_type AND capp.record_id = cap.pool_record_id",
     ],
     columns: [
-      `coalesce(cap.held, 0) AS ${CAPACITY_COLUMNS.held}`,
+      // What is kept back (ADR 2333) is held on the counter too, for nobody.
+      keeps
+        ? `coalesce(cap.held, 0) - coalesce((SELECT kept.quantity FROM core_capacity_claim kept WHERE kept.id = 'kept:' || ${name} || ':' || t.id AND kept.state = 'held'), 0) AS ${CAPACITY_COLUMNS.held}`
+        : `coalesce(cap.held, 0) AS ${CAPACITY_COLUMNS.held}`,
       `coalesce(cap.taken, 0) AS ${CAPACITY_COLUMNS.taken}`,
       `CASE WHEN cap.places IS NULL AND capp.places IS NULL THEN NULL WHEN capp.places IS NULL THEN ${left("cap")} WHEN cap.places IS NULL THEN ${left("capp")} ELSE ${min}(${left("cap")}, ${left("capp")}) END AS ${CAPACITY_COLUMNS.available}`,
     ],
@@ -781,15 +796,18 @@ function stockView(object: string): { joins: string[]; columns: string[] } {
     `coalesce(CASE WHEN stk.pool_record_id IS NULL THEN stk.${column} ELSE stkp.${column} END, 0)`;
   const onHand = `(${counted("places")} - ${counted("taken")})`;
   const held = counted("held");
+  // Nobody counts it (ADR 2451): no numbers at all, not none.
+  const off = "stk.record_id IS NOT NULL AND stk.places IS NULL AND stk.pool_record_id IS NULL";
+  const known = (value: string) => `CASE WHEN ${off} THEN NULL ELSE ${value} END`;
   return {
     joins: [
       `LEFT JOIN core_capacity stk ON stk.object_type = ${name} AND stk.record_id = t.id`,
       "LEFT JOIN core_capacity stkp ON stkp.object_type = stk.pool_object_type AND stkp.record_id = stk.pool_record_id",
     ],
     columns: [
-      `${onHand} AS ${STOCK_COLUMNS.onHand}`,
+      `${known(onHand)} AS ${STOCK_COLUMNS.onHand}`,
       `${held} AS ${STOCK_COLUMNS.held}`,
-      `${max}(${onHand} - ${held}, 0) AS ${STOCK_COLUMNS.available}`,
+      `${known(`${max}(${onHand} - ${held}, 0)`)} AS ${STOCK_COLUMNS.available}`,
     ],
   };
 }
@@ -1127,6 +1145,7 @@ function capacityDefinition(object: ObjectState, own: FieldState[]): ObjectDefin
         }
       : {}),
     releaseOnRefund: declared.releaseOnRefund ?? true,
+    ...(declared.keeps ? { keeps: declared.keeps } : {}),
   };
 }
 
@@ -1142,6 +1161,8 @@ function stockDefinition(object: ObjectState, own: FieldState[]): ObjectDefiniti
     ...(declared.lowAt !== undefined ? { lowAt: declared.lowAt } : {}),
     ...(declared.notify ? { notify: declared.notify } : {}),
     ...(declared.places ? { places: declared.places } : {}),
+    ...(declared.placesAt ? { placesAt: declared.placesAt } : {}),
+    ...(declared.startsOff ? { startsOff: true } : {}),
   };
 }
 
@@ -1294,6 +1315,14 @@ function staffedDefinition(
                     closedBy: {
                       ...declared.open.closedBy,
                       object: `${object.extensionId}.${declared.open.closedBy.object}`,
+                    },
+                  }
+                : {}),
+              ...(declared.open.held
+                ? {
+                    held: {
+                      ...declared.open.held,
+                      object: `${object.extensionId}.${declared.open.held.object}`,
                     },
                   }
                 : {}),
@@ -1507,6 +1536,7 @@ function recurringDefinition(object: ObjectState): Pick<ObjectDefinition, "recur
       ...(declared.closures
         ? { closures: { ...declared.closures, object: named(declared.closures.object) } }
         : {}),
+      ...(declared.also ? { also: { ...declared.also, object: named(declared.also.object) } } : {}),
       horizonDays: declared.horizonDays ?? RECURRING_HORIZON_DAYS,
       ...(declared.horizonAtLeast
         ? {
@@ -1601,6 +1631,7 @@ function sellableDefinition(object: ObjectState, own: FieldState[]): ObjectDefin
         }
       : {}),
     ...(declared.onePerPerson ? { onePerPerson: nameOf(declared.onePerPerson) } : {}),
+    ...(declared.onceEvery ? { onceEvery: nameOf(declared.onceEvery) } : {}),
     // Its paths stay as declared, as moves' do.
     usedIn: declared.usedIn ?? "online",
     // Paths (`event.startsAt`) stay as declared, as moves' do; a field of the object is named.
@@ -1723,6 +1754,7 @@ function sellableDefinition(object: ObjectState, own: FieldState[]): ObjectDefin
                       : `${object.extensionId}.${declared.recurring.grants.object}`,
                     set: { ...declared.recurring.grants.set },
                     states: { ...declared.recurring.grants.states },
+                    also: opt(declared.recurring.grants.also),
                   },
                 }
               : {}),
@@ -1986,9 +2018,14 @@ export function buildRegistry(state: SchemaState): Map<string, ObjectDefinition>
       ...(object.definition.bring ? { bring: object.definition.bring } : {}),
       ...(object.definition.bringOf ? { bringOf: object.definition.bringOf } : {}),
       ...(object.definition.guests ? { guests: object.definition.guests } : {}),
+      ...(object.definition.lends ? { lends: object.definition.lends } : {}),
       ...(object.definition.whoCan ? { whoCan: object.definition.whoCan } : {}),
       ...(object.definition.joined ? { joined: object.definition.joined } : {}),
+      ...(object.definition.freeFirst ? { freeFirst: object.definition.freeFirst } : {}),
+      ...(object.definition.counted ? { counted: object.definition.counted } : {}),
+      ...(object.definition.tally ? { tally: object.definition.tally } : {}),
       ...(object.definition.needs ? { needs: object.definition.needs } : {}),
+      ...(object.definition.certificate ? { certificate: object.definition.certificate } : {}),
       ...(object.definition.needed ? { needed: object.definition.needed } : {}),
       ...(object.definition.healthNotes ? { healthNotes: object.definition.healthNotes } : {}),
       ...(object.definition.personRules ? { personRules: object.definition.personRules } : {}),

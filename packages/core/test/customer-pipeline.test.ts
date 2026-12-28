@@ -301,6 +301,8 @@ describe("default closed (criterion 1)", () => {
       "quote.decline",
       // Stage 35 step 8 (ADR 1640): the quote read by its link, without an account.
       "quote.view",
+      // Stage 175 (ADR 2351): a certificate, only of a record the caller may read by the seam.
+      "record.certificate",
       // Stage 166 (ADR 2260): whether one of theirs may have a class every week.
       "repeat.may",
       // Stage 176 (ADR 2362): a crisis line of the business's country, public already.
@@ -790,11 +792,17 @@ describe("the closed handler context (ADR 0413)", () => {
       "handover.show",
       // Stage 29 step 2 (ADR 0720): the door reads a form past the caller's scope and makes the
       // submission, the Person and a destination as the host's own change.
+      // Stage 187 (ADRs 2470, 2476): the forms in Account, the free classes, and one booked.
+      "intake.account",
+      "intake.firstBook",
+      "intake.firstOpen",
       "intake.open",
       "intake.submit",
       // Stage 35 step 8 (ADR 1640): an invoice read and paid by its link (or its quote's).
       "invoice.checkout",
       "invoice.view",
+      // Stage 185 (ADR 2453): what is free to hire, among records the caller may not read one by one.
+      "lend.options",
       // Stage 168 (ADRs 2283, 2286): a public location's own page, and what the records a caller
       // may read are at a location (a price, an age).
       "location.page",
@@ -903,6 +911,8 @@ describe("the closed handler context (ADR 0413)", () => {
       // caller, or a child they act for, only.
       "misses.mine",
       "misses.preview",
+      // What cancelling a one to one would cost, before it is booked (stage 174).
+      "misses.terms",
       // Stage 157 (ADR 2170): what something needs, and whether they or their child have it.
       "needs.check",
       // Stage 145 (ADR 2050): the hours and the closed dates; rooms go through the seam.
@@ -937,6 +947,8 @@ describe("the closed handler context (ADR 0413)", () => {
       // Stage 31a step 8 (ADR 0560): the host makes a drop-in booking held with its order.
       "order.startHeld",
       "order.startInApp",
+      // Stage 187 (ADR 2471): what costs nothing, given to its holder as the host's own write.
+      "order.takeFree",
       // Stage 155 (ADR 2151): what a checkout would charge, before it opens.
       "order.toPay",
       "order.view",
@@ -965,6 +977,8 @@ describe("the closed handler context (ADR 0413)", () => {
       "quote.view",
       // Stage 172 (ADR 2320): whether the caller is an adult to keep a private record for.
       "record.adultMayKeep",
+      // Stage 175 (ADR 2351): a certificate, only of a record the caller may read by the seam.
+      "record.certificate",
       // Stage 166 (ADR 2260): whether one of theirs may have a class every week.
       "repeat.may",
       // Stage 158 (ADR 2181): a room's free times read its hours, claims and closures, core tables.
@@ -1020,6 +1034,10 @@ describe("the closed handler context (ADR 0413)", () => {
       "subscription.start",
       "subscription.startInApp",
       "subscription.unpause",
+      // Stage 184 (ADRs 2440, 2441): the caller's own count, from records of any pack, and a board
+      // of the people who said yes to one.
+      "tally.board",
+      "tally.mine",
       // The check-in tablet (stage 169, ADR 2293): who a code is, their visit and their booking.
       "visit.arrive",
       // Stage 165 (ADR 2250): writes as the host, after the seam shows the waiter's own booking.

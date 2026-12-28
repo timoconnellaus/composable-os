@@ -2,7 +2,19 @@
 // itself. Each keeps what was there: a record is made or marked undone, never rewritten. Two
 // people pressing at once make one record (the object's `unique`).
 import type { ExtensionContext } from "@composable-os/sdk";
-import { codeOf, DONE, everythingOf, marksOf, STANDING, setsOf, todayOf } from "./read.ts";
+import {
+  all,
+  codeOf,
+  DONE,
+  everythingOf,
+  is,
+  marksOf,
+  RESULT,
+  recordsOf,
+  STANDING,
+  setsOf,
+  todayOf,
+} from "./read.ts";
 import {
   attended,
   counts,
@@ -12,23 +24,24 @@ import {
   levelOf,
   monthsAfter,
   nextOf,
+  type Reached,
   type Records,
   type Skill,
 } from "./rules.ts";
 
 type Ctx = Pick<ExtensionContext, "ops" | "caller">;
 
-/** How it came about: a staff member here, somewhere else before, or by itself. */
-export type How = "here" | "elsewhere" | "itself";
+/** How a skill came about: a staff member here, somewhere else before, or by itself. */
+export type How = Exclude<Reached, "grading">;
 
-const byWhom = (ctx: Ctx) =>
+export const byWhom = (ctx: Ctx) =>
   ctx.caller?.kind === "staff" ? { by: ctx.caller.userId, byName: ctx.caller.name } : {};
 
-const undo = (ctx: Ctx, object: string, id: string, state = "undone") =>
+export const undo = (ctx: Ctx, object: string, id: string, state = "undone") =>
   ctx.ops.call("record.update", { object, id, values: { state } });
 
 /** Makes the record, or null when someone else made it first. */
-async function make(ctx: Ctx, object: string, values: Record<string, unknown>) {
+export async function make(ctx: Ctx, object: string, values: Record<string, unknown>) {
   try {
     const made = await ctx.ops.call<{ id: string }>("record.create", { object, values });
     return made.id;
@@ -71,7 +84,7 @@ export function reach(
   set: LevelSet,
   levelId: string,
   personId: string,
-  options: { since: Day; how: How },
+  options: { since: Day; how: Reached },
 ): Promise<string | null> {
   const level = set.levels.find((l) => l.id === levelId);
   return make(ctx, STANDING, {
@@ -149,6 +162,40 @@ export async function settle(
   return { ticked, moved };
 }
 
-/** Marks one record undone; the record stays. */
-export const takeBack = (ctx: Ctx, object: typeof STANDING | typeof DONE, id: string) =>
-  undo(ctx, object, id);
+/** Ticks the skills that are done by coming to this one to one, for someone without them. */
+export async function afterOneToOne(ctx: Ctx, personId: string, serviceId: string) {
+  const sets = (await setsOf(ctx)).filter((set) =>
+    set.skills.some((skill) => skill.autoOneToOne && skill.from?.id === serviceId),
+  );
+  if (!sets.length) return { ticked: 0 };
+  const today = await todayOf(ctx);
+  const { done } = await recordsOf(ctx, "record.list", {
+    people: [personId],
+    sets: sets.map((set) => set.id),
+  });
+  let ticked = 0;
+  for (const skill of sets.flatMap((set) => set.skills)) {
+    if (!skill.autoOneToOne || skill.from?.id !== serviceId) continue;
+    const held = done.find((d) => d.skillId === skill.id);
+    if (held && counts(held, today)) continue;
+    if (await tick(ctx, skill, personId, { on: today, how: "itself", held })) ticked += 1;
+  }
+  return { ticked };
+}
+
+/**
+ * Marks one record undone; the record stays. A level taken back takes the grading it was passed at
+ * with it, so nobody is told they passed something they no longer have.
+ */
+export async function takeBack(
+  ctx: Ctx,
+  object: typeof STANDING | typeof DONE,
+  id: string,
+): Promise<void> {
+  await undo(ctx, object, id);
+  if (object !== STANDING) return;
+  const passed = await all(ctx, "record.list", RESULT, {
+    filter: { and: [is("standing", id), is("state", "given")] },
+  });
+  for (const result of passed) await undo(ctx, RESULT, result.id);
+}

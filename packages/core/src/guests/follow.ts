@@ -10,14 +10,14 @@ import type { ObjectDefinition } from "../fields/types.ts";
 import { asHostChange, type HandlerContext } from "../operation.ts";
 import { loadRecord } from "../operations/record-shape.ts";
 import { hostView } from "../orders/moves.ts";
-import { onEveryRecordMove, type RecordMove } from "../records/lifecycle.ts";
+import { onEveryRecordMove, type RecordMove } from "../records/move-hooks.ts";
 import { orgReader } from "../visibility/index.ts";
-import { GUEST_SPENDER } from "./bring.ts";
+import { GUEST_SPENDER, spend } from "./bring.ts";
 import { queueOff } from "./mail.ts";
 import type { GuestVisit } from "./rule.ts";
 import { holds } from "./target.ts";
 
-export type Why = "member" | "staff" | "booking" | "class";
+export type Why = "member" | "staff" | "booking" | "class" | "late";
 
 /** On the context a guest's place is given back in, the visit it goes with: its move asks nothing more. */
 const TAKEN_WITH: unique symbol = Symbol("guest-visit");
@@ -26,6 +26,11 @@ type Taking = HandlerContext & { readonly [TAKEN_WITH]?: string };
 /** A booking that keeps its place but nobody came: a no-show. */
 export const wasMissed = (object: ObjectDefinition, state: unknown): boolean =>
   !holds(object, state) && object.claims?.confirmed.includes(String(state)) === true;
+
+/** A place that went to somebody else, because nobody had checked in to it by the business's time. */
+const gaveAway = (object: ObjectDefinition, state: unknown): boolean =>
+  object.cancelRule?.gone !== undefined &&
+  [object.cancelRule.gone.state, object.cancelRule.gone.back].includes(String(state));
 
 /** Cancels a visit that is still to come: what it took is given back, and both are told. */
 export async function cancelVisit(
@@ -84,7 +89,7 @@ async function guestOnMove(ctx: HandlerContext, move: RecordMove): Promise<void>
   const [was, is] = [move.before[field], move.after[field]];
   if (was === is) return;
   if (object.guests.place === "own" && move.after[object.guests.mark]) {
-    await followOwn(ctx, move, is);
+    await followOwn(ctx, move, was, is);
     return;
   }
   // The host's own move is followed by the minute step.
@@ -100,7 +105,12 @@ async function guestOnMove(ctx: HandlerContext, move: RecordMove): Promise<void>
 }
 
 /** The guest's own booking moved: ticked, unticked, missed or gone. */
-async function followOwn(ctx: HandlerContext, move: RecordMove, state: unknown): Promise<void> {
+async function followOwn(
+  ctx: HandlerContext,
+  move: RecordMove,
+  was: unknown,
+  state: unknown,
+): Promise<void> {
   const { object } = move;
   const visit = await ctx.db
     .selectFrom("core_guest_visit")
@@ -108,7 +118,11 @@ async function followOwn(ctx: HandlerContext, move: RecordMove, state: unknown):
     .where("booking_type", "=", object.name)
     .where("booking_id", "=", move.id)
     .executeTakeFirst();
-  if (!visit || visit.state === "cancelled" || (ctx as Taking)[TAKEN_WITH] === visit.id) return;
+  if (!visit || (ctx as Taking)[TAKEN_WITH] === visit.id) return;
+  if (visit.state === "cancelled") {
+    if (gaveAway(object, was) && holds(object, state)) await letBackIn(ctx, visit);
+    return;
+  }
   const next = wasMissed(object, state)
     ? "missed"
     : !holds(object, state)
@@ -118,7 +132,8 @@ async function followOwn(ctx: HandlerContext, move: RecordMove, state: unknown):
         : "coming";
   if (next === null) {
     if (visit.state !== "missed") {
-      await cancelVisit(ctx, visit, move.by === "host" ? "class" : "staff");
+      const why = gaveAway(object, state) ? "late" : move.by === "host" ? "class" : "staff";
+      await cancelVisit(ctx, visit, why);
     }
     return;
   }
@@ -129,6 +144,36 @@ async function followOwn(ctx: HandlerContext, move: RecordMove, state: unknown):
       .where("id", "=", visit.id)
       .where("state", "!=", "cancelled")
       .where("settled_at", "is", null),
+  );
+}
+
+/** Staff let in a guest who came late: the visit is on again, and takes again what it had given back. */
+async function letBackIn(ctx: HandlerContext, visit: GuestVisit): Promise<void> {
+  ctx.write(
+    ctx.db
+      .updateTable("core_guest_visit")
+      .set({
+        state: "coming",
+        cancelled_at: null,
+        cancelled_why: null,
+        settled_at: null,
+        updated_at: ctx.now,
+      })
+      .where("id", "=", visit.id)
+      .where("state", "=", "cancelled"),
+    ...(visit.pass_type && visit.pass_id && visit.member_id
+      ? await spend(
+          ctx,
+          visit.id,
+          visit.member_id,
+          {
+            object: visit.pass_type,
+            id: visit.pass_id,
+          },
+          visit.starts_at,
+        )
+      : []),
+    bumpRev(ctx.db),
   );
 }
 

@@ -26,23 +26,29 @@ Web. A class's people by level (agreed mock-up: .kim/mockups/gym/levels-and-skil
 
 <img class="cos-screen" src="/screens/levels-class.png" alt="levels-class, drawn with dummy data" width="1100" height="808" loading="lazy" decoding="async" />
 
+### levels-grading
+
+Web. "Grading for": the set of levels an event grades people for, which of them, and whether anybody may book or only the invited. [The block](/reference/blocks/levels-grading/).
+
+<img class="cos-screen" src="/screens/levels-grading.png" alt="levels-grading, drawn with dummy data" width="640" height="645" loading="lazy" decoding="async" />
+
 ### levels-mine
 
 Web. A person's levels in My account (agreed mock-up: .kim/mockups/gym/levels-and-skills/mock.html, #a-childs-level): the level they are at, what is left for the next, and a parent's children under their names. [The block](/reference/blocks/levels-mine/).
 
-<img class="cos-screen" src="/screens/levels-mine.png" alt="levels-mine, drawn with dummy data" width="640" height="1034" loading="lazy" decoding="async" />
+<img class="cos-screen" src="/screens/levels-mine.png" alt="levels-mine, drawn with dummy data" width="640" height="1490" loading="lazy" decoding="async" />
 
 ### levels-native-mine
 
-Native. A person's levels in the business's app (agreed mock-up: .kim/mockups/gym/levels-and-skills/mock.html, #a-childs-level): the level they are at, what is left for the next, and a parent's children under their names. [The block](/reference/blocks/levels-native-mine/).
+Native. A certificate as it is on paper, and the way to save it (drawn in .kim/mockups/gym/coaching/mock.html, #a-childs-level). [The block](/reference/blocks/levels-native-mine/).
 
 <img class="cos-screen cos-screen-native" src="/screens/levels-native-mine.png" alt="levels-native-mine, drawn with dummy data" width="390" height="844" loading="lazy" decoding="async" />
 
 ### levels-parts
 
-Web. People by level: a heading for each level, and a row for each person with what they have towards the next. [The block](/reference/blocks/levels-parts/).
+Web. A certificate as it is on paper, and the way to save it (drawn in .kim/mockups/gym/coaching/mock.html, #a-childs-level). [The block](/reference/blocks/levels-parts/).
 
-<img class="cos-screen" src="/screens/levels-parts.png" alt="levels-parts, drawn with dummy data" width="480" height="741" loading="lazy" decoding="async" />
+<img class="cos-screen" src="/screens/levels-parts.png" alt="levels-parts, drawn with dummy data" width="480" height="1022" loading="lazy" decoding="async" />
 
 ### levels-people
 
@@ -54,7 +60,7 @@ Web. Everyone at each level of a set, or who has a single skill, with no class n
 
 Web. Someone's levels and skills on their own page (agreed mock-up: .kim/mockups/gym/levels-and-skills/mock.html, #move-someone-up). [The block](/reference/blocks/levels-person/).
 
-<img class="cos-screen" src="/screens/levels-person.png" alt="levels-person, drawn with dummy data" width="640" height="873" loading="lazy" decoding="async" />
+<img class="cos-screen" src="/screens/levels-person.png" alt="levels-person, drawn with dummy data" width="640" height="1136" loading="lazy" decoding="async" />
 
 ### levels-setup
 

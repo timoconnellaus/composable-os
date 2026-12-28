@@ -40,6 +40,7 @@
         "bookingTick",
         "needs",
         "askFirst",
+        "turnUp",
         "watchers",
         "watchersNote"
       ]
@@ -247,6 +248,128 @@
         "step": 1,
         "type": "number"
       },
+      "checkInOpensMinutes": {
+        "byLocation": true,
+        "description": "How long before the start people can check in, and a list can be ticked. Empty: the organisation's setting.",
+        "label": "Check-in opens (minutes before)",
+        "max": 1440,
+        "min": 0,
+        "personApproves": true,
+        "step": 1,
+        "type": "number"
+      },
+      "checkInClosesMinutes": {
+        "byLocation": true,
+        "description": "How long after the start people can still check themselves in. After it they are sent to the desk. Staff can always tick somebody. Empty: the organisation's setting.",
+        "label": "Check-in closes (minutes after the start)",
+        "max": 1440,
+        "min": 0,
+        "personApproves": true,
+        "step": 1,
+        "type": "number"
+      },
+      "giveAwayMinutes": {
+        "byLocation": true,
+        "description": "The place of somebody who has not checked in by this long before the start goes to the waitlist by its own rule, and to anyone at the desk. The reminder says so. Never before check-in has been open for 5 minutes. Empty: the organisation's setting. 0: never.",
+        "label": "Give the place away (minutes before)",
+        "max": 120,
+        "min": 0,
+        "personApproves": true,
+        "step": 1,
+        "type": "number"
+      },
+      "smallClassFewer": {
+        "byLocation": true,
+        "description": "A class with fewer people booked than this is called off, or staff are asked. Empty: the organisation's setting. 0: never.",
+        "label": "Too few people: fewer than",
+        "max": 100,
+        "min": 0,
+        "personApproves": true,
+        "step": 1,
+        "type": "number"
+      },
+      "smallClassMinutes": {
+        "byLocation": true,
+        "description": "How long before the start that is looked at. People are told then, never later. Empty: the organisation's setting.",
+        "label": "Too few people: looked at (minutes before)",
+        "max": 10080,
+        "min": 0,
+        "personApproves": true,
+        "step": 1,
+        "type": "number"
+      },
+      "smallClassThen": {
+        "description": "Whether the host cancels it by itself, or asks staff on Today. Empty: the organisation's setting.",
+        "label": "Too few people: then",
+        "options": [
+          {
+            "label": "ask staff",
+            "value": "ask"
+          },
+          {
+            "label": "cancel it",
+            "value": "cancel"
+          }
+        ],
+        "personApproves": true,
+        "type": "select"
+      },
+      "coachPlaces": {
+        "byLocation": true,
+        "description": "The most people for each {term:staffmember} on a class. Another {term:staffmember} on it adds as many. A class takes no more than its own places, and nobody books one that no {term:staffmember} gives yet. Empty: the organisation's setting. 0: only the class's own places count.",
+        "label": "Places for each {term:staffmember}",
+        "max": 500,
+        "min": 0,
+        "personApproves": true,
+        "step": 1,
+        "type": "number"
+      },
+      "youngUnder": {
+        "byLocation": true,
+        "description": "Children under this age have a number of their own for each {term:staffmember}. Empty: everyone counts the same.",
+        "label": "Younger children: under (years)",
+        "max": 17,
+        "min": 0,
+        "personApproves": true,
+        "step": 1,
+        "type": "number"
+      },
+      "youngCoachPlaces": {
+        "byLocation": true,
+        "description": "How many children under that age one {term:staffmember} can look after. A child whose age is not known counts as one of them.",
+        "label": "Younger children for each {term:staffmember}",
+        "max": 100,
+        "min": 1,
+        "personApproves": true,
+        "step": 1,
+        "type": "number"
+      },
+      "staffPlaces": {
+        "byLocation": true,
+        "description": "Places only staff can book, until they are let go. Empty: the organisation's setting. 0: none.",
+        "label": "Places kept for staff",
+        "max": 500,
+        "min": 0,
+        "personApproves": true,
+        "step": 1,
+        "type": "number"
+      },
+      "staffPlacesMinutes": {
+        "byLocation": true,
+        "description": "How long before the start places kept for staff are open to everyone. Empty: the organisation's setting.",
+        "label": "Places kept for staff: let go (minutes before)",
+        "max": 10080,
+        "min": 0,
+        "personApproves": true,
+        "step": 1,
+        "type": "number"
+      },
+      "turnUp": {
+        "description": "Nobody books its classes. They are on the timetable without a button, and staff tick in whoever comes.",
+        "label": "Just turn up",
+        "personApproves": true,
+        "type": "boolean"
+      },
       "reminderMinutes": {
         "byLocation": true,
         "description": "When {term:customers} booked into a class are emailed a reminder, at most two days before. Empty: the organisation's setting.",
@@ -301,6 +424,12 @@
         "personApproves": true,
         "to": "bookings.classtype",
         "type": "relation"
+      },
+      "freeFirst": {
+        "description": "Someone who has never been can book one of its classes free, when Class settings gives a free class for chosen class types only.",
+        "label": "Free for a first visit",
+        "personApproves": true,
+        "type": "boolean"
       },
       "agesFrom": {
         "byLocation": true,
@@ -450,7 +579,7 @@
         "type": "document"
       },
       "needs": {
-        "description": "What someone must have first: levels (this or higher, or no higher than `upTo`) and skills, all of them or any one (`match`), for everyone or only people under an age (`under`). needs.choices lists what can be asked for. Empty: nothing.",
+        "description": "What someone must have first: levels (this or higher, or no higher than `upTo`) and skills, all of them or any one (`match`), for everyone or only people under an age (`under`) or new since a day (`since`). needs.choices lists what can be asked for. Empty: nothing.",
         "label": "Needs",
         "personApproves": true,
         "schema": {
@@ -470,6 +599,12 @@
                 "min": 1,
                 "optional": true,
                 "type": "number"
+              },
+              "since": {
+                "max": 10,
+                "min": 10,
+                "optional": true,
+                "type": "text"
               },
               "items": {
                 "max": 10,
@@ -548,6 +683,7 @@
         "bookingTick",
         "needs",
         "askFirst",
+        "turnUp",
         "watchers",
         "watchersNote"
       ],
@@ -1045,7 +1181,7 @@
         "type": "text"
       },
       "needs": {
-        "description": "What someone must have first: levels (this or higher, or no higher than `upTo`) and skills, all of them or any one (`match`), for everyone or only people under an age (`under`). needs.choices lists what can be asked for. Empty: nothing.",
+        "description": "What someone must have first: levels (this or higher, or no higher than `upTo`) and skills, all of them or any one (`match`), for everyone or only people under an age (`under`) or new since a day (`since`). needs.choices lists what can be asked for. Empty: nothing.",
         "label": "Needs",
         "personApproves": true,
         "schema": {
@@ -1065,6 +1201,12 @@
                 "min": 1,
                 "optional": true,
                 "type": "number"
+              },
+              "since": {
+                "max": 10,
+                "min": 10,
+                "optional": true,
+                "type": "text"
               },
               "items": {
                 "max": 10,
@@ -1261,6 +1403,7 @@
       "borrowPrice": "borrowPrice",
       "buy": "buy",
       "freeWith": "freeWith",
+      "lend": "lend",
       "must": "must",
       "start": "start"
     },
@@ -1603,11 +1746,18 @@
         "pending",
         "booked"
       ],
+      "leave": [
+        "cancelled",
+        "cancelled_by_us",
+        "moved",
+        "expired"
+      ],
       "of": [
         "room"
       ],
       "paid": "gearPaid",
-      "person": "person"
+      "person": "person",
+      "until": "endsAt"
     },
     "calendarEntry": {
       "ends": "endsAt",
@@ -2404,7 +2554,7 @@
         "name",
         "photo",
         "bio",
-        "videoLink"
+        "paysDirect"
       ]
     },
     "description": "Who teaches classes. Name, photo and bio are shown on the timetable.",
@@ -2439,9 +2589,17 @@
         "type": "boolean"
       },
       "videoLink": {
-        "description": "Where they meet someone for a one to one by video. Only the person booked sees it. Empty: the one to one's own link.",
+        "description": "Where they meet someone for a one to one by video. Only the person booked sees it, from 15 minutes before. Empty: the one to one's own link.",
+        "format": "web",
         "label": "Their video link",
         "type": "url"
+      },
+      "paysDirect": {
+        "default": false,
+        "description": "Their one to ones are booked here and paid straight to them: the {term:business} takes nothing for them. Rent they pay you is a plan they are on.",
+        "label": "Clients pay them directly",
+        "personApproves": true,
+        "type": "boolean"
       }
     },
     "icon": "user-round",
@@ -2456,7 +2614,8 @@
         "name",
         "photo",
         "bio",
-        "active"
+        "active",
+        "paysDirect"
       ]
     },
     "renamedFrom": "coach",
@@ -2633,6 +2792,11 @@
     },
     "plural": "Series",
     "recurring": {
+      "also": {
+        "every": "everyWeek",
+        "object": "classcoach",
+        "on": "class"
+      },
       "cancel": "cancelled",
       "closures": {
         "at": "locations",
@@ -2753,6 +2917,44 @@
           "in": [
             "scheduled"
           ]
+        }
+      },
+      "keeps": {
+        "each": {
+          "also": {
+            "in": [
+              "booked"
+            ],
+            "object": "bookings.classcoach",
+            "on": "class"
+          },
+          "first": "staffMember",
+          "number": {
+            "field": "classType.coachPlaces",
+            "setting": "coachPlaces"
+          },
+          "young": {
+            "number": {
+              "field": "classType.youngCoachPlaces"
+            },
+            "under": {
+              "field": "classType.youngUnder"
+            }
+          }
+        },
+        "staff": {
+          "made": "bookedBy",
+          "number": {
+            "field": "classType.staffPlaces",
+            "setting": "staffPlaces"
+          },
+          "until": {
+            "at": "startsAt",
+            "minutesBefore": {
+              "field": "classType.staffPlacesMinutes",
+              "setting": "staffPlacesMinutes"
+            }
+          }
         }
       },
       "lowAt": 3,
@@ -2927,6 +3129,12 @@
         "readOnly": true,
         "type": "longText"
       },
+      "keepOn": {
+        "description": "Staff said to run it though few are booked: it is never called off for that.",
+        "label": "On whoever comes",
+        "personApproves": true,
+        "type": "boolean"
+      },
       "closed": {
         "expression": "coalesce(state, \"scheduled\") != \"scheduled\"",
         "label": "Closed to {term:customers}",
@@ -3052,6 +3260,48 @@
       "zone": "timezone"
     },
     "states": {
+      "after": [
+        {
+          "at": "startsAt",
+          "from": "scheduled",
+          "ifFewer": {
+            "object": "bookings.booking",
+            "on": "class",
+            "states": [
+              "booked",
+              "attended",
+              "pending"
+            ],
+            "than": {
+              "field": "classType.smallClassFewer",
+              "setting": "smallClassFewer"
+            }
+          },
+          "lateBy": 15,
+          "minutesBefore": {
+            "field": "classType.smallClassMinutes",
+            "setting": "smallClassMinutes"
+          },
+          "sets": {
+            "cancelledReason": "Fewer people booked than the class needs",
+            "membersReason": "Too few people booked"
+          },
+          "to": "cancelled",
+          "unless": [
+            "keepOn",
+            "classType.turnUp"
+          ],
+          "when": [
+            {
+              "field": "classType.smallClassThen",
+              "in": [
+                "cancel"
+              ],
+              "setting": "smallClassThen"
+            }
+          ]
+        }
+      ],
       "field": "state",
       "initial": "scheduled",
       "moves": [
@@ -3087,6 +3337,185 @@
       ]
     },
     "titleField": "title"
+  },
+  "bookings.classcoach": {
+    "description": "A {term:staffmember} on a class beside the one who takes it. While each is on it the class may have more places. Cancelled with the class, or when they are taken off it.",
+    "fields": {
+      "title": {
+        "label": "Title",
+        "type": "text"
+      },
+      "class": {
+        "label": "Class",
+        "required": true,
+        "to": "bookings.class",
+        "type": "relation"
+      },
+      "staffMember": {
+        "label": "{Term:staffmember}",
+        "personApproves": true,
+        "required": true,
+        "to": "bookings.staffmember",
+        "type": "relation"
+      },
+      "classType": {
+        "description": "The class's, copied by the host.",
+        "label": "Class type",
+        "readOnly": true,
+        "to": "bookings.classtype",
+        "type": "relation"
+      },
+      "startsAt": {
+        "description": "The class's, copied by the host.",
+        "label": "Starts",
+        "readOnly": true,
+        "type": "datetime"
+      },
+      "endsAt": {
+        "description": "The class's, copied by the host.",
+        "label": "Ends",
+        "readOnly": true,
+        "type": "datetime"
+      },
+      "timezone": {
+        "description": "The class's, copied by the host.",
+        "label": "Time zone",
+        "readOnly": true,
+        "type": "timezone"
+      },
+      "everyWeek": {
+        "description": "On the later classes of the same weekly class too, as each is made.",
+        "label": "Every week",
+        "personApproves": true,
+        "type": "boolean"
+      },
+      "state": {
+        "label": "State",
+        "options": [
+          {
+            "label": "On it",
+            "value": "booked"
+          },
+          {
+            "label": "Taken off",
+            "value": "cancelled"
+          }
+        ],
+        "type": "select"
+      }
+    },
+    "icon": "user-plus",
+    "indexes": [
+      [
+        "class"
+      ],
+      [
+        "staffMember",
+        "startsAt"
+      ]
+    ],
+    "label": "Other {term:staffmember} on a class",
+    "navigation": "none",
+    "plural": "Other {term:staffmembers} on classes",
+    "staffed": {
+      "ends": "endsAt",
+      "kind": "classType",
+      "live": [
+        "booked"
+      ],
+      "starts": "startsAt",
+      "timesFrom": "class",
+      "who": {
+        "account": "user",
+        "field": "staffMember"
+      },
+      "zone": "timezone"
+    },
+    "states": {
+      "field": "state",
+      "follows": {
+        "from": [
+          "booked"
+        ],
+        "relation": "class",
+        "when": {
+          "cancelled": "cancelled"
+        }
+      },
+      "initial": "booked",
+      "moves": [
+        {
+          "by": [
+            "host",
+            "staff"
+          ],
+          "final": true,
+          "from": "booked",
+          "to": "cancelled"
+        }
+      ]
+    },
+    "titleDefault": {
+      "from": [
+        "class"
+      ]
+    },
+    "titleField": "title",
+    "unique": [
+      {
+        "fields": [
+          "class",
+          "staffMember"
+        ],
+        "states": [
+          "booked"
+        ]
+      }
+    ]
+  },
+  "bookings.stopped": {
+    "description": "That staff have spoken to a {term:customer} who had not been in for a while, so Today says nothing more until they have come and stopped again.",
+    "fields": {
+      "title": {
+        "label": "Title",
+        "type": "text"
+      },
+      "person": {
+        "label": "{Term:customer}",
+        "required": true,
+        "to": "person",
+        "type": "relation"
+      },
+      "since": {
+        "description": "When they last came, or when their plan began.",
+        "label": "Last came",
+        "required": true,
+        "type": "datetime"
+      }
+    },
+    "icon": "user-check",
+    "indexes": [
+      [
+        "person"
+      ]
+    ],
+    "label": "Stopped coming, dealt with",
+    "navigation": "none",
+    "plural": "Stopped coming, dealt with",
+    "titleDefault": {
+      "from": [
+        "person"
+      ]
+    },
+    "titleField": "title",
+    "unique": [
+      {
+        "fields": [
+          "person",
+          "since"
+        ]
+      }
+    ]
   },
   "bookings.closure": {
     "byHand": {
@@ -3260,7 +3689,8 @@
           "excused",
           "no_show_excused",
           "cancelled_by_us",
-          "moved"
+          "moved",
+          "given_away"
         ],
         "spendIn": [
           "booked"
@@ -3276,13 +3706,23 @@
         "booked",
         "pending"
       ],
+      "leave": [
+        "cancelled",
+        "late_cancelled",
+        "excused",
+        "cancelled_by_us",
+        "moved",
+        "expired",
+        "given_away"
+      ],
       "of": [
         "class.classType",
         "class.room"
       ],
       "paid": "gearPaid",
       "person": "person",
-      "unless": "online"
+      "unless": "online",
+      "until": "class.endsAt"
     },
     "calendarEntry": {
       "ends": "class.endsAt",
@@ -3296,10 +3736,12 @@
         "cancelled": "cancelled",
         "cancelled_by_us": "called_off",
         "excused": "cancelled",
+        "given_away": "missed",
         "late_cancelled": "cancelled",
         "lost": "called_off",
         "no_show": "missed",
         "no_show_excused": "missed",
+        "no_show_given": "missed",
         "pending": "to_pay",
         "waiting": "waiting"
       },
@@ -3329,6 +3771,10 @@
         "year": "freeYearStarts"
       },
       "givesBack": "exemptGivesBack",
+      "gone": {
+        "back": "given_away",
+        "state": "no_show_given"
+      },
       "late": "late_cancelled",
       "missed": "no_show",
       "missedFee": {
@@ -3479,6 +3925,19 @@
         }
       }
     },
+    "counted": {
+      "as": "class",
+      "at": "class.startsAt",
+      "kind": "classType",
+      "once": "class",
+      "title": "classType.name",
+      "when": {
+        "field": "state",
+        "in": [
+          "attended"
+        ]
+      }
+    },
     "customer": {
       "createOnly": [
         "class",
@@ -3507,6 +3966,7 @@
         "toldAt",
         "freeUntil",
         "paidOtherwise",
+        "free",
         "dropInPrice",
         "dropInOrder",
         "repeat",
@@ -3611,6 +4071,14 @@
           {
             "label": "Expired",
             "value": "expired"
+          },
+          {
+            "label": "Place given away",
+            "value": "given_away"
+          },
+          {
+            "label": "No-show, place given away",
+            "value": "no_show_given"
           }
         ],
         "track": "timeline",
@@ -3745,6 +4213,19 @@
         "readOnly": true,
         "type": "boolean"
       },
+      "free": {
+        "description": "Booked free by someone who had never been (stage 187). Set by the host when it is made.",
+        "label": "Free first class",
+        "readOnly": true,
+        "type": "boolean"
+      },
+      "freeGiven": {
+        "description": "The details it was booked with, as codes nobody can read: the same details get no second one. Set by the host when it is made.",
+        "internal": true,
+        "label": "Free first class: who asked",
+        "readOnly": true,
+        "type": "text"
+      },
       "dropInPrice": {
         "description": "What the drop-in cost, set by the host when it was bought.",
         "label": "Drop-in paid",
@@ -3788,6 +4269,11 @@
       "note": {
         "label": "Staff note",
         "type": "longText"
+      },
+      "group": {
+        "description": "The group or lane staff put them in, for this class only.",
+        "label": "Group",
+        "type": "text"
       },
       "adult": {
         "description": "Who is with the child it is for.",
@@ -4092,10 +4578,16 @@
         "type": "number"
       },
       "missCredit": {
-        "description": "The part of its price that came back as credit, in the business's currency.",
-        "label": "Came back as credit",
+        "description": "The part of its price that came back, in the business's currency.",
+        "label": "Came back",
         "readOnly": true,
         "type": "number"
+      },
+      "missBack": {
+        "description": "It cost part of the price in place of the visit, which goes back.",
+        "label": "The visit came back",
+        "readOnly": true,
+        "type": "boolean"
       },
       "missFree": {
         "description": "Whoever cancelled it late read that it was one of the year's free ones.",
@@ -4148,6 +4640,28 @@
         "type": "datetime"
       }
     },
+    "freeFirst": {
+      "counts": [
+        "booked",
+        "attended",
+        "late_cancelled",
+        "no_show",
+        "no_show_given",
+        "lost"
+      ],
+      "enter": "booked",
+      "given": "freeGiven",
+      "kind": "class.classType",
+      "mark": "free",
+      "most": "freeClassMost",
+      "of": "class",
+      "on": {
+        "field": "freeFirst",
+        "setting": "freeClass"
+      },
+      "postcodes": "freeClassPostcodes",
+      "who": "freeClassWho"
+    },
     "gives": {
       "onlineLink": {
         "closes": "class.endsAt",
@@ -4183,7 +4697,15 @@
     },
     "healthNotes": {
       "list": "class",
-      "person": "person"
+      "person": "person",
+      "states": [
+        "booked",
+        "attended",
+        "no_show",
+        "no_show_excused",
+        "given_away",
+        "no_show_given"
+      ]
     },
     "icon": "calendar-check",
     "indexes": [
@@ -4203,7 +4725,8 @@
       "person": "person",
       "states": [
         "attended"
-      ]
+      ],
+      "unless": "free"
     },
     "label": "Booking",
     "limits": {
@@ -4248,6 +4771,32 @@
       "at": "class.startsAt",
       "came": {
         "at": "markedAt",
+        "closes": [
+          {
+            "until": {
+              "at": "class.startsAt",
+              "minutesAfter": {
+                "field": "class.classType.checkInClosesMinutes",
+                "setting": "checkInClosesMinutes"
+              }
+            }
+          },
+          {
+            "madeBefore": true,
+            "until": {
+              "at": "class.startsAt",
+              "minutesBefore": {
+                "field": "class.classType.giveAwayMinutes",
+                "setting": "giveAwayMinutes",
+                "within": {
+                  "field": "class.classType.checkInOpensMinutes",
+                  "less": 5,
+                  "setting": "checkInOpensMinutes"
+                }
+              }
+            }
+          }
+        ],
         "ends": "class.endsAt",
         "state": "attended"
       },
@@ -4303,7 +4852,8 @@
           "cancelled",
           "excused",
           "no_show_excused",
-          "cancelled_by_us"
+          "cancelled_by_us",
+          "given_away"
         ],
         "title": "class.title"
       },
@@ -4344,6 +4894,60 @@
           ],
           "minutesAfter": 30,
           "to": "no_show"
+        },
+        {
+          "at": "class.startsAt",
+          "from": "booked",
+          "lateBy": 15,
+          "minutesBefore": {
+            "field": "class.classType.giveAwayMinutes",
+            "setting": "giveAwayMinutes",
+            "within": {
+              "field": "class.classType.checkInOpensMinutes",
+              "less": 5,
+              "setting": "checkInOpensMinutes"
+            }
+          },
+          "sinceBefore": true,
+          "to": "given_away",
+          "unless": [
+            "withChild"
+          ],
+          "when": [
+            {
+              "in": [
+                false
+              ],
+              "setting": "giveAwayCounts"
+            }
+          ]
+        },
+        {
+          "at": "class.startsAt",
+          "from": "booked",
+          "lateBy": 15,
+          "minutesBefore": {
+            "field": "class.classType.giveAwayMinutes",
+            "setting": "giveAwayMinutes",
+            "within": {
+              "field": "class.classType.checkInOpensMinutes",
+              "less": 5,
+              "setting": "checkInOpensMinutes"
+            }
+          },
+          "sinceBefore": true,
+          "to": "no_show_given",
+          "unless": [
+            "withChild"
+          ],
+          "when": [
+            {
+              "in": [
+                true
+              ],
+              "setting": "giveAwayCounts"
+            }
+          ]
         }
       ],
       "create": {
@@ -4360,7 +4964,8 @@
         },
         "staffOnly": [
           "class.classType.staffOnly",
-          "class.classType.askFirst"
+          "class.classType.askFirst",
+          "class.classType.turnUp"
         ],
         "window": {
           "from": {
@@ -4397,6 +5002,7 @@
           "attended",
           "no_show",
           "late_cancelled",
+          "no_show_given",
           "lost"
         ],
         "relation": "class",
@@ -4429,7 +5035,8 @@
           "from": "waiting",
           "staffOnly": [
             "class.classType.staffOnly",
-            "class.classType.askFirst"
+            "class.classType.askFirst",
+            "class.classType.turnUp"
           ],
           "to": "booked",
           "window": {
@@ -4552,7 +5159,10 @@
           "window": {
             "from": {
               "at": "class.startsAt",
-              "minutesBefore": 60
+              "minutesBefore": {
+                "field": "class.classType.checkInOpensMinutes",
+                "setting": "checkInOpensMinutes"
+              }
             }
           }
         },
@@ -4602,6 +5212,48 @@
           "by": [
             "host"
           ],
+          "from": "booked",
+          "to": "given_away"
+        },
+        {
+          "by": [
+            "host"
+          ],
+          "from": "booked",
+          "to": "no_show_given"
+        },
+        {
+          "by": [
+            "host"
+          ],
+          "from": "no_show_given",
+          "to": "given_away"
+        },
+        {
+          "bindsStaff": true,
+          "by": [
+            "staff"
+          ],
+          "from": [
+            "given_away",
+            "no_show_given"
+          ],
+          "to": "booked",
+          "window": {
+            "from": {
+              "at": "class.startsAt",
+              "minutesBefore": {
+                "field": "class.classType.checkInOpensMinutes",
+                "setting": "checkInOpensMinutes"
+              }
+            },
+            "until": "class.endsAt"
+          }
+        },
+        {
+          "by": [
+            "host"
+          ],
           "final": true,
           "from": [
             "booked",
@@ -4610,6 +5262,7 @@
             "attended",
             "no_show",
             "late_cancelled",
+            "no_show_given",
             "lost"
           ],
           "to": "cancelled_by_us"
@@ -5640,8 +6293,10 @@
         "whoBooks",
         "video",
         "notHere",
-        "needs",
-        "videoLink"
+        "forTwo",
+        "pairPrice",
+        "pairSplit",
+        "needs"
       ]
     },
     "description": "A kind of one-to-one session the business offers (personal training, 60 minutes): its length, buffers, the rooms it may use and its booking rules. Who gives it is a qualification, not a list here. More lengths, each with its own price, are records of their own (stage 152).",
@@ -5751,6 +6406,302 @@
         "step": 1,
         "type": "number"
       },
+      "lateDays": {
+        "description": "1 is the day before. Read only with a clock time; empty then, 1.",
+        "label": "Free to cancel until: days before, with a clock time",
+        "max": 7,
+        "min": 0,
+        "personApproves": true,
+        "step": 1,
+        "type": "number"
+      },
+      "lateAt": {
+        "description": "In place of so long before: 1,020 is 5:00 pm the day before. In minutes after midnight.",
+        "format": "timeOfDay",
+        "label": "Free to cancel until: a clock time",
+        "max": 1439,
+        "min": 0,
+        "personApproves": true,
+        "step": 1,
+        "type": "number"
+      },
+      "lateCosts": {
+        "description": "What a cancel costs once it is not free. Empty: it uses the session.",
+        "label": "Cancelling after that",
+        "options": [
+          {
+            "label": "Uses the session",
+            "value": "uses"
+          },
+          {
+            "label": "Costs a share of the price",
+            "value": "share"
+          },
+          {
+            "label": "Costs a set amount",
+            "value": "amount"
+          },
+          {
+            "label": "Can only be moved",
+            "value": "no"
+          }
+        ],
+        "personApproves": true,
+        "type": "select"
+      },
+      "lateShare": {
+        "label": "Cancelling after that: share of the price (percent)",
+        "max": 100,
+        "min": 1,
+        "personApproves": true,
+        "step": 1,
+        "type": "number"
+      },
+      "lateAmount": {
+        "label": "Cancelling after that: set amount",
+        "personApproves": true,
+        "type": "currency"
+      },
+      "step2Minutes": {
+        "description": "Empty, with no clock time either: there is no such step.",
+        "label": "Cancelling, second step: from (minutes before)",
+        "max": 10080,
+        "min": 0,
+        "personApproves": true,
+        "type": "number"
+      },
+      "step2Days": {
+        "label": "Cancelling, second step: days before, with a clock time",
+        "max": 7,
+        "min": 0,
+        "personApproves": true,
+        "step": 1,
+        "type": "number"
+      },
+      "step2At": {
+        "description": "In place of so long before: 1,020 is 5:00 pm. In minutes after midnight.",
+        "format": "timeOfDay",
+        "label": "Cancelling, second step: from a clock time",
+        "max": 1439,
+        "min": 0,
+        "personApproves": true,
+        "step": 1,
+        "type": "number"
+      },
+      "step2Costs": {
+        "label": "Cancelling, second step: what it costs",
+        "options": [
+          {
+            "label": "Uses the session",
+            "value": "uses"
+          },
+          {
+            "label": "Costs a share of the price",
+            "value": "share"
+          },
+          {
+            "label": "Costs a set amount",
+            "value": "amount"
+          },
+          {
+            "label": "Can only be moved",
+            "value": "no"
+          }
+        ],
+        "personApproves": true,
+        "type": "select"
+      },
+      "step2Share": {
+        "label": "Cancelling, second step: share of the price (percent)",
+        "max": 100,
+        "min": 1,
+        "personApproves": true,
+        "step": 1,
+        "type": "number"
+      },
+      "step2Amount": {
+        "label": "Cancelling, second step: set amount",
+        "personApproves": true,
+        "type": "currency"
+      },
+      "step2DaysNow": {
+        "expression": "if(isBlank(step2At), 0, coalesce(step2Days, 1))",
+        "label": "Cancelling, second step: days",
+        "type": "formula"
+      },
+      "step2MinutesNow": {
+        "expression": "if(isBlank(step2At), step2Minutes, 0)",
+        "label": "Cancelling, second step: minutes",
+        "type": "formula"
+      },
+      "step3Minutes": {
+        "description": "Empty, with no clock time either: there is no such step.",
+        "label": "Cancelling, third step: from (minutes before)",
+        "max": 10080,
+        "min": 0,
+        "personApproves": true,
+        "type": "number"
+      },
+      "step3Days": {
+        "label": "Cancelling, third step: days before, with a clock time",
+        "max": 7,
+        "min": 0,
+        "personApproves": true,
+        "step": 1,
+        "type": "number"
+      },
+      "step3At": {
+        "description": "In place of so long before: 1,020 is 5:00 pm. In minutes after midnight.",
+        "format": "timeOfDay",
+        "label": "Cancelling, third step: from a clock time",
+        "max": 1439,
+        "min": 0,
+        "personApproves": true,
+        "step": 1,
+        "type": "number"
+      },
+      "step3Costs": {
+        "label": "Cancelling, third step: what it costs",
+        "options": [
+          {
+            "label": "Uses the session",
+            "value": "uses"
+          },
+          {
+            "label": "Costs a share of the price",
+            "value": "share"
+          },
+          {
+            "label": "Costs a set amount",
+            "value": "amount"
+          },
+          {
+            "label": "Can only be moved",
+            "value": "no"
+          }
+        ],
+        "personApproves": true,
+        "type": "select"
+      },
+      "step3Share": {
+        "label": "Cancelling, third step: share of the price (percent)",
+        "max": 100,
+        "min": 1,
+        "personApproves": true,
+        "step": 1,
+        "type": "number"
+      },
+      "step3Amount": {
+        "label": "Cancelling, third step: set amount",
+        "personApproves": true,
+        "type": "currency"
+      },
+      "step3DaysNow": {
+        "expression": "if(isBlank(step3At), 0, coalesce(step3Days, 1))",
+        "label": "Cancelling, third step: days",
+        "type": "formula"
+      },
+      "step3MinutesNow": {
+        "expression": "if(isBlank(step3At), step3Minutes, 0)",
+        "label": "Cancelling, third step: minutes",
+        "type": "formula"
+      },
+      "moveMinutes": {
+        "description": "Empty: for as long as cancelling is free.",
+        "label": "Moving is free until (minutes before)",
+        "max": 10080,
+        "min": 0,
+        "personApproves": true,
+        "type": "number"
+      },
+      "lateDaysNow": {
+        "expression": "if(isBlank(lateAt), 0, coalesce(lateDays, 1))",
+        "label": "Free to cancel until: days",
+        "type": "formula"
+      },
+      "lateMinutesNow": {
+        "expression": "if(isBlank(lateAt), null, 0)",
+        "label": "Free to cancel until: minutes",
+        "type": "formula"
+      },
+      "moveDaysNow": {
+        "expression": "if(isBlank(lateAt) or not isBlank(moveMinutes), 0, coalesce(lateDays, 1))",
+        "label": "Moving is free until: days",
+        "type": "formula"
+      },
+      "moveAtNow": {
+        "expression": "if(isBlank(moveMinutes), lateAt, null)",
+        "label": "Moving is free until: clock time",
+        "type": "formula"
+      },
+      "moveMinutesNow": {
+        "expression": "if(isBlank(moveMinutes), if(isBlank(lateAt), null, 0), moveMinutes)",
+        "label": "Moving is free until: minutes",
+        "type": "formula"
+      },
+      "freeOnUs": {
+        "default": false,
+        "description": "When the {term:business} cancels one once it was too late to cancel it for free, the client gets a free one as well as the session back.",
+        "label": "Add a free one when we cancel late",
+        "personApproves": true,
+        "type": "boolean"
+      },
+      "forTwo": {
+        "default": "no",
+        "description": "Whether somebody may bring a second person, or must.",
+        "label": "For two people",
+        "options": [
+          {
+            "label": "No",
+            "value": "no"
+          },
+          {
+            "label": "They can bring someone",
+            "value": "may"
+          },
+          {
+            "label": "Only for two",
+            "value": "only"
+          }
+        ],
+        "personApproves": true,
+        "type": "select"
+      },
+      "pairPrice": {
+        "byLocation": true,
+        "description": "What each of two people pays when they come together. Empty: the same as for one.",
+        "label": "Price each, for two",
+        "personApproves": true,
+        "type": "currency"
+      },
+      "pairSplit": {
+        "default": false,
+        "description": "The one who books pays their own part, and the other pays when they come.",
+        "label": "Each of two can pay half",
+        "personApproves": true,
+        "type": "boolean"
+      },
+      "pairOnly": {
+        "expression": "coalesce(forTwo, \"no\") = \"only\"",
+        "label": "Only for two people",
+        "type": "formula"
+      },
+      "coachWeekly": {
+        "default": true,
+        "description": "A {term:staffmember} may keep a client the same time every week.",
+        "label": "{Term:staffmembers} can hold the same time every week",
+        "personApproves": true,
+        "type": "boolean"
+      },
+      "reviewWeeks": {
+        "description": "People on the plans chosen are due one this often, and see when. Empty: it is not a review.",
+        "label": "Regular review: every (weeks)",
+        "max": 104,
+        "min": 1,
+        "personApproves": true,
+        "step": 1,
+        "type": "number"
+      },
       "agesFrom": {
         "byLocation": true,
         "description": "The youngest it is for. Empty: no youngest.",
@@ -5849,7 +6800,7 @@
         "type": "document"
       },
       "needs": {
-        "description": "What someone must have first: levels (this or higher, or no higher than `upTo`) and skills, all of them or any one (`match`), for everyone or only people under an age (`under`). needs.choices lists what can be asked for. Empty: nothing.",
+        "description": "What someone must have first: levels (this or higher, or no higher than `upTo`) and skills, all of them or any one (`match`), for everyone or only people under an age (`under`) or new since a day (`since`). needs.choices lists what can be asked for. Empty: nothing.",
         "label": "Needs",
         "personApproves": true,
         "schema": {
@@ -5869,6 +6820,12 @@
                 "min": 1,
                 "optional": true,
                 "type": "number"
+              },
+              "since": {
+                "max": 10,
+                "min": 10,
+                "optional": true,
+                "type": "text"
               },
               "items": {
                 "max": 10,
@@ -5966,6 +6923,7 @@
       },
       "videoLink": {
         "description": "Used when the {term:staffmember} has no link of their own.",
+        "format": "web",
         "label": "Video link",
         "type": "url"
       },
@@ -6013,6 +6971,9 @@
         "whoBooks",
         "video",
         "notHere",
+        "forTwo",
+        "pairPrice",
+        "pairSplit",
         "needs"
       ],
       "when": [
@@ -6046,7 +7007,8 @@
         "service",
         "minutes",
         "price",
-        "uses"
+        "uses",
+        "pairPrice"
       ]
     },
     "description": "One more length a service can be booked for, with its own price.",
@@ -6092,6 +7054,13 @@
         "personApproves": true,
         "step": 1,
         "type": "number"
+      },
+      "pairPrice": {
+        "byLocation": true,
+        "description": "What each of two people pays when they come together. Empty: the same as for one.",
+        "label": "Price each, for two",
+        "personApproves": true,
+        "type": "currency"
       }
     },
     "icon": "timer",
@@ -6111,7 +7080,8 @@
         "minutes",
         "price",
         "memberPrice",
-        "uses"
+        "uses",
+        "pairPrice"
       ],
       "when": {
         "field": "bookable",
@@ -6252,11 +7222,15 @@
         },
         "owed": {
           "field": "owes",
-          "when": "service.owable"
+          "when": [
+            "service.owable",
+            "staffMember.paysDirect"
+          ]
         },
         "paidBy": [
           "memberships.membership",
-          "memberships.pass"
+          "memberships.pass",
+          "bookings.freesession"
         ],
         "person": "person",
         "released": "cancelled_by_us",
@@ -6310,12 +7284,21 @@
         "booked",
         "pending"
       ],
+      "leave": [
+        "cancelled",
+        "late_cancelled",
+        "excused",
+        "cancelled_by_us",
+        "moved",
+        "expired"
+      ],
       "of": [
         "service",
         "room"
       ],
       "paid": "gearPaid",
-      "person": "person"
+      "person": "person",
+      "until": "endsAt"
     },
     "byHand": {
       "fields": [
@@ -6370,6 +7353,99 @@
       "who": "staffMember.name",
       "zone": "timezone"
     },
+    "cancelRule": {
+      "back": {
+        "late": "excused"
+      },
+      "cancelled": "cancelled",
+      "ends": "endsAt",
+      "late": "late_cancelled",
+      "price": [
+        "amount",
+        "lengthOption.price",
+        "service.price"
+      ],
+      "returnsTo": "payment",
+      "starts": "startsAt",
+      "steps": [
+        {
+          "amount": {
+            "field": "service.lateAmount"
+          },
+          "costs": {
+            "field": "service.lateCosts"
+          },
+          "from": {
+            "at": "lateAnchor",
+            "atMinute": {
+              "field": "service.lateAt"
+            },
+            "daysBefore": {
+              "field": "service.lateDaysNow"
+            },
+            "minutesBefore": {
+              "field": "service.lateMinutes",
+              "first": "service.lateMinutesNow",
+              "setting": "appointmentLateMinutes"
+            },
+            "zone": "timezone"
+          },
+          "share": {
+            "field": "service.lateShare"
+          }
+        },
+        {
+          "amount": {
+            "field": "service.step2Amount"
+          },
+          "costs": {
+            "field": "service.step2Costs"
+          },
+          "from": {
+            "at": "lateAnchor",
+            "atMinute": {
+              "field": "service.step2At"
+            },
+            "daysBefore": {
+              "field": "service.step2DaysNow"
+            },
+            "minutesBefore": {
+              "field": "service.step2MinutesNow"
+            },
+            "zone": "timezone"
+          },
+          "share": {
+            "field": "service.step2Share"
+          }
+        },
+        {
+          "amount": {
+            "field": "service.step3Amount"
+          },
+          "costs": {
+            "field": "service.step3Costs"
+          },
+          "from": {
+            "at": "lateAnchor",
+            "atMinute": {
+              "field": "service.step3At"
+            },
+            "daysBefore": {
+              "field": "service.step3DaysNow"
+            },
+            "minutesBefore": {
+              "field": "service.step3MinutesNow"
+            },
+            "zone": "timezone"
+          },
+          "share": {
+            "field": "service.step3Share"
+          }
+        }
+      ],
+      "title": "service.title",
+      "zone": "timezone"
+    },
     "customer": {
       "createOnly": [
         "service",
@@ -6401,6 +7477,16 @@
         "amount",
         "paidAt",
         "paidOrder",
+        "secondPerson",
+        "secondName",
+        "secondOwes",
+        "secondPaidAt",
+        "direct",
+        "weekly",
+        "cover",
+        "coverFor",
+        "missOutcome",
+        "missCredit",
         "gear",
         "gearDue",
         "gearPaid"
@@ -6540,7 +7626,8 @@
         "label": "Paid from",
         "refersTo": [
           "memberships.pass",
-          "memberships.membership"
+          "memberships.membership",
+          "bookings.freesession"
         ],
         "type": "text"
       },
@@ -6609,6 +7696,69 @@
         "readOnly": true,
         "type": "text"
       },
+      "secondPerson": {
+        "description": "Who comes with them, when it is somebody the {term:business} knows.",
+        "label": "Second person",
+        "readOnly": true,
+        "to": "person",
+        "type": "relation"
+      },
+      "secondName": {
+        "description": "Who comes with them, when it is somebody else.",
+        "label": "Second person's name",
+        "readOnly": true,
+        "type": "text"
+      },
+      "secondOwes": {
+        "description": "The second person's part, paid when they come. Empty: the first pays for both.",
+        "label": "Second person to pay",
+        "readOnly": true,
+        "type": "currency"
+      },
+      "secondPaidAt": {
+        "label": "Second person paid on",
+        "readOnly": true,
+        "type": "datetime"
+      },
+      "direct": {
+        "description": "The client pays the {term:staffmember}, not the {term:business}.",
+        "label": "Paid straight to the {term:staffmember}",
+        "readOnly": true,
+        "type": "boolean"
+      },
+      "weekly": {
+        "description": "The weekly time that booked it.",
+        "label": "Same time every week",
+        "readOnly": true,
+        "to": "bookings.weeklytime",
+        "type": "relation"
+      },
+      "cover": {
+        "label": "Stand-in",
+        "options": [
+          {
+            "label": "Someone else takes it",
+            "value": "stand_in"
+          },
+          {
+            "label": "Nobody can, they were told",
+            "value": "asked"
+          }
+        ],
+        "readOnly": true,
+        "type": "select"
+      },
+      "coverFor": {
+        "label": "Standing in for",
+        "readOnly": true,
+        "to": "bookings.staffmember",
+        "type": "relation"
+      },
+      "coverClosed": {
+        "expression": "isBlank(cover)",
+        "label": "No stand-in",
+        "type": "formula"
+      },
       "bookedBy": {
         "description": "The staff account that booked it.",
         "label": "Booked by",
@@ -6628,6 +7778,108 @@
         "readOnly": true,
         "to": "bookings.appointment",
         "type": "relation"
+      },
+      "missedAt": {
+        "description": "When it was cancelled late, or became a no-show. Set by the host.",
+        "label": "Missed at",
+        "readOnly": true,
+        "type": "datetime"
+      },
+      "missOutcome": {
+        "description": "Set by the host once what was booked has started, or is over.",
+        "label": "What it cost",
+        "options": [
+          {
+            "label": "Used",
+            "value": "used"
+          },
+          {
+            "label": "Charged",
+            "value": "fee"
+          },
+          {
+            "label": "Free one",
+            "value": "free"
+          },
+          {
+            "label": "Nothing counted",
+            "value": "none"
+          },
+          {
+            "label": "Let off",
+            "value": "let_off"
+          }
+        ],
+        "readOnly": true,
+        "type": "select"
+      },
+      "missFee": {
+        "description": "What was charged for it, in the business's currency.",
+        "label": "Fee",
+        "readOnly": true,
+        "type": "number"
+      },
+      "missCredit": {
+        "description": "The part of its price that came back, in the business's currency.",
+        "label": "Came back",
+        "readOnly": true,
+        "type": "number"
+      },
+      "missBack": {
+        "description": "It cost part of the price in place of the visit, which goes back.",
+        "label": "The visit came back",
+        "readOnly": true,
+        "type": "boolean"
+      },
+      "missFree": {
+        "description": "Whoever cancelled it late read that it was one of the year's free ones.",
+        "label": "Told it was a free one",
+        "readOnly": true,
+        "type": "boolean"
+      },
+      "missWhy": {
+        "label": "Why nothing was counted",
+        "options": [
+          {
+            "label": "Moved in from the waitlist too late to cancel",
+            "value": "waitlist"
+          },
+          {
+            "label": "Someone else took the place",
+            "value": "taken"
+          },
+          {
+            "label": "The time was changed after they booked",
+            "value": "changed"
+          },
+          {
+            "label": "They booked it again",
+            "value": "rebooked"
+          }
+        ],
+        "readOnly": true,
+        "type": "select"
+      },
+      "letOffReason": {
+        "label": "Why they were let off",
+        "readOnly": true,
+        "type": "text"
+      },
+      "letOffAt": {
+        "label": "Let off at",
+        "readOnly": true,
+        "type": "datetime"
+      },
+      "letOffBy": {
+        "label": "Let off by",
+        "readOnly": true,
+        "type": "user"
+      },
+      "bookedStart": {
+        "description": "When what they booked started then: a time changed since costs nothing.",
+        "label": "Start when booked",
+        "readOnly": true,
+        "type": "datetime"
       },
       "gear": {
         "description": "What they said about each thing they need: their own, borrow or buy. The host writes the names and prices.",
@@ -6819,6 +8071,22 @@
         "type": "longText"
       }
     },
+    "gives": {
+      "videoLink": {
+        "closes": "endsAt",
+        "live": [
+          "booked"
+        ],
+        "opens": {
+          "at": "startsAt",
+          "minutesBefore": 15
+        },
+        "value": [
+          "staffMember.videoLink",
+          "service.videoLink"
+        ]
+      }
+    },
     "icon": "calendar-heart",
     "indexes": [
       [
@@ -6947,7 +8215,10 @@
           "price": true,
           "sets": [
             "lengthOption",
-            "location"
+            "location",
+            "secondPerson",
+            "secondName",
+            "secondOwes"
           ]
         }
       },
@@ -6994,6 +8265,21 @@
           "until": "untilDate"
         },
         "customer": true,
+        "held": {
+          "client": "person",
+          "from": "from",
+          "live": [
+            "active"
+          ],
+          "minute": "minute",
+          "minutes": "minutes",
+          "object": "weeklytime",
+          "until": "until",
+          "weekday": "weekday",
+          "when": "holding",
+          "who": "staffMember",
+          "zone": "timezone"
+        },
         "length": {
           "choice": {
             "by": "lengthOption",
@@ -7046,6 +8332,13 @@
         "requires": [
           "person"
         ],
+        "requiresOne": {
+          "fields": [
+            "secondPerson",
+            "secondName"
+          ],
+          "when": "service.pairOnly"
+        },
         "staffOnly": "service.staffOnly",
         "window": {
           "from": {
@@ -7102,10 +8395,18 @@
           "window": {
             "until": {
               "at": "lateAnchor",
+              "atMinute": {
+                "field": "service.lateAt"
+              },
+              "daysBefore": {
+                "field": "service.lateDaysNow"
+              },
               "minutesBefore": {
                 "field": "service.lateMinutes",
+                "first": "service.lateMinutesNow",
                 "setting": "appointmentLateMinutes"
-              }
+              },
+              "zone": "timezone"
             }
           }
         },
@@ -7119,10 +8420,18 @@
           "window": {
             "from": {
               "at": "lateAnchor",
+              "atMinute": {
+                "field": "service.lateAt"
+              },
+              "daysBefore": {
+                "field": "service.lateDaysNow"
+              },
               "minutesBefore": {
                 "field": "service.lateMinutes",
+                "first": "service.lateMinutesNow",
                 "setting": "appointmentLateMinutes"
-              }
+              },
+              "zone": "timezone"
             },
             "until": "startsAt"
           }
@@ -7136,10 +8445,18 @@
           "customerWindow": {
             "until": {
               "at": "lateAnchor",
+              "atMinute": {
+                "field": "service.moveAtNow"
+              },
+              "daysBefore": {
+                "field": "service.moveDaysNow"
+              },
               "minutesBefore": {
                 "field": "service.lateMinutes",
+                "first": "service.moveMinutesNow",
                 "setting": "appointmentLateMinutes"
-              }
+              },
+              "zone": "timezone"
             }
           },
           "final": true,
@@ -7217,6 +8534,18 @@
         },
         {
           "by": [
+            "customer"
+          ],
+          "final": true,
+          "from": "booked",
+          "staffOnly": "coverClosed",
+          "to": "excused",
+          "window": {
+            "until": "startsAt"
+          }
+        },
+        {
+          "by": [
             "host"
           ],
           "final": true,
@@ -7250,6 +8579,9 @@
         "cancel": [
           "cancelled",
           "late_cancelled"
+        ],
+        "move": [
+          "moved"
         ]
       }
     },
@@ -7263,6 +8595,799 @@
       ]
     },
     "titleField": "title"
+  },
+  "bookings.weeklytime": {
+    "customer": {
+      "field": "person",
+      "guardians": {
+        "write": true
+      },
+      "read": [
+        "person",
+        "service",
+        "lengthOption",
+        "staffMember",
+        "location",
+        "weekday",
+        "minute",
+        "minutes",
+        "timezone",
+        "from",
+        "until",
+        "holding",
+        "state"
+      ],
+      "write": [
+        "state"
+      ]
+    },
+    "description": "A client's day and time every week with one {term:staffmember}, from a day, until a day or with no end. Each week is booked as booking opens, from their pass or membership.",
+    "fields": {
+      "title": {
+        "label": "Title",
+        "type": "text"
+      },
+      "person": {
+        "label": "Client",
+        "to": "person",
+        "type": "relation"
+      },
+      "service": {
+        "label": "Service",
+        "required": true,
+        "to": "bookings.service",
+        "type": "relation"
+      },
+      "lengthOption": {
+        "label": "Length",
+        "to": "bookings.servicelength",
+        "type": "relation"
+      },
+      "staffMember": {
+        "label": "{Term:staffmember}",
+        "required": true,
+        "to": "bookings.staffmember",
+        "type": "relation"
+      },
+      "location": {
+        "description": "Where it is held.",
+        "label": "Location",
+        "required": true,
+        "to": "location",
+        "type": "relation"
+      },
+      "weekday": {
+        "format": "weekday",
+        "label": "Weekday",
+        "required": true,
+        "type": "number"
+      },
+      "minute": {
+        "format": "timeOfDay",
+        "label": "Local start time",
+        "required": true,
+        "type": "number"
+      },
+      "minutes": {
+        "label": "Length (minutes)",
+        "max": 1440,
+        "min": 1,
+        "required": true,
+        "type": "number"
+      },
+      "timezone": {
+        "label": "Time zone",
+        "type": "timezone"
+      },
+      "secondPerson": {
+        "label": "Second person",
+        "readOnly": true,
+        "to": "person",
+        "type": "relation"
+      },
+      "secondName": {
+        "label": "Second person's name",
+        "readOnly": true,
+        "type": "text"
+      },
+      "from": {
+        "label": "From",
+        "required": true,
+        "type": "date"
+      },
+      "until": {
+        "description": "Empty: no end.",
+        "label": "Until",
+        "type": "date"
+      },
+      "keepPaused": {
+        "default": false,
+        "description": "While their membership is paused nobody else is given the time. Off: it ends then.",
+        "label": "Kept while they are paused",
+        "type": "boolean"
+      },
+      "state": {
+        "label": "State",
+        "options": [
+          {
+            "label": "On",
+            "value": "active"
+          },
+          {
+            "label": "Stopped",
+            "value": "ended"
+          }
+        ],
+        "track": "timeline",
+        "type": "select"
+      },
+      "through": {
+        "description": "The last week booked, or left out and told.",
+        "label": "Looked at up to",
+        "readOnly": true,
+        "type": "date"
+      },
+      "holding": {
+        "default": true,
+        "description": "Whether nobody else can book the time: while something they hold pays, or while they are paused and the {term:staffmember} keeps it.",
+        "label": "Kept for them",
+        "readOnly": true,
+        "type": "boolean"
+      },
+      "toldUnpaid": {
+        "default": false,
+        "internal": true,
+        "label": "Told that it is not being booked",
+        "readOnly": true,
+        "type": "boolean"
+      },
+      "endedFor": {
+        "label": "Why it stopped",
+        "options": [
+          {
+            "label": "Somebody stopped it",
+            "value": "asked"
+          },
+          {
+            "label": "They paused",
+            "value": "paused"
+          }
+        ],
+        "readOnly": true,
+        "type": "select"
+      },
+      "setBy": {
+        "label": "Set by",
+        "readOnly": true,
+        "type": "user"
+      }
+    },
+    "icon": "calendar-sync",
+    "indexes": [
+      [
+        "person",
+        "state"
+      ],
+      [
+        "staffMember",
+        "state"
+      ],
+      [
+        "state"
+      ]
+    ],
+    "label": "Same time every week",
+    "located": {
+      "field": "location"
+    },
+    "navigation": "none",
+    "plural": "Same time every week",
+    "states": {
+      "create": {
+        "requires": [
+          "person"
+        ]
+      },
+      "field": "state",
+      "initial": "active",
+      "moves": [
+        {
+          "by": [
+            "staff",
+            "customer",
+            "host"
+          ],
+          "final": true,
+          "from": "active",
+          "to": "ended"
+        }
+      ]
+    },
+    "titleDefault": {
+      "from": [
+        "service",
+        "person"
+      ]
+    },
+    "titleField": "title",
+    "unique": [
+      {
+        "fields": [
+          "staffMember",
+          "weekday",
+          "minute"
+        ],
+        "states": [
+          "active"
+        ]
+      }
+    ]
+  },
+  "bookings.weeklymiss": {
+    "customer": {
+      "field": "person",
+      "guardians": {},
+      "read": [
+        "person",
+        "weekly",
+        "service",
+        "staffMember",
+        "date",
+        "startsAt",
+        "reason"
+      ],
+      "write": []
+    },
+    "description": "One week of a time kept every week that was not booked, and why.",
+    "fields": {
+      "title": {
+        "label": "Title",
+        "type": "text"
+      },
+      "weekly": {
+        "label": "Same time every week",
+        "required": true,
+        "to": "bookings.weeklytime",
+        "type": "relation"
+      },
+      "person": {
+        "label": "Client",
+        "to": "person",
+        "type": "relation"
+      },
+      "service": {
+        "label": "Service",
+        "required": true,
+        "to": "bookings.service",
+        "type": "relation"
+      },
+      "staffMember": {
+        "label": "{Term:staffmember}",
+        "required": true,
+        "to": "bookings.staffmember",
+        "type": "relation"
+      },
+      "date": {
+        "label": "Date",
+        "required": true,
+        "type": "date"
+      },
+      "startsAt": {
+        "label": "Would have started",
+        "required": true,
+        "type": "datetime"
+      },
+      "reason": {
+        "label": "Why",
+        "options": [
+          {
+            "label": "The {term:staffmember} is away",
+            "value": "away"
+          },
+          {
+            "label": "The {term:business} is closed",
+            "value": "closed"
+          },
+          {
+            "label": "The time was not free",
+            "value": "busy"
+          },
+          {
+            "label": "Nothing they hold pays for it",
+            "value": "nothing_pays"
+          },
+          {
+            "label": "Their bookings are on hold",
+            "value": "on_hold"
+          },
+          {
+            "label": "Another rule stopped it",
+            "value": "other"
+          }
+        ],
+        "required": true,
+        "type": "select"
+      }
+    },
+    "icon": "calendar-x",
+    "indexes": [
+      [
+        "weekly",
+        "startsAt"
+      ]
+    ],
+    "label": "Week not booked",
+    "navigation": "none",
+    "plural": "Weeks not booked",
+    "titleDefault": {
+      "from": [
+        "service",
+        "person"
+      ]
+    },
+    "titleField": "title",
+    "unique": [
+      {
+        "fields": [
+          "weekly",
+          "date"
+        ]
+      }
+    ]
+  },
+  "bookings.freesession": {
+    "allowance": {
+      "holds": {
+        "live": [
+          "ready"
+        ],
+        "per": "total",
+        "person": "person",
+        "spendsOn": {
+          "object": "appointment",
+          "when": [
+            {
+              "empty": "none",
+              "field": "serviceId",
+              "in": "services"
+            }
+          ]
+        },
+        "uses": "uses"
+      }
+    },
+    "customer": {
+      "field": "person",
+      "guardians": {},
+      "read": [
+        "title",
+        "person",
+        "services",
+        "state"
+      ],
+      "write": []
+    },
+    "description": "One free session a client has because the {term:business} cancelled one of theirs late: theirs alone, for the same one to one.",
+    "fields": {
+      "title": {
+        "label": "Title",
+        "readOnly": true,
+        "type": "text"
+      },
+      "person": {
+        "label": "Client",
+        "readOnly": true,
+        "to": "person",
+        "type": "relation"
+      },
+      "uses": {
+        "default": 1,
+        "internal": true,
+        "label": "Sessions",
+        "readOnly": true,
+        "type": "number"
+      },
+      "services": {
+        "label": "For",
+        "many": true,
+        "readOnly": true,
+        "to": "bookings.service",
+        "type": "relation"
+      },
+      "cancelled": {
+        "label": "For the one cancelled",
+        "readOnly": true,
+        "to": "bookings.appointment",
+        "type": "relation"
+      },
+      "state": {
+        "label": "State",
+        "options": [
+          {
+            "label": "Theirs",
+            "value": "ready"
+          },
+          {
+            "label": "Taken off",
+            "value": "taken_off"
+          }
+        ],
+        "track": "timeline",
+        "type": "select"
+      }
+    },
+    "icon": "gift",
+    "indexes": [
+      [
+        "person",
+        "state"
+      ]
+    ],
+    "label": "Free session",
+    "navigation": "none",
+    "plural": "Free sessions",
+    "states": {
+      "field": "state",
+      "initial": "ready",
+      "moves": [
+        {
+          "by": [
+            "host"
+          ],
+          "final": true,
+          "from": "ready",
+          "to": "taken_off",
+          "tools": [
+            "freeSessionTakeOff",
+            "cancelAppointmentByUs"
+          ]
+        }
+      ]
+    },
+    "timelineLinks": [
+      "person"
+    ],
+    "titleField": "title",
+    "unique": [
+      {
+        "fields": [
+          "cancelled"
+        ],
+        "states": [
+          "ready"
+        ]
+      }
+    ]
+  },
+  "bookings.clientcoach": {
+    "customer": {
+      "field": "person",
+      "guardians": {},
+      "read": [
+        "person",
+        "staffMember"
+      ],
+      "write": []
+    },
+    "description": "Who somebody's {term:staffmember} is, set by staff. It says who, and gives nobody more to see.",
+    "fields": {
+      "title": {
+        "label": "Title",
+        "type": "text"
+      },
+      "person": {
+        "label": "Person",
+        "to": "person",
+        "type": "relation"
+      },
+      "staffMember": {
+        "label": "{Term:staffmember}",
+        "required": true,
+        "to": "bookings.staffmember",
+        "type": "relation"
+      }
+    },
+    "icon": "user-check",
+    "indexes": [
+      [
+        "staffMember"
+      ]
+    ],
+    "label": "Somebody's {term:staffmember}",
+    "navigation": "none",
+    "plural": "Who has which {term:staffmember}",
+    "titleDefault": {
+      "from": [
+        "person",
+        "staffMember"
+      ]
+    },
+    "titleField": "title",
+    "unique": [
+      {
+        "fields": [
+          "person"
+        ]
+      }
+    ]
+  },
+  "bookings.coachask": {
+    "customer": {
+      "createOnly": [
+        "kind",
+        "appointment",
+        "staffMember"
+      ],
+      "field": "person",
+      "guardians": {
+        "madeBy": "madeBy",
+        "write": true
+      },
+      "read": [
+        "person",
+        "kind",
+        "appointment",
+        "staffMember",
+        "state"
+      ],
+      "write": [
+        "kind",
+        "appointment",
+        "staffMember",
+        "state"
+      ]
+    },
+    "description": "Somebody asked for a different {term:staffmember}, or for one to be theirs. Whoever manages the {term:staffmembers} answers it; the {term:staffmember} is not told.",
+    "fields": {
+      "title": {
+        "label": "Title",
+        "readOnly": true,
+        "type": "text"
+      },
+      "person": {
+        "label": "Person",
+        "required": true,
+        "to": "person",
+        "type": "relation"
+      },
+      "kind": {
+        "label": "What they asked",
+        "options": [
+          {
+            "label": "A different {term:staffmember}",
+            "value": "different"
+          },
+          {
+            "label": "This one as theirs",
+            "value": "mine"
+          }
+        ],
+        "required": true,
+        "type": "select"
+      },
+      "appointment": {
+        "description": "The booking they asked it on. Empty: none.",
+        "label": "The booking",
+        "to": "bookings.appointment",
+        "type": "relation"
+      },
+      "staffMember": {
+        "description": "Empty: anyone else.",
+        "label": "Who they would like",
+        "to": "bookings.staffmember",
+        "type": "relation"
+      },
+      "state": {
+        "label": "State",
+        "options": [
+          {
+            "label": "To answer",
+            "value": "open"
+          },
+          {
+            "label": "Done",
+            "value": "done"
+          },
+          {
+            "label": "Not this time",
+            "value": "declined"
+          },
+          {
+            "label": "Taken back",
+            "value": "withdrawn"
+          }
+        ],
+        "track": "timeline",
+        "type": "select"
+      },
+      "answeredAt": {
+        "label": "Answered",
+        "readOnly": true,
+        "type": "datetime"
+      },
+      "answeredBy": {
+        "label": "Answered by",
+        "readOnly": true,
+        "type": "user"
+      },
+      "madeBy": {
+        "label": "Asked by ({term:customer})",
+        "readOnly": true,
+        "to": "person",
+        "type": "relation"
+      }
+    },
+    "icon": "message-circle-question",
+    "indexes": [
+      [
+        "state"
+      ],
+      [
+        "person",
+        "state"
+      ]
+    ],
+    "label": "Asked about a {term:staffmember}",
+    "navigation": "none",
+    "plural": "Asked about {term:staffmembers}",
+    "states": {
+      "field": "state",
+      "initial": "open",
+      "moves": [
+        {
+          "by": [
+            "staff"
+          ],
+          "final": true,
+          "from": "open",
+          "to": "done"
+        },
+        {
+          "by": [
+            "staff"
+          ],
+          "final": true,
+          "from": "open",
+          "to": "declined"
+        },
+        {
+          "by": [
+            "customer"
+          ],
+          "final": true,
+          "from": "open",
+          "to": "withdrawn"
+        }
+      ]
+    },
+    "titleField": "title",
+    "unique": [
+      {
+        "fields": [
+          "person",
+          "kind"
+        ],
+        "states": [
+          "open"
+        ]
+      }
+    ]
+  },
+  "bookings.review": {
+    "customer": {
+      "field": "person",
+      "guardians": {},
+      "read": [
+        "person",
+        "service",
+        "dueOn",
+        "weekOf",
+        "bookedFor",
+        "state"
+      ],
+      "write": []
+    },
+    "description": "When somebody's next regular review is due, for a one to one that comes with their plan every few weeks. Kept by the pack: it books nothing.",
+    "fields": {
+      "title": {
+        "label": "Title",
+        "type": "text"
+      },
+      "person": {
+        "label": "Person",
+        "to": "person",
+        "type": "relation"
+      },
+      "service": {
+        "label": "Service",
+        "required": true,
+        "to": "bookings.service",
+        "type": "relation"
+      },
+      "staffMember": {
+        "description": "Who is reminded: theirs, else who gave the last one.",
+        "label": "{Term:staffmember}",
+        "to": "bookings.staffmember",
+        "type": "relation"
+      },
+      "dueOn": {
+        "label": "Due on",
+        "type": "date"
+      },
+      "weekOf": {
+        "label": "Due the week of",
+        "type": "date"
+      },
+      "bookedFor": {
+        "label": "Booked for",
+        "type": "datetime"
+      },
+      "state": {
+        "label": "State",
+        "options": [
+          {
+            "label": "On",
+            "value": "due"
+          },
+          {
+            "label": "No longer on the plan",
+            "value": "ended"
+          }
+        ],
+        "type": "select"
+      }
+    },
+    "icon": "calendar-check",
+    "indexes": [
+      [
+        "state",
+        "dueOn"
+      ],
+      [
+        "staffMember",
+        "state"
+      ]
+    ],
+    "label": "Regular review",
+    "navigation": "none",
+    "plural": "Regular reviews",
+    "states": {
+      "field": "state",
+      "initial": "due",
+      "moves": [
+        {
+          "by": [
+            "staff",
+            "host"
+          ],
+          "from": "due",
+          "to": "ended"
+        },
+        {
+          "by": [
+            "staff",
+            "host"
+          ],
+          "from": "ended",
+          "to": "due"
+        }
+      ]
+    },
+    "titleDefault": {
+      "from": [
+        "service",
+        "person"
+      ]
+    },
+    "titleField": "title",
+    "unique": [
+      {
+        "fields": [
+          "person",
+          "service"
+        ]
+      }
+    ]
   },
   "community.group": {
     "byHand": {
@@ -8509,6 +10634,823 @@
         ]
       }
     ]
+  },
+  "community.challenge": {
+    "ages": {
+      "from": "agesFrom",
+      "in": "agesIn",
+      "to": "agesTo"
+    },
+    "description": "Something people do so many of by a day: 30 classes in 8 weeks. What counts, who can join, what it costs and what they get.",
+    "fields": {
+      "name": {
+        "label": "Name",
+        "readOnly": true,
+        "type": "text"
+      },
+      "about": {
+        "description": "Shown on its page, under the name.",
+        "label": "About",
+        "readOnly": true,
+        "type": "longText"
+      },
+      "picture": {
+        "label": "Picture",
+        "readOnly": true,
+        "type": "image"
+      },
+      "counts": {
+        "default": "classes",
+        "label": "What counts",
+        "options": [
+          {
+            "label": "Classes",
+            "value": "classes"
+          },
+          {
+            "label": "Visits",
+            "value": "visits"
+          },
+          {
+            "label": "Their own sessions",
+            "value": "workouts"
+          },
+          {
+            "label": "A number they log",
+            "value": "log"
+          },
+          {
+            "label": "A result in a test",
+            "value": "test"
+          }
+        ],
+        "readOnly": true,
+        "type": "select"
+      },
+      "unit": {
+        "description": "For a number they log.",
+        "label": "What they log",
+        "options": [
+          {
+            "label": "Kilometres",
+            "value": "km"
+          },
+          {
+            "label": "Miles",
+            "value": "miles"
+          },
+          {
+            "label": "Metres",
+            "value": "metres"
+          },
+          {
+            "label": "Minutes",
+            "value": "minutes"
+          },
+          {
+            "label": "Hours",
+            "value": "hours"
+          },
+          {
+            "label": "Steps",
+            "value": "steps"
+          },
+          {
+            "label": "Reps",
+            "value": "reps"
+          }
+        ],
+        "readOnly": true,
+        "type": "select"
+      },
+      "target": {
+        "description": "Empty: as many as they can.",
+        "label": "How many",
+        "max": 10000000,
+        "min": 1,
+        "readOnly": true,
+        "type": "number"
+      },
+      "from": {
+        "label": "From",
+        "readOnly": true,
+        "type": "date"
+      },
+      "until": {
+        "label": "Last day",
+        "readOnly": true,
+        "type": "date"
+      },
+      "joinUntil": {
+        "description": "Empty: until its last day. What they did before they joined counts too.",
+        "label": "Join until",
+        "readOnly": true,
+        "type": "date"
+      },
+      "price": {
+        "description": "Empty: free.",
+        "label": "Price for people on a plan",
+        "min": 0,
+        "readOnly": true,
+        "type": "currency"
+      },
+      "otherPrice": {
+        "description": "Empty: the same as for people on a plan.",
+        "label": "Price for everybody else",
+        "min": 0,
+        "readOnly": true,
+        "type": "currency"
+      },
+      "board": {
+        "default": true,
+        "description": "Shows only people who said yes to boards. Nobody under 18 is on it.",
+        "label": "Board",
+        "readOnly": true,
+        "type": "boolean"
+      },
+      "boardShows": {
+        "default": "places",
+        "label": "The board shows",
+        "options": [
+          {
+            "label": "Who's ahead",
+            "value": "places"
+          },
+          {
+            "label": "Bands, such as 20 or more",
+            "value": "bands"
+          }
+        ],
+        "readOnly": true,
+        "type": "select"
+      },
+      "prize": {
+        "default": "none",
+        "label": "Finish it and get",
+        "options": [
+          {
+            "label": "Nothing extra",
+            "value": "none"
+          },
+          {
+            "label": "Credit",
+            "value": "credit"
+          },
+          {
+            "label": "Something you hand over",
+            "value": "product"
+          },
+          {
+            "label": "An entry in a draw",
+            "value": "draw"
+          }
+        ],
+        "readOnly": true,
+        "type": "select"
+      },
+      "prizeCredit": {
+        "label": "Credit",
+        "min": 0,
+        "readOnly": true,
+        "type": "currency"
+      },
+      "prizeText": {
+        "description": "What you hand over, or what the draw is for.",
+        "label": "What it is",
+        "readOnly": true,
+        "type": "text"
+      },
+      "shoutOut": {
+        "description": "A post on Home naming whoever made it and said yes to shout-outs.",
+        "label": "Shout-out at the end",
+        "readOnly": true,
+        "type": "boolean"
+      },
+      "shoutedAt": {
+        "label": "Shout-out posted",
+        "readOnly": true,
+        "type": "datetime"
+      },
+      "group": {
+        "description": "Whoever joins is added to it.",
+        "label": "Its group",
+        "readOnly": true,
+        "to": "community.group",
+        "type": "relation"
+      },
+      "agesFrom": {
+        "description": "The youngest it is for. Empty: no youngest.",
+        "label": "Ages from",
+        "max": 120,
+        "min": 0,
+        "readOnly": true,
+        "step": 1,
+        "type": "number"
+      },
+      "agesTo": {
+        "description": "The oldest it is for, included. Empty: no oldest.",
+        "label": "Ages to",
+        "max": 120,
+        "min": 0,
+        "readOnly": true,
+        "step": 1,
+        "type": "number"
+      },
+      "agesIn": {
+        "description": "Years, or months for little ones. Empty: years.",
+        "label": "Ages in",
+        "options": [
+          {
+            "label": "Years",
+            "value": "years"
+          },
+          {
+            "label": "Months",
+            "value": "months"
+          }
+        ],
+        "readOnly": true,
+        "type": "select"
+      },
+      "whoCan": {
+        "description": "Empty: anyone. The host asks when someone buys, wherever they buy.",
+        "label": "Who can have it",
+        "options": [
+          {
+            "label": "New people",
+            "value": "new"
+          },
+          {
+            "label": "Coming back",
+            "value": "returning"
+          },
+          {
+            "label": "Locals",
+            "value": "locals"
+          },
+          {
+            "label": "People with proof",
+            "value": "proof"
+          },
+          {
+            "label": "Families",
+            "value": "families"
+          },
+          {
+            "label": "People on a plan",
+            "value": "members"
+          }
+        ],
+        "readOnly": true,
+        "type": "multiSelect"
+      },
+      "whoAway": {
+        "description": "For Coming back: no plan or pass in this many months. Empty: 1.",
+        "label": "Months away",
+        "max": 120,
+        "min": 1,
+        "readOnly": true,
+        "step": 1,
+        "type": "number"
+      },
+      "whoPostcodes": {
+        "description": "For Locals: 2261, 2260, 2250.",
+        "label": "Postcodes",
+        "readOnly": true,
+        "type": "text"
+      },
+      "whoProofs": {
+        "description": "For People with proof: any one of these. Empty: any kind.",
+        "label": "Proof of",
+        "many": true,
+        "readOnly": true,
+        "to": "proof",
+        "type": "relation"
+      },
+      "state": {
+        "label": "State",
+        "options": [
+          {
+            "color": "gray",
+            "label": "Draft",
+            "value": "draft"
+          },
+          {
+            "color": "green",
+            "label": "On Home",
+            "value": "on"
+          },
+          {
+            "color": "red",
+            "label": "Called off",
+            "value": "off"
+          }
+        ],
+        "type": "select"
+      }
+    },
+    "icon": "trophy",
+    "indexes": [
+      [
+        "state"
+      ],
+      [
+        "until"
+      ]
+    ],
+    "label": "Challenge",
+    "plural": "Challenges",
+    "signedIn": {
+      "read": [
+        "name",
+        "about",
+        "picture",
+        "counts",
+        "unit",
+        "target",
+        "from",
+        "until",
+        "joinUntil",
+        "price",
+        "otherPrice",
+        "board",
+        "boardShows",
+        "prize",
+        "prizeCredit",
+        "prizeText",
+        "shoutOut",
+        "group"
+      ],
+      "when": {
+        "field": "state",
+        "in": [
+          "on"
+        ]
+      }
+    },
+    "states": {
+      "field": "state",
+      "initial": "draft",
+      "moves": [
+        {
+          "by": [
+            "staff"
+          ],
+          "from": "draft",
+          "to": "on"
+        },
+        {
+          "by": [
+            "staff"
+          ],
+          "final": true,
+          "from": [
+            "draft",
+            "on"
+          ],
+          "to": "off"
+        }
+      ]
+    },
+    "titleField": "name",
+    "whoCan": {
+      "away": "whoAway",
+      "plans": "whoPlans",
+      "postcodes": "whoPostcodes",
+      "proofs": "whoProofs",
+      "who": "whoCan"
+    }
+  },
+  "community.entry": {
+    "agesOf": {
+      "anyway": "anywayRules",
+      "enter": [
+        "pending",
+        "in"
+      ],
+      "of": "challenge",
+      "person": "person",
+      "who": true
+    },
+    "customer": {
+      "field": "person",
+      "read": [
+        "challenge",
+        "state",
+        "price",
+        "paidOrder",
+        "prizeAt",
+        "createdAt"
+      ],
+      "write": []
+    },
+    "description": "One person's place in one challenge. How they are doing is counted when it is asked for.",
+    "fields": {
+      "challenge": {
+        "label": "Challenge",
+        "readOnly": true,
+        "to": "community.challenge",
+        "type": "relation"
+      },
+      "person": {
+        "label": "Person",
+        "readOnly": true,
+        "to": "person",
+        "type": "relation"
+      },
+      "state": {
+        "label": "State",
+        "options": [
+          {
+            "color": "orange",
+            "label": "Paying",
+            "value": "pending"
+          },
+          {
+            "color": "green",
+            "label": "In it",
+            "value": "in"
+          },
+          {
+            "color": "gray",
+            "label": "Left",
+            "value": "left"
+          },
+          {
+            "color": "gray",
+            "label": "Taken out",
+            "value": "removed"
+          },
+          {
+            "color": "gray",
+            "label": "Not paid in time",
+            "value": "expired"
+          }
+        ],
+        "track": "timeline",
+        "type": "select"
+      },
+      "price": {
+        "description": "What it cost when they joined. Empty: free, or paid for at the desk.",
+        "label": "Price",
+        "readOnly": true,
+        "type": "currency"
+      },
+      "paidOrder": {
+        "format": "order",
+        "label": "Order",
+        "readOnly": true,
+        "type": "text"
+      },
+      "paidAt": {
+        "label": "Paid on",
+        "readOnly": true,
+        "type": "datetime"
+      },
+      "prizeAt": {
+        "label": "Prize given",
+        "readOnly": true,
+        "type": "datetime"
+      },
+      "prizeBy": {
+        "label": "Prize given by",
+        "readOnly": true,
+        "type": "user"
+      },
+      "anywayRules": {
+        "description": "What staff let them past when they were booked.",
+        "label": "Let past",
+        "options": [
+          {
+            "label": "Outside the ages",
+            "value": "ages"
+          },
+          {
+            "label": "No date of birth",
+            "value": "birth_date_needed"
+          },
+          {
+            "label": "No adult with them",
+            "value": "adult_needed"
+          },
+          {
+            "label": "More children than one adult brings",
+            "value": "adult_full"
+          },
+          {
+            "label": "The adult has no place",
+            "value": "adult_place"
+          },
+          {
+            "label": "Not ticked",
+            "value": "tick_needed"
+          },
+          {
+            "label": "Without what it needs",
+            "value": "needs"
+          },
+          {
+            "label": "On hold",
+            "value": "person_on_hold"
+          },
+          {
+            "label": "Outside what they can book",
+            "value": "person_limited"
+          },
+          {
+            "label": "Not who it is for",
+            "value": "who_can"
+          },
+          {
+            "label": "Booking had not opened",
+            "value": "not_open"
+          },
+          {
+            "label": "Booking had closed",
+            "value": "closed"
+          },
+          {
+            "label": "Another class at the same time",
+            "value": "overlap"
+          },
+          {
+            "label": "Two classes in a row",
+            "value": "in_row"
+          },
+          {
+            "label": "The most in a day",
+            "value": "most_in_day"
+          },
+          {
+            "label": "The most at once",
+            "value": "most_at_once"
+          },
+          {
+            "label": "The most on one booking",
+            "value": "people_limit"
+          }
+        ],
+        "readOnly": true,
+        "type": "multiSelect"
+      },
+      "anywayReason": {
+        "description": "The reason given, if any.",
+        "label": "Why they were let past",
+        "readOnly": true,
+        "type": "text"
+      }
+    },
+    "icon": "user-check",
+    "indexes": [
+      [
+        "challenge",
+        "state"
+      ],
+      [
+        "person"
+      ]
+    ],
+    "label": "Challenge place",
+    "plural": "Challenge places",
+    "sellable": {
+      "finance": {
+        "at": "challenge.until",
+        "category": {
+          "key": "challenges",
+          "label": "Challenges"
+        },
+        "earned": "at_date"
+      },
+      "moves": {
+        "expired": "expired",
+        "held": "pending",
+        "order": "paidOrder",
+        "paid": "in",
+        "paidAt": "paidAt",
+        "refund": [
+          "removed"
+        ],
+        "title": "challenge.name",
+        "tool": {
+          "price": true,
+          "sets": [
+            "challenge"
+          ]
+        }
+      },
+      "price": "price",
+      "usedIn": "in_person"
+    },
+    "states": {
+      "create": {
+        "in": {
+          "pending": [
+            "host"
+          ]
+        },
+        "requires": [
+          "person",
+          "challenge"
+        ]
+      },
+      "field": "state",
+      "follows": {
+        "from": [
+          "pending",
+          "in",
+          "left"
+        ],
+        "relation": "challenge",
+        "when": {
+          "off": "removed"
+        }
+      },
+      "initial": "in",
+      "moves": [
+        {
+          "by": [
+            "host"
+          ],
+          "from": "pending",
+          "to": "in"
+        },
+        {
+          "by": [
+            "host"
+          ],
+          "final": true,
+          "from": "pending",
+          "to": "expired"
+        },
+        {
+          "by": [
+            "staff",
+            "customer"
+          ],
+          "from": "in",
+          "to": "left"
+        },
+        {
+          "by": [
+            "staff",
+            "customer"
+          ],
+          "from": "left",
+          "to": "in"
+        },
+        {
+          "by": [
+            "host"
+          ],
+          "final": true,
+          "from": "pending",
+          "to": "removed"
+        },
+        {
+          "by": [
+            "staff",
+            "host"
+          ],
+          "final": true,
+          "from": [
+            "in",
+            "left"
+          ],
+          "to": "removed"
+        }
+      ]
+    },
+    "tally": {
+      "added": {
+        "amount": "amount",
+        "date": "date",
+        "object": "log",
+        "of": "challenge"
+      },
+      "board": {
+        "bands": {
+          "field": "boardShows",
+          "in": [
+            "bands"
+          ]
+        },
+        "on": "board"
+      },
+      "by": "counts",
+      "from": "from",
+      "in": {
+        "field": "state",
+        "in": [
+          "in"
+        ]
+      },
+      "of": "challenge",
+      "target": "target",
+      "until": "until",
+      "ways": {
+        "classes": {
+          "among": "classTypes",
+          "counted": "class"
+        },
+        "log": {
+          "added": true
+        },
+        "test": {
+          "among": "test",
+          "counted": "result",
+          "must": true
+        },
+        "visits": {
+          "visits": true
+        },
+        "workouts": {
+          "counted": "workout"
+        }
+      }
+    },
+    "timelineLinks": [
+      "person"
+    ],
+    "titleField": "state",
+    "unique": [
+      {
+        "fields": [
+          "challenge",
+          "person"
+        ],
+        "states": [
+          "pending",
+          "in",
+          "left"
+        ]
+      }
+    ]
+  },
+  "community.log": {
+    "customer": {
+      "delete": true,
+      "field": "person",
+      "read": [
+        "challenge",
+        "amount",
+        "date",
+        "note",
+        "byStaff",
+        "createdAt"
+      ],
+      "write": []
+    },
+    "description": "A number someone put in towards a challenge, or one staff added or took off to put a count right.",
+    "fields": {
+      "challenge": {
+        "label": "Challenge",
+        "readOnly": true,
+        "to": "community.challenge",
+        "type": "relation"
+      },
+      "person": {
+        "label": "Person",
+        "readOnly": true,
+        "to": "person",
+        "type": "relation"
+      },
+      "amount": {
+        "label": "How many",
+        "max": 200000,
+        "min": -200000,
+        "readOnly": true,
+        "type": "number"
+      },
+      "date": {
+        "label": "Day",
+        "readOnly": true,
+        "type": "date"
+      },
+      "note": {
+        "label": "Note",
+        "readOnly": true,
+        "type": "text"
+      },
+      "byStaff": {
+        "description": "Added or taken off by someone on your team. The person can't delete it.",
+        "label": "Put right by staff",
+        "readOnly": true,
+        "type": "boolean"
+      }
+    },
+    "icon": "plus-circle",
+    "indexes": [
+      [
+        "challenge",
+        "person"
+      ],
+      [
+        "person"
+      ]
+    ],
+    "label": "Challenge number",
+    "plural": "Challenge numbers",
+    "titleField": "note"
   },
   "content.post": {
     "byHand": {
@@ -12801,6 +15743,17 @@
         "label": "Who is told",
         "type": "user"
       },
+      "inAccount": {
+        "description": "{Term:customers} find the form in their Account, on the website and in the app, while it is open to them. For feedback and complaints.",
+        "label": "Show in Account",
+        "personApproves": true,
+        "type": "boolean"
+      },
+      "makesTask": {
+        "description": "Each answer is a task for whoever is told, until they mark it done. Left with nobody told, the task is for anyone.",
+        "label": "Make a task of each answer",
+        "type": "boolean"
+      },
       "receipt": {
         "default": true,
         "description": "The sender gets a short email saying the answers arrived, with nothing they typed in it. Never on an anonymous form.",
@@ -12864,12 +15817,14 @@
       ]
     ],
     "intake": {
+      "account": "inAccount",
       "anonymous": "anonymous",
       "answeredBy": "answeredBy",
       "closesAt": "closesAt",
       "dailyCap": "dailyCap",
       "destination": "destination",
       "hourlyCap": "hourlyCap",
+      "kind": "kind",
       "notify": "notify",
       "openIn": [
         "open"
@@ -13195,6 +16150,33 @@
         "label": "About (kind)",
         "type": "text"
       },
+      "kind": {
+        "description": "What the form was for when it was answered, set by the host.",
+        "label": "Kind",
+        "options": [
+          {
+            "label": "Enquiry",
+            "value": "enquiry"
+          },
+          {
+            "label": "Sign-up",
+            "value": "signup"
+          },
+          {
+            "label": "Survey",
+            "value": "survey"
+          },
+          {
+            "label": "Feedback",
+            "value": "feedback"
+          },
+          {
+            "label": "Staff form",
+            "value": "staff"
+          }
+        ],
+        "type": "select"
+      },
       "owner": {
         "label": "Owner",
         "type": "user"
@@ -13254,6 +16236,7 @@
       "answers": "answers",
       "certainty": "certainty",
       "form": "form",
+      "kind": "kind",
       "marketing": "marketing",
       "person": "person",
       "rating": "rating",
@@ -16570,6 +19553,38 @@
         "required": true,
         "type": "select"
       },
+      "inviteWhen": {
+        "default": "staff",
+        "description": "Who invites people to a grading once they have done all a level takes.",
+        "label": "Invite when ready",
+        "options": [
+          {
+            "label": "By a {term:staffmember}",
+            "value": "staff"
+          },
+          {
+            "label": "By itself",
+            "value": "itself"
+          }
+        ],
+        "type": "select"
+      },
+      "certificate": {
+        "default": "no",
+        "description": "People can open and save a certificate for a level they reached here.",
+        "label": "Certificate",
+        "options": [
+          {
+            "label": "Yes",
+            "value": "yes"
+          },
+          {
+            "label": "No",
+            "value": "no"
+          }
+        ],
+        "type": "select"
+      },
       "order": {
         "internal": true,
         "label": "Order",
@@ -16591,7 +19606,8 @@
         "name",
         "kind",
         "style",
-        "order"
+        "order",
+        "certificate"
       ]
     },
     "titleField": "name"
@@ -16791,6 +19807,29 @@
     "titleField": "name"
   },
   "levels.standing": {
+    "certificate": {
+      "by": "byName",
+      "colour": "level.color",
+      "on": "since",
+      "says": {
+        "field": "how",
+        "words": {
+          "grading": "has passed the grading for",
+          "here": "has reached",
+          "itself": "has reached"
+        }
+      },
+      "states": [
+        "given"
+      ],
+      "what": "name",
+      "when": {
+        "in": [
+          "yes"
+        ],
+        "path": "set.certificate"
+      }
+    },
     "customer": {
       "field": "person",
       "guardians": {
@@ -16808,6 +19847,8 @@
         "set",
         "level",
         "since",
+        "how",
+        "byName",
         "state"
       ],
       "write": []
@@ -16856,6 +19897,10 @@
           {
             "label": "By itself",
             "value": "itself"
+          },
+          {
+            "label": "Passed at a grading",
+            "value": "grading"
           }
         ],
         "type": "select"
@@ -17105,6 +20150,463 @@
         ],
         "states": [
           "done"
+        ]
+      }
+    ]
+  },
+  "levels.grading": {
+    "customerVia": {
+      "field": "grading",
+      "from": "levels.invitation",
+      "read": [
+        "name",
+        "event",
+        "startsAt",
+        "timezone",
+        "set",
+        "state"
+      ]
+    },
+    "description": "What an event grades people for: a set of levels, and which of them. Set on the event.",
+    "fields": {
+      "name": {
+        "label": "Name",
+        "required": true,
+        "type": "text"
+      },
+      "event": {
+        "description": "The event's id.",
+        "label": "Event",
+        "readOnly": true,
+        "type": "text"
+      },
+      "startsAt": {
+        "label": "Starts",
+        "readOnly": true,
+        "type": "datetime"
+      },
+      "timezone": {
+        "label": "Time zone",
+        "readOnly": true,
+        "type": "timezone"
+      },
+      "set": {
+        "label": "Grading for",
+        "required": true,
+        "to": "levels.set",
+        "type": "relation"
+      },
+      "levels": {
+        "description": "Which of the set's levels. Empty: any.",
+        "label": "Levels",
+        "many": true,
+        "to": "levels.level",
+        "type": "relation"
+      },
+      "who": {
+        "default": "invited",
+        "label": "Who can book",
+        "options": [
+          {
+            "label": "Only the invited",
+            "value": "invited"
+          },
+          {
+            "label": "Everybody",
+            "value": "everybody"
+          }
+        ],
+        "required": true,
+        "type": "select"
+      },
+      "state": {
+        "label": "State",
+        "options": [
+          {
+            "label": "On",
+            "value": "on"
+          },
+          {
+            "label": "Off",
+            "value": "off"
+          }
+        ],
+        "type": "select"
+      }
+    },
+    "icon": "award",
+    "indexes": [
+      [
+        "state",
+        "startsAt"
+      ],
+      [
+        "event"
+      ]
+    ],
+    "label": "Grading",
+    "navigation": "settings",
+    "needed": {
+      "as": "grading",
+      "by": "levels.invitation",
+      "called": "an invitation",
+      "person": "person",
+      "states": [
+        "invited",
+        "declined"
+      ]
+    },
+    "place": {
+      "key": "people",
+      "order": 45
+    },
+    "plural": "Gradings",
+    "states": {
+      "field": "state",
+      "initial": "on",
+      "moves": [
+        {
+          "by": [
+            "staff"
+          ],
+          "from": "on",
+          "to": "off"
+        },
+        {
+          "by": [
+            "staff"
+          ],
+          "from": "off",
+          "to": "on"
+        }
+      ]
+    },
+    "titleField": "name",
+    "unique": [
+      {
+        "fields": [
+          "event"
+        ]
+      }
+    ]
+  },
+  "levels.invitation": {
+    "customer": {
+      "field": "person",
+      "guardians": {
+        "write": true
+      },
+      "read": [
+        "name",
+        "person",
+        "grading",
+        "level",
+        "state"
+      ],
+      "write": [
+        "state"
+      ]
+    },
+    "description": "That a person was invited to a grading, for one level. Somebody who said not this time may still book.",
+    "fields": {
+      "name": {
+        "label": "Level",
+        "required": true,
+        "type": "text"
+      },
+      "person": {
+        "label": "Person",
+        "required": true,
+        "to": "person",
+        "type": "relation"
+      },
+      "grading": {
+        "label": "Grading",
+        "required": true,
+        "to": "levels.grading",
+        "type": "relation"
+      },
+      "level": {
+        "label": "The level",
+        "required": true,
+        "to": "levels.level",
+        "type": "relation"
+      },
+      "by": {
+        "label": "By",
+        "readOnly": true,
+        "type": "user"
+      },
+      "byName": {
+        "label": "By",
+        "readOnly": true,
+        "snapshotOf": "by",
+        "type": "text"
+      },
+      "state": {
+        "label": "State",
+        "options": [
+          {
+            "label": "Invited",
+            "value": "invited"
+          },
+          {
+            "label": "Not this time",
+            "value": "declined"
+          },
+          {
+            "label": "Taken back",
+            "value": "withdrawn"
+          }
+        ],
+        "type": "select"
+      }
+    },
+    "icon": "mail",
+    "indexes": [
+      [
+        "grading",
+        "state"
+      ],
+      [
+        "person"
+      ]
+    ],
+    "label": "Invitation to a grading",
+    "live": [
+      "person",
+      "grading"
+    ],
+    "navigation": "settings",
+    "place": {
+      "key": "people",
+      "order": 46
+    },
+    "plural": "Invitations to gradings",
+    "states": {
+      "field": "state",
+      "initial": "invited",
+      "moves": [
+        {
+          "by": [
+            "staff",
+            "customer"
+          ],
+          "from": "invited",
+          "to": "declined"
+        },
+        {
+          "by": [
+            "staff",
+            "customer"
+          ],
+          "from": "declined",
+          "to": "invited"
+        },
+        {
+          "by": [
+            "staff"
+          ],
+          "final": true,
+          "from": [
+            "invited",
+            "declined"
+          ],
+          "to": "withdrawn"
+        }
+      ]
+    },
+    "timelineLinks": [
+      "person"
+    ],
+    "titleField": "name",
+    "unique": [
+      {
+        "fields": [
+          "person",
+          "grading"
+        ],
+        "states": [
+          "invited",
+          "declined"
+        ]
+      }
+    ]
+  },
+  "levels.result": {
+    "customer": {
+      "field": "person",
+      "guardians": {
+        "when": {
+          "field": "parentsSee",
+          "in": [
+            "yes"
+          ],
+          "via": "set"
+        }
+      },
+      "read": [
+        "name",
+        "person",
+        "set",
+        "level",
+        "on",
+        "outcome",
+        "said",
+        "byName",
+        "state"
+      ],
+      "write": []
+    },
+    "description": "That a person passed a level, or not yet: when, and who said so. A mistake is undone and kept.",
+    "fields": {
+      "name": {
+        "label": "Level",
+        "required": true,
+        "type": "text"
+      },
+      "person": {
+        "label": "Person",
+        "required": true,
+        "to": "person",
+        "type": "relation"
+      },
+      "set": {
+        "label": "Set",
+        "required": true,
+        "to": "levels.set",
+        "type": "relation"
+      },
+      "level": {
+        "label": "The level",
+        "required": true,
+        "to": "levels.level",
+        "type": "relation"
+      },
+      "grading": {
+        "description": "Empty: passed on another day.",
+        "label": "Grading",
+        "to": "levels.grading",
+        "type": "relation"
+      },
+      "standing": {
+        "description": "What undoing it takes back. Empty: they had the level already.",
+        "label": "The level given",
+        "to": "levels.standing",
+        "type": "relation"
+      },
+      "on": {
+        "label": "Day",
+        "required": true,
+        "type": "date"
+      },
+      "outcome": {
+        "label": "Result",
+        "options": [
+          {
+            "label": "Passed",
+            "value": "passed"
+          },
+          {
+            "label": "Not yet",
+            "value": "not_yet"
+          }
+        ],
+        "required": true,
+        "type": "select"
+      },
+      "note": {
+        "label": "Staff note",
+        "type": "longText"
+      },
+      "said": {
+        "description": "Read by the person and, where parents see the levels, their parents.",
+        "label": "Note they can read",
+        "type": "longText"
+      },
+      "noteTold": {
+        "description": "They were sent the note they can read. They are sent one once.",
+        "label": "Told of the note",
+        "readOnly": true,
+        "type": "boolean"
+      },
+      "by": {
+        "label": "By",
+        "readOnly": true,
+        "type": "user"
+      },
+      "byName": {
+        "label": "By",
+        "readOnly": true,
+        "snapshotOf": "by",
+        "type": "text"
+      },
+      "state": {
+        "label": "State",
+        "options": [
+          {
+            "label": "Given",
+            "value": "given"
+          },
+          {
+            "label": "Undone",
+            "value": "undone"
+          }
+        ],
+        "type": "select"
+      }
+    },
+    "icon": "award",
+    "indexes": [
+      [
+        "person",
+        "set"
+      ],
+      [
+        "grading",
+        "state"
+      ],
+      [
+        "standing"
+      ]
+    ],
+    "label": "Grading result",
+    "live": [
+      "person",
+      "grading"
+    ],
+    "navigation": "settings",
+    "place": {
+      "key": "people",
+      "order": 47
+    },
+    "plural": "Grading results",
+    "states": {
+      "field": "state",
+      "initial": "given",
+      "moves": [
+        {
+          "by": [
+            "staff"
+          ],
+          "final": true,
+          "from": "given",
+          "to": "undone"
+        }
+      ]
+    },
+    "timelineLinks": [
+      "person"
+    ],
+    "titleField": "name",
+    "unique": [
+      {
+        "fields": [
+          "person",
+          "grading"
+        ],
+        "states": [
+          "given"
         ]
       }
     ]
@@ -17450,7 +20952,7 @@
         "type": "relation"
       },
       "needs": {
-        "description": "What someone must have first: levels (this or higher, or no higher than `upTo`) and skills, all of them or any one (`match`), for everyone or only people under an age (`under`). needs.choices lists what can be asked for. Empty: nothing.",
+        "description": "What someone must have first: levels (this or higher, or no higher than `upTo`) and skills, all of them or any one (`match`), for everyone or only people under an age (`under`) or new since a day (`since`). needs.choices lists what can be asked for. Empty: nothing.",
         "label": "Needs",
         "personApproves": true,
         "schema": {
@@ -17470,6 +20972,12 @@
                 "min": 1,
                 "optional": true,
                 "type": "number"
+              },
+              "since": {
+                "max": 10,
+                "min": 10,
+                "optional": true,
+                "type": "text"
               },
               "items": {
                 "max": 10,
@@ -17515,6 +21023,24 @@
         "description": "Members on this plan get every online course, online programs included, at no extra cost.",
         "label": "Includes online courses",
         "type": "boolean"
+      },
+      "comesWith": {
+        "description": "Passes given free as they join, each once for a person: a first one to one, a guest pass.",
+        "label": "Comes with",
+        "many": true,
+        "to": "memberships.passtype",
+        "type": "relation"
+      },
+      "comesWithThing": {
+        "description": "A T-shirt, a pair of gloves: staff get a task to hand it over.",
+        "label": "And something handed over",
+        "type": "text"
+      },
+      "comesWithWords": {
+        "description": "Written when the plan is saved, from the two above.",
+        "label": "What comes with it, as {term:customers} read it",
+        "readOnly": true,
+        "type": "text"
       },
       "pauseMinDays": {
         "description": "Where the plan says nothing of who pauses, staff do, for at least this long. Empty: 1 day.",
@@ -17973,6 +21499,7 @@
         "roomUses",
         "trialDays",
         "includesOnline",
+        "comesWithWords",
         "opensDays",
         "closesMinutes"
       ],
@@ -17997,6 +21524,7 @@
           "setting": "coolingOffDays"
         },
         "grants": {
+          "also": "comesWith",
           "from": "from",
           "object": "membership",
           "set": {
@@ -19423,7 +22951,7 @@
         "type": "relation"
       },
       "needs": {
-        "description": "What someone must have first: levels (this or higher, or no higher than `upTo`) and skills, all of them or any one (`match`), for everyone or only people under an age (`under`). needs.choices lists what can be asked for. Empty: nothing.",
+        "description": "What someone must have first: levels (this or higher, or no higher than `upTo`) and skills, all of them or any one (`match`), for everyone or only people under an age (`under`) or new since a day (`since`). needs.choices lists what can be asked for. Empty: nothing.",
         "label": "Needs",
         "personApproves": true,
         "schema": {
@@ -19443,6 +22971,12 @@
                 "min": 1,
                 "optional": true,
                 "type": "number"
+              },
+              "since": {
+                "max": 10,
+                "min": 10,
+                "optional": true,
+                "type": "text"
               },
               "items": {
                 "max": 10,
@@ -19480,6 +23014,14 @@
         "description": "A person buys one of these once, across every pass type marked so, signed in.",
         "label": "Intro offer: one per person",
         "type": "boolean"
+      },
+      "onceEveryMonths": {
+        "description": "For an intro offer, counted from when they had one. Empty: once, for good.",
+        "label": "They may have another after (months)",
+        "max": 120,
+        "min": 1,
+        "step": 1,
+        "type": "number"
       },
       "suggestPlan": {
         "description": "Three days before the pass ends, its {term:customer} is emailed this plan, once. Empty: nothing is sent.",
@@ -19541,6 +23083,7 @@
         "agesIn",
         "needs",
         "onePerPerson",
+        "onceEveryMonths",
         "opensDays",
         "closesMinutes"
       ],
@@ -19571,6 +23114,7 @@
           "classTypes": "item.classTypes",
           "covers": "item.covers",
           "days": "item.validDays",
+          "free": "free",
           "fromMinute": "item.fromMinute",
           "locations": "item.locations",
           "order": "order",
@@ -19595,6 +23139,7 @@
         },
         "void": "void"
       },
+      "onceEvery": "onceEveryMonths",
       "onePerPerson": "onePerPerson",
       "price": "price",
       "tax": {
@@ -19983,6 +23528,11 @@
         "readOnly": true,
         "type": "select"
       },
+      "free": {
+        "label": "Free",
+        "readOnly": true,
+        "type": "boolean"
+      },
       "reason": {
         "label": "Why it was given or voided",
         "readOnly": true,
@@ -20109,6 +23659,7 @@
       "states": [
         "active"
       ],
+      "unless": "free",
       "until": "until"
     },
     "label": "Pass",
@@ -21149,7 +24700,7 @@
                         "fields": {
                           "after": {
                             "integer": true,
-                            "max": 10080,
+                            "max": 129600,
                             "min": 0,
                             "type": "number"
                           },
@@ -23396,6 +26947,17 @@
   "programs.session": {
     "calendar": {
       "date": "date"
+    },
+    "counted": {
+      "as": "workout",
+      "at": "date",
+      "title": "name",
+      "when": {
+        "field": "state",
+        "in": [
+          "done"
+        ]
+      }
     },
     "customer": {
       "delete": "private",
@@ -27652,6 +31214,14 @@
     ]
   },
   "programs.result": {
+    "counted": {
+      "amount": "value",
+      "as": "result",
+      "at": "date",
+      "better": "test.better",
+      "kind": "test",
+      "title": "label"
+    },
     "customer": {
       "delete": true,
       "field": "person",
@@ -29945,6 +33515,12 @@
         "required": true,
         "type": "currency"
       },
+      "memberPrice": {
+        "description": "What someone on a plan pays. 0 is free for them. Empty: the same price.",
+        "label": "Price for people on a plan",
+        "min": 0,
+        "type": "currency"
+      },
       "costPrice": {
         "description": "What one cost when it was last received from a supplier.",
         "label": "Cost price",
@@ -29966,8 +33542,9 @@
         "type": "number"
       },
       "reorderAt": {
-        "description": "At or below this many on hand, the stock is low and staff are told once.",
-        "label": "Reorder level",
+        "default": 3,
+        "description": "With this many left, staff are told once. Only while it is counted.",
+        "label": "Tell us at",
         "min": 0,
         "step": 1,
         "type": "number"
@@ -30058,6 +33635,11 @@
         "soldIn": "item.whereSold"
       },
       "maxPerOrder": "maxPerOrder",
+      "mayBeFree": "members",
+      "memberPrice": {
+        "plans": "memberPlans",
+        "price": "memberPrice"
+      },
       "price": "price",
       "tax": {
         "code": "txcd_99999999"
@@ -30087,7 +33669,8 @@
     "stock": {
       "notify": "shop:stock",
       "reorderAt": "reorderAt",
-      "reorderQty": "reorderQty"
+      "reorderQty": "reorderQty",
+      "startsOff": true
     },
     "titleField": "name"
   },
@@ -30441,6 +34024,744 @@
     ],
     "titleField": "name"
   },
+  "shop.hire": {
+    "description": "Something people bring back, such as belts, shoes or lockers: how long it is lent for, and what it costs. Set up on its own screen.",
+    "fields": {
+      "name": {
+        "label": "Name",
+        "required": true,
+        "type": "text"
+      },
+      "description": {
+        "label": "Description",
+        "type": "longText"
+      },
+      "picture": {
+        "label": "Picture",
+        "type": "image"
+      },
+      "kind": {
+        "default": "gear",
+        "description": "A locker is emptied before the next person has it.",
+        "label": "What it is",
+        "options": [
+          {
+            "label": "Gear",
+            "value": "gear"
+          },
+          {
+            "label": "Lockers",
+            "value": "locker"
+          }
+        ],
+        "required": true,
+        "type": "select"
+      },
+      "length": {
+        "description": "How long one is lent for. Empty: until the end of the day.",
+        "label": "For",
+        "max": 365,
+        "min": 1,
+        "step": 1,
+        "type": "number"
+      },
+      "lengthUnit": {
+        "default": "visit",
+        "label": "Counted in",
+        "options": [
+          {
+            "label": "Visits",
+            "value": "visit"
+          },
+          {
+            "label": "Hours",
+            "value": "hours"
+          },
+          {
+            "label": "Days",
+            "value": "days"
+          },
+          {
+            "label": "Weeks",
+            "value": "weeks"
+          }
+        ],
+        "type": "select"
+      },
+      "price": {
+        "description": "What one costs each time. Empty: free, or not lent this way when kept.",
+        "label": "Price",
+        "personApproves": true,
+        "type": "currency"
+      },
+      "weekPrice": {
+        "description": "What keeping one costs each week, until it is given up. Empty: not by the week.",
+        "label": "Price each week",
+        "personApproves": true,
+        "type": "currency"
+      },
+      "monthPrice": {
+        "description": "What keeping one costs each month, until it is given up. Empty: not by the month.",
+        "label": "Price each month",
+        "personApproves": true,
+        "type": "currency"
+      },
+      "open": {
+        "default": false,
+        "label": "People can take one in the app",
+        "personApproves": true,
+        "type": "boolean"
+      },
+      "memberPrice": {
+        "description": "What someone on a plan pays. 0 is free for them. Empty: the same price.",
+        "label": "Price for people on a plan",
+        "min": 0,
+        "type": "currency"
+      },
+      "notBack": {
+        "description": "What staff can charge when it isn't brought back. Nothing is charged by itself. Empty: nothing.",
+        "label": "Not brought back",
+        "min": 0,
+        "personApproves": true,
+        "type": "currency"
+      },
+      "state": {
+        "label": "State",
+        "options": [
+          {
+            "label": "Active",
+            "value": "active"
+          },
+          {
+            "label": "Retired",
+            "value": "retired"
+          }
+        ],
+        "track": "timeline",
+        "type": "select"
+      }
+    },
+    "icon": "undo-2",
+    "indexes": [
+      [
+        "state"
+      ]
+    ],
+    "label": "Thing to hire",
+    "navigation": "none",
+    "plural": "Things to hire",
+    "public": {
+      "read": [
+        "name",
+        "description",
+        "picture",
+        "kind"
+      ],
+      "when": [
+        {
+          "field": "state",
+          "in": [
+            "active"
+          ]
+        }
+      ]
+    },
+    "states": {
+      "field": "state",
+      "initial": "active",
+      "moves": [
+        {
+          "by": [
+            "staff"
+          ],
+          "from": "active",
+          "to": "retired"
+        },
+        {
+          "by": [
+            "staff"
+          ],
+          "from": "retired",
+          "to": "active"
+        }
+      ]
+    },
+    "titleField": "name"
+  },
+  "shop.hireunit": {
+    "description": "One numbered thing to hire (Locker 12), or a pile of several alike.",
+    "fields": {
+      "name": {
+        "label": "Name",
+        "required": true,
+        "type": "text"
+      },
+      "hire": {
+        "label": "Of",
+        "required": true,
+        "to": "shop.hire",
+        "type": "relation"
+      },
+      "size": {
+        "label": "Size",
+        "type": "text"
+      },
+      "location": {
+        "description": "Where it is kept. Empty: anywhere.",
+        "label": "Location",
+        "to": "location",
+        "type": "relation"
+      },
+      "shared": {
+        "description": "Counted, with no numbers on them.",
+        "label": "Several alike",
+        "type": "boolean"
+      },
+      "most": {
+        "label": "How many",
+        "max": 10000,
+        "min": 0,
+        "step": 1,
+        "type": "number"
+      },
+      "order": {
+        "internal": true,
+        "label": "Order",
+        "min": 0,
+        "step": 1,
+        "type": "number"
+      },
+      "state": {
+        "label": "State",
+        "options": [
+          {
+            "label": "Active",
+            "value": "active"
+          },
+          {
+            "label": "Retired",
+            "value": "retired"
+          }
+        ],
+        "track": "timeline",
+        "type": "select"
+      }
+    },
+    "icon": "hash",
+    "indexes": [
+      [
+        "hire",
+        "state"
+      ],
+      [
+        "location"
+      ]
+    ],
+    "label": "Hire number",
+    "navigation": "none",
+    "plural": "Hire numbers",
+    "public": {
+      "read": [
+        "name",
+        "hire",
+        "size"
+      ],
+      "when": [
+        {
+          "field": "state",
+          "in": [
+            "active"
+          ]
+        },
+        {
+          "via": "hire"
+        }
+      ]
+    },
+    "states": {
+      "field": "state",
+      "initial": "active",
+      "moves": [
+        {
+          "by": [
+            "staff"
+          ],
+          "from": "active",
+          "to": "retired"
+        },
+        {
+          "by": [
+            "staff"
+          ],
+          "from": "retired",
+          "to": "active"
+        }
+      ]
+    },
+    "titleField": "name"
+  },
+  "shop.loan": {
+    "customer": {
+      "createOnly": [
+        "hire",
+        "unit",
+        "each"
+      ],
+      "field": "person",
+      "read": [
+        "name",
+        "hire",
+        "unit",
+        "outAt",
+        "due",
+        "each",
+        "price",
+        "paidTo",
+        "state",
+        "backAt",
+        "stopped"
+      ],
+      "write": [
+        "hire",
+        "unit",
+        "each",
+        "state",
+        "stopped"
+      ]
+    },
+    "description": "One thing somebody has, or will have: since when, when it is due back and what it cost.",
+    "fields": {
+      "name": {
+        "label": "Name",
+        "type": "text"
+      },
+      "hire": {
+        "label": "What",
+        "required": true,
+        "to": "shop.hire",
+        "type": "relation"
+      },
+      "unit": {
+        "label": "Which one",
+        "required": true,
+        "to": "shop.hireunit",
+        "type": "relation"
+      },
+      "person": {
+        "label": "Who has it",
+        "required": true,
+        "to": "person",
+        "type": "relation"
+      },
+      "many": {
+        "internal": true,
+        "label": "How many",
+        "readOnly": true,
+        "type": "number"
+      },
+      "outAt": {
+        "label": "Out",
+        "required": true,
+        "type": "datetime"
+      },
+      "due": {
+        "label": "Due back",
+        "required": true,
+        "type": "datetime"
+      },
+      "each": {
+        "default": "once",
+        "description": "Once, or each week or month until it is given up.",
+        "label": "Paid",
+        "options": [
+          {
+            "label": "Once",
+            "value": "once"
+          },
+          {
+            "label": "Each week",
+            "value": "week"
+          },
+          {
+            "label": "Each month",
+            "value": "month"
+          }
+        ],
+        "type": "select"
+      },
+      "price": {
+        "description": "What it costs, worked out by the host.",
+        "label": "Price",
+        "readOnly": true,
+        "type": "currency"
+      },
+      "paidTo": {
+        "description": "A kept one: when the next week or month is charged.",
+        "label": "Paid to",
+        "readOnly": true,
+        "type": "datetime"
+      },
+      "source": {
+        "description": "The booking it was borrowed with.",
+        "label": "Lent with",
+        "readOnly": true,
+        "type": "text"
+      },
+      "given": {
+        "description": "Lent at the desk or with a booking. Empty: they took it themselves.",
+        "label": "Given by staff",
+        "readOnly": true,
+        "type": "boolean"
+      },
+      "pooled": {
+        "label": "One of several",
+        "readOnly": true,
+        "type": "boolean"
+      },
+      "stopped": {
+        "description": "A kept one that is charged no more. It is out until it is brought back.",
+        "label": "Given up",
+        "type": "boolean"
+      },
+      "backAt": {
+        "label": "Given back",
+        "readOnly": true,
+        "type": "datetime"
+      },
+      "charged": {
+        "label": "Charged for not bringing it back",
+        "readOnly": true,
+        "type": "currency"
+      },
+      "toldAt": {
+        "internal": true,
+        "label": "Told it is late",
+        "readOnly": true,
+        "type": "datetime"
+      },
+      "state": {
+        "label": "State",
+        "options": [
+          {
+            "label": "Kept for them",
+            "value": "booked"
+          },
+          {
+            "label": "Out",
+            "value": "out"
+          },
+          {
+            "label": "Late",
+            "value": "late"
+          },
+          {
+            "label": "Given back",
+            "value": "back"
+          },
+          {
+            "label": "Not needed",
+            "value": "cancelled"
+          }
+        ],
+        "track": "timeline",
+        "type": "select"
+      }
+    },
+    "icon": "undo-2",
+    "indexes": [
+      [
+        "state",
+        "due"
+      ],
+      [
+        "person"
+      ],
+      [
+        "hire",
+        "state"
+      ],
+      [
+        "source"
+      ]
+    ],
+    "label": "Hire",
+    "lends": {
+      "charged": "charged",
+      "each": "each",
+      "giveUp": {
+        "atOnce": {
+          "field": "kind",
+          "in": [
+            "locker"
+          ]
+        },
+        "stopped": "stopped"
+      },
+      "given": "given",
+      "notify": "shop:lend",
+      "of": "hire",
+      "paidTo": "paidTo",
+      "person": "person",
+      "pooled": "pooled",
+      "price": "price",
+      "source": "source",
+      "states": {
+        "back": "back",
+        "booked": "booked",
+        "cancelled": "cancelled",
+        "late": "late",
+        "out": "out"
+      },
+      "terms": {
+        "length": "length",
+        "lengthUnit": "lengthUnit",
+        "memberPlans": "memberPlans",
+        "memberPrice": "memberPrice",
+        "monthPrice": "monthPrice",
+        "notBack": "notBack",
+        "open": "open",
+        "price": "price",
+        "weekPrice": "weekPrice"
+      },
+      "unit": {
+        "live": [
+          "active"
+        ],
+        "location": "location",
+        "of": "hire"
+      }
+    },
+    "navigation": "none",
+    "occupies": {
+      "ends": "due",
+      "live": [
+        "booked",
+        "out",
+        "late"
+      ],
+      "people": {
+        "field": "many",
+        "most": "most",
+        "shared": "shared"
+      },
+      "starts": "outAt",
+      "thing": "unit"
+    },
+    "plural": "Hires",
+    "states": {
+      "after": [
+        {
+          "at": "due",
+          "from": "out",
+          "minutesAfter": 60,
+          "to": "late"
+        },
+        {
+          "at": "due",
+          "from": "booked",
+          "to": "cancelled"
+        }
+      ],
+      "field": "state",
+      "initial": "out",
+      "moves": [
+        {
+          "by": [
+            "host"
+          ],
+          "from": "out",
+          "to": "booked"
+        },
+        {
+          "by": [
+            "staff"
+          ],
+          "from": "booked",
+          "to": "out"
+        },
+        {
+          "by": [
+            "staff",
+            "host"
+          ],
+          "final": true,
+          "from": "booked",
+          "to": "cancelled"
+        },
+        {
+          "by": [
+            "staff",
+            "customer"
+          ],
+          "from": [
+            "out",
+            "late"
+          ],
+          "to": "back"
+        },
+        {
+          "by": [
+            "staff"
+          ],
+          "from": "back",
+          "to": "out"
+        },
+        {
+          "by": [
+            "host"
+          ],
+          "from": "out",
+          "to": "late"
+        },
+        {
+          "by": [
+            "staff"
+          ],
+          "from": "late",
+          "to": "out"
+        }
+      ]
+    },
+    "timelineLinks": [
+      "person"
+    ],
+    "titleField": "name",
+    "unique": [
+      {
+        "fields": [
+          "unit"
+        ],
+        "states": [
+          "out",
+          "late"
+        ],
+        "whenEmpty": "pooled"
+      },
+      {
+        "fields": [
+          "hire",
+          "person"
+        ],
+        "states": [
+          "out",
+          "late"
+        ],
+        "whenEmpty": "given"
+      }
+    ]
+  },
+  "shop.wanted": {
+    "customer": {
+      "field": "person",
+      "read": [
+        "variant",
+        "state"
+      ],
+      "write": [
+        "variant",
+        "state"
+      ]
+    },
+    "description": "Somebody who asked to be told when something sold out is back.",
+    "fields": {
+      "name": {
+        "internal": true,
+        "label": "Name",
+        "readOnly": true,
+        "type": "text"
+      },
+      "person": {
+        "label": "Who",
+        "required": true,
+        "to": "person",
+        "type": "relation"
+      },
+      "variant": {
+        "label": "What",
+        "required": true,
+        "to": "shop.variant",
+        "type": "relation"
+      },
+      "state": {
+        "label": "State",
+        "options": [
+          {
+            "label": "Waiting",
+            "value": "waiting"
+          },
+          {
+            "label": "Told",
+            "value": "told"
+          },
+          {
+            "label": "Stopped",
+            "value": "stopped"
+          }
+        ],
+        "type": "select"
+      }
+    },
+    "icon": "bell",
+    "indexes": [
+      [
+        "variant",
+        "state"
+      ],
+      [
+        "person"
+      ]
+    ],
+    "label": "Told when it's back",
+    "navigation": "none",
+    "plural": "Told when it's back",
+    "states": {
+      "after": [
+        {
+          "from": "waiting",
+          "ifFree": {
+            "in": [
+              "active"
+            ],
+            "of": "variant"
+          },
+          "to": "told"
+        }
+      ],
+      "field": "state",
+      "initial": "waiting",
+      "moves": [
+        {
+          "by": [
+            "customer",
+            "staff"
+          ],
+          "final": true,
+          "from": "waiting",
+          "to": "stopped"
+        },
+        {
+          "by": [
+            "host"
+          ],
+          "final": true,
+          "from": "waiting",
+          "to": "told"
+        }
+      ]
+    },
+    "titleField": "name",
+    "unique": [
+      {
+        "fields": [
+          "person",
+          "variant"
+        ],
+        "states": [
+          "waiting"
+        ]
+      }
+    ]
+  },
   "signage.slide": {
     "description": "A poster a screen turns through: HTML for a 1920 by 1080 canvas, shown on its days, for its seconds. Never runs script; pictures from the media library only.",
     "fields": {
@@ -30532,6 +34853,12 @@
         "description": "A place no longer used keeps its history and is left out of new counts.",
         "label": "In use",
         "type": "boolean"
+      },
+      "location": {
+        "description": "What is sold at this location comes off this place. Empty for a van.",
+        "label": "Location",
+        "to": "location",
+        "type": "relation"
       }
     },
     "icon": "warehouse",
@@ -30651,7 +34978,8 @@
     },
     "plural": "Parts",
     "stock": {
-      "places": "stockkeeping.place"
+      "places": "stockkeeping.place",
+      "placesAt": "location"
     },
     "titleField": "name"
   },
@@ -32154,6 +36482,66 @@
           }
         },
         "type": "document"
+      },
+      "needs": {
+        "description": "What someone must have first: levels (this or higher, or no higher than `upTo`) and skills, all of them or any one (`match`), for everyone or only people under an age (`under`) or new since a day (`since`). needs.choices lists what can be asked for. Empty: nothing.",
+        "label": "Needs",
+        "personApproves": true,
+        "schema": {
+          "root": {
+            "fields": {
+              "match": {
+                "optional": true,
+                "options": [
+                  "all",
+                  "any"
+                ],
+                "type": "choice"
+              },
+              "under": {
+                "integer": true,
+                "max": 100,
+                "min": 1,
+                "optional": true,
+                "type": "number"
+              },
+              "since": {
+                "max": 10,
+                "min": 10,
+                "optional": true,
+                "type": "text"
+              },
+              "items": {
+                "max": 10,
+                "min": 1,
+                "of": {
+                  "fields": {
+                    "of": {
+                      "max": 81,
+                      "min": 1,
+                      "type": "text"
+                    },
+                    "id": {
+                      "max": 64,
+                      "min": 1,
+                      "type": "text"
+                    },
+                    "upTo": {
+                      "max": 64,
+                      "min": 1,
+                      "optional": true,
+                      "type": "text"
+                    }
+                  },
+                  "type": "object"
+                },
+                "type": "array"
+              }
+            },
+            "type": "object"
+          }
+        },
+        "type": "document"
       }
     },
     "icon": "calendar",
@@ -32167,6 +36555,9 @@
       ]
     ],
     "label": "Event",
+    "needs": {
+      "field": "needs"
+    },
     "place": {
       "key": "events",
       "order": 10
@@ -32430,7 +36821,7 @@
         "type": "select"
       },
       "needs": {
-        "description": "What someone must have first: levels (this or higher, or no higher than `upTo`) and skills, all of them or any one (`match`), for everyone or only people under an age (`under`). needs.choices lists what can be asked for. Empty: nothing.",
+        "description": "What someone must have first: levels (this or higher, or no higher than `upTo`) and skills, all of them or any one (`match`), for everyone or only people under an age (`under`) or new since a day (`since`). needs.choices lists what can be asked for. Empty: nothing.",
         "label": "Needs",
         "personApproves": true,
         "schema": {
@@ -32450,6 +36841,12 @@
                 "min": 1,
                 "optional": true,
                 "type": "number"
+              },
+              "since": {
+                "max": 10,
+                "min": 10,
+                "optional": true,
+                "type": "text"
               },
               "items": {
                 "max": 10,
@@ -32548,7 +36945,8 @@
     "label": "Ticket type",
     "navigation": "settings",
     "needs": {
-      "field": "needs"
+      "field": "needs",
+      "via": "event"
     },
     "place": {
       "key": "events"
@@ -32891,6 +37289,7 @@
       "read": [
         "event",
         "tickettype",
+        "holder",
         "code",
         "state"
       ],

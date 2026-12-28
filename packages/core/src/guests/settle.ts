@@ -54,6 +54,9 @@ export async function guestsDue(db: Db, now: string, limit: number): Promise<str
       CROSS JOIN LATERAL (VALUES (g.host_type, g.host_id), (g.booking_type, g.booking_id))
         own (type, id)
       WHERE g.state = 'coming' AND g.ends_at > CAST(${now} AS timestamptz)
+        -- Once it has started, a guest with a place of their own is their coach's to tick.
+        AND (g.starts_at > CAST(${now} AS timestamptz) OR g.booking_id IS NULL
+          OR own.id = g.booking_id)
         AND own.type = ${object.name} AND NOT EXISTS (${holding})
       LIMIT ${limit}`.execute(db);
     for (const row of rows) out.add(row.id);
@@ -72,7 +75,8 @@ export async function settleVisit(ctx: HandlerContext, visit: GuestVisit): Promi
   }
   if (visit.ends_at > ctx.now) {
     if (visit.state !== "coming") return false;
-    await cancelVisit(ctx, visit, "class", { booking: true });
+    // The guest's own place, if they have one, can still be given back only before it starts.
+    await cancelVisit(ctx, visit, "class", { booking: visit.starts_at > ctx.now });
     return true;
   }
   if (visit.ends_at > settledBy(ctx.now)) return false;

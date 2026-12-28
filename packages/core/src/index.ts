@@ -307,6 +307,11 @@ export * from "./operations/assistant.ts";
 export * from "./operations/audit.ts";
 export * from "./operations/automation.ts";
 export * from "./operations/build-usage.ts";
+export {
+  type KeepsDueOptions,
+  type KeepsDueResult,
+  runKeepsDue,
+} from "./operations/capacity-keeps.ts";
 export { runChecklistDue } from "./operations/checklist.ts";
 export * from "./operations/code.ts";
 export * from "./operations/connected-app.ts";
@@ -327,6 +332,7 @@ export * from "./operations/import.ts";
 export { coreOperations } from "./operations/index.ts";
 export * from "./operations/integration.ts";
 export * from "./operations/judge.ts";
+export { runLendsDue } from "./operations/lends.ts";
 export * from "./operations/me.ts";
 export * from "./operations/me-attention.ts";
 export * from "./operations/me-portal.ts";
@@ -486,14 +492,7 @@ export {
   stripPng,
   stripWebp,
 } from "./records/files.ts";
-export {
-  applyTransition,
-  callerMover,
-  type MoveHook,
-  onRecordMove,
-  type RecordMove,
-  type TransitionOptions,
-} from "./records/lifecycle.ts";
+export { applyTransition, callerMover, type TransitionOptions } from "./records/lifecycle.ts";
 export {
   assertLinkTargets,
   LINK_TARGETS,
@@ -514,6 +513,7 @@ export {
   servedWidth,
   sniffMediaType,
 } from "./records/media.ts";
+export { type MoveHook, onRecordMove, type RecordMove } from "./records/move-hooks.ts";
 export { type StageRuleDetails, StageRuleError } from "./records/stages.ts";
 export {
   resolveStateRequest,

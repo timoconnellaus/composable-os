@@ -497,7 +497,8 @@ describe("the waitlist (step 5)", () => {
   }, 120_000);
 });
 
-describe("review findings (PR #248)", () => {
+// Each books several people one after another: ten seconds by itself, twice that on a slow machine.
+describe("review findings (PR #248)", { timeout: 60_000 }, () => {
   it("finding 4: waiters who cannot pay ahead of one who can, past a page: the queue is worked down, not given away", async () => {
     const type = await create("bookings.classtype", { name: unique("Long") });
     const k = await klass(type, new Date(Date.now() + 2 * DAY).toISOString(), 1);

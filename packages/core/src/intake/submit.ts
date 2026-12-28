@@ -34,7 +34,7 @@ import {
 } from "./links.ts";
 import { marketingAnswer, offersFromForm, yesToMarketing } from "./offers.ts";
 import { linkSubmitter, personAnswers, type Submitter, submitterOf } from "./person.ts";
-import { NO_INTAKE_RUNTIME } from "./runtime.ts";
+import { type IntakeRuntime, NO_INTAKE_RUNTIME } from "./runtime.ts";
 
 /** A form shown less than this long before it is sent was not filled in by a person. */
 export const MIN_FILL_MS = 3000;
@@ -323,6 +323,72 @@ function hostView(ctx: HandlerContext, anonymous: boolean): HandlerContext {
   }) as HandlerContext;
 }
 
+/** Tokens a call's own runtime has passed: Cloudflare takes one once, and a call may run again. */
+const passedTokens = new WeakMap<IntakeRuntime, string>();
+
+/** What the door's own checks made of a call: a person's, or most likely a script's. */
+export type DoorVerdict = "ok" | "honeypot" | "too_fast";
+
+/**
+ * The door's checks on a call from outside, before anything of it is read (ADR 0722): a visitor's
+ * Turnstile token, the hidden field a person leaves empty, and how long `what` was shown for. The
+ * caller says what a script is told. `skipVisitor`: a personal link, sent to one Person.
+ */
+export async function passDoor(
+  ctx: HandlerContext,
+  what: string,
+  input: {
+    turnstileToken?: string | undefined;
+    shown?: string | undefined;
+    honeypot?: string | undefined;
+  },
+  options: { skipVisitor?: boolean } = {},
+): Promise<DoorVerdict> {
+  const asker = askerOf(ctx);
+  const visitor = asker === "public" && !options.skipVisitor;
+  const runtime = ctx.intake ?? NO_INTAKE_RUNTIME;
+  if (visitor) {
+    if (!runtime.turnstile) {
+      await tellAdmins(
+        ctx,
+        "Forms cannot take answers from the public",
+        "The spam check (Turnstile) has no secret on this deployment, so every answer from " +
+          "someone not signed in is turned away. Set TURNSTILE_SECRET_KEY (docs/deploying.md).",
+        `intake.turnstile_unset:${ctx.now.slice(0, 10)}`,
+      );
+      throw new ValidationError(NOT_TAKING_ANSWERS, { rule: "intake_unavailable" });
+    }
+    if (!input.turnstileToken) {
+      throw new ValidationError("The spam check did not run: try again", { rule: "turnstile" });
+    }
+    const again = passedTokens.get(runtime) === input.turnstileToken;
+    const verdict = again ? "ok" : await runtime.verifyTurnstile(input.turnstileToken);
+    if (verdict === "ok") passedTokens.set(runtime, input.turnstileToken);
+    if (verdict === "unavailable") {
+      throw new RateLimitedError("The spam check could not be made just now: try again shortly", {
+        rule: "turnstile_unavailable",
+      });
+    }
+    if (verdict !== "ok") {
+      throw new ValidationError("The spam check did not pass: try again", { rule: "turnstile" });
+    }
+  }
+  if (asker === "staff") return "ok";
+  if (input.honeypot) return "honeypot";
+  if (visitor) {
+    const shown = input.shown ? await runtime.readShown(what, input.shown) : null;
+    if (!shown) return "too_fast";
+    const age = Date.parse(ctx.now) - Date.parse(shown);
+    if (age < MIN_FILL_MS) return "too_fast";
+    if (age > SHOWN_MAX_MS) {
+      throw new ValidationError("This form was open a long time: load it again and send", {
+        rule: "intake_reload",
+      });
+    }
+  }
+  return "ok";
+}
+
 /** The door: see the file's comment. Answers the same whether the answers were kept or dropped. */
 export async function submitIntake(
   ctx: HandlerContext,
@@ -352,48 +418,9 @@ export async function submitIntake(
     });
   }
 
-  // 3. Turnstile, for the public (a personal link skips it: the host sent it to one Person).
-  const runtime = ctx.intake ?? NO_INTAKE_RUNTIME;
-  if (asker === "public" && !link) {
-    if (!runtime.turnstile) {
-      await tellAdmins(
-        ctx,
-        "Forms cannot take answers from the public",
-        "The spam check (Turnstile) has no secret on this deployment, so every answer from " +
-          "someone not signed in is turned away. Set TURNSTILE_SECRET_KEY (docs/deploying.md).",
-        `intake.turnstile_unset:${ctx.now.slice(0, 10)}`,
-      );
-      throw new ValidationError(NOT_TAKING_ANSWERS, { rule: "intake_unavailable" });
-    }
-    if (!input.turnstileToken) {
-      throw new ValidationError("The spam check did not run: try again", { rule: "turnstile" });
-    }
-    const verdict = await runtime.verifyTurnstile(input.turnstileToken);
-    if (verdict === "unavailable") {
-      throw new RateLimitedError("The spam check could not be made just now: try again shortly", {
-        rule: "turnstile_unavailable",
-      });
-    }
-    if (verdict !== "ok") {
-      throw new ValidationError("The spam check did not pass: try again", { rule: "turnstile" });
-    }
-  }
-
-  // 4. The honeypot (anyone outside) and the fill time (the public): success, nothing stored.
-  if (asker !== "staff") {
-    if (input.honeypot) return RECEIVED;
-    if (asker === "public" && !link) {
-      const shown = input.shown ? await runtime.readShown(form.id, input.shown) : null;
-      if (!shown) return RECEIVED;
-      const age = Date.parse(ctx.now) - Date.parse(shown);
-      if (age < MIN_FILL_MS) return RECEIVED;
-      if (age > SHOWN_MAX_MS) {
-        throw new ValidationError("This form was open a long time: load it again and send", {
-          rule: "intake_reload",
-        });
-      }
-    }
-  }
+  // 3 and 4. Turnstile, the honeypot and the fill time: a script is told it was received.
+  const passed = await passDoor(ctx, form.id, input, { skipVisitor: link !== null });
+  if (passed !== "ok") return RECEIVED;
 
   // 5. The caps.
   if (asker !== "staff") await assertUnderCaps(ctx, form);
@@ -468,6 +495,10 @@ export async function submitIntake(
     ...(submitter ? { [declared.certainty]: submitter.certainty } : {}),
     ...(declared.via && via ? { [declared.via]: via } : {}),
     ...(declared.rating ? { [declared.rating]: firstRating(answers) } : {}),
+    // What the form is for, as it is now: what an answer to it starts (stage 187, ADR 2472).
+    ...(declared.kind && form.object.intake.kind
+      ? { [declared.kind]: form.values[form.object.intake.kind] ?? null }
+      : {}),
     ...(declared.marketing
       ? { [declared.marketing]: !child && yesToMarketing(form.questions, answers) }
       : {}),

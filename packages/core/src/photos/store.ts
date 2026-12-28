@@ -27,6 +27,7 @@ import type { FieldDefinition, ObjectDefinition } from "../fields/types.ts";
 import { HEALTH_LETTER } from "../health/people.ts";
 import type { HandlerContext } from "../operation.ts";
 import { loadRecord } from "../operations/record-shape.ts";
+import { onTodaysLists } from "../pack-role-today.ts";
 import { holdsPermission } from "../principals.ts";
 import { jsonList } from "../records/common.ts";
 import { FILE_PURGE_BATCH, FILE_PURGE_ROUNDS, STAGED_FILE_HOURS } from "../records/files.ts";
@@ -109,6 +110,14 @@ export async function actsFor(ctx: HandlerContext, personId: string): Promise<bo
 }
 
 /**
+ * Whether a pack role holds the caller to some of the People: of profile pictures it is then shown
+ * only those on its lists of the day (a coach's classes today, stage 173), and none without one.
+ */
+export function heldToRole(ctx: HandlerContext): boolean {
+  return Boolean(ctx.roleToday || ctx.roleLooksAfter || ctx.roleMine || ctx.roleWrites);
+}
+
+/**
  * Whether the caller may be shown this file now (the rule at the top of this module). `checking`:
  * for staff who check what was asked to be taken down, a hidden picture too. `looking`: only to
  * show it, so a profile picture of someone else the caller is shown too. Left out, a customer has
@@ -127,6 +136,11 @@ export async function mayOpen(
     if (caller.kind === "customer") {
       if (await actsFor(ctx, row.person_id)) return true;
       return looking && isShownTo(ctx, row.person_id);
+    }
+    if (heldToRole(ctx)) {
+      const at = Date.parse(ctx.roleTodayAt ?? ctx.now);
+      const today = await onTodaysLists(ctx.db, ctx.roleToday, [row.person_id], at);
+      if (!today.has(row.person_id)) return false;
     }
     return (await loadRecord(ctx, person, row.person_id)) !== null;
   }

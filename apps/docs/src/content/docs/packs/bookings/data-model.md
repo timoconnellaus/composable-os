@@ -47,6 +47,18 @@ A kind of class (Strength, Yoga, Kids): what a series and its classes are of, wi
 | `waitlistWay` | `select` | When a place comes free, it |   | one of `next`, `ask`, `all`; a person's to change | Before the waitlist stops. The next person is booked in without being asked; or is asked, and the place is kept for them while they decide; or everyone waiting is told, and the first to say yes has it. Empty: the organisation's setting. |
 | `answerMinutes` | `number` | Time to say yes (minutes) |   | min 5; max 2880; a person's to change | How long someone asked about a place has to say yes, before the next person is asked. It is never longer than the waitlist itself runs. Empty: the organisation's setting. |
 | `waitlistMost` | `number` | Most on the waitlist |   | min 1; max 200; a person's to change | Once this many are waiting for a class, customers cannot join its waitlist. Staff still can add someone. Empty: the organisation's setting. |
+| `checkInOpensMinutes` | `number` | Check-in opens (minutes before) |   | min 0; max 1440; a person's to change | How long before the start people can check in, and a list can be ticked. Empty: the organisation's setting. |
+| `checkInClosesMinutes` | `number` | Check-in closes (minutes after the start) |   | min 0; max 1440; a person's to change | How long after the start people can still check themselves in. After it they are sent to the desk. Staff can always tick somebody. Empty: the organisation's setting. |
+| `giveAwayMinutes` | `number` | Give the place away (minutes before) |   | min 0; max 120; a person's to change | The place of somebody who has not checked in by this long before the start goes to the waitlist by its own rule, and to anyone at the desk. The reminder says so. Never before check-in has been open for 5 minutes. Empty: the organisation's setting. 0: never. |
+| `smallClassFewer` | `number` | Too few people: fewer than |   | min 0; max 100; a person's to change | A class with fewer people booked than this is called off, or staff are asked. Empty: the organisation's setting. 0: never. |
+| `smallClassMinutes` | `number` | Too few people: looked at (minutes before) |   | min 0; max 10080; a person's to change | How long before the start that is looked at. People are told then, never later. Empty: the organisation's setting. |
+| `smallClassThen` | `select` | Too few people: then |   | one of `ask`, `cancel`; a person's to change | Whether the host cancels it by itself, or asks staff on Today. Empty: the organisation's setting. |
+| `coachPlaces` | `number` | Places for each staff member |   | min 0; max 500; a person's to change | The most people for each staff member on a class. Another staff member on it adds as many. A class takes no more than its own places, and nobody books one that no staff member gives yet. Empty: the organisation's setting. 0: only the class's own places count. |
+| `youngUnder` | `number` | Younger children: under (years) |   | min 0; max 17; a person's to change | Children under this age have a number of their own for each staff member. Empty: everyone counts the same. |
+| `youngCoachPlaces` | `number` | Younger children for each staff member |   | min 1; max 100; a person's to change | How many children under that age one staff member can look after. A child whose age is not known counts as one of them. |
+| `staffPlaces` | `number` | Places kept for staff |   | min 0; max 500; a person's to change | Places only staff can book, until they are let go. Empty: the organisation's setting. 0: none. |
+| `staffPlacesMinutes` | `number` | Places kept for staff: let go (minutes before) |   | min 0; max 10080; a person's to change | How long before the start places kept for staff are open to everyone. Empty: the organisation's setting. |
+| `turnUp` | `boolean` | Just turn up |   | a person's to change | Nobody books its classes. They are on the timetable without a button, and staff tick in whoever comes. |
 | `reminderMinutes` | `number` | Reminder (minutes before) |   | min 0; max 2880; a person's to change | When customers booked into a class are emailed a reminder, at most two days before. Empty: the organisation's setting. |
 | `dropInPrice` | `number` | Drop-in price |   | min 0; max 100000; a person's to change | What one class costs someone paying for it on the website, in the organisation's currency. Empty: the organisation's setting; empty there too, no drop-ins. |
 | `memberPrice` | `currency` | Price for people on a plan |   | min 0; a person's to change | What one class costs someone on a plan that doesn't cover it. 0 is free for them. Empty: the same price. |
@@ -54,6 +66,7 @@ A kind of class (Strength, Yoga, Kids): what a series and its classes are of, wi
 | `askFirst` | `boolean` | Ask first |   | a person's to change | Customers ask for a place in its classes, and staff say yes or no on Today. |
 | `makeUps` | `boolean` | Missed classes can be made up |   | a person's to change | When Class settings gives make-ups for chosen class types only. |
 | `makeUpIn` | `relation` | Make-ups can also be used in |   | to `bookings.classtype`, many; a person's to change | Other class types a make-up for one of these may be used in, of the same level. Empty: this class type only. |
+| `freeFirst` | `boolean` | Free for a first visit |   | a person's to change | Someone who has never been can book one of its classes free, when Class settings gives a free class for chosen class types only. |
 | `agesFrom` | `number` | Ages from |   | min 0; max 120; a person's to change | The youngest it is for. Empty: no youngest. |
 | `agesTo` | `number` | Ages to |   | min 0; max 120; a person's to change | The oldest it is for, included. Empty: no oldest. |
 | `agesIn` | `select` | Ages in |   | one of `years`, `months`; a person's to change | Years, or months for little ones. Empty: years. |
@@ -65,7 +78,7 @@ A kind of class (Strength, Yoga, Kids): what a series and its classes are of, wi
 | `watchersNote` | `text` | What it says about watching |   |   | One adult can watch from the side. Empty: that people can come to watch. |
 | `gear` | `relation` | Gear |   | to `bookings.gear`, many | What people need for it. They say how they have each while they book. |
 | `goodToKnow` | `document` | Good to know |   |   | Short lines people read before they book and in their reminder. A line may have a time: No shaving in the 12 hours before, Arrive 10 minutes early. |
-| `needs` | `document` | Needs |   | a person's to change | What someone must have first: levels (this or higher, or no higher than `upTo`) and skills, all of them or any one (`match`), for everyone or only people under an age (`under`). needs.choices lists what can be asked for. Empty: nothing. |
+| `needs` | `document` | Needs |   | a person's to change | What someone must have first: levels (this or higher, or no higher than `upTo`) and skills, all of them or any one (`match`), for everyone or only people under an age (`under`) or new since a day (`since`). needs.choices lists what can be asked for. Empty: nothing. |
 | `rosterBeforeMinutes` | `number` | Set-up minutes (pay) |   | min 0; max 240; a person's to change | Minutes before each class counted in its staff member's pay hours (set-up). Empty: none. They never stop a staff member taking the class before. |
 | `rosterAfterMinutes` | `number` | Pack-down minutes (pay) |   | min 0; max 240; a person's to change | Minutes after each class counted in its staff member's pay hours (pack-down). Empty: none. They never stop a staff member taking the class after. |
 
@@ -106,6 +119,7 @@ A kind of class (Strength, Yoga, Kids): what a series and its classes are of, wi
       "bookingTick",
       "needs",
       "askFirst",
+      "turnUp",
       "watchers",
       "watchersNote"
     ],
@@ -139,6 +153,7 @@ A kind of class (Strength, Yoga, Kids): what a series and its classes are of, wi
       "bookingTick",
       "needs",
       "askFirst",
+      "turnUp",
       "watchers",
       "watchersNote"
     ]
@@ -311,7 +326,7 @@ Where classes are held, and what customers book for themselves.
 | `adultMost` | `number` | Children for each adult |   | min 1; max 20; a person's to change | The most children one adult can bring. Empty: the organisation's setting. |
 | `adultPlace` | `select` | The adult |   | one of `stays`, `place`; a person's to change | Whether the adult takes a place of their own. Empty: the organisation's setting. |
 | `bookingTick` | `text` | A tick when booking |   | a person's to change | Your own words someone ticks before they book (Toilet trained). Empty: nothing to tick. |
-| `needs` | `document` | Needs |   | a person's to change | What someone must have first: levels (this or higher, or no higher than `upTo`) and skills, all of them or any one (`match`), for everyone or only people under an age (`under`). needs.choices lists what can be asked for. Empty: nothing. |
+| `needs` | `document` | Needs |   | a person's to change | What someone must have first: levels (this or higher, or no higher than `upTo`) and skills, all of them or any one (`match`), for everyone or only people under an age (`under`) or new since a day (`since`). needs.choices lists what can be asked for. Empty: nothing. |
 | `notes` | `longText` | Notes |   |   |   |
 | `gear` | `relation` | Gear |   | to `bookings.gear`, many | What people need for it. They say how they have each while they book. |
 | `goodToKnow` | `document` | Good to know |   |   | Short lines people read before they book and in their reminder. A line may have a time: No shaving in the 12 hours before, Arrive 10 minutes early. |
@@ -424,6 +439,7 @@ A thing people need for a class, a one to one or a room (grip socks, a towel): w
     "borrowPrice": "borrowPrice",
     "start": "start",
     "buy": "buy",
+    "lend": "lend",
     "freeWith": "freeWith"
   },
   "unique": [
@@ -944,12 +960,19 @@ A room one person has for a time: who for, how many, and what paid for it.
       "room"
     ],
     "at": "startsAt",
+    "until": "endsAt",
     "choices": "gear",
     "due": "gearDue",
     "paid": "gearPaid",
     "enter": [
       "pending",
       "booked"
+    ],
+    "leave": [
+      "cancelled",
+      "cancelled_by_us",
+      "moved",
+      "expired"
     ]
   },
   "guests": {
@@ -1153,7 +1176,8 @@ Who teaches classes. Name, photo and bio are shown on the timetable.
 | `bioWaiting` | `longText` | Words waiting to be checked |   |   | What they wrote for their page. Customers read it once it is checked. |
 | `user` | `user` | Staff account |   |   | Their staff account, if they have one (a visiting staff member may not). |
 | `active` | `boolean` | Active |   | default `true` |   |
-| `videoLink` | `url` | Their video link |   |   | Where they meet someone for a one to one by video. Only the person booked sees it. Empty: the one to one's own link. |
+| `videoLink` | `url` | Their video link |   |   | Where they meet someone for a one to one by video. Only the person booked sees it, from 15 minutes before. Empty: the one to one's own link. |
+| `paysDirect` | `boolean` | Clients pay them directly |   | default `false`; a person's to change | Their one to ones are booked here and paid straight to them: the business takes nothing for them. Rent they pay you is a plan they are on. |
 
 ### Behaviour declarations
 
@@ -1181,7 +1205,8 @@ Who teaches classes. Name, photo and bio are shown on the timetable.
       "name",
       "photo",
       "bio",
-      "active"
+      "active",
+      "paysDirect"
     ]
   },
   "customerVia": {
@@ -1191,7 +1216,7 @@ Who teaches classes. Name, photo and bio are shown on the timetable.
       "name",
       "photo",
       "bio",
-      "videoLink"
+      "paysDirect"
     ]
   }
 }
@@ -1313,6 +1338,11 @@ One line of the timetable: a class type on chosen weekdays at a local time, from
       "usualStaffMember": "staffMember",
       "places": "places"
     },
+    "also": {
+      "object": "classcoach",
+      "on": "class",
+      "every": "everyWeek"
+    },
     "cancel": "cancelled",
     "ended": {
       "field": "state",
@@ -1386,6 +1416,7 @@ One dated class: made by a series, or a one-off. Customers book its places; its 
 | `changed` | `boolean` | Changed from its series |   | read-only | Moved, or its state changed, by hand: its series no longer changes it. A field changed by hand alone (another staff member that day) stays this class's own, and later changes to its series still reach the rest. |
 | `membersReason` | `text` | What customers read about the cancel |   |   | Shown on the timetable and in the email when the class is cancelled: Mia is away today. |
 | `cancelledReason` | `longText` | Why it was cancelled |   | read-only | The reason staff gave when they cancelled the class, for staff alone: customers read the one above. |
+| `keepOn` | `boolean` | On whoever comes |   | a person's to change | Staff said to run it though few are booked: it is never called off for that. |
 | `closed` | `formula` | Closed to customers |   |   |   |
 
 ### Relations
@@ -1485,6 +1516,44 @@ One dated class: made by a series, or a one-off. Customers book its places; its 
           "scheduled"
         ]
       }
+    },
+    "keeps": {
+      "each": {
+        "number": {
+          "field": "classType.coachPlaces",
+          "setting": "coachPlaces"
+        },
+        "first": "staffMember",
+        "also": {
+          "object": "bookings.classcoach",
+          "on": "class",
+          "in": [
+            "booked"
+          ]
+        },
+        "young": {
+          "under": {
+            "field": "classType.youngUnder"
+          },
+          "number": {
+            "field": "classType.youngCoachPlaces"
+          }
+        }
+      },
+      "staff": {
+        "number": {
+          "field": "classType.staffPlaces",
+          "setting": "staffPlaces"
+        },
+        "until": {
+          "at": "startsAt",
+          "minutesBefore": {
+            "field": "classType.staffPlacesMinutes",
+            "setting": "staffPlacesMinutes"
+          }
+        },
+        "made": "bookedBy"
+      }
     }
   },
   "public": {
@@ -1553,6 +1622,48 @@ One dated class: made by a series, or a one-off. Customers book its places; its 
   "states": {
     "field": "state",
     "initial": "scheduled",
+    "after": [
+      {
+        "from": "scheduled",
+        "to": "cancelled",
+        "at": "startsAt",
+        "minutesBefore": {
+          "field": "classType.smallClassMinutes",
+          "setting": "smallClassMinutes"
+        },
+        "lateBy": 15,
+        "when": [
+          {
+            "field": "classType.smallClassThen",
+            "setting": "smallClassThen",
+            "in": [
+              "cancel"
+            ]
+          }
+        ],
+        "unless": [
+          "keepOn",
+          "classType.turnUp"
+        ],
+        "ifFewer": {
+          "object": "bookings.booking",
+          "on": "class",
+          "states": [
+            "booked",
+            "attended",
+            "pending"
+          ],
+          "than": {
+            "field": "classType.smallClassFewer",
+            "setting": "smallClassFewer"
+          }
+        },
+        "sets": {
+          "membersReason": "Too few people booked",
+          "cancelledReason": "Fewer people booked than the class needs"
+        }
+      }
+    ],
     "moves": [
       {
         "from": "scheduled",
@@ -1580,6 +1691,143 @@ One dated class: made by a series, or a one-off. Customers book its places; its 
       }
     ]
   }
+}
+```
+
+</details>
+
+## Other staff member on a class (`bookings.classcoach`)
+
+A staff member on a class beside the one who takes it. While each is on it the class may have more places. Cancelled with the class, or when they are taken off it.
+
+|  |  |
+| --- | --- |
+| Plural | Other staff members on classes |
+| Title field | `title` |
+| Listed in | no menu: reached by links and search |
+| Behaviours | [`states`](/reference/behaviours/#states), [`staffed`](/reference/behaviours/#staffed), [`unique`](/reference/behaviours/#unique) |
+| Indexes | `class`; `staffMember, startsAt` |
+
+### Fields
+
+| Field | Type | Label | Required | Details | Description |
+| --- | --- | --- | --- | --- | --- |
+| `title` | `text` | Title |   |   |   |
+| `class` | `relation` | Class | yes | to `bookings.class` |   |
+| `staffMember` | `relation` | Staff member | yes | to `bookings.staffmember`; a person's to change |   |
+| `classType` | `relation` | Class type |   | to `bookings.classtype`; read-only | The class's, copied by the host. |
+| `startsAt` | `datetime` | Starts |   | read-only | The class's, copied by the host. |
+| `endsAt` | `datetime` | Ends |   | read-only | The class's, copied by the host. |
+| `timezone` | `timezone` | Time zone |   | read-only | The class's, copied by the host. |
+| `everyWeek` | `boolean` | Every week |   | a person's to change | On the later classes of the same weekly class too, as each is made. |
+| `state` | `select` | State |   | one of `booked`, `cancelled` |   |
+
+### Relations
+
+- `class` → `bookings.class`
+- `staffMember` → `bookings.staffmember`
+- `classType` → `bookings.classtype`
+
+### Behaviour declarations
+
+<details>
+<summary>The declarations as the manifest gives them</summary>
+
+```json
+{
+  "states": {
+    "field": "state",
+    "initial": "booked",
+    "moves": [
+      {
+        "from": "booked",
+        "to": "cancelled",
+        "by": [
+          "host",
+          "staff"
+        ],
+        "final": true
+      }
+    ],
+    "follows": {
+      "relation": "class",
+      "when": {
+        "cancelled": "cancelled"
+      },
+      "from": [
+        "booked"
+      ]
+    }
+  },
+  "staffed": {
+    "who": {
+      "field": "staffMember",
+      "account": "user"
+    },
+    "starts": "startsAt",
+    "ends": "endsAt",
+    "zone": "timezone",
+    "kind": "classType",
+    "live": [
+      "booked"
+    ],
+    "timesFrom": "class"
+  },
+  "unique": [
+    {
+      "fields": [
+        "class",
+        "staffMember"
+      ],
+      "states": [
+        "booked"
+      ]
+    }
+  ]
+}
+```
+
+</details>
+
+## Stopped coming, dealt with (`bookings.stopped`)
+
+That staff have spoken to a customer who had not been in for a while, so Today says nothing more until they have come and stopped again.
+
+|  |  |
+| --- | --- |
+| Plural | Stopped coming, dealt with |
+| Title field | `title` |
+| Listed in | no menu: reached by links and search |
+| Behaviours | [`unique`](/reference/behaviours/#unique) |
+| Indexes | `person` |
+
+### Fields
+
+| Field | Type | Label | Required | Details | Description |
+| --- | --- | --- | --- | --- | --- |
+| `title` | `text` | Title |   |   |   |
+| `person` | `relation` | Customer | yes | to `person` |   |
+| `since` | `datetime` | Last came | yes |   | When they last came, or when their plan began. |
+
+### Relations
+
+- `person` → `person`
+
+### Behaviour declarations
+
+<details>
+<summary>The declarations as the manifest gives them</summary>
+
+```json
+{
+  "unique": [
+    {
+      "fields": [
+        "person",
+        "since"
+      ]
+    }
+  ]
 }
 ```
 
@@ -1644,7 +1892,7 @@ One person's place in one class.
 | Title field | `title` |
 | Listed in | the menu, in its suggested place |
 | Suggested place | `bookings`, position 32 |
-| Behaviours | [`located`](/reference/behaviours/#located), [`states`](/reference/behaviours/#states), [`healthNotes`](/reference/behaviours/#healthnotes), [`joined`](/reference/behaviours/#joined), [`agesOf`](/reference/behaviours/#agesof), [`agreements`](/reference/behaviours/#agreements), [`personRules`](/reference/behaviours/#personrules), [`guests`](/reference/behaviours/#guests), [`claims`](/reference/behaviours/#claims), [`unique`](/reference/behaviours/#unique), [`gives`](/reference/behaviours/#gives), [`limits`](/reference/behaviours/#limits), [`sellable`](/reference/behaviours/#sellable), [`allowance`](/reference/behaviours/#allowance), [`customer`](/reference/behaviours/#customer), [`calendarEntry`](/reference/behaviours/#calendarentry), [`cancelRule`](/reference/behaviours/#cancelrule), [`bringOf`](/reference/behaviours/#bringof) |
+| Behaviours | [`located`](/reference/behaviours/#located), [`states`](/reference/behaviours/#states), [`healthNotes`](/reference/behaviours/#healthnotes), [`joined`](/reference/behaviours/#joined), [`freeFirst`](/reference/behaviours/#freefirst), [`agesOf`](/reference/behaviours/#agesof), [`agreements`](/reference/behaviours/#agreements), [`personRules`](/reference/behaviours/#personrules), [`guests`](/reference/behaviours/#guests), [`claims`](/reference/behaviours/#claims), [`unique`](/reference/behaviours/#unique), [`gives`](/reference/behaviours/#gives), [`limits`](/reference/behaviours/#limits), [`sellable`](/reference/behaviours/#sellable), [`allowance`](/reference/behaviours/#allowance), [`counted`](/reference/behaviours/#counted), [`customer`](/reference/behaviours/#customer), [`calendarEntry`](/reference/behaviours/#calendarentry), [`cancelRule`](/reference/behaviours/#cancelrule), [`bringOf`](/reference/behaviours/#bringof) |
 | Indexes | `class, state`; `person, state`; `state` |
 
 ### Fields
@@ -1654,7 +1902,7 @@ One person's place in one class.
 | `title` | `text` | Title |   |   |   |
 | `class` | `relation` | Class | yes | to `bookings.class` |   |
 | `person` | `relation` | Person |   | to `person` |   |
-| `state` | `select` | State |   | one of `booked`, `pending`, `waiting`, `left`, `cancelled`, `late_cancelled`, `excused`, `attended`, `no_show`, `no_show_excused`, `cancelled_by_us`, `lost`, `moved`, `expired` |   |
+| `state` | `select` | State |   | one of `booked`, `pending`, `waiting`, `left`, `cancelled`, `late_cancelled`, `excused`, `attended`, `no_show`, `no_show_excused`, `cancelled_by_us`, `lost`, `moved`, `expired`, … |   |
 | `gear` | `document` | Gear |   |   | What they said about each thing they need: their own, borrow or buy. The host writes the names and prices. |
 | `gearDue` | `number` | Gear to pay |   | read-only | What the gear they borrow or buy comes to, worked out by the host. |
 | `gearPaid` | `select` | Gear paid |   | one of `with_booking`, `at_desk`; read-only | Paid with the booking, or at the desk. Empty: nothing paid yet. |
@@ -1665,6 +1913,8 @@ One person's place in one class.
 | `weekday` | `number` | Weekday |   | read-only | The class's local weekday (1 Monday to 7 Sunday), set by the host. |
 | `minute` | `number` | Local start time |   | read-only | The class's local start, in minutes after midnight, set by the host. |
 | `paidOtherwise` | `boolean` | Paid another way |   | read-only | Paid at the desk (a walk-in staff booked) or as a drop-in on the website: it spends no use. Set when it is made. |
+| `free` | `boolean` | Free first class |   | read-only | Booked free by someone who had never been (stage 187). Set by the host when it is made. |
+| `freeGiven` | `text` | Free first class: who asked |   | read-only | The details it was booked with, as codes nobody can read: the same details get no second one. Set by the host when it is made. |
 | `dropInPrice` | `number` | Drop-in paid |   | read-only | What the drop-in cost, set by the host when it was bought. |
 | `dropInOrder` | `text` | Drop-in order |   | read-only | The order that pays for this drop-in, set by the host. |
 | `bookedBy` | `user` | Booked by |   | read-only | The staff account that booked it. Empty when the customer booked. |
@@ -1672,6 +1922,7 @@ One person's place in one class.
 | `movedFrom` | `relation` | Moved from |   | to `bookings.booking`; read-only | The booking this one replaced when it was moved to this class. |
 | `repeat` | `relation` | Booked every week by |   | to `bookings.repeat`; read-only | The weekly booking that made this one. Empty when it was booked by hand. |
 | `note` | `longText` | Staff note |   |   |   |
+| `group` | `text` | Group |   |   | The group or lane staff put them in, for this class only. |
 | `adult` | `relation` | Adult with them |   | to `person` | Who is with the child it is for. |
 | `adultName` | `text` | Adult with them (name) |   |   | The adult's name, when they are not on file. |
 | `ticked` | `text` | Ticked when booking |   |   | The words that were ticked, as they were then. |
@@ -1696,7 +1947,8 @@ One person's place in one class.
 | `missedAt` | `datetime` | Missed at |   | read-only | When it was cancelled late, or became a no-show. Set by the host. |
 | `missOutcome` | `select` | What it cost |   | one of `used`, `fee`, `free`, `none`, `let_off`; read-only | Set by the host once what was booked has started, or is over. |
 | `missFee` | `number` | Fee |   | read-only | What was charged for it, in the business's currency. |
-| `missCredit` | `number` | Came back as credit |   | read-only | The part of its price that came back as credit, in the business's currency. |
+| `missCredit` | `number` | Came back |   | read-only | The part of its price that came back, in the business's currency. |
+| `missBack` | `boolean` | The visit came back |   | read-only | It cost part of the price in place of the visit, which goes back. |
 | `missFree` | `boolean` | Told it was a free one |   | read-only | Whoever cancelled it late read that it was one of the year's free ones. |
 | `missWhy` | `select` | Why nothing was counted |   | one of `waitlist`, `taken`, `changed`, `rebooked`; read-only |   |
 | `letOffReason` | `text` | Why they were let off |   | read-only |   |
@@ -1767,7 +2019,8 @@ One person's place in one class.
       },
       "staffOnly": [
         "class.classType.staffOnly",
-        "class.classType.askFirst"
+        "class.classType.askFirst",
+        "class.classType.turnUp"
       ],
       "closed": "class.closed"
     },
@@ -1783,6 +2036,7 @@ One person's place in one class.
         "attended",
         "no_show",
         "late_cancelled",
+        "no_show_given",
         "lost"
       ]
     },
@@ -1845,7 +2099,8 @@ One person's place in one class.
         },
         "staffOnly": [
           "class.classType.staffOnly",
-          "class.classType.askFirst"
+          "class.classType.askFirst",
+          "class.classType.turnUp"
         ]
       },
       {
@@ -1941,7 +2196,10 @@ One person's place in one class.
         "window": {
           "from": {
             "at": "class.startsAt",
-            "minutesBefore": 60
+            "minutesBefore": {
+              "field": "class.classType.checkInOpensMinutes",
+              "setting": "checkInOpensMinutes"
+            }
           }
         },
         "bindsStaff": true
@@ -1989,6 +2247,48 @@ One person's place in one class.
         "final": true
       },
       {
+        "from": "booked",
+        "to": "given_away",
+        "by": [
+          "host"
+        ]
+      },
+      {
+        "from": "booked",
+        "to": "no_show_given",
+        "by": [
+          "host"
+        ]
+      },
+      {
+        "from": "no_show_given",
+        "to": "given_away",
+        "by": [
+          "host"
+        ]
+      },
+      {
+        "from": [
+          "given_away",
+          "no_show_given"
+        ],
+        "to": "booked",
+        "by": [
+          "staff"
+        ],
+        "window": {
+          "from": {
+            "at": "class.startsAt",
+            "minutesBefore": {
+              "field": "class.classType.checkInOpensMinutes",
+              "setting": "checkInOpensMinutes"
+            }
+          },
+          "until": "class.endsAt"
+        },
+        "bindsStaff": true
+      },
+      {
         "from": [
           "booked",
           "waiting",
@@ -1996,6 +2296,7 @@ One person's place in one class.
           "attended",
           "no_show",
           "late_cancelled",
+          "no_show_given",
           "lost"
         ],
         "to": "cancelled_by_us",
@@ -2058,18 +2359,103 @@ One person's place in one class.
           "attended",
           "no_show"
         ]
+      },
+      {
+        "from": "booked",
+        "to": "given_away",
+        "at": "class.startsAt",
+        "minutesBefore": {
+          "field": "class.classType.giveAwayMinutes",
+          "setting": "giveAwayMinutes",
+          "within": {
+            "field": "class.classType.checkInOpensMinutes",
+            "setting": "checkInOpensMinutes",
+            "less": 5
+          }
+        },
+        "lateBy": 15,
+        "sinceBefore": true,
+        "when": [
+          {
+            "setting": "giveAwayCounts",
+            "in": [
+              false
+            ]
+          }
+        ],
+        "unless": [
+          "withChild"
+        ]
+      },
+      {
+        "from": "booked",
+        "to": "no_show_given",
+        "at": "class.startsAt",
+        "minutesBefore": {
+          "field": "class.classType.giveAwayMinutes",
+          "setting": "giveAwayMinutes",
+          "within": {
+            "field": "class.classType.checkInOpensMinutes",
+            "setting": "checkInOpensMinutes",
+            "less": 5
+          }
+        },
+        "lateBy": 15,
+        "sinceBefore": true,
+        "when": [
+          {
+            "setting": "giveAwayCounts",
+            "in": [
+              true
+            ]
+          }
+        ],
+        "unless": [
+          "withChild"
+        ]
       }
     ]
   },
   "healthNotes": {
     "list": "class",
-    "person": "person"
+    "person": "person",
+    "states": [
+      "booked",
+      "attended",
+      "no_show",
+      "no_show_excused",
+      "given_away",
+      "no_show_given"
+    ]
   },
   "joined": {
     "person": "person",
     "states": [
       "attended"
-    ]
+    ],
+    "unless": "free"
+  },
+  "freeFirst": {
+    "mark": "free",
+    "given": "freeGiven",
+    "on": {
+      "setting": "freeClass",
+      "field": "freeFirst"
+    },
+    "of": "class",
+    "kind": "class.classType",
+    "enter": "booked",
+    "counts": [
+      "booked",
+      "attended",
+      "late_cancelled",
+      "no_show",
+      "no_show_given",
+      "lost"
+    ],
+    "most": "freeClassMost",
+    "who": "freeClassWho",
+    "postcodes": "freeClassPostcodes"
   },
   "agesOf": {
     "person": "person",
@@ -2153,7 +2539,33 @@ One person's place in one class.
     "came": {
       "state": "attended",
       "ends": "class.endsAt",
-      "at": "markedAt"
+      "at": "markedAt",
+      "closes": [
+        {
+          "until": {
+            "at": "class.startsAt",
+            "minutesAfter": {
+              "field": "class.classType.checkInClosesMinutes",
+              "setting": "checkInClosesMinutes"
+            }
+          }
+        },
+        {
+          "until": {
+            "at": "class.startsAt",
+            "minutesBefore": {
+              "field": "class.classType.giveAwayMinutes",
+              "setting": "giveAwayMinutes",
+              "within": {
+                "field": "class.classType.checkInOpensMinutes",
+                "setting": "checkInOpensMinutes",
+                "less": 5
+              }
+            }
+          },
+          "madeBefore": true
+        }
+      ]
     }
   },
   "guests": {
@@ -2355,7 +2767,8 @@ One person's place in one class.
         "cancelled",
         "excused",
         "no_show_excused",
-        "cancelled_by_us"
+        "cancelled_by_us",
+        "given_away"
       ],
       "price": {
         "field": "class.classType.dropInPrice",
@@ -2392,7 +2805,8 @@ One person's place in one class.
         "excused",
         "no_show_excused",
         "cancelled_by_us",
-        "moved"
+        "moved",
+        "given_away"
       ],
       "at": "class.startsAt",
       "copy": {
@@ -2454,6 +2868,19 @@ One person's place in one class.
       "released": "cancelled_by_us"
     }
   },
+  "counted": {
+    "as": "class",
+    "when": {
+      "field": "state",
+      "in": [
+        "attended"
+      ]
+    },
+    "at": "class.startsAt",
+    "once": "class",
+    "kind": "classType",
+    "title": "classType.name"
+  },
   "customer": {
     "field": "person",
     "read": [
@@ -2472,6 +2899,7 @@ One person's place in one class.
       "toldAt",
       "freeUntil",
       "paidOtherwise",
+      "free",
       "dropInPrice",
       "dropInOrder",
       "repeat",
@@ -2530,6 +2958,8 @@ One person's place in one class.
       "attended": "came",
       "no_show": "missed",
       "no_show_excused": "missed",
+      "given_away": "missed",
+      "no_show_given": "missed",
       "cancelled": "cancelled",
       "late_cancelled": "cancelled",
       "excused": "cancelled",
@@ -2544,6 +2974,10 @@ One person's place in one class.
     "back": {
       "late": "excused",
       "missed": "no_show_excused"
+    },
+    "gone": {
+      "state": "no_show_given",
+      "back": "given_away"
     },
     "starts": "class.startsAt",
     "ends": "class.endsAt",
@@ -2618,12 +3052,22 @@ One person's place in one class.
       "class.room"
     ],
     "at": "class.startsAt",
+    "until": "class.endsAt",
     "choices": "gear",
     "due": "gearDue",
     "paid": "gearPaid",
     "enter": [
       "booked",
       "pending"
+    ],
+    "leave": [
+      "cancelled",
+      "late_cancelled",
+      "excused",
+      "cancelled_by_us",
+      "moved",
+      "expired",
+      "given_away"
     ],
     "unless": "online"
   }
@@ -3237,12 +3681,46 @@ A kind of one-to-one session the business offers (personal training, 60 minutes)
 | `opensDays` | `number` | Booking opens (days before) |   | min 0; max 365; a person's to change | Clients may book this many days ahead. Empty: the organisation's setting. |
 | `closesMinutes` | `number` | Booking closes (minutes before) |   | min 0; max 10080; a person's to change | Clients may book until this many minutes before a session. Empty: the organisation's setting. |
 | `lateMinutes` | `number` | Late cancel from (minutes before) |   | min 0; max 10080; a person's to change | A cancel this close to the start or closer is late and keeps the session it used. Empty: the organisation's setting. |
+| `lateDays` | `number` | Free to cancel until: days before, with a clock time |   | min 0; max 7; a person's to change | 1 is the day before. Read only with a clock time; empty then, 1. |
+| `lateAt` | `number` | Free to cancel until: a clock time |   | min 0; max 1439; a person's to change | In place of so long before: 1,020 is 5:00 pm the day before. In minutes after midnight. |
+| `lateCosts` | `select` | Cancelling after that |   | one of `uses`, `share`, `amount`, `no`; a person's to change | What a cancel costs once it is not free. Empty: it uses the session. |
+| `lateShare` | `number` | Cancelling after that: share of the price (percent) |   | min 1; max 100; a person's to change |   |
+| `lateAmount` | `currency` | Cancelling after that: set amount |   | a person's to change |   |
+| `step2Minutes` | `number` | Cancelling, second step: from (minutes before) |   | min 0; max 10080; a person's to change | Empty, with no clock time either: there is no such step. |
+| `step2Days` | `number` | Cancelling, second step: days before, with a clock time |   | min 0; max 7; a person's to change |   |
+| `step2At` | `number` | Cancelling, second step: from a clock time |   | min 0; max 1439; a person's to change | In place of so long before: 1,020 is 5:00 pm. In minutes after midnight. |
+| `step2Costs` | `select` | Cancelling, second step: what it costs |   | one of `uses`, `share`, `amount`, `no`; a person's to change |   |
+| `step2Share` | `number` | Cancelling, second step: share of the price (percent) |   | min 1; max 100; a person's to change |   |
+| `step2Amount` | `currency` | Cancelling, second step: set amount |   | a person's to change |   |
+| `step2DaysNow` | `formula` | Cancelling, second step: days |   |   |   |
+| `step2MinutesNow` | `formula` | Cancelling, second step: minutes |   |   |   |
+| `step3Minutes` | `number` | Cancelling, third step: from (minutes before) |   | min 0; max 10080; a person's to change | Empty, with no clock time either: there is no such step. |
+| `step3Days` | `number` | Cancelling, third step: days before, with a clock time |   | min 0; max 7; a person's to change |   |
+| `step3At` | `number` | Cancelling, third step: from a clock time |   | min 0; max 1439; a person's to change | In place of so long before: 1,020 is 5:00 pm. In minutes after midnight. |
+| `step3Costs` | `select` | Cancelling, third step: what it costs |   | one of `uses`, `share`, `amount`, `no`; a person's to change |   |
+| `step3Share` | `number` | Cancelling, third step: share of the price (percent) |   | min 1; max 100; a person's to change |   |
+| `step3Amount` | `currency` | Cancelling, third step: set amount |   | a person's to change |   |
+| `step3DaysNow` | `formula` | Cancelling, third step: days |   |   |   |
+| `step3MinutesNow` | `formula` | Cancelling, third step: minutes |   |   |   |
+| `moveMinutes` | `number` | Moving is free until (minutes before) |   | min 0; max 10080; a person's to change | Empty: for as long as cancelling is free. |
+| `lateDaysNow` | `formula` | Free to cancel until: days |   |   |   |
+| `lateMinutesNow` | `formula` | Free to cancel until: minutes |   |   |   |
+| `moveDaysNow` | `formula` | Moving is free until: days |   |   |   |
+| `moveAtNow` | `formula` | Moving is free until: clock time |   |   |   |
+| `moveMinutesNow` | `formula` | Moving is free until: minutes |   |   |   |
+| `freeOnUs` | `boolean` | Add a free one when we cancel late |   | default `false`; a person's to change | When the business cancels one once it was too late to cancel it for free, the client gets a free one as well as the session back. |
+| `forTwo` | `select` | For two people |   | one of `no`, `may`, `only`; default `"no"`; a person's to change | Whether somebody may bring a second person, or must. |
+| `pairPrice` | `currency` | Price each, for two |   | a person's to change | What each of two people pays when they come together. Empty: the same as for one. |
+| `pairSplit` | `boolean` | Each of two can pay half |   | default `false`; a person's to change | The one who books pays their own part, and the other pays when they come. |
+| `pairOnly` | `formula` | Only for two people |   |   |   |
+| `coachWeekly` | `boolean` | Staff members can hold the same time every week |   | default `true`; a person's to change | A staff member may keep a client the same time every week. |
+| `reviewWeeks` | `number` | Regular review: every (weeks) |   | min 1; max 104; a person's to change | People on the plans chosen are due one this often, and see when. Empty: it is not a review. |
 | `agesFrom` | `number` | Ages from |   | min 0; max 120; a person's to change | The youngest it is for. Empty: no youngest. |
 | `agesTo` | `number` | Ages to |   | min 0; max 120; a person's to change | The oldest it is for, included. Empty: no oldest. |
 | `agesIn` | `select` | Ages in |   | one of `years`, `months`; a person's to change | Years, or months for little ones. Empty: years. |
 | `gear` | `relation` | Gear |   | to `bookings.gear`, many | What people need for it. They say how they have each while they book. |
 | `goodToKnow` | `document` | Good to know |   |   | Short lines people read before they book and in their reminder. A line may have a time: No shaving in the 12 hours before, Arrive 10 minutes early. |
-| `needs` | `document` | Needs |   | a person's to change | What someone must have first: levels (this or higher, or no higher than `upTo`) and skills, all of them or any one (`match`), for everyone or only people under an age (`under`). needs.choices lists what can be asked for. Empty: nothing. |
+| `needs` | `document` | Needs |   | a person's to change | What someone must have first: levels (this or higher, or no higher than `upTo`) and skills, all of them or any one (`match`), for everyone or only people under an age (`under`) or new since a day (`since`). needs.choices lists what can be asked for. Empty: nothing. |
 | `whoBooks` | `select` | Who books it |   | one of `members_visitors`, `members`, `staff`; default `"members_visitors"`; a person's to change |   |
 | `active` | `boolean` | Offered |   | default `true` |   |
 | `notHere` | `boolean` | Not offered at a location |   |   | Set for one location: nobody books it there, staff included. |
@@ -3299,6 +3777,9 @@ A kind of one-to-one session the business offers (personal training, 60 minutes)
       "whoBooks",
       "video",
       "notHere",
+      "forTwo",
+      "pairPrice",
+      "pairSplit",
       "needs"
     ],
     "when": [
@@ -3336,8 +3817,10 @@ A kind of one-to-one session the business offers (personal training, 60 minutes)
       "whoBooks",
       "video",
       "notHere",
-      "needs",
-      "videoLink"
+      "forTwo",
+      "pairPrice",
+      "pairSplit",
+      "needs"
     ]
   }
 }
@@ -3367,6 +3850,7 @@ One more length a service can be booked for, with its own price.
 | `price` | `currency` | Price per session |   | a person's to change | What one session of this length costs when paid for on its own. Empty: not sold on its own. |
 | `memberPrice` | `currency` | Price for people on a plan |   | min 0.01; a person's to change | What someone on a plan pays for one. Empty: the same price. |
 | `uses` | `number` | Sessions it uses |   | min 1; max 20; a person's to change | How many sessions of a pass or membership this length uses. Empty: one. |
+| `pairPrice` | `currency` | Price each, for two |   | a person's to change | What each of two people pays when they come together. Empty: the same as for one. |
 
 ### Relations
 
@@ -3386,7 +3870,8 @@ One more length a service can be booked for, with its own price.
       "minutes",
       "price",
       "memberPrice",
-      "uses"
+      "uses",
+      "pairPrice"
     ],
     "when": {
       "via": "service",
@@ -3404,7 +3889,8 @@ One more length a service can be booked for, with its own price.
       "service",
       "minutes",
       "price",
-      "uses"
+      "uses",
+      "pairPrice"
     ]
   }
 }
@@ -3481,7 +3967,7 @@ One booked one-to-one session: a client, a staff member, a service, a start and 
 | Title field | `title` |
 | Listed in | the menu, in its suggested place |
 | Suggested place | `bookings`, position 33 |
-| Behaviours | [`staffed`](/reference/behaviours/#staffed), [`occupies`](/reference/behaviours/#occupies), [`byHand`](/reference/behaviours/#byhand), [`located`](/reference/behaviours/#located), [`agree`](/reference/behaviours/#agree), [`allowance`](/reference/behaviours/#allowance), [`sellable`](/reference/behaviours/#sellable), [`personRules`](/reference/behaviours/#personrules), [`joined`](/reference/behaviours/#joined), [`agesOf`](/reference/behaviours/#agesof), [`customer`](/reference/behaviours/#customer), [`bringOf`](/reference/behaviours/#bringof), [`calendarEntry`](/reference/behaviours/#calendarentry), [`agreements`](/reference/behaviours/#agreements), [`states`](/reference/behaviours/#states) |
+| Behaviours | [`staffed`](/reference/behaviours/#staffed), [`occupies`](/reference/behaviours/#occupies), [`byHand`](/reference/behaviours/#byhand), [`located`](/reference/behaviours/#located), [`agree`](/reference/behaviours/#agree), [`cancelRule`](/reference/behaviours/#cancelrule), [`gives`](/reference/behaviours/#gives), [`allowance`](/reference/behaviours/#allowance), [`sellable`](/reference/behaviours/#sellable), [`personRules`](/reference/behaviours/#personrules), [`joined`](/reference/behaviours/#joined), [`agesOf`](/reference/behaviours/#agesof), [`customer`](/reference/behaviours/#customer), [`bringOf`](/reference/behaviours/#bringof), [`calendarEntry`](/reference/behaviours/#calendarentry), [`agreements`](/reference/behaviours/#agreements), [`states`](/reference/behaviours/#states) |
 | Indexes | `startsAt`; `staffMember, startsAt`; `person, startsAt`; `state, startsAt`; `service`; `endsAt` |
 
 ### Fields
@@ -3511,9 +3997,29 @@ One booked one-to-one session: a client, a staff member, a service, a start and 
 | `amount` | `currency` | To pay |   | read-only | What it cost when it was booked, with any extra for the staff member. |
 | `paidAt` | `datetime` | Paid on |   | read-only | When it was paid, at the desk or by card in the app. |
 | `paidOrder` | `text` | Order |   | read-only | The order that pays for it, when it is paid by card in the app. |
+| `secondPerson` | `relation` | Second person |   | to `person`; read-only | Who comes with them, when it is somebody the business knows. |
+| `secondName` | `text` | Second person's name |   | read-only | Who comes with them, when it is somebody else. |
+| `secondOwes` | `currency` | Second person to pay |   | read-only | The second person's part, paid when they come. Empty: the first pays for both. |
+| `secondPaidAt` | `datetime` | Second person paid on |   | read-only |   |
+| `direct` | `boolean` | Paid straight to the staff member |   | read-only | The client pays the staff member, not the business. |
+| `weekly` | `relation` | Same time every week |   | to `bookings.weeklytime`; read-only | The weekly time that booked it. |
+| `cover` | `select` | Stand-in |   | one of `stand_in`, `asked`; read-only |   |
+| `coverFor` | `relation` | Standing in for |   | to `bookings.staffmember`; read-only |   |
+| `coverClosed` | `formula` | No stand-in |   |   |   |
 | `bookedBy` | `user` | Booked by |   | read-only | The staff account that booked it. |
 | `madeBy` | `relation` | Booked by (customer) |   | to `person`; read-only | The customer who booked it, set by the host: the person themselves, or the parent or guardian who booked for them. Empty when staff booked. |
 | `movedFrom` | `relation` | Moved from |   | to `bookings.appointment`; read-only | The appointment this one replaced when it was moved to another time. |
+| `missedAt` | `datetime` | Missed at |   | read-only | When it was cancelled late, or became a no-show. Set by the host. |
+| `missOutcome` | `select` | What it cost |   | one of `used`, `fee`, `free`, `none`, `let_off`; read-only | Set by the host once what was booked has started, or is over. |
+| `missFee` | `number` | Fee |   | read-only | What was charged for it, in the business's currency. |
+| `missCredit` | `number` | Came back |   | read-only | The part of its price that came back, in the business's currency. |
+| `missBack` | `boolean` | The visit came back |   | read-only | It cost part of the price in place of the visit, which goes back. |
+| `missFree` | `boolean` | Told it was a free one |   | read-only | Whoever cancelled it late read that it was one of the year's free ones. |
+| `missWhy` | `select` | Why nothing was counted |   | one of `waitlist`, `taken`, `changed`, `rebooked`; read-only |   |
+| `letOffReason` | `text` | Why they were let off |   | read-only |   |
+| `letOffAt` | `datetime` | Let off at |   | read-only |   |
+| `letOffBy` | `user` | Let off by |   | read-only |   |
+| `bookedStart` | `datetime` | Start when booked |   | read-only | When what they booked started then: a time changed since costs nothing. |
 | `gear` | `document` | Gear |   |   | What they said about each thing they need: their own, borrow or buy. The host writes the names and prices. |
 | `gearDue` | `number` | Gear to pay |   | read-only | What the gear they borrow or buy comes to, worked out by the host. |
 | `gearPaid` | `select` | Gear paid |   | one of `with_booking`, `at_desk`; read-only | Paid with the booking, or at the desk. Empty: nothing paid yet. |
@@ -3533,6 +4039,9 @@ One booked one-to-one session: a client, a staff member, a service, a start and 
 - `staffMember` → `bookings.staffmember`
 - `location` → `location`
 - `room` → `bookings.room`
+- `secondPerson` → `person`
+- `weekly` → `bookings.weeklytime`
+- `coverFor` → `bookings.staffmember`
 - `madeBy` → `person`
 - `movedFrom` → `bookings.appointment`
 
@@ -3589,6 +4098,21 @@ One booked one-to-one session: a client, a staff member, a service, a start and 
         "from": "fromDate",
         "until": "untilDate",
         "at": "locations"
+      },
+      "held": {
+        "object": "weeklytime",
+        "who": "staffMember",
+        "client": "person",
+        "weekday": "weekday",
+        "minute": "minute",
+        "minutes": "minutes",
+        "zone": "timezone",
+        "from": "from",
+        "until": "until",
+        "live": [
+          "active"
+        ],
+        "when": "holding"
       },
       "customer": true
     }
@@ -3650,6 +4174,115 @@ One booked one-to-one session: a client, a staff member, a service, a start and 
       "b": "room.location"
     }
   ],
+  "cancelRule": {
+    "cancelled": "cancelled",
+    "late": "late_cancelled",
+    "back": {
+      "late": "excused"
+    },
+    "starts": "startsAt",
+    "ends": "endsAt",
+    "zone": "timezone",
+    "title": "service.title",
+    "price": [
+      "amount",
+      "lengthOption.price",
+      "service.price"
+    ],
+    "returnsTo": "payment",
+    "steps": [
+      {
+        "from": {
+          "at": "lateAnchor",
+          "daysBefore": {
+            "field": "service.lateDaysNow"
+          },
+          "atMinute": {
+            "field": "service.lateAt"
+          },
+          "minutesBefore": {
+            "first": "service.lateMinutesNow",
+            "field": "service.lateMinutes",
+            "setting": "appointmentLateMinutes"
+          },
+          "zone": "timezone"
+        },
+        "costs": {
+          "field": "service.lateCosts"
+        },
+        "share": {
+          "field": "service.lateShare"
+        },
+        "amount": {
+          "field": "service.lateAmount"
+        }
+      },
+      {
+        "from": {
+          "at": "lateAnchor",
+          "daysBefore": {
+            "field": "service.step2DaysNow"
+          },
+          "atMinute": {
+            "field": "service.step2At"
+          },
+          "minutesBefore": {
+            "field": "service.step2MinutesNow"
+          },
+          "zone": "timezone"
+        },
+        "costs": {
+          "field": "service.step2Costs"
+        },
+        "share": {
+          "field": "service.step2Share"
+        },
+        "amount": {
+          "field": "service.step2Amount"
+        }
+      },
+      {
+        "from": {
+          "at": "lateAnchor",
+          "daysBefore": {
+            "field": "service.step3DaysNow"
+          },
+          "atMinute": {
+            "field": "service.step3At"
+          },
+          "minutesBefore": {
+            "field": "service.step3MinutesNow"
+          },
+          "zone": "timezone"
+        },
+        "costs": {
+          "field": "service.step3Costs"
+        },
+        "share": {
+          "field": "service.step3Share"
+        },
+        "amount": {
+          "field": "service.step3Amount"
+        }
+      }
+    ]
+  },
+  "gives": {
+    "videoLink": {
+      "value": [
+        "staffMember.videoLink",
+        "service.videoLink"
+      ],
+      "live": [
+        "booked"
+      ],
+      "opens": {
+        "at": "startsAt",
+        "minutesBefore": 15
+      },
+      "closes": "endsAt"
+    }
+  },
   "allowance": {
     "spends": {
       "person": "person",
@@ -3689,7 +4322,8 @@ One booked one-to-one session: a client, a staff member, a service, a start and 
       },
       "paidBy": [
         "memberships.membership",
-        "memberships.pass"
+        "memberships.pass",
+        "bookings.freesession"
       ],
       "waived": "paidOtherwise",
       "came": [
@@ -3704,7 +4338,10 @@ One booked one-to-one session: a client, a staff member, a service, a start and 
       },
       "owed": {
         "field": "owes",
-        "when": "service.owable"
+        "when": [
+          "service.owable",
+          "staffMember.paysDirect"
+        ]
       },
       "released": "cancelled_by_us"
     }
@@ -3739,7 +4376,10 @@ One booked one-to-one session: a client, a staff member, a service, a start and 
         "price": true,
         "sets": [
           "lengthOption",
-          "location"
+          "location",
+          "secondPerson",
+          "secondName",
+          "secondOwes"
         ]
       },
       "title": "service.title",
@@ -3831,6 +4471,16 @@ One booked one-to-one session: a client, a staff member, a service, a start and 
       "amount",
       "paidAt",
       "paidOrder",
+      "secondPerson",
+      "secondName",
+      "secondOwes",
+      "secondPaidAt",
+      "direct",
+      "weekly",
+      "cover",
+      "coverFor",
+      "missOutcome",
+      "missCredit",
       "gear",
       "gearDue",
       "gearPaid"
@@ -3863,12 +4513,21 @@ One booked one-to-one session: a client, a staff member, a service, a start and 
       "room"
     ],
     "at": "startsAt",
+    "until": "endsAt",
     "choices": "gear",
     "due": "gearDue",
     "paid": "gearPaid",
     "enter": [
       "booked",
       "pending"
+    ],
+    "leave": [
+      "cancelled",
+      "late_cancelled",
+      "excused",
+      "cancelled_by_us",
+      "moved",
+      "expired"
     ]
   },
   "calendarEntry": {
@@ -3944,12 +4603,22 @@ One booked one-to-one session: a client, a staff member, a service, a start and 
       ],
       "requires": [
         "person"
-      ]
+      ],
+      "requiresOne": {
+        "when": "service.pairOnly",
+        "fields": [
+          "secondPerson",
+          "secondName"
+        ]
+      }
     },
     "requests": {
       "cancel": [
         "cancelled",
         "late_cancelled"
+      ],
+      "move": [
+        "moved"
       ]
     },
     "after": [
@@ -3997,10 +4666,18 @@ One booked one-to-one session: a client, a staff member, a service, a start and 
         "window": {
           "until": {
             "at": "lateAnchor",
+            "daysBefore": {
+              "field": "service.lateDaysNow"
+            },
+            "atMinute": {
+              "field": "service.lateAt"
+            },
             "minutesBefore": {
+              "first": "service.lateMinutesNow",
               "field": "service.lateMinutes",
               "setting": "appointmentLateMinutes"
-            }
+            },
+            "zone": "timezone"
           }
         },
         "bindsStaff": true
@@ -4015,10 +4692,18 @@ One booked one-to-one session: a client, a staff member, a service, a start and 
         "window": {
           "from": {
             "at": "lateAnchor",
+            "daysBefore": {
+              "field": "service.lateDaysNow"
+            },
+            "atMinute": {
+              "field": "service.lateAt"
+            },
             "minutesBefore": {
+              "first": "service.lateMinutesNow",
               "field": "service.lateMinutes",
               "setting": "appointmentLateMinutes"
-            }
+            },
+            "zone": "timezone"
           },
           "until": "startsAt"
         }
@@ -4038,10 +4723,18 @@ One booked one-to-one session: a client, a staff member, a service, a start and 
         "customerWindow": {
           "until": {
             "at": "lateAnchor",
+            "daysBefore": {
+              "field": "service.moveDaysNow"
+            },
+            "atMinute": {
+              "field": "service.moveAtNow"
+            },
             "minutesBefore": {
+              "first": "service.moveMinutesNow",
               "field": "service.lateMinutes",
               "setting": "appointmentLateMinutes"
-            }
+            },
+            "zone": "timezone"
           }
         }
       },
@@ -4112,6 +4805,18 @@ One booked one-to-one session: a client, a staff member, a service, a start and 
         "final": true
       },
       {
+        "from": "booked",
+        "to": "excused",
+        "by": [
+          "customer"
+        ],
+        "staffOnly": "coverClosed",
+        "window": {
+          "until": "startsAt"
+        },
+        "final": true
+      },
+      {
         "from": [
           "pending",
           "unpaid",
@@ -4142,6 +4847,541 @@ One booked one-to-one session: a client, a staff member, a service, a start and 
         "final": true
       }
     ]
+  }
+}
+```
+
+</details>
+
+## Same time every week (`bookings.weeklytime`)
+
+A client's day and time every week with one staff member, from a day, until a day or with no end. Each week is booked as booking opens, from their pass or membership.
+
+|  |  |
+| --- | --- |
+| Plural | Same time every week |
+| Title field | `title` |
+| Listed in | no menu: reached by links and search |
+| Behaviours | [`states`](/reference/behaviours/#states), [`located`](/reference/behaviours/#located), [`customer`](/reference/behaviours/#customer), [`unique`](/reference/behaviours/#unique) |
+| Indexes | `person, state`; `staffMember, state`; `state` |
+
+### Fields
+
+| Field | Type | Label | Required | Details | Description |
+| --- | --- | --- | --- | --- | --- |
+| `title` | `text` | Title |   |   |   |
+| `person` | `relation` | Client |   | to `person` |   |
+| `service` | `relation` | Service | yes | to `bookings.service` |   |
+| `lengthOption` | `relation` | Length |   | to `bookings.servicelength` |   |
+| `staffMember` | `relation` | Staff member | yes | to `bookings.staffmember` |   |
+| `location` | `relation` | Location | yes | to `location` | Where it is held. |
+| `weekday` | `number` | Weekday | yes |   |   |
+| `minute` | `number` | Local start time | yes |   |   |
+| `minutes` | `number` | Length (minutes) | yes | min 1; max 1440 |   |
+| `timezone` | `timezone` | Time zone |   |   |   |
+| `secondPerson` | `relation` | Second person |   | to `person`; read-only |   |
+| `secondName` | `text` | Second person's name |   | read-only |   |
+| `from` | `date` | From | yes |   |   |
+| `until` | `date` | Until |   |   | Empty: no end. |
+| `keepPaused` | `boolean` | Kept while they are paused |   | default `false` | While their membership is paused nobody else is given the time. Off: it ends then. |
+| `state` | `select` | State |   | one of `active`, `ended` |   |
+| `through` | `date` | Looked at up to |   | read-only | The last week booked, or left out and told. |
+| `holding` | `boolean` | Kept for them |   | default `true`; read-only | Whether nobody else can book the time: while something they hold pays, or while they are paused and the staff member keeps it. |
+| `toldUnpaid` | `boolean` | Told that it is not being booked |   | default `false`; read-only |   |
+| `endedFor` | `select` | Why it stopped |   | one of `asked`, `paused`; read-only |   |
+| `setBy` | `user` | Set by |   | read-only |   |
+
+### Relations
+
+- `person` → `person`
+- `service` → `bookings.service`
+- `lengthOption` → `bookings.servicelength`
+- `staffMember` → `bookings.staffmember`
+- `location` → `location`
+- `secondPerson` → `person`
+
+### Behaviour declarations
+
+<details>
+<summary>The declarations as the manifest gives them</summary>
+
+```json
+{
+  "states": {
+    "field": "state",
+    "initial": "active",
+    "create": {
+      "requires": [
+        "person"
+      ]
+    },
+    "moves": [
+      {
+        "from": "active",
+        "to": "ended",
+        "by": [
+          "staff",
+          "customer",
+          "host"
+        ],
+        "final": true
+      }
+    ]
+  },
+  "located": {
+    "field": "location"
+  },
+  "customer": {
+    "field": "person",
+    "read": [
+      "person",
+      "service",
+      "lengthOption",
+      "staffMember",
+      "location",
+      "weekday",
+      "minute",
+      "minutes",
+      "timezone",
+      "from",
+      "until",
+      "holding",
+      "state"
+    ],
+    "write": [
+      "state"
+    ],
+    "guardians": {
+      "write": true
+    }
+  },
+  "unique": [
+    {
+      "fields": [
+        "staffMember",
+        "weekday",
+        "minute"
+      ],
+      "states": [
+        "active"
+      ]
+    }
+  ]
+}
+```
+
+</details>
+
+## Week not booked (`bookings.weeklymiss`)
+
+One week of a time kept every week that was not booked, and why.
+
+|  |  |
+| --- | --- |
+| Plural | Weeks not booked |
+| Title field | `title` |
+| Listed in | no menu: reached by links and search |
+| Behaviours | [`unique`](/reference/behaviours/#unique), [`customer`](/reference/behaviours/#customer) |
+| Indexes | `weekly, startsAt` |
+
+### Fields
+
+| Field | Type | Label | Required | Details | Description |
+| --- | --- | --- | --- | --- | --- |
+| `title` | `text` | Title |   |   |   |
+| `weekly` | `relation` | Same time every week | yes | to `bookings.weeklytime` |   |
+| `person` | `relation` | Client |   | to `person` |   |
+| `service` | `relation` | Service | yes | to `bookings.service` |   |
+| `staffMember` | `relation` | Staff member | yes | to `bookings.staffmember` |   |
+| `date` | `date` | Date | yes |   |   |
+| `startsAt` | `datetime` | Would have started | yes |   |   |
+| `reason` | `select` | Why | yes | one of `away`, `closed`, `busy`, `nothing_pays`, `on_hold`, `other` |   |
+
+### Relations
+
+- `weekly` → `bookings.weeklytime`
+- `person` → `person`
+- `service` → `bookings.service`
+- `staffMember` → `bookings.staffmember`
+
+### Behaviour declarations
+
+<details>
+<summary>The declarations as the manifest gives them</summary>
+
+```json
+{
+  "unique": [
+    {
+      "fields": [
+        "weekly",
+        "date"
+      ]
+    }
+  ],
+  "customer": {
+    "field": "person",
+    "read": [
+      "person",
+      "weekly",
+      "service",
+      "staffMember",
+      "date",
+      "startsAt",
+      "reason"
+    ],
+    "write": [],
+    "guardians": {}
+  }
+}
+```
+
+</details>
+
+## Free session (`bookings.freesession`)
+
+One free session a client has because the business cancelled one of theirs late: theirs alone, for the same one to one.
+
+|  |  |
+| --- | --- |
+| Plural | Free sessions |
+| Title field | `title` |
+| Listed in | no menu: reached by links and search |
+| Behaviours | [`states`](/reference/behaviours/#states), [`unique`](/reference/behaviours/#unique), [`allowance`](/reference/behaviours/#allowance), [`customer`](/reference/behaviours/#customer) |
+| Indexes | `person, state` |
+
+### Fields
+
+| Field | Type | Label | Required | Details | Description |
+| --- | --- | --- | --- | --- | --- |
+| `title` | `text` | Title |   | read-only |   |
+| `person` | `relation` | Client |   | to `person`; read-only |   |
+| `uses` | `number` | Sessions |   | default `1`; read-only |   |
+| `services` | `relation` | For |   | to `bookings.service`, many; read-only |   |
+| `cancelled` | `relation` | For the one cancelled |   | to `bookings.appointment`; read-only |   |
+| `state` | `select` | State |   | one of `ready`, `taken_off` |   |
+
+### Relations
+
+- `person` → `person`
+- `services` → `bookings.service` (many)
+- `cancelled` → `bookings.appointment`
+
+### Behaviour declarations
+
+<details>
+<summary>The declarations as the manifest gives them</summary>
+
+```json
+{
+  "states": {
+    "field": "state",
+    "initial": "ready",
+    "moves": [
+      {
+        "from": "ready",
+        "to": "taken_off",
+        "by": [
+          "host"
+        ],
+        "tools": [
+          "freeSessionTakeOff",
+          "cancelAppointmentByUs"
+        ],
+        "final": true
+      }
+    ]
+  },
+  "unique": [
+    {
+      "fields": [
+        "cancelled"
+      ],
+      "states": [
+        "ready"
+      ]
+    }
+  ],
+  "allowance": {
+    "holds": {
+      "person": "person",
+      "uses": "uses",
+      "per": "total",
+      "live": [
+        "ready"
+      ],
+      "spendsOn": {
+        "object": "appointment",
+        "when": [
+          {
+            "field": "serviceId",
+            "in": "services",
+            "empty": "none"
+          }
+        ]
+      }
+    }
+  },
+  "customer": {
+    "field": "person",
+    "read": [
+      "title",
+      "person",
+      "services",
+      "state"
+    ],
+    "write": [],
+    "guardians": {}
+  }
+}
+```
+
+</details>
+
+## Somebody's staff member (`bookings.clientcoach`)
+
+Who somebody's staff member is, set by staff. It says who, and gives nobody more to see.
+
+|  |  |
+| --- | --- |
+| Plural | Who has which staff member |
+| Title field | `title` |
+| Listed in | no menu: reached by links and search |
+| Behaviours | [`unique`](/reference/behaviours/#unique), [`customer`](/reference/behaviours/#customer) |
+| Indexes | `staffMember` |
+
+### Fields
+
+| Field | Type | Label | Required | Details | Description |
+| --- | --- | --- | --- | --- | --- |
+| `title` | `text` | Title |   |   |   |
+| `person` | `relation` | Person |   | to `person` |   |
+| `staffMember` | `relation` | Staff member | yes | to `bookings.staffmember` |   |
+
+### Relations
+
+- `person` → `person`
+- `staffMember` → `bookings.staffmember`
+
+### Behaviour declarations
+
+<details>
+<summary>The declarations as the manifest gives them</summary>
+
+```json
+{
+  "unique": [
+    {
+      "fields": [
+        "person"
+      ]
+    }
+  ],
+  "customer": {
+    "field": "person",
+    "read": [
+      "person",
+      "staffMember"
+    ],
+    "write": [],
+    "guardians": {}
+  }
+}
+```
+
+</details>
+
+## Asked about a staff member (`bookings.coachask`)
+
+Somebody asked for a different staff member, or for one to be theirs. Whoever manages the staff members answers it; the staff member is not told.
+
+|  |  |
+| --- | --- |
+| Plural | Asked about staff members |
+| Title field | `title` |
+| Listed in | no menu: reached by links and search |
+| Behaviours | [`states`](/reference/behaviours/#states), [`unique`](/reference/behaviours/#unique), [`customer`](/reference/behaviours/#customer) |
+| Indexes | `state`; `person, state` |
+
+### Fields
+
+| Field | Type | Label | Required | Details | Description |
+| --- | --- | --- | --- | --- | --- |
+| `title` | `text` | Title |   | read-only |   |
+| `person` | `relation` | Person | yes | to `person` |   |
+| `kind` | `select` | What they asked | yes | one of `different`, `mine` |   |
+| `appointment` | `relation` | The booking |   | to `bookings.appointment` | The booking they asked it on. Empty: none. |
+| `staffMember` | `relation` | Who they would like |   | to `bookings.staffmember` | Empty: anyone else. |
+| `state` | `select` | State |   | one of `open`, `done`, `declined`, `withdrawn` |   |
+| `answeredAt` | `datetime` | Answered |   | read-only |   |
+| `answeredBy` | `user` | Answered by |   | read-only |   |
+| `madeBy` | `relation` | Asked by (customer) |   | to `person`; read-only |   |
+
+### Relations
+
+- `person` → `person`
+- `appointment` → `bookings.appointment`
+- `staffMember` → `bookings.staffmember`
+- `madeBy` → `person`
+
+### Behaviour declarations
+
+<details>
+<summary>The declarations as the manifest gives them</summary>
+
+```json
+{
+  "states": {
+    "field": "state",
+    "initial": "open",
+    "moves": [
+      {
+        "from": "open",
+        "to": "done",
+        "by": [
+          "staff"
+        ],
+        "final": true
+      },
+      {
+        "from": "open",
+        "to": "declined",
+        "by": [
+          "staff"
+        ],
+        "final": true
+      },
+      {
+        "from": "open",
+        "to": "withdrawn",
+        "by": [
+          "customer"
+        ],
+        "final": true
+      }
+    ]
+  },
+  "unique": [
+    {
+      "fields": [
+        "person",
+        "kind"
+      ],
+      "states": [
+        "open"
+      ]
+    }
+  ],
+  "customer": {
+    "field": "person",
+    "read": [
+      "person",
+      "kind",
+      "appointment",
+      "staffMember",
+      "state"
+    ],
+    "write": [
+      "kind",
+      "appointment",
+      "staffMember",
+      "state"
+    ],
+    "createOnly": [
+      "kind",
+      "appointment",
+      "staffMember"
+    ],
+    "guardians": {
+      "write": true,
+      "madeBy": "madeBy"
+    }
+  }
+}
+```
+
+</details>
+
+## Regular review (`bookings.review`)
+
+When somebody's next regular review is due, for a one to one that comes with their plan every few weeks. Kept by the pack: it books nothing.
+
+|  |  |
+| --- | --- |
+| Plural | Regular reviews |
+| Title field | `title` |
+| Listed in | no menu: reached by links and search |
+| Behaviours | [`states`](/reference/behaviours/#states), [`unique`](/reference/behaviours/#unique), [`customer`](/reference/behaviours/#customer) |
+| Indexes | `state, dueOn`; `staffMember, state` |
+
+### Fields
+
+| Field | Type | Label | Required | Details | Description |
+| --- | --- | --- | --- | --- | --- |
+| `title` | `text` | Title |   |   |   |
+| `person` | `relation` | Person |   | to `person` |   |
+| `service` | `relation` | Service | yes | to `bookings.service` |   |
+| `staffMember` | `relation` | Staff member |   | to `bookings.staffmember` | Who is reminded: theirs, else who gave the last one. |
+| `dueOn` | `date` | Due on |   |   |   |
+| `weekOf` | `date` | Due the week of |   |   |   |
+| `bookedFor` | `datetime` | Booked for |   |   |   |
+| `state` | `select` | State |   | one of `due`, `ended` |   |
+
+### Relations
+
+- `person` → `person`
+- `service` → `bookings.service`
+- `staffMember` → `bookings.staffmember`
+
+### Behaviour declarations
+
+<details>
+<summary>The declarations as the manifest gives them</summary>
+
+```json
+{
+  "states": {
+    "field": "state",
+    "initial": "due",
+    "moves": [
+      {
+        "from": "due",
+        "to": "ended",
+        "by": [
+          "staff",
+          "host"
+        ]
+      },
+      {
+        "from": "ended",
+        "to": "due",
+        "by": [
+          "staff",
+          "host"
+        ]
+      }
+    ]
+  },
+  "unique": [
+    {
+      "fields": [
+        "person",
+        "service"
+      ]
+    }
+  ],
+  "customer": {
+    "field": "person",
+    "read": [
+      "person",
+      "service",
+      "dueOn",
+      "weekOf",
+      "bookedFor",
+      "state"
+    ],
+    "write": [],
+    "guardians": {}
   }
 }
 ```

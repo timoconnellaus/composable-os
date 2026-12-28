@@ -97,6 +97,7 @@ export const fixture = defineProduct({
           { screen: "bookings/classList" },
           { screen: "bookings/desk", label: "Book someone in" },
           { list: "bookings.appointment" },
+          { screen: "bookings/cover" },
           { list: "bookings.booking" },
           { list: "bookings.series", label: "Weekly classes" },
         ],
@@ -187,6 +188,8 @@ export const fixture = defineProduct({
     leaves: [
       "bookings.class",
       "bookings.repeat",
+      "bookings.classcoach",
+      "bookings.stopped",
       "bookings.ask",
       "bookings.makeup",
       "bookings/oneToOnes",

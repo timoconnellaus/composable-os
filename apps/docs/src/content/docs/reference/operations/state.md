@@ -34,6 +34,35 @@ Platform use only (the minute cron, as the host): make one record's timed move (
 | `id` | string | yes |   |   |
 | `state` | string | yes |   |   |
 
+## state.ahead
+
+Which of these records will be moved by themselves before their moment, and when: a booking whose place is given away if they have not come by then, or a class with fewer people than it needs, with how many it needs and has, and whether the host makes the move itself or a person has to say. A record that none of it applies to, or that was said to go on, is left out. Read-only.
+
+|  |  |
+| --- | --- |
+| Permission | `records:read` |
+| Risk | `read` |
+| Audiences | `staff` |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `object` | string | yes | min length 1, max length 81 | The object, such as bookings.class |
+| `ids` | array of string | yes | at least 1, at most 200 |   |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `items` | array of object | yes |   |   |
+| `items[].id` | string | yes |   |   |
+| `items[].at` | string | yes |   | When it is looked at |
+| `items[].to` | string | yes |   | The state it is moved to |
+| `items[].needs` | number or null | yes |   | Fewer than this and it is moved, or asked about; null: it needs no number |
+| `items[].has` | number or null | yes |   |   |
+| `items[].byItself` | boolean | yes |   | False: nothing happens until a person says |
+
 ## state.resolve
 
 From a tool: which state a requested move (such as `cancel`) would move a record to now, decided by the host's clock and the object's windows exactly as the write would decide it (a cancel more than the late-cancel time before a class is `cancelled`, later `late_cancelled`). Writes nothing. Refused with the rule's details when no state may be entered now. A customer asks only of their own records. Read-only.

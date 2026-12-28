@@ -85,3 +85,5 @@ opening and closing times for asking; an alert to staff's phones when someone as
 ## Status
 
 - **All steps** — built — PR #1337 — Needs on class types, one to ones, rooms, plans, pass types and the door, Ask first, plans named in a refusal; ADRs 2170-2173, no migration
+
+**2026-12-27, stage 175.** An event can need something too, and its ticket types ask for it (ADR 2350).

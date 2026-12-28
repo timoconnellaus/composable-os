@@ -14,6 +14,8 @@ import { samePeople } from "../customers/accounts.ts";
 import { listObjects } from "../fields/index.ts";
 import type { ObjectDefinition } from "../fields/types.ts";
 import { viewColumnOf } from "../records/columns.ts";
+import { loadGeneralSettings } from "../settings.ts";
+import { localDateStart, localParts, parseLocalDate } from "../time/local.ts";
 import { orgReader, visibleSource } from "../visibility/index.ts";
 
 type Db = Kysely<CoreDatabase>;
@@ -44,6 +46,28 @@ interface JoinedRow {
 async function joinedRows(db: Db, people: () => PeopleIds, now: string): Promise<JoinedRow[]> {
   const declared = listObjects().filter((object) => object.joined);
   return (await Promise.all(declared.map((object) => joinedOf(db, object, people(), now)))).flat();
+}
+
+/** Whether any of these people have been here: a record that means it, or a plan's subscription. */
+export async function hasBeenHere(db: Db, people: readonly string[], now: string) {
+  if (!people.length) return false;
+  if ((await joinedRows(db, () => [...people], now)).length) return true;
+  const plan = await db
+    .selectFrom("core_subscription")
+    .select("id")
+    .where("holder_person_id", "in", [...people])
+    .where("state", "not in", ["incomplete", "expired"])
+    .limit(1)
+    .executeTakeFirst();
+  return plan !== undefined;
+}
+
+/** Whether someone had been here before a day (`YYYY-MM-DD`) of the business's (ADR 2473). */
+export async function wasHereBefore(db: Db, personId: string, day: string, now: string) {
+  const zone = (await loadGeneralSettings(db)).timezone || "UTC";
+  const from = new Date(localDateStart(parseLocalDate(day) ?? localParts(now, zone), zone));
+  const rows = await joinedRows(db, () => samePeople(db, personId), now);
+  return rows.some((row) => Date.parse(row.at) < from.getTime());
 }
 
 type PeopleIds = ReturnType<typeof samePeople> | string[];
@@ -82,6 +106,8 @@ async function joinedOf(
   // Somebody's guest has not been here on their own account: they are still new (ADR 2411).
   const guest = object.guests?.place === "own" ? column(object.guests.mark) : null;
   if (guest) query = query.where(guest, "is", null);
+  const unless = column(spec.unless);
+  if (unless) query = query.where(sql<boolean>`${sql.ref(unless)} IS NOT TRUE`);
   const rows = (await query.execute()) as {
     id: string;
     person: string;

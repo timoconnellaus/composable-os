@@ -173,8 +173,8 @@ export type HolderStart = (typeof HOLDER_STARTS)[number];
  * - `owed` (stage 152, ADR 2120): `{ field, when }`: a read-only boolean field of its own, true on a
  *   record that is to be paid for when they come. It then spends nothing, as `waived` does. Unlike
  *   `waived` a customer's tool may set it, when it makes the record: the host refuses it unless the
- *   boolean `when` (one relation away: `service.payThere`) is on, so whether a business lets people
- *   owe is the business's choice at every door.
+ *   boolean `when` (one relation away: `service.payThere`), or one of several, is on, so whether a
+ *   business lets people owe is the business's choice at every door.
  *
  * - `released` (stage 44 step 7, ADR 0647): a state of `returnIn` the host moves a record into
  *   when the holder it spent from is ended early by its payer's cooling off and the record's time
@@ -207,7 +207,7 @@ export interface AllowanceSpenderSpec {
   paidBy?: readonly string[];
   waived?: string;
   units?: { field: string; from: readonly string[] };
-  owed?: { field: string; when: string };
+  owed?: { field: string; when: string | readonly string[] };
   released?: string;
   came?: readonly string[];
   makeUp?: MakeUpSpec;
@@ -301,7 +301,10 @@ export const allowanceManifestSchema = z.union([
             .object({ field: fieldName, from: z.array(path).min(1).max(5) })
             .strict()
             .optional(),
-          owed: z.object({ field: fieldName, when: path }).strict().optional(),
+          owed: z
+            .object({ field: fieldName, when: z.union([path, z.array(path).min(1).max(4)]) })
+            .strict()
+            .optional(),
           released: stateValue.optional(),
           came: z.array(stateValue).min(1).max(5).optional(),
           makeUp: makeUpSchema.optional(),
@@ -738,17 +741,16 @@ export function checkObjectAllowance(
   if (s.owed) {
     // Paid for when they come: the host holds who may say so (`when`), so a tool may set it.
     filled(s.owed.field, `${sp}.owed.field`, "boolean");
-    const field = s.owed.when.includes(".") ? hop(s.owed.when, `${sp}.owed.when`) : undefined;
-    if (!s.owed.when.includes(".")) {
-      contract(
-        `${sp}.owed.when`,
-        `"${s.owed.when}" must be one relation away (relation.field): a record does not say itself whether it may be owed`,
-      );
-    } else if (field && field.type !== "boolean" && field.type !== "formula") {
-      contract(
-        `${sp}.owed.when`,
-        `"${s.owed.when}" must be a boolean field, or a yes or no formula`,
-      );
+    for (const when of [s.owed.when].flat()) {
+      const field = when.includes(".") ? hop(when, `${sp}.owed.when`) : undefined;
+      if (!when.includes(".")) {
+        contract(
+          `${sp}.owed.when`,
+          `"${when}" must be one relation away (relation.field): a record does not say itself whether it may be owed`,
+        );
+      } else if (field && field.type !== "boolean" && field.type !== "formula") {
+        contract(`${sp}.owed.when`, `"${when}" must be a boolean field, or a yes or no formula`);
+      }
     }
   }
   for (const state of s.came ?? []) {

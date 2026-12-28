@@ -40,3 +40,8 @@ the same moment they could cancel for free.
 
 There is a switch now: a move may name a boolean setting (`customerIf`), and class bookings do. One
 to ones still have none.
+
+## Amended 2026-12-27: moving has its own limit (stage 174, [ADR 2340](2340-what-cancelling-a-one-to-one-costs.md))
+
+A one to one may say until when it can be moved, apart from until when a cancel is free. Left empty, both end
+at the same moment, as here. A client whose coach has a stand-in may cancel for free at any time (ADR 2346).

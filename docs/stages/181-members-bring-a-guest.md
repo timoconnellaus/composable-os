@@ -82,6 +82,13 @@ Small choices, each one the owner can change:
 - A friend with a plan, an order or a booking of their own but no email address signs at the desk, not on a
   link somebody else holds.
 - A guest gets the host's emails that they are coming and that it is off, and not the booking emails as well.
+- A place given away because nobody came in time goes for a guest too, and costs nothing. The desk can still let
+  them in, and the visit is on again. A guest who is ticked in stays when the member is late.
+- A member who is on hold, suspended or paused brings nobody. A booking lost in a suspension takes its guests.
+- The friend's page asks whom to call in an emergency when the gym asks its members. It lists what to bring, and
+  the desk lends or sells what they don't have.
+- Somebody added at the desk as a walk-in is nobody's guest, and doesn't count towards the limits.
+- A guest at an event keeps the ticket's own link. The two pages share how they are signed.
 
 ## Status
 

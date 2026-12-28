@@ -3,7 +3,14 @@
   "pack": "bookings",
   "skin": "web",
   "operations": ["x.bookings.careOf"],
-  "files": ["parts.tsx", "what-to-bring.tsx", "class-gear.tsx", "class-care.tsx", "LICENSE"],
+  "files": [
+    "parts.tsx",
+    "what-to-bring.tsx",
+    "class-gear.tsx",
+    "class-care.tsx",
+    "weekly-times.tsx",
+    "LICENSE"
+  ],
   "dependsOn": [
     "ui-badge",
     "ui-button",

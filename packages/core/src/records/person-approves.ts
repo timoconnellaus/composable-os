@@ -8,7 +8,7 @@
 // The same holds for a merge of People where either has a live family link (ADR 0540): who may act
 // for whom is identity, and a merge moves, ends or deletes links; and for any change to a discount
 // past its first state, live, paused or ended (ADR 0693, amended by ADR 0699): what buyers are
-// charged is a person's to change.
+// charged is a person's to change; and for lending something, which charges for it (ADR 2453).
 import { type CoreDatabase, jsonColumn } from "@composable-os/db";
 import type { Kysely } from "kysely";
 import { getObject, listObjects } from "../fields/index.ts";
@@ -107,6 +107,14 @@ export async function touchesPersonApproves(
   if (RECORD_WRITES.has(operation) && typeof input.object === "string") {
     if (isCodeObject(input.object)) return true;
     if (operation === "record.restore" && getObject(input.object)?.discount) return true;
+  }
+  // Lending puts its price on the person's next payment (ADR 2453), as charge.add does: a person's.
+  if (
+    (operation === "record.create" || operation === "record.createMany") &&
+    typeof input.object === "string" &&
+    getObject(input.object)?.lends
+  ) {
+    return true;
   }
   switch (operation) {
     case "record.create":

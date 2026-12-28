@@ -2443,7 +2443,7 @@ export interface CoreGuestVisitTable {
   passed: Defaulted<string>;
   reason: Defaulted<string | null>;
   cancelled_at: Defaulted<Timestamp | null>;
-  cancelled_why: Defaulted<"member" | "staff" | "booking" | "class" | null>;
+  cancelled_why: Defaulted<"member" | "staff" | "booking" | "class" | "late" | null>;
   settled_at: Defaulted<Timestamp | null>;
   created_at: Timestamp;
   updated_at: Timestamp;
@@ -4903,6 +4903,8 @@ export interface CoreOrderTable {
   credited: Generated<number>;
   /** Migration 2480: the location it belongs to; null: made before, the main one. */
   location: Defaulted<string | null>;
+  /** Migration 2650 (ADR 2452): the location a desk sale was made at; null: `location`. */
+  sold_at: Defaulted<string | null>;
   for_person_id: Defaulted<string | null>;
 }
 

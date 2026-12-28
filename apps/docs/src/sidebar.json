@@ -1500,6 +1500,9 @@
             "slug": "reference/operations/judge"
           },
           {
+            "slug": "reference/operations/lend"
+          },
+          {
             "slug": "reference/operations/location"
           },
           {
@@ -1663,6 +1666,9 @@
           },
           {
             "slug": "reference/operations/sync"
+          },
+          {
+            "slug": "reference/operations/tally"
           },
           {
             "slug": "reference/operations/task"

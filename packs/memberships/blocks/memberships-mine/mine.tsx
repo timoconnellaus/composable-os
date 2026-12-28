@@ -26,6 +26,7 @@ import type {
 import {
   agreedWords,
   allowsWords,
+  bookOneToOneWords,
   canChangePlan,
   changeRefusalWords,
   changeWords,
@@ -91,9 +92,12 @@ type Hooks = Pick<
 
 export function MyMemberships({
   memberships,
+  oneToOnesHref,
   returnUrl,
 }: {
   memberships: Hooks;
+  /** Where one to ones are booked, for "Book your free assessment" on a pass for one. */
+  oneToOnesHref?: string;
   /** The page's own address: where paying what is owed comes back to. Left out, no Pay button. */
   returnUrl?: string;
 }) {
@@ -433,7 +437,7 @@ export function MyMemberships({
   return (
     <section className="grid gap-4" aria-label="My memberships">
       {mine.data.holdings.length ? null : <p>You have no membership or pass yet.</p>}
-      <Holdings holdings={mine.data.holdings} />
+      <Holdings holdings={mine.data.holdings} oneToOnesHref={oneToOnesHref} />
       <MySubscriptions<MembershipSubscription>
         account={{
           useSubscriptions: memberships.useMySubscriptions,
@@ -556,7 +560,13 @@ function PauseButtons({
   );
 }
 
-function Holdings({ holdings }: { holdings: readonly Holding[] }) {
+function Holdings({
+  holdings,
+  oneToOnesHref,
+}: {
+  holdings: readonly Holding[];
+  oneToOnesHref?: string | undefined;
+}) {
   return holdings.map((h) => (
     <Card key={h.id} data-kind={h.kind}>
       <CardHeader>
@@ -568,6 +578,13 @@ function Holdings({ holdings }: { holdings: readonly Holding[] }) {
       <CardContent className="grid gap-1">
         <p data-testid="holding-left">{leftWords(h)}</p>
         {daysOf(h) ? <p className="text-sm">{daysOf(h)}</p> : null}
+        {oneToOnesHref && bookOneToOneWords(h) ? (
+          <div>
+            <Button asChild>
+              <a href={oneToOnesHref}>{bookOneToOneWords(h)}</a>
+            </Button>
+          </div>
+        ) : null}
       </CardContent>
     </Card>
   ));

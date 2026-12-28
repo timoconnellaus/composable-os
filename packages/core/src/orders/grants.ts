@@ -16,6 +16,7 @@
 
 import { moveOrigins } from "@composable-os/sdk";
 import { lastMoment } from "../allowance/starts.ts";
+import { samePeople } from "../customers/accounts.ts";
 import { NotFoundError, ValidationError } from "../errors.ts";
 import { FIELD_TYPE_REGISTRY, formulaFromStorage } from "../fields/field-types.ts";
 import { getObject, listObjects } from "../fields/index.ts";
@@ -26,7 +27,7 @@ import type { HandlerContext } from "../operation.ts";
 import { createRecord, updateRecord } from "../operations/record.ts";
 import { viewColumnOf } from "../records/columns.ts";
 import { jsonList } from "../records/common.ts";
-import { type MoveHook, onRecordMove } from "../records/lifecycle.ts";
+import { type MoveHook, onRecordMove } from "../records/move-hooks.ts";
 import type { MarkSource } from "../routine-mail/marks.ts";
 import { loadGeneralSettings } from "../settings.ts";
 import { addLocalLength } from "../subscriptions/terms.ts";
@@ -40,6 +41,7 @@ import {
 } from "../time/local.ts";
 import { type AnyRow, orgReader, visibleSource } from "../visibility/index.ts";
 import { countGuestLink, mailGuestLink } from "./guest-links.ts";
+import { hadOnce, onceEveryOf, releaseOver } from "./had-once.ts";
 import { peopleOnLine, personOfPlace } from "./people.ts";
 import { viewRow } from "./sellable.ts";
 import { currencyDecimals } from "./settings.ts";
@@ -243,21 +245,19 @@ export async function handGrantValues(
         reason: "no_person",
       });
     }
-    const had = await ctx.db
-      .selectFrom("core_sellable_once")
-      .select("state")
-      .where("person_id", "=", personId)
-      .where("object_type", "=", item.name)
-      .where("state", "in", ["held", "used"])
-      .executeTakeFirst();
+    const every = onceEveryOf(item, (field) => grantFieldValue(item, itemRow, field));
+    const { had, over } = await hadOnce(ctx, [personId], item.name, every);
     if (had) {
       throw new ValidationError(
         had.state === "used"
-          ? "This is one per person, and this person has had theirs"
+          ? had.again
+            ? `This is once every ${every} months, and this person can have the next from ${had.again}`
+            : "This is one per person, and this person has had theirs"
           : "This is one per person, and an order for this person's is waiting to be paid",
         { rule: "once_per_person", reason: had.state },
       );
     }
+    releaseOver(ctx, over);
     // Refused by the unique index if another write took it a moment before. Checked for this
     // Person only, not for those sharing a folded address (ADR 0692): giving one by hand is a
     // person's deliberate act (a family sharing one mailbox), and it still counts for the others.
@@ -292,7 +292,13 @@ async function makeGranted(
   grants: GrantDefinition,
   granted: ObjectDefinition,
   line: Omit<LineRow, "id"> & { id: string | null },
-  order: { id: string | null; personId: unknown; email: unknown; currency: string },
+  order: {
+    id: string | null;
+    personId: unknown;
+    email: unknown;
+    currency: string;
+    free?: boolean | undefined;
+  },
   /** Who holds each unit, where the line says who each is for (ADR 2433). Null: nobody. */
   holders: readonly (string | null | undefined)[] = [],
 ): Promise<{ id: string; code: string | null }[]> {
@@ -320,6 +326,7 @@ async function makeGranted(
     }
     if (source === "order.email") return order.email;
     if (source === "line") return line.id;
+    if (source === "free") return order.free === true;
     if (source === "line.title") return line.title;
     if (source === "line.unitPrice")
       return line.unit_price / 10 ** currencyDecimals(order.currency);
@@ -378,8 +385,14 @@ async function makeGranted(
  */
 export async function grantItem(
   ctx: HandlerContext,
-  gift: { object: string; id: string; title: string },
-  to: { personId: string | null; email: string | null; orderId?: string | null | undefined },
+  gift: { object: string; id: string; title: string; firstDay?: string | undefined },
+  to: {
+    personId: string | null;
+    email: string | null;
+    orderId?: string | null | undefined;
+    /** Taken free, or given with a plan: said on it where its grant asks (`free`). */
+    free?: boolean;
+  },
 ): Promise<string | null> {
   const item = getObject(gift.object);
   const grants = item?.sellable?.grants;
@@ -398,10 +411,73 @@ export async function grantItem(
       title: gift.title,
       quantity: 1,
       unit_price: 0,
+      ...(gift.firstDay ? { first_day: gift.firstDay } : {}),
     },
-    { id: to.orderId ?? null, personId: to.personId, email: to.email, currency: "" },
+    { id: to.orderId ?? null, personId: to.personId, email: to.email, currency: "", free: to.free },
   );
   return made?.id ?? null;
+}
+
+/**
+ * When each of `ids` was last given to any of `people`, however they came by it: paid for, by hand
+ * or with a plan. What came with a plan is in no row of `core_sellable_once`, so what is each once
+ * a person asks here too (`giveAlso`, and `free.ts`).
+ */
+export async function givenBefore(
+  db: HandlerContext["db"],
+  item: ObjectDefinition,
+  ids: readonly string[],
+  people: ReturnType<typeof samePeople> | string[],
+): Promise<Map<string, string>> {
+  const grants = item.sellable?.grants;
+  const granted = grants ? getObject(grants.object) : undefined;
+  const column = (source: string) => {
+    const name = Object.entries(grants?.set ?? {}).find(([, s]) => s === source)?.[0];
+    const found = granted?.fields.find((f) => f.name === name);
+    return found ? viewColumnOf(found) : null;
+  };
+  const [person, of] = [column("order.person"), column("item")];
+  if (!granted || !person || !of || !ids.length) return new Map();
+  // biome-ignore lint/suspicious/noExplicitAny: the source is a registry-driven view, not a key of the typed schema.
+  const rows = (await (db as any)
+    .selectFrom(visibleSource(orgReader(db), granted))
+    .select([of, "created_at"])
+    .where(person, "in", people)
+    .where(of, "in", [...ids])
+    .orderBy("created_at", "asc")
+    .execute()) as AnyRow[];
+  return new Map(rows.map((row) => [String(row[of]), String(row.created_at)]));
+}
+
+/**
+ * Gives what comes free with a plan (`grants.also`, ADR 2474), in the batch that makes the plan's
+ * own grant. Each once a person: one of the same thing they hold or held already is not given
+ * again, so leaving and joining gives no second.
+ */
+export async function giveAlso(
+  ctx: HandlerContext,
+  plan: ObjectDefinition,
+  planRow: AnyRow | undefined,
+  personId: string | null,
+): Promise<void> {
+  const also = plan.sellable?.recurring?.grants?.also;
+  const field = also ? plan.fields.find((f) => f.name === also) : undefined;
+  const item = field?.options?.to ? getObject(field.options.to) : undefined;
+  if (!also || !item?.sellable?.grants || !personId) return;
+  const ids = grantFieldValue(plan, planRow, also);
+  if (!Array.isArray(ids) || !ids.length) return;
+  const had = await givenBefore(ctx.db, item, ids.map(String), samePeople(ctx.db, personId));
+  for (const id of new Set(ids.map(String))) {
+    if (had.has(id)) continue;
+    const row = await readGrantItem(ctx, item, id);
+    if (!row) continue;
+    const title = item.titleField ? grantFieldValue(item, row, item.titleField) : null;
+    await grantItem(
+      ctx,
+      { object: item.name, id, title: typeof title === "string" && title ? title : item.label },
+      { personId, email: null, free: true },
+    );
+  }
 }
 
 async function grant(

@@ -300,7 +300,8 @@ const REMAINING: Record<string, [reads: number, why: Why]> = {
   // The waitlist (ADR 0520): the host's own conditions, its reads of who waits on a class and
   // of an erased booking's class and state. A waiter's place in line and the count of who waits
   // (numbers only, ADR 2252).
-  "capacity/waitlist.ts": [9, WHY.org],
+  // And how many wait as places come free with nobody giving one back (stage 173, ADR 2333).
+  "capacity/waitlist.ts": [10, WHY.org],
   // Places offered (stage 165, ADR 2250): the minute cron's asks that ran out and who to tell (ids
   // only), and in a batch whether an ask is still open.
   "capacity/waitlist-offers.ts": [8, WHY.org],
@@ -371,6 +372,9 @@ const REMAINING: Record<string, [reads: number, why: Why]> = {
   // and agreement.listHealthNotes: the list's own record and the People on the declared list.
   "operations/agreement-acceptance.ts": [6, WHY.agreements],
   "operations/agreement.ts": [1, WHY.agreements],
+  // person.listMarks (stage 173, ADR 2334), as agreement.listHealthNotes: the People on a declared
+  // list whose own record the caller read through the seam, answered as yes or no.
+  "operations/who-is-here.ts": [5, WHY.agreements],
   "operations/duplicate.ts": [3, WHY.later],
   // A demo's load and Clear (an admin's): how many people it did not make, and whether one it
   // made is still there to remove.
@@ -427,12 +431,25 @@ const REMAINING: Record<string, [reads: number, why: Why]> = {
   // Stage 53 step 7 (ADR 0803): the caller's own birthday (the Person the principal names).
   "operations/me.ts": [1, WHY.birthday],
   "operations/person-code.ts": [2, WHY.codes],
+  // Stage 175 (ADR 2351): the name today of whoever a certificate is for, once the seam has given
+  // the caller its record.
+  "operations/record-certificate.ts": [1, WHY.part],
   "operations/setup.ts": [1, WHY.write],
   "operations/suggestions.ts": [6, WHY.write],
   "orders/checkout.ts": [1, WHY.host],
   // Whose a held record on the order is, to ask a code of who it is for (stage 170, ADR 2303).
   "orders/codes.ts": [1, WHY.host],
   "orders/grants.ts": [1, WHY.host],
+  // Whether a Person already had something sold once each, moved out of orders/once.ts (stage 187).
+  "orders/had-once.ts": [1, WHY.host],
+  // The free class (ADR 2470): how many places of a class went free, and whether this Person, or
+  // somebody who is the same, had theirs, by record and by what they gave. The answer to a visitor
+  // never says which.
+  "free-first/index.ts": [1, WHY.host],
+  // Who on file could be whoever typed these details, and a Person's own addresses, numbers and name
+  // as codes: for the host's own limits (a free class, ADR 2470; a guest's visits, ADR 2411). Only the
+  // codes are kept, and no caller is told whose they are.
+  "customers/same-person.ts": [6, WHY.host],
   // Whether a booked place is a young child's or an adult's (stage 183, ADR 2433): counted as the
   // host, and only a refusal's own words come of it.
   "orders/adults.ts": [1, WHY.host],
@@ -451,6 +468,15 @@ const REMAINING: Record<string, [reads: number, why: Why]> = {
   // A paid order's `sold` movements (stage 37, ADR 0680): the order's own lines, joined to its
   // claims in the statement that writes them, in the host's paid batch.
   "stock/index.ts": [1, WHY.host],
+  // An order's line whose goods staff take back (stage 185, ADR 2451), for the staff write that puts
+  // them on the shelf again.
+  "operations/stock.ts": [1, WHY.write],
+  // Which place at the buyer's location goods come off (stage 185, ADR 2451): the places counts are
+  // kept at, joined to their counts in the host's own statements; a place is never a Person's.
+  "stock/places.ts": [9, WHY.host],
+  // The bookings of a class staff move, whose borrowed things move with it (stage 185, ADR 2454):
+  // ids only, read by the move's own write.
+  "lends/booked.ts": [2, WHY.write],
   // A paid order's stock lines, for the low-stock check of its sale (stage 37 step 2, ADR 0681).
   "stock/sold.ts": [1, WHY.host],
   // The low-stock check (ADR 0681): each touched record's reorder level and title, joined in the
@@ -487,7 +513,9 @@ const REMAINING: Record<string, [reads: number, why: Why]> = {
   "pack-role-writes.ts": [4, WHY.role],
   // What "today" is for a role held to it (ADR 0553): the start, end and zone of the record the
   // limit names, and the ids on today. Listed since stage 165, when this test learned to see it.
-  "pack-role-today.ts": [3, WHY.role],
+  // And which of the People asked about are on one of today's lists (stage 173, ADR 2334): ids only,
+  // before the caller reads the person through the seam.
+  "pack-role-today.ts": [5, WHY.role],
   "operations/access-mine.ts": [2, WHY.role],
   // An invoice's state, kind and customer as its order is paid, for the `invoice.paid` signal.
   "orders/orders.ts": [3, WHY.host],
@@ -510,10 +538,14 @@ const REMAINING: Record<string, [reads: number, why: Why]> = {
   "records/links.ts": [10, WHY.part],
   // A publish's guard that its record is still in a state it may be published in (ADR 0810).
   "records/publish.ts": [2, WHY.write],
-  // A write's guard that its record is still in the state its rule read (the same shape as a
-  // publish's guard above).
-  "records/still-in-state.ts": [1, WHY.write],
+  // A write's guards that its record is still in the state its rule read, and still holds the moment
+  // it read (stage 185, ADR 2453): the same shape as a publish's guard above.
+  "records/still-in-state.ts": [2, WHY.write],
   "records/tags.ts": [1, WHY.part],
+  // The largest number of minutes set anywhere, so the minute's sweep reads no further (ADR 2330).
+  "records/windows.ts": [2, WHY.org],
+  // Who goes with each week's record, as the host makes it (stage 173, ADR 2335): ids only.
+  "recurring/index.ts": [6, WHY.org],
   // The same class every week (stage 166, ADR 2260): the host's job finds the repeats due, the
   // classes they are for and what is already booked. Listed since stage 165, as `pack-role-today`.
   "repeats/index.ts": [8, WHY.org],
@@ -601,9 +633,6 @@ const REMAINING: Record<string, [reads: number, why: Why]> = {
   // live Person, and the staff report's names (subscriptions:manage); the customer's own offers
   // read only rows of their own account and Person.
   "subscriptions/offers.ts": [3, WHY.write],
-  // Whether two People are one, by address, mobile or name and date of birth: for the host's own limits
-  // (a guest's visits, stage 181). Only the codes are kept, and no caller is told whose they are.
-  "customers/same-person.ts": [6, WHY.org],
   // Guests (stage 181, ADRs 2410 to 2413): the guest a member names or a link opens, matched against
   // the People held; the first name of who brings them; the guests a member brought before; and the
   // visits the minute step settles, whose bookings and charges it writes.

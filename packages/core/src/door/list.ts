@@ -101,6 +101,7 @@ export async function timesOf(
           !(
             await mayComeIn(now, personId, place, {
               asked: "code",
+              self: true,
               why: { why: false },
               booked,
               ...(door.for ? { door: door.for } : {}),

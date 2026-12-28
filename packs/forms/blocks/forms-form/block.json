@@ -2,8 +2,14 @@
   "name": "forms-form",
   "pack": "forms",
   "skin": "web",
-  "operations": ["x.forms.form", "x.forms.submit", "x.forms.linkedForm", "x.forms.submitLinked"],
-  "files": ["form.tsx", "LICENSE"],
+  "operations": [
+    "x.forms.accountForms",
+    "x.forms.form",
+    "x.forms.submit",
+    "x.forms.linkedForm",
+    "x.forms.submitLinked"
+  ],
+  "files": ["form.tsx", "in-account.tsx", "LICENSE"],
   "dependsOn": [
     "ui-button",
     "ui-input",
@@ -12,7 +18,8 @@
     "ui-radio-group",
     "ui-field",
     "ui-alert",
-    "ui-page-skeleton"
+    "ui-page-skeleton",
+    "ui-empty-state"
   ],
   "packages": {
     "@composable-os/client": "*",

@@ -12,6 +12,7 @@ const bookings = createBookingsHooks(
   fakeClient<BookingsOperations>(BOOKINGS_HOOKS_CALL, {
     "x.bookings.roster": hiitRoster,
     "access.mine": { operations: ["x.bookings.missed"] },
+    "photo.profile.get": { items: [] },
     "x.bookings.missed": { currency: "AUD", items: [], more: false },
   }),
 );

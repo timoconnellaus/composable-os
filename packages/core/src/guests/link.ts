@@ -9,6 +9,9 @@ import { loadAgeSettings } from "../ages/settings.ts";
 import { birthDateOf, queueSetBirthDate } from "../ages/store.ts";
 import { isMinor, personFacts } from "../agreements/due.ts";
 import { gearAsked } from "../bring/gear.ts";
+import { CONTACT_RULE } from "../care/enforce.ts";
+import { loadCareSettings } from "../care/settings.ts";
+import { contactOf, type EmergencyContact, queueContact } from "../care/store.ts";
 import { recordFromForm } from "../contact/index.ts";
 import { sameEmailPeople } from "../customers/accounts.ts";
 import { asPersonCreator, usableAddress } from "../customers/address-person.ts";
@@ -168,6 +171,8 @@ export interface Confirm {
   lastName?: string | null | undefined;
   email?: string | null | undefined;
   birthDate?: string | null | undefined;
+  /** Whom to call for them in an emergency. */
+  contact?: EmergencyContact | null | undefined;
   /** News and offers by text, with the words they were asked in. */
   news?: { yes: boolean; wording: string } | undefined;
 }
@@ -178,7 +183,14 @@ export async function asksOf(db: HandlerContext["db"], visit: GuestVisit) {
     email: visit.email === null,
     birthDate: (await birthDateOf(db, visit.person_id)) === null,
     news: visit.mobile !== null,
+    contact: await asksContact(db, visit.person_id),
   };
+}
+
+/** Whether they are asked whom to call, as the business asks its members; null: held, or not asked. */
+async function asksContact(db: HandlerContext["db"], personId: string) {
+  const { emergency } = await loadCareSettings(db);
+  return emergency === "off" || (await contactOf(db, personId)) ? null : emergency;
 }
 
 /**
@@ -221,6 +233,9 @@ export async function confirm(
     throw refuse("birth_date_future", "A date of birth can't be in the future.", {
       field: "birthDate",
     });
+  }
+  if (asks.contact === "needed" && !given.contact) {
+    throw refuse(CONTACT_RULE, "Tell us who to call in an emergency.", { field: "contact" });
   }
   const settings = await loadGuestSettings(db);
   const past = new Set(passedOf(visit));
@@ -266,6 +281,7 @@ export async function confirm(
     ctx.write(...countAgain(db, settings, visit, same, thing));
   }
   await keepOnRecord(ctx, visit, { name, email: asks.email ? email : null, born });
+  if (asks.contact && given.contact) queueContact(ctx, visit.person_id, given.contact, "self");
   if (asks.news && given.news?.yes && !child) {
     ctx.write(
       await recordFromForm(db, {

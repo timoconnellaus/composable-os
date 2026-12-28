@@ -56,7 +56,9 @@ CREATE TABLE core_guest_visit (
   passed jsonb NOT NULL DEFAULT '[]' CHECK (jsonb_typeof(passed) = 'array'),
   reason text COLLATE "C",
   cancelled_at timestamptz,
-  cancelled_why text COLLATE "C" CHECK (cancelled_why IN ('member', 'staff', 'booking', 'class')),
+  -- late: they had not checked in by the business's time, so the place went to somebody else.
+  cancelled_why text COLLATE "C"
+    CHECK (cancelled_why IN ('member', 'staff', 'booking', 'class', 'late')),
   -- What it cost was asked for, or it cost nothing.
   settled_at timestamptz,
   created_at timestamptz NOT NULL,

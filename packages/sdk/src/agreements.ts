@@ -382,11 +382,17 @@ function checkRecordPoint(
 export interface HealthNotesSpec {
   list: string;
   person: string;
+  /**
+   * The states somebody is on the list in (stage 173, ADR 2334). A role held to today's lists is
+   * shown the pictures of those alone, never of somebody who cancelled. Left out: every state.
+   */
+  states?: readonly string[];
 }
 
 export const healthNotesManifestSchema = z.object({
   list: z.string().max(40),
   person: z.string().max(40),
+  states: z.array(z.string().min(1).max(100)).min(1).max(20).optional(),
 });
 export type HealthNotesManifest = z.infer<typeof healthNotesManifestSchema>;
 
@@ -416,5 +422,11 @@ export function checkObjectHealthNotes(
   const person = one(declared.person);
   if (person?.type !== "relation" || person.many || person.to !== "person") {
     contract(`${path}.person`, "person must be a relation field (one record) to person");
+  }
+  const options = object.states ? (one(object.states.field)?.options ?? []) : [];
+  for (const state of declared.states ?? []) {
+    if (!options.some((option) => option.value === state)) {
+      contract(`${path}.states`, `"${state}" is not a state of ${name}`);
+    }
   }
 }

@@ -6,6 +6,8 @@ export const PLAN_CHOICE_NAME = {
   "bookings.classtype": "name",
   "bookings.service": "title",
   "bookings.room": "name",
+  // What comes with a plan (stage 187).
+  "memberships.passtype": "title",
 } as const;
 
 export type PlanChoiceOf = keyof typeof PLAN_CHOICE_NAME;

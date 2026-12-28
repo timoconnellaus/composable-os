@@ -193,6 +193,8 @@ const TAB_OF: Readonly<Record<string, { tab: string; at: (id: string) => string 
   // The update a coach asks for is at the top of Training.
   "programs.updatedue": { tab: "training", at: (id) => id },
   "bookings.roombooking": { tab: "calendar", at: (id) => `bookings.roombooking:${id}` },
+  "levels.invitation": { tab: "training", at: (id) => id },
+  "levels.result": { tab: "training", at: (id) => id },
   "community.group": { tab: "home", at: (id) => `group:${id}` },
   conversation: { tab: "home", at: (id) => `chat:${id}` },
 };

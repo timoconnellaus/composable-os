@@ -297,6 +297,10 @@ export const passTypes = defineTool({
           .nullable()
           .describe("They pick the first day, up to so many days ahead; null: they do not"),
         onePerPerson: z.boolean(),
+        onceEveryMonths: z
+          .number()
+          .nullable()
+          .describe("With onePerPerson: another after so many months; null: once, for good"),
         ...agesOut,
         ...namedOut,
         who: whoOut,
@@ -334,6 +338,7 @@ export const passTypes = defineTool({
         startWithinMonths: num(p.values.startWithinMonths),
         firstDayAhead: num(p.values.firstDayAhead),
         onePerPerson: p.values.onePerPerson === true,
+        onceEveryMonths: num(p.values.onceEveryMonths),
         ...ages.of(p),
         who: who(p.id),
         offer: offer(p.id),
@@ -417,6 +422,35 @@ export const buy = defineTool({
       total: order.total,
       token: order.token ?? null,
     };
+  },
+});
+
+export const takePass = defineTool({
+  description:
+    "Take a pass that costs nothing (a free first visit, a free trial), for the signed-in customer " +
+    "or a child linked to them. Only a pass type that is one for each person. No card is asked " +
+    "for. The host asks everything buying one would (age, who it is for, what they have first, " +
+    "what they agree to), and refuses a second, saying when they can have another if they can. " +
+    "Returns the pass they now hold.",
+  input: z.object({
+    passTypeId: id,
+    firstDay: z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}$/)
+      .optional()
+      .describe("Its first day, where they pick it (YYYY-MM-DD); left out: today"),
+    forPersonId: id.optional().describe("The child it is for, linked to the signed-in parent"),
+    location: id.optional().describe("The home location of someone who has none yet"),
+  }),
+  output: z.object({ passId: z.string(), title: z.string() }),
+  risk: "write",
+  audiences: ["customer"],
+  async handler({ passTypeId, ...input }, ctx) {
+    const { recordId, title } = await ctx.ops.call<{ recordId: string; title: string }>(
+      "order.takeFree",
+      { object: PASSTYPE, id: passTypeId, ...input },
+    );
+    return { passId: recordId, title };
   },
 });
 
@@ -690,7 +724,8 @@ export const voidPass = defineTool({
   },
   async handler(input, ctx) {
     const row = await ctx.ops.call<RecordShape>("record.get", { object: PASS, id: input.passId });
-    if (row.values.source !== "staff") {
+    // One nobody paid for has no order to refund: given by staff, taken free, or with a plan.
+    if (row.values.source !== "staff" && row.values.free !== true) {
       throw new OpsCallError(
         "invalid_input",
         "A bought pass is voided by refunding its order in full, not here",
@@ -704,7 +739,7 @@ export const voidPass = defineTool({
       values: { status: "void", reason: signed(input.reason, ctx) },
       from: "active",
     });
-    return { passId: input.passId, status: "void", source: "staff" };
+    return { passId: input.passId, status: "void", source: text(row.values.source) ?? "staff" };
   },
 });
 

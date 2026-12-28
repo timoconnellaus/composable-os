@@ -197,9 +197,9 @@ export interface Piece {
   text: string;
 }
 
-/** A picture a file holds: a JPEG as `jpeg.ts` read it (ADR 1670). */
+/** A picture a file holds: a JPEG as `jpeg.ts` read it (ADR 1670), or a PNG as `picture.ts` did. */
 export interface PdfImage {
-  /** The JPEG file's own bytes. */
+  /** The JPEG file's own bytes, or the packed pixels. */
   bytes: Uint8Array;
   /** Pixels across and down, as stored. */
   width: number;
@@ -207,6 +207,8 @@ export interface PdfImage {
   colour: "DeviceGray" | "DeviceRGB";
   /** How the camera was held: EXIF orientation 1 to 8 (1 is upright). */
   orientation: number;
+  /** The bytes are pixels, 8 bits a colour, packed with deflate (ADR 2351). Left out: a JPEG. */
+  packed?: "flate";
 }
 
 export class Layout {
@@ -445,7 +447,7 @@ function binary(bytes: Uint8Array): string {
 }
 
 /**
- * An image object. The JPEG's bytes are the stream as they are, unless they hold a word a reader
+ * An image object. The picture's bytes are the stream as they are, unless they hold a word a reader
  * repairing a damaged file looks for (`endstream`, `endobj`): then they are written in hex, so no
  * picture can end its own stream and start an object.
  */
@@ -457,13 +459,14 @@ function imageObject(image: PdfImage): string {
   const head =
     `<< /Type /XObject /Subtype /Image /Width ${size[0]} /Height ${size[1]} ` +
     `/ColorSpace /${colour} /BitsPerComponent 8`;
+  const decode = image.packed === "flate" ? "FlateDecode" : "DCTDecode";
   if (holds(image.bytes, "endstream") || holds(image.bytes, "endobj")) {
     let data = "";
     for (const b of image.bytes) data += b.toString(16).padStart(2, "0").toUpperCase();
     data += ">";
-    return `${head} /Filter [/ASCIIHexDecode /DCTDecode] /Length ${data.length} >>\nstream\n${data}\nendstream`;
+    return `${head} /Filter [/ASCIIHexDecode /${decode}] /Length ${data.length} >>\nstream\n${data}\nendstream`;
   }
-  return `${head} /Filter /DCTDecode /Length ${image.bytes.length} >>\nstream\n${binary(image.bytes)}\nendstream`;
+  return `${head} /Filter /${decode} /Length ${image.bytes.length} >>\nstream\n${binary(image.bytes)}\nendstream`;
 }
 
 /** A text as a PDF text string in UTF-16BE hex (for the document's title in its properties). */

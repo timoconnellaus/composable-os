@@ -57,6 +57,7 @@ import { tallyStatements } from "./journeys/measures.ts";
 import { signalStatements } from "./journeys/signals.ts";
 import { liveCallerOf, liveHandle } from "./live/read.ts";
 import { errorForLog } from "./log.ts";
+import { onlyOwnNeeds } from "./needs/write.ts";
 import {
   type AnyOperation,
   type ApplyingApproval,
@@ -416,7 +417,7 @@ async function invokeOnce<O extends AnyOperation>(
     decision === "review" &&
     gate.floorDecision !== "review" &&
     personsOwnRun(ctx) &&
-    writtenByPersonsTool(ctx, input)
+    (writtenByPersonsTool(ctx, input) || (await needsOwnByPersonsTool(ctx, op.name, input)))
   ) {
     decision = "auto";
   }
@@ -430,11 +431,16 @@ async function invokeOnce<O extends AnyOperation>(
     (!ctx.approval &&
       ALWAYS_REVIEWED_PUBLISHERS.includes(ctx.actor) &&
       !writtenByPersonsTool(ctx, input) &&
+      !(await needsOwnByPersonsTool(ctx, op.name, input)) &&
       (await touchesPersonApproves(ctx.db.query, op.name, input))) ||
     (!ctx.approval &&
       decision === "auto" &&
       op.reviewWhen !== undefined &&
-      (await op.reviewWhen(input, ctx.db.query, { userId: ctx.user.id, now })));
+      (await op.reviewWhen(input, ctx.db.query, {
+        // A pack's tool a person pressed asks for that person, whose own limit it is (ADR 2440).
+        userId: (personsOwnRun(ctx) && ctx.extension?.tool?.calledBy?.account) || ctx.user.id,
+        now,
+      })));
   if (forced && decision === "auto" && !ctx.approval) decision = "review";
   // The builder (stage 87, ADR 1090): Publish is the review, so a change on the draft (its dry
   // run) and its replay on live by the person publishing are never queued. The deploy floor and a
@@ -1310,4 +1316,16 @@ function writtenByPersonsTool(ctx: { extension?: InvocationContext["extension"] 
     typeof input === "object" && input !== null ? (input as { object?: unknown }).object : null;
   if (typeof object !== "string") return false;
   return personsTool(ctx, getObject(object)?.extension) !== null;
+}
+
+/**
+ * Whether a person's own tool says that something of its extension's is needed for another pack's
+ * record (ADR 2350), run because a person called or approved it: their act too. Only that; any other
+ * field, and what the record needs besides, still wait for a person.
+ */
+async function needsOwnByPersonsTool(ctx: InvocationContext, operation: string, input: unknown) {
+  if (operation !== "record.update" || !personsOwnRun(ctx)) return false;
+  const caller = ctx.extension?.id;
+  if (!caller || personsTool(ctx, caller) === null) return false;
+  return onlyOwnNeeds(ctx.db.query, caller, input);
 }

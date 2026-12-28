@@ -30,13 +30,21 @@ It requires no other pack. Beside Bookings it also counts the classes a person a
   a grading, or nobody, because it happens by itself.
 - **Skill** (`levels.skill`): something a person can do, in a level or as the one skill of its set.
   It may have a video, may run out after a number of months and, beside Bookings, may be done by
-  itself after a number of classes. Beside Bookings it says where people get it: a class type, a
+  itself after a number of classes, or after the one to one that gives it (an assessment). Beside Bookings it says where people get it: a class type, a
   one to one, or, with neither, they ask at the desk.
 - **Standing** (`levels.standing`): that a person reached a level, since when and by whom. A
   person's level is the highest one they hold.
 - **Done** (`levels.done`): that a person has a skill, when, by whom, and the day it runs out.
 - **Ready**: everything the next level takes is done. Someone is never ready for a level that asks
   for nothing: staff give it.
+- **Grading** (`levels.grading`): beside Ticketing, an event people are passed at. It names the set
+  and which of its levels, and whether only the invited can book or everybody can.
+- **Invitation** (`levels.invitation`): that a person was invited to a grading, for one level:
+  invited, not this time, or taken back.
+- **Result** (`levels.result`): passed or not yet, for one level, with the day, who said so, a staff
+  note and a note the person can read.
+- **Certificate**: what a level reached here says, where its set gives them. It is read from the
+  standing each time it is opened, with the name the person has today, and saved as a PDF.
 
 ## How the pieces fit
 
@@ -57,6 +65,12 @@ It requires no other pack. Beside Bookings it also counts the classes a person a
   level (or higher) or a skill ([`needed`](/reference/behaviours/#needed)). The host refuses whoever
   hasn't it, and says where to get it. While something needs a level, a skill or a set, it can't be
   removed, and the refusal names what needs it.
+- **An event only the invited can book needs the invitation.** The host refuses anybody else, on
+  every screen and through an assistant. Staff can book them anyway, with a reason.
+- **A result is given once.** The same one twice changes nothing, the other replaces it, and undoing
+  it takes back only the level it gave.
+- **People are told two minutes after**, and only if the invitation or the result still stands. A not
+  yet is told only when its note is shared. A note first shared later is sent once. A result from over a month ago isn't told.
 - **Other packs ask `holds`**: does this person have this level or higher, and no higher than
   another, or this skill, today?
 
@@ -73,16 +87,25 @@ It requires no other pack. Beside Bookings it also counts the classes a person a
 4. **Give a first level.** On Levels, press Add a person, find them by name and start them.
 5. **See your own.** In My account, on the website and in the app, a person sees each level they are
    at, since when, and what is left. A parent sees each child by name.
+6. **Hold a grading.** Open an event's Grading tab and choose the set and levels. Press "Invite" for
+   everybody who is ready, or add a person by name. They or their parents are told, and book it or
+   press "Not this time". A fee is an ordinary ticket price.
+7. **Pass people.** On the day press Pass or Not yet beside each name. A pass gives the level and shows
+   "Leo passed!", with Undo. Somebody who missed the day is passed from their own page.
+8. **Keep the certificate.** After a pass the person or their parent opens it, saves it, and sees the
+   classes the new level opens.
 
 ## What is built
 
-The five objects, the staff screens (set-up, a class's levels, everyone at a level, one person), My
-account's section on the web and in the app with a part for an app's Training tab, the tools `sets`,
-`save`, `remove`, `putBack`, `classLevels`, `people`, `person`, `find`, `tickSkill`, `untick`,
-`move`, `undoMove`, `holds` and `mine`, and the automations that move people by themselves after a
-class and each morning.
+The eight objects, the staff screens (set-up, a class's levels, everyone at a level, one person with
+their history, an event's Grading tab), My account's section on the web and in the app with a part
+for an app's Training tab, and the tools and automations listed on this page.
 
-Grading days, certificates and telling a parent are later stages.
+A starter course needs nothing of its own: a skill done by itself after so many classes, which the group classes
+need, and a pass that pays for the starter classes (stage 187).
+
+The set says who invites people (staff to start, or by itself as soon as they are ready) and whether
+there is a certificate (off to start). Judges and scores, and results over a season, are not built.
 
 
 ## Reference

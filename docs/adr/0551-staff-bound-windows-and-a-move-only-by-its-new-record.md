@@ -60,3 +60,8 @@ person, and moves them when called again with `anyway`.
 
 A member may move their own class booking to another time of the same class, until a cancel would be
 late, while the business's setting allows it (`customerIf`). Staff's move is as it was.
+
+## Amended 2026-12-27: when a list opens (stage 173)
+
+The hour before a class that bound staff ticking people in is the business's to choose. It still
+binds staff.

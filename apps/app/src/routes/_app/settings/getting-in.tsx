@@ -3,7 +3,7 @@
 // one Save. Built from .kim/mockups/gym/getting-in/index.html, screens door-1 to door-4, and for
 // linked doors (stage 190) .kim/mockups/gym/running/index.html, screen door-1: what they open with
 // and what a card costs have no drawing.
-import { say } from "@composable-os/client";
+import { formatDay, say, todayIn } from "@composable-os/client";
 import type { CoreInput, CoreOutput } from "@composable-os/core";
 import { Alert, AlertDescription, AlertTitle } from "@composable-os/ui/components/alert";
 import { Button } from "@composable-os/ui/components/button";
@@ -436,6 +436,7 @@ function DoorEditor({ door, isAdmin }: { door: Door; isAdmin: boolean }) {
             />
             <Documents titles={door.documents.door} none="They sign nothing extra." />
             <NeedsPick
+              days={{ today: todayIn(), words: (day) => formatDay(day) }}
               lists={needed.data?.lists ?? []}
               value={draft.needs}
               onChange={(needs) => edit({ needs })}

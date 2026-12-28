@@ -79,3 +79,8 @@ Hyperdrive; the decision stands.
 
 A room customers book by time is judged the same way, with no staff member in it (`occupies.open`). One
 question is new: `rooms.passes` says what a booking made at the desk passes, and binds staff to nothing.
+
+## Amended 2026-12-27: a time kept for one client (stage 174, [ADR 2341](2341-the-same-time-every-week-with-one-coach.md))
+
+The check refuses a customer's write on a time another record keeps every week for somebody else
+(`staffed.open.held`), with the same words as any time that is not free. Its own client passes.

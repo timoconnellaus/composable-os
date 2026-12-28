@@ -36,6 +36,8 @@ Questions the business asks, published as versions: an enquiry, a sign-up, a sur
 | `anonymous` | `boolean` | Anonymous |   |   | Keeps no link to whoever answers: no person, no account, no receipt and no record made elsewhere. It cannot ask for an email that fills in a person. |
 | `destination` | `text` | Also make |   |   | A record of another pack each answer also makes, named as &lt;pack&gt;.&lt;object&gt;. Only an installed pack whose record takes a form's answers can be named (a job: jobs.job); never on an anonymous form. |
 | `notify` | `user` | Who is told |   |   | Told of each answer. Left empty, the admins. |
+| `inAccount` | `boolean` | Show in Account |   | a person's to change | Customers find the form in their Account, on the website and in the app, while it is open to them. For feedback and complaints. |
+| `makesTask` | `boolean` | Make a task of each answer |   |   | Each answer is a task for whoever is told, until they mark it done. Left with nobody told, the task is for anyone. |
 | `receipt` | `boolean` | Send a receipt |   | default `true` | The sender gets a short email saying the answers arrived, with nothing they typed in it. Never on an anonymous form. |
 | `lowRating` | `number` | Tell at a rating of |   | min 0; max 10 | A first rating answer at or under this tells the answers' owner (or the admins). Left empty, no notice. |
 | `opensAt` | `datetime` | Open from |   | a person's to change |   |
@@ -108,7 +110,9 @@ Questions the business asks, published as versions: an enquiry, a sign-up, a sur
     "closesAt": "closesAt",
     "dailyCap": "dailyCap",
     "notify": "notify",
-    "hourlyCap": "hourlyCap"
+    "hourlyCap": "hourlyCap",
+    "kind": "kind",
+    "account": "inAccount"
   }
 }
 ```
@@ -144,6 +148,7 @@ One set of answers to one version of a form, made only by the answers someone se
 | `via` | `select` | Came in |   | one of `site`, `app`, `page`, `link`, `staff` |   |
 | `about` | `text` | About |   |   | The record the personal link was about (a booking's id), set by the host. |
 | `aboutObject` | `text` | About (kind) |   |   | What kind of record that is (bookings.booking), set by the host. |
+| `kind` | `select` | Kind |   | one of `enquiry`, `signup`, `survey`, `feedback`, `staff` | What the form was for when it was answered, set by the host. |
 | `owner` | `user` | Owner |   |   |   |
 | `notes` | `longText` | Notes |   |   |   |
 | `status` | `select` | Status |   | one of `new`, `inHand`, `done`, `spam` |   |
@@ -226,7 +231,8 @@ One set of answers to one version of a form, made only by the answers someone se
     "rating": "rating",
     "marketing": "marketing",
     "about": "about",
-    "aboutObject": "aboutObject"
+    "aboutObject": "aboutObject",
+    "kind": "kind"
   }
 }
 ```

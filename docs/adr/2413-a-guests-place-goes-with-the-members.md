@@ -28,6 +28,14 @@ has to go back once.
    the visit. The guest keeps their place.
 8. **Staff can't move a guest's booking to another class.** They would have no member there. It is cancelled
    instead.
+9. **A guest's place is given away by its own clock** (ADR
+   [2331](2331-check-in-closes-and-a-place-can-go.md)), at the same minute as the member's when
+   neither has come. A guest who is ticked in keeps theirs when the member's goes. Both are told once, by the host: the
+   place went to someone else, ask at the desk. It is no no-show, and what the visit took goes back.
+10. **"Let in" puts the visit on again** and takes the pass's visit again. The minute step then leaves it alone.
+11. **A booking lost in a suspension takes its guests with it.** When staff take the suspension back, the
+   member's booking can come back and the guest is booked again by hand.
+12. **Once a class has started, a guest's place is the coach's to tick**, whatever happens to the member's.
 
 ## Consequences
 

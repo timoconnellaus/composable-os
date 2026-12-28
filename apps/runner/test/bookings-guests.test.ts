@@ -12,6 +12,7 @@ import {
   personCodeKeys,
   refreshSchemaRegistry,
   runGuestsDue,
+  runTimedMovesDue,
 } from "@composable-os/core";
 import { env } from "@composable-os/db/testing/env";
 import { beforeAll, describe, expect, it } from "vitest";
@@ -398,6 +399,124 @@ describe("a class that changes, or the member's place on it", () => {
       reason: "guest",
     });
     expect(await placesOn(other)).toEqual([]);
+  });
+});
+
+describe("a place given away, a suspension and a pause", () => {
+  const MINUTE = 60_000;
+  const soon = () => new Date(Date.now() + 30 * MINUTE).toISOString();
+  /** A class whose places go five minutes before it starts. */
+  const strict = async (startsAt: string) =>
+    klass(startsAt, {
+      classType: await create(TYPE, {
+        name: unique("Strict"),
+        dropInPrice: 25,
+        giveAwayMinutes: 5,
+      }),
+    });
+  const atFive = (startsAt: string) => clock(later(startsAt, -5 * MINUTE));
+  const offMail = (visit: string) =>
+    rawSql.all("SELECT what FROM core_guest_mail WHERE visit_id = ? AND what <> 'link'", visit);
+
+  it("goes for a late guest as for anybody, and is theirs again when staff let them in", async () => {
+    await rules();
+    const [priya, starts] = [await member(), soon()];
+    const id = await strict(starts);
+    const done = await bring(priya, toClass(id), friend());
+    await runTimedMovesDue(db, atFive(starts));
+    await runGuestsDue(db, atFive(starts));
+    expect((await placesOn(id)).map((p) => p.state)).toEqual(["given_away", "given_away"]);
+    expect(await visitOf(done.id)).toMatchObject({ state: "cancelled", cancelled_why: "late" });
+    expect(await offMail(done.id)).toEqual([{ what: "off_member" }]);
+
+    const toms = (await placesOn(id)).find((p) => p.guestOf)?.id;
+    expect(await staff("x.bookings.letBackIn", { bookingId: toms })).toMatchObject({
+      result: "in",
+    });
+    expect(await visitOf(done.id)).toMatchObject({
+      state: "came",
+      cancelled_at: null,
+      settled_at: null,
+    });
+    // Nobody ticked the member in, and the guest who is there keeps their place.
+    await runGuestsDue(db, atFive(starts));
+    expect((await visitOf(done.id)).state).toBe("came");
+  });
+
+  it("gives back the pass's visit with the place, and takes it again when they are let in", async () => {
+    const passTypeId = await create("memberships.passtype", {
+      title: unique("Pack "),
+      price: 50,
+      uses: 5,
+      validDays: 60,
+      status: "on_sale",
+    });
+    await rules({ price: "no", passes: [`memberships.passtype:${passTypeId}`] });
+    const { principal: nia } = await newCustomer(context(), "nia");
+    const { passId } = await staff("x.memberships.givePass", {
+      personId: nia.personId,
+      passTypeId,
+      reason: "Test",
+    });
+    const left = async () => (await valuesOf("memberships.pass", passId)).left;
+    const starts = soon();
+    const id = await strict(starts);
+    const done = await bring(nia, toClass(id), friend(), { pay: "pass", amount: null });
+    expect(await left()).toBe(3);
+    await runTimedMovesDue(db, atFive(starts));
+    expect(await left()).toBe(5);
+    const toms = (await placesOn(id)).find((p) => p.guestOf)?.id;
+    await staff("x.bookings.letBackIn", { bookingId: toms });
+    expect(await left()).toBe(4);
+    expect((await visitOf(done.id)).state).toBe("came");
+  });
+
+  it("stays with a guest who is in when the member's own place goes", async () => {
+    await rules({ memberThere: false });
+    const [priya, starts] = [await member(), soon()];
+    const id = await strict(starts);
+    const done = await bring(priya, toClass(id), friend());
+    const toms = (await placesOn(id)).find((p) => p.guestOf)?.id;
+    await staff("record.update", {
+      object: "bookings.booking",
+      id: toms,
+      values: { state: "attended" },
+    });
+    await runTimedMovesDue(db, atFive(starts));
+    await runGuestsDue(db, atFive(starts));
+    const places = await placesOn(id);
+    expect(places.find((p) => p.guestOf)?.state).toBe("attended");
+    expect(places.find((p) => !p.guestOf)?.state).toBe("given_away");
+    expect((await visitOf(done.id)).state).toBe("came");
+  });
+
+  it("goes with a booking lost in a suspension, and nobody suspended brings anyone", async () => {
+    await rules({ memberThere: false });
+    const priya = await member();
+    const [one, other] = [await klass(at(3, 7)), await klass(at(4, 7))];
+    const done = await bring(priya, toClass(one), friend());
+    const tom = (await visitOf(done.id)).person_id as string;
+    await confirm(done.link.url, aged(30));
+    const chosen = {
+      personId: priya.personId,
+      does: "suspend",
+      until: at(8, 0).slice(0, 10),
+      bookings: "lose",
+    };
+    const shown = await staff("warning.preview", chosen);
+    await staff("warning.give", {
+      ...chosen,
+      bookingIds: shown.bookings.map((b: Any) => b.id),
+      message: shown.message,
+    });
+    // Until the minute step has followed it, the door stops the guest too.
+    expect((await mayCome(tom, at(3, 7))).reason.code).toBe("guest_member");
+    await runGuestsDue(db, {});
+    expect((await placesOn(one)).map((p) => p.state).sort()).toEqual(["cancelled", "lost"]);
+    expect((await visitOf(done.id)).state).toBe("cancelled");
+    expect((await refusal(bring(priya, toClass(other), friend()))).details).toMatchObject({
+      rule: "on_hold",
+    });
   });
 });
 

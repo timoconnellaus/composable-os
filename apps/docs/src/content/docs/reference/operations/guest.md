@@ -477,6 +477,7 @@ A guest's own page, from the link they were sent: who is bringing them, to what,
 | `asks.email` | boolean | yes |   |   |
 | `asks.birthDate` | boolean | yes |   |   |
 | `asks.news` | boolean | yes |   |   |
+| `asks.contact` | `"asked"`, `"needed"` or null | yes |   | Whom to call in an emergency; null when it is not asked for, or is known |
 | `parentSigns` | boolean | yes |   |   |
 | `signingAge` | number | yes |   | Younger than this, a parent or guardian signs at the desk |
 | `documents` | array of object | yes |   | What to read and agree to, in order |
@@ -527,7 +528,7 @@ The door code, for a guest who may come in right now, from their own link; other
 
 ## guest.visit.confirm
 
-Say you are coming, from a guest's own link: your name, your email and date of birth when they are asked for, whether you want news and offers by text, and each document the page showed (typedName and agreements). Refused when you are too young, or have come as a guest as often as the business lets you. A parent or guardian signs for a child, at the desk.
+Say you are coming, from a guest's own link: your name, your email, date of birth and whom to call in an emergency when they are asked for, whether you want news and offers by text, and each document the page showed (typedName and agreements). Refused when you are too young, or have come as a guest as often as the business lets you. A parent or guardian signs for a child, at the desk.
 
 |  |  |
 | --- | --- |
@@ -547,6 +548,11 @@ Say you are coming, from a guest's own link: your name, your email and date of b
 | `lastName` | string or null |   |   |   |
 | `email` | string or null |   |   |   |
 | `birthDate` | string or null |   |   |   |
+| `contact` | object or null |   |   | Whom to call for you in an emergency |
+| `contact.firstName` | string | yes | min length 1, max length 100 |   |
+| `contact.lastName` | string |   | max length 100, default `""` | Empty when they gave none |
+| `contact.relation` | string | yes | min length 1, max length 80 | What they are to the person: Mother, Partner, Friend |
+| `contact.phone` | string | yes | min length 1, max length 40 |   |
 | `news` | object |   |   | News and offers by text, with the words you were asked in |
 | `news.yes` | boolean | yes |   |   |
 | `news.wording` | string | yes | min length 1, max length 300 |   |

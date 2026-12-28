@@ -26,6 +26,27 @@ import {
 } from "@composable-os/client";
 import type { z } from "@composable-os/sdk";
 import type {
+  addToChallenge,
+  callOffChallenge,
+  challengeList,
+  challengePeople,
+  givePrizes,
+  messageChallenge,
+  putCountRight,
+  saveChallenge,
+  shoutOutChallenge,
+  takeOutOfChallenge,
+  undoPrize,
+} from "../challenge-staff.ts";
+import type {
+  challenge,
+  challenges,
+  joinChallenge,
+  leaveChallenge,
+  logNumber,
+  takeOffNumber,
+} from "../challenge-tools.ts";
+import type {
   checkItem,
   putBack,
   removeAndPause,
@@ -62,6 +83,18 @@ type Io<T extends { input: z.ZodType; output: z.ZodType }> = {
 };
 type Read<T extends { input: z.ZodType; output: z.ZodType }> = { kind: "query" } & Io<T>;
 type Write<T extends { input: z.ZodType; output: z.ZodType }> = { kind: "mutation" } & Io<T>;
+
+/** A list asked for, and a record of it, as core's `record.list` takes and gives them. */
+export interface ListInput {
+  object: string;
+  filter?: Record<string, unknown>;
+  sort?: { field: string; direction: "asc" | "desc" };
+  limit?: number;
+}
+export interface ListedRecord {
+  id: string;
+  values: Record<string, unknown>;
+}
 
 /** What a setting holds, and the pack's settings as core's `extensionSettings` answers them. */
 export type SettingValue = string | number | boolean | null;
@@ -121,6 +154,45 @@ export type CommunityOperations = StaffChatOperations &
     "x.community.gymPosts": Read<typeof gymPosts>;
     "x.community.changeGymPost": Write<typeof changeGymPost>;
     "x.community.takeDownGymPost": Write<typeof takeDownGymPost>;
+    "x.community.challenges": Read<typeof challenges>;
+    "x.community.challenge": Read<typeof challenge>;
+    "x.community.joinChallenge": Write<typeof joinChallenge>;
+    "x.community.leaveChallenge": Write<typeof leaveChallenge>;
+    "x.community.logNumber": Write<typeof logNumber>;
+    "x.community.takeOffNumber": Write<typeof takeOffNumber>;
+    "x.community.challengeList": Read<typeof challengeList>;
+    "x.community.challengePeople": Read<typeof challengePeople>;
+    "x.community.saveChallenge": Write<typeof saveChallenge>;
+    "x.community.callOffChallenge": Write<typeof callOffChallenge>;
+    "x.community.addToChallenge": Write<typeof addToChallenge>;
+    "x.community.takeOutOfChallenge": Write<typeof takeOutOfChallenge>;
+    "x.community.putCountRight": Write<typeof putCountRight>;
+    "x.community.messageChallenge": Write<typeof messageChallenge>;
+    "x.community.givePrizes": Write<typeof givePrizes>;
+    "x.community.undoPrize": Write<typeof undoPrize>;
+    "x.community.shoutOutChallenge": Write<typeof shoutOutChallenge>;
+    /** Records of another pack to choose from: class types, tests, programs, plans. */
+    "record.list": { kind: "query"; input: ListInput; output: { items: ListedRecord[] } };
+    "media.list": {
+      kind: "query";
+      input: Omit<ListInput, "object">;
+      output: { items: ListedRecord[] };
+    };
+    "person.find": {
+      kind: "query";
+      input: { query: string };
+      output: { items: { id: string; name: string | null; email: string | null }[] };
+    };
+    "proof.kinds": {
+      kind: "query";
+      input: Record<string, never>;
+      output: { items: { id: string; name: string }[] };
+    };
+    "me.birthDate.set": {
+      kind: "mutation";
+      input: { birthDate: string; personId?: string | undefined };
+      output: { birthDate: string | null; age: number | null };
+    };
     "photo.checkUpload": PhotosOperations["photo.checkUpload"];
     "extensionSettings.list": {
       kind: "query";
@@ -169,6 +241,9 @@ export type Kind = CheckItem["kind"];
 export type { Reason };
 
 export type CommunityClient = PackClient<CommunityOperations>;
+
+export * from "./challenge-form.ts";
+export * from "./challenges.ts";
 
 // --- Plain functions (display only) --------------------------------------------------------------
 
@@ -309,6 +384,28 @@ export const COMMUNITY_HOOKS_CALL = {
   useTakeDownGymPost: ["x.community.takeDownGymPost"],
   // With gymPost, which only staff hold: a member's app sends with its own session's headers.
   useSendPhoto: ["photo.checkUpload", "x.community.gymPost"],
+  useChallenges: ["x.community.challenges"],
+  useChallenge: ["x.community.challenge"],
+  useJoinChallenge: ["x.community.joinChallenge"],
+  useLeaveChallenge: ["x.community.leaveChallenge"],
+  useLogNumber: ["x.community.logNumber"],
+  useTakeOffNumber: ["x.community.takeOffNumber"],
+  useGiveBirthDate: ["me.birthDate.set"],
+  useChallengeList: ["x.community.challengeList"],
+  useChallengePeople: ["x.community.challengePeople"],
+  useSaveChallenge: ["x.community.saveChallenge"],
+  useCallOffChallenge: ["x.community.callOffChallenge"],
+  useAddToChallenge: ["x.community.addToChallenge"],
+  useTakeOutOfChallenge: ["x.community.takeOutOfChallenge"],
+  usePutCountRight: ["x.community.putCountRight"],
+  useMessageChallenge: ["x.community.messageChallenge"],
+  useGivePrizes: ["x.community.givePrizes"],
+  useUndoPrize: ["x.community.undoPrize"],
+  useShoutOutChallenge: ["x.community.shoutOutChallenge"],
+  useChoices: ["record.list"],
+  useLibraryPictures: ["media.list"],
+  usePeople: ["person.find"],
+  useProofKinds: ["proof.kinds"],
   useSettings: ["extensionSettings.list"],
   useSaveSettings: ["extensionSettings.update"],
   usePhotosToCheck: ["photo.toCheck"],
@@ -410,6 +507,55 @@ function allHooks(
     useTakeDownGymPost: () => useMutation(api.mutation("x.community.takeDownGymPost")),
     /** Sends a photo for a post of the business's, from a page on the host's own site. */
     useSendPhoto: upload,
+    /** The challenges on now, for Home: theirs first. */
+    useChallenges: () => useQuery(api.query("x.community.challenges", {})),
+    useChallenge: (challengeId: string) =>
+      useQuery(api.query("x.community.challenge", { challengeId })),
+    useJoinChallenge: () => useMutation(api.mutation("x.community.joinChallenge")),
+    useLeaveChallenge: () => useMutation(api.mutation("x.community.leaveChallenge")),
+    useLogNumber: () => useMutation(api.mutation("x.community.logNumber")),
+    useTakeOffNumber: () => useMutation(api.mutation("x.community.takeOffNumber")),
+    /** Their date of birth, asked for once where a challenge has ages. */
+    useGiveBirthDate: () => useMutation({ ...api.mutation("me.birthDate.set"), gcTime: 0 }),
+    useChallengeList: () => useQuery(api.query("x.community.challengeList", {})),
+    useChallengePeople: (challengeId: string | null) =>
+      useQuery({
+        ...api.query("x.community.challengePeople", { challengeId: challengeId ?? "" }),
+        enabled: challengeId !== null,
+      }),
+    useSaveChallenge: () => useMutation(api.mutation("x.community.saveChallenge")),
+    useCallOffChallenge: () => useMutation(api.mutation("x.community.callOffChallenge")),
+    useAddToChallenge: () => useMutation(api.mutation("x.community.addToChallenge")),
+    useTakeOutOfChallenge: () => useMutation(api.mutation("x.community.takeOutOfChallenge")),
+    usePutCountRight: () => useMutation(api.mutation("x.community.putCountRight")),
+    useMessageChallenge: () => useMutation(api.mutation("x.community.messageChallenge")),
+    useGivePrizes: () => useMutation(api.mutation("x.community.givePrizes")),
+    useUndoPrize: () => useMutation(api.mutation("x.community.undoPrize")),
+    useShoutOutChallenge: () => useMutation(api.mutation("x.community.shoutOutChallenge")),
+    /** What another pack has to choose from. None where that pack is off. */
+    useChoices: (object: string, titleField: string, enabled = true) =>
+      useQuery({
+        ...api.query("record.list", {
+          object,
+          sort: { field: titleField, direction: "asc" },
+          limit: 100,
+        }),
+        enabled,
+      }),
+    useLibraryPictures: () =>
+      useQuery(
+        api.query("media.list", {
+          filter: { field: "kind", op: "eq", value: "image" },
+          limit: 100,
+        }),
+      ),
+    /** People on file by name or email, to put in one. */
+    usePeople: (search: string) =>
+      useQuery({
+        ...api.query("person.find", { query: search.trim() }),
+        enabled: search.trim().length > 1,
+      }),
+    useProofKinds: () => useQuery(api.query("proof.kinds", {})),
     useSettings: () => useQuery(api.query("extensionSettings.list", { extension: "community" })),
     useSaveSettings: () => useMutation(api.mutation("extensionSettings.update")),
     /** Photos someone in them asked to be taken down, whichever record each is on. */

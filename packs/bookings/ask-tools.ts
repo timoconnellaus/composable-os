@@ -255,6 +255,7 @@ export const answerPlace = defineTool({
           personId,
           confirmNew: false,
           paidAtDesk: input.paidAtDesk,
+          walkIn: false,
           waitlist: input.waitlist,
           online: false,
           ...(input.anyway ? { anyway: input.anyway } : {}),
@@ -264,7 +265,7 @@ export const answerPlace = defineTool({
       if (made.result === "confirm") return made;
       if (made.result === "refused") {
         // Booked in at the desk meanwhile: that was the yes.
-        if (made.reason !== "already_booked") return made;
+        if (made.reason !== "already_booked" && made.reason !== "no_walk_ins") return made;
       } else {
         booking = made;
       }

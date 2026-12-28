@@ -12901,6 +12901,168 @@
       }
     },
     {
+      "folder": "gym/challenges",
+      "name": "home",
+      "title": "Home, with the challenges",
+      "view": "apps/screens/previews/frames/challenges.tsx#HomeFrame",
+      "fixture": "apps/screens/previews/frames/challenges.tsx#nothing",
+      "width": 390,
+      "height": 1000,
+      "brand": "Gym",
+      "native": true
+    },
+    {
+      "folder": "gym/challenges",
+      "name": "one-challenge",
+      "title": "A challenge, once in it",
+      "view": "apps/screens/previews/frames/challenges.tsx#PageFrame",
+      "fixture": "apps/screens/previews/frames/challenges.tsx#joined",
+      "width": 390,
+      "height": 1200,
+      "brand": "Gym",
+      "native": true
+    },
+    {
+      "folder": "gym/challenges",
+      "name": "before-joining",
+      "title": "A challenge, before joining",
+      "view": "apps/screens/previews/frames/challenges.tsx#PageFrame",
+      "fixture": "apps/screens/previews/frames/challenges.tsx#deciding",
+      "width": 390,
+      "height": 844,
+      "brand": "Gym",
+      "native": true
+    },
+    {
+      "folder": "gym/challenges",
+      "name": "adding-numbers",
+      "title": "A challenge people add numbers to",
+      "view": "apps/screens/previews/frames/challenges.tsx#PageFrame",
+      "fixture": "apps/screens/previews/frames/challenges.tsx#logging",
+      "width": 390,
+      "height": 1000,
+      "brand": "Gym",
+      "native": true
+    },
+    {
+      "folder": "gym/challenges",
+      "name": "made-it",
+      "title": "A challenge, done",
+      "view": "apps/screens/previews/frames/challenges.tsx#PageFrame",
+      "fixture": "apps/screens/previews/frames/challenges.tsx#made",
+      "width": 390,
+      "height": 844,
+      "brand": "Gym",
+      "native": true
+    },
+    {
+      "folder": "gym/challenges",
+      "name": "challenge-loading",
+      "title": "A challenge while it loads",
+      "view": "apps/screens/previews/frames/challenges.tsx#PageFrame",
+      "fixture": "apps/screens/previews/frames/challenges.tsx#loading",
+      "width": 390,
+      "height": 844,
+      "brand": "Gym",
+      "native": true
+    },
+    {
+      "folder": "gym/challenges",
+      "name": "challenges",
+      "title": "Challenges",
+      "view": "apps/screens/previews/frames/challenges.tsx#ListFrame",
+      "fixture": "apps/screens/previews/frames/challenges.tsx#nothing",
+      "width": 1280,
+      "height": 800,
+      "brand": "Gym",
+      "shell": "kestrel-members-desk",
+      "at": {
+        "slice": "Members",
+        "tabs": ["To check", "Challenges", "Your posts", "Posts", "Groups", "Chats", "Settings"],
+        "tab": "Challenges"
+      }
+    },
+    {
+      "folder": "gym/challenges",
+      "name": "challenges-phone",
+      "title": "Challenges · phone",
+      "view": "apps/screens/previews/frames/challenges.tsx#ListFrame",
+      "fixture": "apps/screens/previews/frames/challenges.tsx#nothing",
+      "width": 390,
+      "height": 1000,
+      "brand": "Gym",
+      "shell": "kestrel-members-phone",
+      "at": {
+        "slice": "Members",
+        "tabs": ["To check", "Challenges", "Your posts", "Posts", "Groups", "Chats", "Settings"],
+        "tab": "Challenges"
+      }
+    },
+    {
+      "folder": "gym/challenges",
+      "name": "new-challenge",
+      "title": "New challenge",
+      "view": "apps/screens/previews/frames/challenges.tsx#EditorFrame",
+      "fixture": "apps/screens/previews/frames/challenges.tsx#nothing",
+      "width": 1280,
+      "height": 1300,
+      "brand": "Gym",
+      "shell": "kestrel-members-desk",
+      "at": {
+        "slice": "Members",
+        "tabs": ["To check", "Challenges", "Your posts", "Posts", "Groups", "Chats", "Settings"],
+        "tab": "Challenges"
+      }
+    },
+    {
+      "folder": "gym/challenges",
+      "name": "new-challenge-phone",
+      "title": "New challenge · phone",
+      "view": "apps/screens/previews/frames/challenges.tsx#EditorFrame",
+      "fixture": "apps/screens/previews/frames/challenges.tsx#nothing",
+      "width": 390,
+      "height": 1900,
+      "brand": "Gym",
+      "shell": "kestrel-members-phone",
+      "at": {
+        "slice": "Members",
+        "tabs": ["To check", "Challenges", "Your posts", "Posts", "Groups", "Chats", "Settings"],
+        "tab": "Challenges"
+      }
+    },
+    {
+      "folder": "gym/challenges",
+      "name": "whos-in",
+      "title": "Who is in a challenge",
+      "view": "apps/screens/previews/frames/challenges.tsx#PeopleFrame",
+      "fixture": "apps/screens/previews/frames/challenges.tsx#nothing",
+      "width": 1280,
+      "height": 800,
+      "brand": "Gym",
+      "shell": "kestrel-members-desk",
+      "at": {
+        "slice": "Members",
+        "tabs": ["To check", "Challenges", "Your posts", "Posts", "Groups", "Chats", "Settings"],
+        "tab": "Challenges"
+      }
+    },
+    {
+      "folder": "gym/challenges",
+      "name": "whos-in-phone",
+      "title": "Who is in a challenge · phone",
+      "view": "apps/screens/previews/frames/challenges.tsx#PeopleFrame",
+      "fixture": "apps/screens/previews/frames/challenges.tsx#nothing",
+      "width": 390,
+      "height": 1000,
+      "brand": "Gym",
+      "shell": "kestrel-members-phone",
+      "at": {
+        "slice": "Members",
+        "tabs": ["To check", "Challenges", "Your posts", "Posts", "Groups", "Chats", "Settings"],
+        "tab": "Challenges"
+      }
+    },
+    {
       "folder": "gym/home-feed",
       "name": "home",
       "title": "Home, with the feed",

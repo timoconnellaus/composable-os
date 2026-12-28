@@ -16,6 +16,8 @@ export interface SkillForm {
   autoTypes: string[];
   /** Where people get it, as `class:<id>` or `oneToOne:<id>`. Empty: they ask. */
   from: string;
+  /** With a one to one in `from`: done by itself once they came to it. */
+  afterOneToOne: boolean;
 }
 
 export interface LevelForm {
@@ -38,6 +40,8 @@ export interface SetForm {
   kind: "levels" | "skill";
   style: "belt" | "mark";
   parentsSee: boolean;
+  inviteWhen: "staff" | "itself";
+  certificate: boolean;
   classTypes: string[];
   levels: LevelForm[];
   skill: SkillForm;
@@ -64,6 +68,7 @@ export const newSkill = (name = ""): SkillForm => ({
   autoClasses: "",
   autoTypes: [],
   from: "",
+  afterOneToOne: false,
 });
 
 export const newLevel = (name: string, color: string): LevelForm => ({
@@ -85,6 +90,8 @@ export const formFrom = (template: Template): SetForm => ({
   kind: template.kind,
   style: template.style,
   parentsSee: true,
+  inviteWhen: "staff",
+  certificate: false,
   classTypes: [],
   levels: template.levels.map((level) => newLevel(level.name, level.color)),
   skill: newSkill(),
@@ -101,6 +108,7 @@ const skillOf = (skill: NonNullable<OneSet["skill"]>): SkillForm => ({
   autoClasses: skill.auto ? String(skill.auto.classes) : "",
   autoTypes: [...(skill.auto?.classTypes ?? [])],
   from: skill.from ? `${skill.from.kind}:${skill.from.id}` : "",
+  afterOneToOne: skill.afterOneToOne === true,
 });
 
 /** One already there, to change. */
@@ -110,6 +118,8 @@ export const formOf = (set: OneSet): SetForm => ({
   kind: set.kind,
   style: set.style,
   parentsSee: set.parentsSee,
+  inviteWhen: set.inviteWhen,
+  certificate: set.certificate,
   classTypes: [...set.classTypes],
   levels: set.levels.map((level) => ({
     key: level.id,
@@ -185,6 +195,7 @@ export function inputOf(form: SetForm): { input: SaveInput } | { problem: Proble
       runsOutAfter: skill.runsOutAfter,
       auto: typeof auto === "number" ? { classes: auto, classTypes: skill.autoTypes } : null,
       from: fromOf(skill.from),
+      afterOneToOne: skill.afterOneToOne,
     };
   };
 
@@ -225,6 +236,9 @@ export function inputOf(form: SetForm): { input: SaveInput } | { problem: Proble
       kind: form.kind,
       style: form.style,
       parentsSee: form.parentsSee,
+      ...(form.kind === "skill"
+        ? {}
+        : { inviteWhen: form.inviteWhen, certificate: form.certificate }),
       classTypes: form.classTypes,
       levels,
       skill,

@@ -24,6 +24,7 @@ import { listWords } from "@composable-os/sdk";
 import { aboutAdult } from "../ages/adults.ts";
 import { type GuestAcceptance, guestMinorNotice } from "../agreements/enforce.ts";
 import { gearForHeld } from "../bring/enforce.ts";
+import { keptBack } from "../capacity/keeps.ts";
 import { requireContact } from "../care/enforce.ts";
 import { normaliseCustomerEmail, sameEmailPeople } from "../customers/accounts.ts";
 import type { Deal } from "../discounts/deal.ts";
@@ -41,18 +42,19 @@ import { newId } from "../ids.ts";
 import { creditGiven } from "../misses/rule.ts";
 import { notifyStatements } from "../notifications/send.ts";
 import { assertThingBookable } from "../occupies/open.ts";
-import { type HandlerContext, type RecordChange, recordHostChange } from "../operation.ts";
+import type { HandlerContext } from "../operation.ts";
 import { createRecord, updateRecord } from "../operations/record.ts";
 import { bookedThing, enforceHold } from "../person-stops/enforce.ts";
 import { personMay } from "../person-stops/may.ts";
 import { type Principal, placedAs } from "../principals.ts";
 import { viewColumnOf } from "../records/columns.ts";
-import { type MoveHook, onEveryRecordMove, onRecordMove } from "../records/lifecycle.ts";
+import { type MoveHook, onEveryRecordMove, onRecordMove } from "../records/move-hooks.ts";
 import { assertCreateRules } from "../records/states.ts";
 import { boundMoment, type PathReader, pathReader, UNREADABLE } from "../records/windows.ts";
 import { guardStatement } from "../recurring/bookkeeping.ts";
 import { erasedAddresses } from "../sync/ingest.ts";
 import { isLiveDependant, linkGuardStatement } from "../visibility/guardians.ts";
+import { hostView } from "../visibility/host-view.ts";
 import { orgReader, visibleSource } from "../visibility/index.ts";
 import { paymentsTarget } from "./gateway.ts";
 import { hashOrderToken, newOrderToken, resolveBuyer } from "./guests.ts";
@@ -65,6 +67,7 @@ import {
   type OrderRow,
   type PricedLine,
 } from "./orders.ts";
+import { withdrawRefund } from "./refund-withdrawn.ts";
 import { viewRow } from "./sellable.ts";
 import { currencyDecimals, loadOrderCurrency, noOrderCurrency, toMinorUnits } from "./settings.ts";
 
@@ -180,7 +183,7 @@ const notForSale = () => new ValidationError("This cannot be bought", { rule: "n
  * the new record only at what they can see, as a customer's own write may (ADR 0447). One answer
  * for one they cannot see and one that does not exist.
  */
-async function buyerSees(
+export async function buyerSees(
   ctx: HandlerContext,
   principal: Principal,
   target: ObjectDefinition,
@@ -255,30 +258,7 @@ export async function priceInApp(
   return minor !== null && minor > 0 ? minor : null;
 }
 
-/**
- * A view of the context the host writes the record with: org-wide reads (a class type the public
- * cannot read is still the host's to read for the rules), its change recorded as the host's own
- * (ADR 0428), and an author for the row. Not a spread: on a guest's call the context has members
- * that throw when read.
- */
-export function hostView(ctx: HandlerContext): HandlerContext {
-  if (ctx.principal.kind === "staff") return ctx;
-  const caller = ctx.principal;
-  return Object.create(ctx, {
-    principal: { value: orgReader(ctx.db).principal },
-    onBehalfOf: { value: caller },
-    actor: { value: "automation" },
-    user: {
-      value: {
-        id: caller.kind === "customer" ? caller.customerId : "public",
-        email: "",
-        name: caller.kind,
-        role: "viewer",
-      },
-    },
-    recordChange: { value: (change: RecordChange) => recordHostChange(ctx, change) },
-  }) as HandlerContext;
-}
+export { hostView } from "../visibility/host-view.ts";
 
 /** The least and the most minutes `moves.hold` may say, and what it is while it says nothing. */
 const HOLD_MINUTES = { least: 5, most: 60, unset: 10 } as const;
@@ -542,7 +522,9 @@ export async function startHeld(ctx: HandlerContext, input: StartHeldInput): Pro
       const raw = await reader.setting(moves.holdCap.setting);
       const percent =
         typeof raw === "number" && Number.isFinite(raw) && raw >= 0 ? raw : DEFAULT_HOLD_PERCENT;
-      const places = Number(capacity?.places ?? 0);
+      // Places kept back are not given out, and their own hold is nobody's (ADR 2333).
+      const kept = await keptBack(ctx.db, target, on);
+      const places = Number(capacity?.places ?? 0) - kept;
       const cap = Math.max(1, Math.ceil((places * percent) / 100));
       // Signed-in members' own unpaid holds are not the guests': the trigger counts every unpaid
       // hold, so they are added to what it may count (read now; a member's hold made at the same
@@ -570,7 +552,7 @@ export async function startHeld(ctx: HandlerContext, input: StartHeldInput): Pro
           .executeTakeFirst()) as { n?: number } | undefined;
         members = Number(counted?.n ?? 0);
       }
-      ctx.write(guardStatement("held_cap", target, on, cap + members));
+      ctx.write(guardStatement("held_cap", target, on, cap + members + (kept ? 1 : 0)));
     }
   }
   // A guardian's purchase for a child holds to the live link at commit (ADR 0540).
@@ -700,7 +682,7 @@ async function storedValues(
  * Writes, in this batch, the refund the host owes on `orderId`: of the whole order (one per
  * order), or of one payment alone (`payment`: one per payment, ADR 0560).
  */
-function oweRefund(
+export function oweRefund(
   ctx: HandlerContext,
   orderId: string,
   object: { name: string },
@@ -1210,9 +1192,12 @@ const recordMoves: MoveHook = async (ctx, move) => {
   const to = move.to.id;
   const leavesHeld = from === moves.held && to !== moves.paid;
   const refunds = from !== moves.held && moves.refund.includes(to);
-  if (!leavesHeld && !refunds) return;
+  // Has its place again, after leaving it in a way that owed the money back.
+  const returns = to === moves.paid && moves.refund.includes(from);
+  if (!leavesHeld && !refunds && !returns) return;
   const order = await orderOfRecord(ctx, move.object, move.id);
   if (!order) return;
+  if (returns) return withdrawRefund(ctx, order);
   const label =
     move.object.fields
       .find((f) => f.name === move.object.states?.field)
@@ -1239,7 +1224,7 @@ const recordMoves: MoveHook = async (ctx, move) => {
   if (!credit) return oweRefund(ctx, order.id, move.object, move.id, to, reason);
   const amount = order.total - credit;
   if (amount <= 0) return;
-  oweRefund(ctx, order.id, move.object, move.id, to, `${reason} (part came back as credit)`, {
+  oweRefund(ctx, order.id, move.object, move.id, to, `${reason} (part came back already)`, {
     paymentRef: null,
     amount,
   });

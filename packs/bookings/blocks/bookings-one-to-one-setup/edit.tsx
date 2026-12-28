@@ -2,7 +2,9 @@
 // pays, with the rest behind a "+", and a member's phone beside it. Follows the owner's drawing
 // (.kim/mockups/gym/coaching/, "set-up-a-one-to-one"). Nothing changes until Save; the host
 // checks every value and saves it all, or says what is wrong.
+
 import type { ScreenLinks } from "@composable-os/client";
+import { formatDay, todayIn } from "@composable-os/client";
 import type { BookingsHooks, OneToOneSetup } from "@composable-os/pack-bookings/client";
 import { shortPrice } from "@composable-os/pack-bookings/client";
 import { t } from "@composable-os/pack-bookings/messages";
@@ -16,9 +18,14 @@ import { NeedsPick } from "../ui-needs-pick/needs-pick.tsx";
 import { PageBack, PageBackMark, PageHeader } from "../ui-page-layout/page-layout.tsx";
 import { Picker } from "../ui-picker/picker.tsx";
 import { SelectItem } from "../ui-select/select.tsx";
-import { SettingSentence } from "../ui-setting-sentence/setting-sentence.tsx";
+import {
+  SettingChoice,
+  SettingLine,
+  SettingSentence,
+} from "../ui-setting-sentence/setting-sentence.tsx";
 import { Textarea } from "../ui-textarea/textarea.tsx";
 import { At, type AtDraft, type LocationHooks, priceOf, useDraftAt } from "./at-locations.tsx";
+import { Cancelling } from "./cancelling.tsx";
 import {
   blankLength,
   type Draft,
@@ -32,6 +39,7 @@ import { Preview } from "./preview.tsx";
 
 /** What sits behind a "+" until it is wanted, or already holds something. */
 type Extra =
+  | "two"
   | "uses"
   | "memberPrice"
   | "costs"
@@ -41,9 +49,11 @@ type Extra =
   | "members"
   | "video"
   | "needs"
-  | "words";
+  | "words"
+  | "review";
 
 const holds: Record<Extra, (d: Draft) => boolean> = {
+  two: (d) => d.forTwo !== "no",
   uses: (d) => d.lengths.some((l) => l.uses !== "1"),
   memberPrice: (d) => d.lengths.some((l) => l.memberPrice),
   costs: (d) => d.staff.some((s) => s.extra),
@@ -54,11 +64,13 @@ const holds: Record<Extra, (d: Draft) => boolean> = {
   video: (d) => d.video,
   needs: (d) => d.needs !== null,
   words: (d) => Boolean(d.description),
+  review: (d) => d.reviewWeeks !== null,
 };
 const EXTRAS = Object.keys(holds) as Extra[];
 
 const DAYS = [7, 14, 28, 56, 90];
 const BEFORE = [0, 60, 120, 240, 720, 1440, 2880];
+const WEEKS = [2, 4, 5, 6, 8, 12, 26];
 const GAPS = [0, 5, 10, 15, 30, 60];
 
 /** The usual choices, with the one there is when it is not among them. */
@@ -207,7 +219,7 @@ export function EditOneToOne({
     event.preventDefault();
     const wrong = {
       ...(at.badPrice ? { lengths: t("gym.setUp.badPrice") } : {}),
-      ...problemsOf(draft),
+      ...problemsOf(draft, setup.defaults.lateMinutes),
     };
     setProblems(wrong);
     if (Object.keys(wrong).length || save.isPending) return;
@@ -220,10 +232,12 @@ export function EditOneToOne({
       !shown(extra) &&
       !(extra === "room" && !setup.rooms.length) &&
       !(extra === "costs" && !draft.staff.length) &&
-      !(extra === "needs" && !lists.length),
+      !(extra === "needs" && !lists.length) &&
+      !(extra === "review" && !setup.plans?.length),
   );
   const picked = draft.staff.map((s) => setup.staffMembers.find((m) => m.id === s.id));
   const noAccount = picked.filter((m) => m && !m.account).map((m) => m?.name);
+  const direct = picked.filter((m) => m?.direct).map((m) => m?.name);
   const noHours = picked.filter((m) => m?.account && !m.hours).map((m) => m?.name);
   const opensDays = draft.opensDays ?? setup.defaults.opensDays;
   const closes = draft.closesMinutes ?? setup.defaults.closesMinutes;
@@ -296,7 +310,7 @@ export function EditOneToOne({
               return (
                 <div key={l.key} className="flex flex-wrap items-center gap-2 text-sm">
                   <Input
-                    className="w-20 max-md:h-11"
+                    className="w-16 max-md:h-11"
                     inputMode="numeric"
                     aria-label={t("gym.setUp.minutesLabel", nth)}
                     value={l.minutes}
@@ -304,12 +318,26 @@ export function EditOneToOne({
                   />
                   <span>{t("gym.setUp.minFor", { symbol })}</span>
                   <Input
-                    className="w-24 max-md:h-11"
+                    className="w-20 max-md:h-11"
                     inputMode="decimal"
                     aria-label={t("gym.setUp.priceLabel", nth)}
                     value={l.price}
                     onChange={(e) => lengthAt(l.key, { price: e.target.value })}
                   />
+                  {draft.forTwo === "no" ? null : (
+                    <>
+                      <span>{t("gym.setUp.each", { symbol })}</span>
+                      <Input
+                        className="w-20 max-md:h-11"
+                        inputMode="decimal"
+                        placeholder={l.price}
+                        aria-label={t("gym.setUp.eachLabel", nth)}
+                        value={l.each}
+                        onChange={(e) => lengthAt(l.key, { each: e.target.value })}
+                      />
+                      <span>{t("gym.setUp.eachAfter")}</span>
+                    </>
+                  )}
                   {shown("memberPrice") ? (
                     <>
                       <span>{t("gym.setUp.memberPriceBefore", { symbol })}</span>
@@ -378,6 +406,33 @@ export function EditOneToOne({
                 onClick={() => change({ lengths: [...draft.lengths, blankLength()] })}
               />
             ) : null}
+            {shown("two") ? (
+              <>
+                <SettingLine>
+                  <span>{t("gym.setUp.twoFor")}</span>
+                  <SettingChoice
+                    aria-label={t("gym.setUp.twoFor")}
+                    value={draft.forTwo}
+                    onValueChange={(forTwo) => change({ forTwo: forTwo as Draft["forTwo"] })}
+                  >
+                    <SelectItem value="no">{t("gym.setUp.twoNo")}</SelectItem>
+                    <SelectItem value="may">{t("gym.setUp.twoMay")}</SelectItem>
+                    <SelectItem value="only">{t("gym.setUp.twoOnly")}</SelectItem>
+                  </SettingChoice>
+                </SettingLine>
+                {draft.forTwo === "no" ? null : (
+                  <SettingSentence
+                    control="switch"
+                    before={t("gym.setUp.pairSplit")}
+                    hasAfter={false}
+                    switchProps={{
+                      checked: draft.pairSplit,
+                      onCheckedChange: (pairSplit: boolean) => change({ pairSplit }),
+                    }}
+                  />
+                )}
+              </>
+            ) : null}
           </Part>
           <Part label={t("gym.setUp.whoGives")}>
             {setup.staffMembers.length ? (
@@ -421,6 +476,11 @@ export function EditOneToOne({
             {setup.staffMembers.length && !draft.staff.length ? (
               <p className="text-muted-foreground text-sm">{t("gym.setUp.nobodyYet")}</p>
             ) : null}
+            {direct.length ? (
+              <p className="text-muted-foreground text-sm">
+                {t("gym.setUp.payDirect", { names: direct.join(", "), count: direct.length })}
+              </p>
+            ) : null}
             {noAccount.length ? (
               <Warning
                 words={t("gym.setUp.noAccount", {
@@ -436,13 +496,13 @@ export function EditOneToOne({
             ) : null}
           </Part>
           <Part label={t("gym.setUp.cancelling")}>
-            <Pick
-              before={t("gym.setUp.freeUntil")}
-              after={t("gym.setUp.thenUses")}
-              choices={BEFORE}
-              value={late}
+            <Cancelling
+              cancel={draft.cancel}
+              late={late}
+              symbol={symbol}
               words={beforeWords}
-              onPick={(n) => change({ lateMinutes: own(n, setup.defaults.lateMinutes) })}
+              onChange={(values) => change({ cancel: { ...draft.cancel, ...values } })}
+              onLate={(n) => change({ lateMinutes: own(n, setup.defaults.lateMinutes) })}
             />
             <At
               at={at}
@@ -462,6 +522,18 @@ export function EditOneToOne({
                 />
               )}
             </At>
+            {problems.cancel ? <FieldError>{problems.cancel}</FieldError> : null}
+            <SettingSentence
+              control="switch"
+              before={t("gym.setUp.freeOnUs")}
+              hasAfter={false}
+              hasSays
+              says={t("gym.setUp.freeOnUsSays")}
+              switchProps={{
+                checked: draft.freeOnUs,
+                onCheckedChange: (freeOnUs: boolean) => change({ freeOnUs }),
+              }}
+            />
           </Part>
           <Part label={t("gym.setUp.booking")}>
             <SettingSentence
@@ -492,6 +564,17 @@ export function EditOneToOne({
               switchProps={{
                 checked: draft.payThere,
                 onCheckedChange: (payThere: boolean) => change({ payThere }),
+              }}
+            />
+            <SettingSentence
+              control="switch"
+              before={t("gym.setUp.coachWeekly")}
+              hasAfter={false}
+              hasSays
+              says={t("gym.setUp.coachWeeklySays")}
+              switchProps={{
+                checked: draft.coachWeekly,
+                onCheckedChange: (coachWeekly: boolean) => change({ coachWeekly }),
               }}
             />
             {shown("members") ? (
@@ -614,11 +697,43 @@ export function EditOneToOne({
           {shown("needs") ? (
             <Part label={t("gym.setUp.needs")}>
               <NeedsPick
+                days={{ today: todayIn(), words: (day) => formatDay(day) }}
                 lists={lists}
                 value={draft.needs}
                 onChange={(needs) => change({ needs })}
               />
               <p className="text-muted-foreground text-sm">{t("gym.setUp.needsSays")}</p>
+            </Part>
+          ) : null}
+          {shown("review") && setup.plans ? (
+            <Part label={t("gym.setUp.review")}>
+              <Pick
+                before={t("gym.setUp.reviewEvery")}
+                after={t("gym.setUp.reviewFor")}
+                choices={WEEKS}
+                value={draft.reviewWeeks ?? 5}
+                words={(count) => t("gym.setUp.reviewWeeks", { count })}
+                onPick={(reviewWeeks) => change({ reviewWeeks })}
+              />
+              <Picker
+                label={t("gym.setUp.review")}
+                options={setup.plans.map((p) => ({ value: p.id, label: p.name }))}
+                value={draft.reviewPlans}
+                onValueChange={(reviewPlans) => change({ reviewPlans })}
+              />
+              {problems.review ? <FieldError>{problems.review}</FieldError> : null}
+              <p className="text-muted-foreground text-sm">{t("gym.setUp.reviewSays")}</p>
+              <Button
+                type="button"
+                variant="link"
+                className="h-auto w-fit p-0 max-md:min-h-11"
+                onClick={() => {
+                  setOpen((all) => all.filter((e) => e !== "review"));
+                  change({ reviewWeeks: null, reviewPlans: [] });
+                }}
+              >
+                {t("gym.setUp.noReview")}
+              </Button>
             </Part>
           ) : null}
           {shown("words") ? (
@@ -640,9 +755,11 @@ export function EditOneToOne({
                     label={t(`gym.setUp.add.${extra}`)}
                     onClick={() => {
                       setOpen((all) => [...all, extra]);
-                      // Asked for by name: these two are a switch, so it is turned on.
+                      // Asked for by name: what is behind it is turned on.
                       if (extra === "video") change({ video: true });
                       if (extra === "members") change({ membersOnly: true });
+                      if (extra === "two") change({ forTwo: "may" });
+                      if (extra === "review") change({ reviewWeeks: 5 });
                     }}
                   />
                 ))}

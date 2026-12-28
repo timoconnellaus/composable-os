@@ -18,7 +18,8 @@ could never give something away.
    off never brings an order to $0.00, and a delivery option may cost nothing beside free goods.
 3. **It is confirmed at the pay step, with no payment.** `order.checkout` and `order.payInApp` mark it paid
    at once and send the buyer back. No payment is written, no card is asked for, and a business with no
-   payment account can do it.
+   payment account can do it. *Amended 2026-12-26 (stage 185):* the desk has no pay step, so there
+   `order.useCredit` finishes one that comes to nothing. It spends no credit and writes no payment.
 4. **It is not money.** Reports read payments, and there is none.
 
 ## Considered

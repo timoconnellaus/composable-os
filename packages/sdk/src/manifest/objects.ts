@@ -15,14 +15,17 @@ import { worksAtManifestSchema } from "../by-location.ts";
 import { calendarEntryManifestSchema } from "../calendar-entry.ts";
 import { cancelRuleManifestSchema } from "../cancel-rule.ts";
 import { capacityManifestSchema, claimsManifestSchema } from "../capacity.ts";
+import { certificateManifestSchema } from "../certificate.ts";
 import { checklistsManifestSchema } from "../checklists.ts";
 import { circleManifestSchema } from "../circle.ts";
 import { STAGE_TYPES } from "../contract.ts";
 import { discountManifestSchema } from "../discount.ts";
+import { freeFirstManifestSchema } from "../free-first.ts";
 import { givesManifestSchema } from "../gives.ts";
 import { guestsManifestSchema } from "../guests.ts";
 import { intakeManifestSchema } from "../intake.ts";
 import { keepsHoursManifestSchema } from "../keeps-hours.ts";
+import { lendsManifestSchema } from "../lends.ts";
 import { limitsManifestSchema } from "../limits.ts";
 import { agreeManifestSchema, locatedManifestSchema } from "../located.ts";
 import { neededManifestSchema, needsManifestSchema } from "../needs.ts";
@@ -36,6 +39,7 @@ import { sellableManifestSchema } from "../sellable.ts";
 import { staffedManifestSchema } from "../staffed.ts";
 import { statesManifestSchema } from "../states.ts";
 import { stockManifestSchema, stockMovesManifestSchema } from "../stock.ts";
+import { countedManifestSchema, tallyManifestSchema } from "../tally.ts";
 import { teamManifestSchema } from "../team.ts";
 import { uniqueManifestSchema } from "../unique.ts";
 import { joinedManifestSchema, whoCanManifestSchema } from "../who-can.ts";
@@ -204,6 +208,10 @@ export const objectManifestSchema = z.object({
   guests: guestsManifestSchema.optional(),
   whoCan: whoCanManifestSchema.optional(),
   joined: joinedManifestSchema.optional(),
+  certificate: certificateManifestSchema.optional(),
+  freeFirst: freeFirstManifestSchema.optional(),
+  counted: countedManifestSchema.optional(),
+  tally: tallyManifestSchema.optional(),
   needs: needsManifestSchema.optional(),
   needed: neededManifestSchema.optional(),
   healthNotes: healthNotesManifestSchema.optional(),
@@ -222,6 +230,8 @@ export const objectManifestSchema = z.object({
   quoted: quotedManifestSchema.optional(),
   team: teamManifestSchema.optional(),
   occupies: occupiesManifestSchema.optional(),
+  /** A record that lends something brought back (stage 185, ADR 2453). */
+  lends: lendsManifestSchema.optional(),
   keepsHours: keepsHoursManifestSchema.optional(),
   located: locatedManifestSchema.optional(),
   worksAt: worksAtManifestSchema.optional(),

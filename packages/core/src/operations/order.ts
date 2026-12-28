@@ -40,8 +40,11 @@
 // the order they made or the one the caller proved is theirs (their own Person through the seam,
 // or the order's token), and answer only with what a customer may read of an order.
 
+import type { CoreDatabase } from "@composable-os/db";
 import { ADULT_RULES_PASSED, AGE_RULES, anywaySchema, NEEDS_RULE } from "@composable-os/sdk";
+import type { Kysely } from "kysely";
 import { z } from "zod";
+import { paperCopyAddress } from "../agreements/copy.ts";
 import { isMinor, personFacts } from "../agreements/due.ts";
 import { enforcePurchase, guestAcceptancesSchema, pointsOfObjects } from "../agreements/enforce.ts";
 import { sameEmailPeople } from "../customers/accounts.ts";
@@ -54,11 +57,12 @@ import { ORDER_STATES } from "../fields/order.ts";
 import type { ObjectDefinition, StockDefinition } from "../fields/types.ts";
 import { filterSchema } from "../filter.ts";
 import { LIST_MAX_LIMIT, sortSchema } from "../list.ts";
-import { joiningHome, requireQuotable } from "../locations/home-move.ts";
+import { joiningHome, requireOpen, requireQuotable } from "../locations/home-move.ts";
 import { defineOperation, type HandlerContext } from "../operation.ts";
 import { openCheckout } from "../orders/checkout.ts";
 import { changeOrderCode } from "../orders/codes.ts";
 import { applyPaymentEvent } from "../orders/events.ts";
+import { takeFree } from "../orders/free.ts";
 import { deliveryRequestSchema } from "../orders/goods.ts";
 import { grantsFollowPerson } from "../orders/grants.ts";
 import {
@@ -180,6 +184,7 @@ import { giftCardsInUse, holdCard, takeCardsOff } from "../stored-value/gift-car
 import { drawn, heldFor, take } from "../stored-value/ledger.ts";
 import { creditFor, creditOn, creditRefused, planCredit } from "../stored-value/pay.ts";
 import { MAX_JOINING_FEES } from "../subscriptions/fees.ts";
+import { visibleSource } from "../visibility/index.ts";
 import type { VisibleRecord } from "../visibility/records.ts";
 import { outsideStockView, stockStatus } from "../visibility/stock.ts";
 import { WHO_RULES } from "../who-can/enforce.ts";
@@ -562,6 +567,23 @@ export const orderStartInput = z.object({
       "The buyer's email address. Required when the caller is not a signed-in customer; a " +
         "signed-in customer's order uses their account's address and must not pass one.",
     ),
+  personId: z
+    .string()
+    .min(1)
+    .max(64)
+    .optional()
+    .describe(
+      "Staff only: who is buying, by id, in place of `email`. Their receipt goes to the address on " +
+        "file, if there is one",
+    ),
+  soldAt: z
+    .string()
+    .min(1)
+    .max(64)
+    .optional()
+    .describe(
+      "Staff only: the location it is sold at, whose shelf it comes off. Left out, the order's own",
+    ),
   forPersonId: z
     .string()
     .min(1)
@@ -634,7 +656,7 @@ export const orderStart = defineOperation({
   // Per caller, with order.startHeld: one count for both (ADR 0940). Each start holds stock and
   // places until it expires. A guest names no order yet: counted per address at the flood level.
   publicLimit: { tier: "write", perCaller: {}, group: "order.start", guesses: "code" },
-  staffInput: ["anyway", "leaveOutFees"],
+  staffInput: ["anyway", "leaveOutFees", "personId", "soldAt"],
   hostInternal: true,
   mcp: { expose: false },
   // What a visitor typed, drew and answered never reaches the audit log.
@@ -647,11 +669,56 @@ export const orderStart = defineOperation({
   handler: startOrder,
 });
 
+export const orderTakeFree = defineOperation({
+  name: "order.takeFree",
+  description:
+    "From a pack's tool: a signed-in customer takes something that costs nothing and is one for " +
+    "each person (a free visit, a free trial), for themselves or a child linked to them. The host " +
+    "asks everything buying it would, uses the person's one, and gives it at once. Refused with " +
+    "rule not_free when it costs anything, and once_per_person when they have had theirs, with " +
+    "the day the next can be from when there is one.",
+  input: z.object({
+    object: z.string().min(1).max(80).describe("The object of the record to take"),
+    id: z.string().min(1).max(64).describe("The record to take"),
+    forPersonId: z
+      .string()
+      .min(1)
+      .max(64)
+      .optional()
+      .describe("A child linked to the signed-in parent, who will hold it"),
+    firstDay: z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}$/)
+      .optional()
+      .describe("The first day, when its buyer picks it"),
+    location: z.string().min(1).max(64).optional().describe("The home location of someone new"),
+  }),
+  output: z.object({ recordId: z.string(), title: z.string() }),
+  permission: "records:write",
+  risk: "write",
+  audiences: ["customer"],
+  hostInternal: true,
+  toolOnly: true,
+  mcp: { expose: false },
+  async handler(input, ctx) {
+    const caller = ctx.principal;
+    if (caller.kind !== "customer") throw new NotFoundError("person", "customer");
+    const personId = await heldBy(ctx, caller.personId, input.forPersonId, "forPersonId");
+    if (!personId) throw new NotFoundError("person", caller.personId);
+    const location = await joiningHome(ctx, personId, input.location);
+    return takeFree(
+      ctx,
+      { object: input.object, id: input.id, firstDay: input.firstDay },
+      { personId, payerId: caller.personId, location: location ?? null },
+    );
+  },
+});
+
 /** order.start's work, which starting one in the phone app shares (order.startInApp). */
 async function startOrder(input: z.output<typeof orderStartInput>, ctx: HandlerContext) {
   const caller = ctx.principal;
   let personId: string | null;
-  let email: string;
+  let email: string | null;
   let token: string | null = null;
   if (caller.kind === "customer") {
     if (input.email !== undefined) {
@@ -668,16 +735,33 @@ async function startOrder(input: z.output<typeof orderStartInput>, ctx: HandlerC
     personId = caller.personId;
     email = account.email;
   } else {
-    if (!input.email) {
-      throw new ValidationError("An order needs the buyer's email address", { field: "email" });
+    if (input.personId) {
+      if (input.email) {
+        throw new ValidationError("Give the buyer or their email address, not both", {
+          field: "email",
+        });
+      }
+      const person = await ctx.db
+        .selectFrom(visibleSource(ctx, "person"))
+        .select("id")
+        .where("id", "=", input.personId)
+        .executeTakeFirst();
+      if (!person) throw new NotFoundError("person", input.personId);
+      personId = input.personId;
+      email = await paperCopyAddress(ctx.db as Kysely<CoreDatabase>, personId);
+    } else {
+      if (!input.email) {
+        throw new ValidationError("An order needs the buyer's email address", { field: "email" });
+      }
+      const buyer = await resolveBuyer(ctx, input.email);
+      personId = buyer.personId;
+      email = buyer.email;
     }
-    const buyer = await resolveBuyer(ctx, input.email);
-    personId = buyer.personId;
-    email = buyer.email;
     if (caller.kind === "public") token = newOrderToken();
   }
   const forPersonId = await heldBy(ctx, personId, input.forPersonId, "forPersonId");
   const location = await joiningHome(ctx, forPersonId ?? personId, input.location);
+  if (input.soldAt) await requireOpen(ctx, input.soldAt, false);
   const heldPast = letPast(ctx, input.anyway, [HELD_RULE]);
   if (heldPast.length && !input.anyway?.reason) {
     throw new ValidationError("Say why you are booking them anyway", {
@@ -688,6 +772,7 @@ async function startOrder(input: z.output<typeof orderStartInput>, ctx: HandlerC
   const started = await createOrder(ctx, {
     lines: input.lines,
     location,
+    soldAt: input.soldAt,
     personId,
     email,
     placedAs: placedAs(caller),
@@ -879,7 +964,8 @@ export const orderQuote = defineOperation({
       const object = getObject(line.object);
       let availability: z.infer<typeof availabilitySchema> | null = null;
       if (object?.stock) {
-        const { onHand, held, available, counter } = numbersOf(line.object, line.recordId);
+        const numbers = numbersOf(line.object, line.recordId);
+        const { onHand, held, available, counter } = numbers;
         const before = asked.get(counter) ?? { quantity: 0, titles: [] };
         const all = {
           quantity: before.quantity + line.quantity,
@@ -887,13 +973,14 @@ export const orderQuote = defineOperation({
         };
         asked.set(counter, all);
         const withStock = object as ObjectDefinition & { stock: StockDefinition };
-        const view = staff
+        const shown = staff && !numbers.uncounted;
+        const view = shown
           ? { status: stockStatus(withStock.stock, available), available, onHand, held }
           : outsideStockView(withStock, line.recordId, available);
         availability = {
           status: view.status,
           ...(view.available !== undefined ? { available: view.available } : {}),
-          ...(staff ? { onHand, held } : {}),
+          ...(shown ? { onHand, held } : {}),
         };
         if (available <= 0) {
           problems.push({
@@ -1466,6 +1553,8 @@ export const orderStartInApp = defineOperation({
     anyway: true,
     pay: true,
     leaveOutFees: true,
+    personId: true,
+    soldAt: true,
   }),
   output: orderSchema.extend({ deal: dealSchema, codeApplied: codeAppliedSchema }),
   permission: "records:write",
@@ -2228,10 +2317,11 @@ async function repriced(ctx: HandlerContext, result: Repriced): Promise<Order> {
 export const orderUseCredit = defineOperation({
   name: "order.useCredit",
   description:
-    "At the desk: pay an order still owed money with the credit of the person it is for (for a " +
+    "At the desk: pay an order with the credit of the person it is for (for a " +
     "child's drop-in, the child's first). It pays all it can, up to what is owed; a drop-in that " +
     "books a place is paid in full or not at all, so record the rest at the same time instead " +
-    "(order.recordPayment with credit). Never for a plan, an invoice or a gift card. A person " +
+    "(order.recordPayment with credit). An order that comes to nothing (free with a plan) uses " +
+    "none and is finished by it: paid, and what it sold is given. Never for a plan, an invoice or a gift card. A person " +
     "only, with the permission to record payments. Returns what was used and the order.",
   input: z.object({ id: orderId }),
   output: z.object({ used: z.number(), order: orderSchema }),
@@ -2244,7 +2334,8 @@ export const orderUseCredit = defineOperation({
     const row = await loadOrderRow(ctx.db, input.id);
     refuseInvoiceOrder(row, "it is paid from the invoice");
     requireState(row, ["pending", "part_paid"], "paid");
-    const credit = await deskCredit(ctx, row);
+    // Free, so there is nothing to spend: confirmed with no payment (ADR 2431).
+    const credit = row.total === 0 ? { amount: 0, extra: [] } : await deskCredit(ctx, row);
     const order = await payWithCredit(ctx, row, { ...credit, by: ctx.user.id });
     return { used: credit.amount, order: fromRow(order, await linesOf(ctx, row.id), true) };
   },
@@ -2867,6 +2958,7 @@ export const orderOperations = [
   orderApplyGiftCard,
   orderRemoveGiftCard,
   orderStart,
+  orderTakeFree,
   orderQuote,
   orderDeliveryGet,
   orderStartHeld,

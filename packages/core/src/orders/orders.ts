@@ -88,6 +88,7 @@ import {
   goodsFactsOf,
   type QuoteProblem,
 } from "./goods.ts";
+import { onceEveryOf } from "./had-once.ts";
 import { claimOrderPlaces } from "./holds.ts";
 import { MembersNow, memberPriceIn } from "./member-price.ts";
 import { holdOncePerPerson } from "./once.ts";
@@ -226,6 +227,8 @@ export interface PricedLine {
   firstDay?: string;
   /** Sold once per Person (ADR 0512): the record's `onePerPerson` field is on. */
   once?: boolean;
+  /** They may have another after so many months (ADR 2471); null: once for good. */
+  onceEvery?: number | null;
   /** At what members pay (ADR 2430). */
   member?: boolean;
   /** Costs nothing, and may (ADR 2431). */
@@ -580,7 +583,9 @@ export async function priceLines(
     const startWithin = Number(settings[leaving?.settings.startWithin ?? ""] ?? 0);
     const shared = {
       ...facts,
-      ...(onceFlag === 1 || onceFlag === true ? { once: true } : {}),
+      ...(onceFlag === 1 || onceFlag === true
+        ? { once: true, onceEvery: onceEveryOf(object, read) }
+        : {}),
       ...(sellable.recurring && !upfront
         ? {
             recurring: {
@@ -897,6 +902,8 @@ export interface NewOrder {
    * for, already checked (`heldBy`). They are its participant too.
    */
   forPersonId?: string | null;
+  /** The location staff sold it at, when not the one it belongs to (ADR 2452). */
+  soldAt?: string | null | undefined;
   /** A visitor's acceptances, carried in the buying call (only `placedAs: "public"`). */
   agreements?: readonly GuestAcceptance[] | undefined;
   /** The age rules a person on the staff let the buyer past (ADR 2041). */
@@ -973,6 +980,107 @@ export interface StartedOrder {
   deal: Deal | null;
   /** Whether the code given applied (false: a better deal did); null when none was given. */
   codeApplied: boolean | null;
+}
+
+/**
+ * Every rule on who may have what is bought, asked before anything is written, whether they pay for
+ * it or take it free (`takeFree`). Returns the agreements' guards for the batch.
+ */
+export async function enforceBuying(
+  ctx: HandlerContext,
+  lines: readonly PricedLine[],
+  input: Pick<
+    NewOrder,
+    | "placedAs"
+    | "personId"
+    | "agreements"
+    | "books"
+    | "location"
+    | "agesPast"
+    | "whoPast"
+    | "needsPast"
+    | "adultPast"
+    | "heldPast"
+  > & { participant: string | null },
+) {
+  const { participant } = input;
+  const guest = input.placedAs === "public";
+  // Nobody the business said can't join again buys a pass (stage 180, ADR 2402).
+  await enforceMayJoin(
+    ctx,
+    lines.map((line) => line.object),
+    participant,
+    { visitor: guest },
+  );
+  // Nobody pays for what a health answer keeps them from (stage 177, ADR 2373): first, as a hold is
+  // wherever someone books. A visitor is judged by what they have just answered.
+  const health = (who: string | null, items: readonly { object: string; id: string }[]) =>
+    enforceHealthPurchase(ctx, items, {
+      guest,
+      personId: who,
+      agreements: input.agreements,
+      books: input.books,
+    });
+  if (guest) {
+    await health(
+      null,
+      lines.map((line) => ({ object: line.object, id: line.recordId })),
+    );
+  }
+  // Everybody it is for that the host knows is asked in turn (ADR 2433): each about what is on the
+  // order for them. Of a guest the host knows nothing yet, so what needs a plan, a proof or a level
+  // is refused for them, their age is asked at the door, and they sign for themselves once booked.
+  const asked = askedOf(lines, guest ? null : participant);
+  const priceItems = lines.flatMap((line) =>
+    line.upfront ? priceItem(line.object, line.upfront.priceId) : [],
+  );
+  for (const { personId: who, known, items } of asked) {
+    const objects = items.map((item) => item.object);
+    if (known && !guest) {
+      await health(who, items);
+      // Nor books a place at something while they are on hold or suspended (ADR 2060).
+      await enforceHoldPurchase(ctx, objects, who, input.heldPast);
+    }
+    // Nobody buys what is not for their age (stage 144, ADR 2041), before anything they must agree
+    // to. A visitor is nobody the host knows, whoever the address matches: they sign in first.
+    if (known) {
+      await enforceAgesPurchase(ctx, items, who, input.agesPast, { child: who !== input.personId });
+    }
+    // Nor a place for a young child with no adult coming (ADR 2270).
+    if (known && who) {
+      await enforceAdultPurchase(ctx, lines, who, {
+        personId: input.personId,
+        past: input.adultPast,
+      });
+    }
+    // Nor what is for other people (stage 170, ADR 2300): new people, locals, people with proof.
+    await enforceWhoPurchase(ctx, [...items, ...priceItems], who, input.whoPast);
+    // Nor without the level or skill it needs first (ADR 2171).
+    await enforceNeedsPurchase(ctx, items, who, [
+      ...(input.agesPast ?? []),
+      ...(input.needsPast ?? []),
+    ]);
+    if (!known) continue;
+    // Nor before a parent or guardian signed that they may join (ADR 2232), where that is on.
+    await enforceSignedPurchase(ctx, objects, who);
+    // Nor before the emergency contact the business needs (ADR 2383), a child's as their own.
+    await enforceContactPurchase(ctx, objects, who);
+  }
+  // Nobody pays without the agreements they need (stage 44 step 3, ADR 0644): asked at the points
+  // the bought objects declare, before anything is written, with the guard in this batch. A
+  // visitor's acceptances in the call are checked now and recorded after the order (below).
+  const points = pointsOfObjects(lines.map((line) => line.object));
+  const agree = (who: string | null) =>
+    enforcePurchase(
+      ctx,
+      points,
+      { guest, participant: who, payer: input.personId, location: input.location },
+      input.agreements,
+    );
+  const coming = guest ? [] : asked.filter((one) => one.known).map((one) => one.personId);
+  const agreed = await agree(coming.length ? (coming[0] ?? null) : participant);
+  for (const who of coming.slice(1)) ctx.write(...(await agree(who)).guards);
+  return agreed;
 }
 
 /**
@@ -1111,81 +1219,7 @@ export async function createOrder(ctx: HandlerContext, input: NewOrder): Promise
 
   const id = input.id ?? newId("order");
   const guest = input.placedAs === "public";
-  // Nobody the business said can't join again buys a pass (stage 180, ADR 2402).
-  await enforceMayJoin(
-    ctx,
-    lines.map((line) => line.object),
-    participant,
-    { visitor: guest },
-  );
-  // Nobody pays for what a health answer keeps them from (stage 177, ADR 2373): first, as a hold is
-  // wherever someone books. A visitor is judged by what they have just answered.
-  const health = (who: string | null, items: readonly { object: string; id: string }[]) =>
-    enforceHealthPurchase(ctx, items, {
-      guest,
-      personId: who,
-      agreements: input.agreements,
-      books: input.books,
-    });
-  if (guest) {
-    await health(
-      null,
-      lines.map((line) => ({ object: line.object, id: line.recordId })),
-    );
-  }
-  // Everybody it is for that the host knows is asked in turn (ADR 2433): each about what is on the
-  // order for them. Of a guest the host knows nothing yet, so what needs a plan, a proof or a level
-  // is refused for them, their age is asked at the door, and they sign for themselves once booked.
-  const asked = askedOf(lines, guest ? null : participant);
-  const priceItems = lines.flatMap((line) =>
-    line.upfront ? priceItem(line.object, line.upfront.priceId) : [],
-  );
-  for (const { personId: who, known, items } of asked) {
-    const objects = items.map((item) => item.object);
-    if (known && !guest) {
-      await health(who, items);
-      // Nor books a place at something while they are on hold or suspended (ADR 2060).
-      await enforceHoldPurchase(ctx, objects, who, input.heldPast);
-    }
-    // Nobody buys what is not for their age (stage 144, ADR 2041), before anything they must agree
-    // to. A visitor is nobody the host knows, whoever the address matches: they sign in first.
-    if (known) {
-      await enforceAgesPurchase(ctx, items, who, input.agesPast, { child: who !== input.personId });
-    }
-    // Nor a place for a young child with no adult coming (ADR 2270).
-    if (known && who) {
-      await enforceAdultPurchase(ctx, lines, who, {
-        personId: input.personId,
-        past: input.adultPast,
-      });
-    }
-    // Nor what is for other people (stage 170, ADR 2300): new people, locals, people with proof.
-    await enforceWhoPurchase(ctx, [...items, ...priceItems], who, input.whoPast);
-    // Nor without the level or skill it needs first (ADR 2171).
-    await enforceNeedsPurchase(ctx, items, who, [
-      ...(input.agesPast ?? []),
-      ...(input.needsPast ?? []),
-    ]);
-    if (!known) continue;
-    // Nor before a parent or guardian signed that they may join (ADR 2232), where that is on.
-    await enforceSignedPurchase(ctx, objects, who);
-    // Nor before the emergency contact the business needs (ADR 2383), a child's as their own.
-    await enforceContactPurchase(ctx, objects, who);
-  }
-  // Nobody pays without the agreements they need (stage 44 step 3, ADR 0644): asked at the points
-  // the bought objects declare, before anything is written, with the guard in this batch. A
-  // visitor's acceptances in the call are checked now and recorded after the order (below).
-  const points = pointsOfObjects(lines.map((line) => line.object));
-  const agree = (who: string | null) =>
-    enforcePurchase(
-      ctx,
-      points,
-      { guest, participant: who, payer: input.personId, location: input.location },
-      input.agreements,
-    );
-  const coming = guest ? [] : asked.filter((one) => one.known).map((one) => one.personId);
-  const agreed = await agree(coming.length ? (coming[0] ?? null) : participant);
-  for (const who of coming.slice(1)) ctx.write(...(await agree(who)).guards);
+  const agreed = await enforceBuying(ctx, lines, { ...input, participant });
   // A visitor's order always has its address; only an invoice's (staff's) may have none.
   const guestRows = await agreed.guestRows({ orderId: id, email: input.email ?? "" });
 
@@ -1233,6 +1267,7 @@ export async function createOrder(ctx: HandlerContext, input: NewOrder): Promise
     invoice_id: invoice?.id ?? null,
     credited: 0,
     location: input.location ?? null,
+    sold_at: input.soldAt ?? null,
     for_person_id: forPersonId,
   };
   // The host creates the order: its first history row is the host's, whoever is buying.
@@ -1354,6 +1389,7 @@ export async function createOrder(ctx: HandlerContext, input: NewOrder): Promise
         recordId: line.recordId,
         quantity: line.quantity,
         position: line.position,
+        every: line.onceEvery ?? null,
       })),
     { personId: participant, placedAs: input.placedAs },
   );

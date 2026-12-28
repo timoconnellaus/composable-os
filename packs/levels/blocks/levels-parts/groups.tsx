@@ -26,7 +26,11 @@ function Person({ row, onOpen }: { row: PersonRow; onOpen: (personId: string) =>
           <ItemDescription>{towardsWords(row.next)}</ItemDescription>
         </ItemContent>
         <ItemActions className="shrink-0">
-          {row.next?.ready ? <Badge>{t("levels.ready")}</Badge> : null}
+          {row.invited ? (
+            <Badge>{t("levels.invited")}</Badge>
+          ) : row.next?.ready ? (
+            <Badge>{t("levels.ready")}</Badge>
+          ) : null}
           <ChevronRightIcon aria-hidden="true" className="size-4 text-muted-foreground" />
         </ItemActions>
       </ItemButton>

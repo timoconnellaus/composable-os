@@ -11,7 +11,7 @@ details must not learn who the gym has on file.
 ## Decision
 
 1. **The same person** is the same email address, the same mobile, or the same name and date of birth. It is
-   the rule a free trial has, in one place: `customers/same-person.ts`. Two people with one mobile and
+   the rule a free trial and a free first class (ADR [2470](2470-a-free-first-one-booked-by-the-host.md)) have, in one place: `customers/same-person.ts`. Two people with one mobile and
    different birthdays are two people.
 2. **What was typed is kept on the visit, hashed.** An address a stranger typed is not written on anyone's
    record as a fact, and the same details still count next time.

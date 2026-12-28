@@ -15,7 +15,7 @@ import { ageOn } from "../ages/dates.ts";
 import { agesOfRecord } from "../ages/enforce.ts";
 import { birthDateOf } from "../ages/store.ts";
 import { payOptions } from "../allowance/records.ts";
-import { codesOf, codesOfPerson, type Given, peopleGiven } from "../customers/same-person.ts";
+import { codesOf, codesOfPerson, type Given, peopleTyped } from "../customers/same-person.ts";
 import { bookedBetween } from "../door/booked.ts";
 import { OperationError, ValidationError } from "../errors.ts";
 import { getObject } from "../fields/index.ts";
@@ -85,7 +85,7 @@ export async function sameAs(
   const held = personId ? await birthDateOf(db, personId) : null;
   const birthDate = held?.birthDate ?? given.birthDate ?? null;
   const [people, typed, own] = await Promise.all([
-    peopleGiven(db, { ...given, birthDate }),
+    peopleTyped(db, { ...given, birthDate }),
     codesOf(GUEST_CODES, {
       emails: given.email ? [given.email] : [],
       mobiles: given.mobile ? [given.mobile] : [],

@@ -139,6 +139,7 @@ export async function personMoments(
     ...booked.flatMap((b) => [
       ...opens.map((minutes) => iso(Date.parse(b.startsAt) - minutes * 60_000)),
       iso(Date.parse(b.endsAt)),
+      b.closes,
     ]),
     ...late,
     ...documents,
@@ -197,7 +198,7 @@ const opensMost = (places: readonly PlaceFacts[]) => [
   ...new Set(places.map((p) => p.door.opensBefore)),
 ];
 
-/** When a visit a member brings them to opens a door, when it ends, and when that member has left. */
+/** When a visit a member brings them to opens a door, when it ends, when that member has left, and any hold of theirs. */
 async function guestMoments(
   ctx: HandlerContext,
   personId: string,
@@ -211,20 +212,29 @@ async function guestMoments(
   if (!visits.length) return [];
   const members = [...new Set(visits.flatMap((v) => v.member_id ?? []))];
   const long = VISIT_HOURS * 3_600_000;
-  const came = members.length
-    ? await ctx.db
-        .selectFrom("core_visit")
-        .select("at")
-        .where("person_id", "in", members)
-        .where("at", ">", iso(Date.parse(span.from) - long))
-        .execute()
-    : [];
+  const [came, stops] = members.length
+    ? await Promise.all([
+        ctx.db
+          .selectFrom("core_visit")
+          .select("at")
+          .where("person_id", "in", members)
+          .where("at", ">", iso(Date.parse(span.from) - long))
+          .execute(),
+        ctx.db
+          .selectFrom("core_person_stop")
+          .select(["starts_at", "ends_at"])
+          .where("person_id", "in", members)
+          .where("ended_at", "is", null)
+          .execute(),
+      ])
+    : [[], []];
   return [
     ...visits.flatMap((v) => [
       ...opens.map((minutes) => iso(Date.parse(v.starts_at) - minutes * 60_000)),
       iso(Date.parse(v.ends_at)),
     ]),
     ...came.map((v) => iso(Date.parse(v.at) + long)),
+    ...stops.flatMap((s) => [s.starts_at, s.ends_at]).flatMap((at) => at ?? []),
   ];
 }
 

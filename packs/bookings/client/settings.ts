@@ -48,7 +48,10 @@ export const hoursWords = (hours: number): string => count(hours, "hour");
 /** Make-ups as a sentence counts them: "2 make-ups". */
 export const makeUpsWords = (n: number): string => count(n, "make-up");
 
-/** A class type, and what it says of make-ups (stage 182). */
+/** Places as a sentence counts them: "2 places". */
+export const placesWords = (n: number): string => count(n, "place");
+
+/** A class type, and what it says of make-ups (stage 182) and a free first class (stage 187). */
 export interface MakeUpClassType {
   id: string;
   name: string;
@@ -56,6 +59,8 @@ export interface MakeUpClassType {
   makeUps: boolean;
   /** The other class types a make-up for one of its classes may be used in. */
   makeUpIn: string[];
+  /** Whether someone new can book one free, where that is for chosen class types (stage 187). */
+  freeFirst: boolean;
 }
 
 /** The class types of an answer of record.list, as Class settings lists them. */
@@ -67,6 +72,7 @@ export const makeUpClassTypes = (
     name: String(values.name ?? ""),
     makeUps: values.makeUps === true || values.makeUps === 1,
     makeUpIn: Array.isArray(values.makeUpIn) ? values.makeUpIn.map(String) : [],
+    freeFirst: values.freeFirst === true || values.freeFirst === 1,
   }));
 
 /** A minute of the day as a clock says it: 480 is "8:00 am". */
@@ -128,11 +134,24 @@ export const CLASS_TYPE_RULES = [
   "adultUnder",
   "adultMost",
   "adultPlace",
+  // The day itself (stage 173).
+  "checkInOpensMinutes",
+  "checkInClosesMinutes",
+  "giveAwayMinutes",
+  "smallClassFewer",
+  "smallClassMinutes",
+  "smallClassThen",
+  "coachPlaces",
+  "youngUnder",
+  "youngCoachPlaces",
+  "staffPlaces",
+  "staffPlacesMinutes",
 ] as const;
 /** Who books it, its ages, and what it needs first: "Who can book" on a class type's page. */
 export const CLASS_TYPE_WHO = [
   "staffOnly",
   "askFirst",
+  "turnUp",
   "agesFrom",
   "agesTo",
   "agesIn",

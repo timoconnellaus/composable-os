@@ -93,7 +93,15 @@ What cancelling a booking now would cost, before anyone confirms: nothing, the v
 
 | Field | Type | Required | Limits | Description |
 | --- | --- | --- | --- | --- |
-| `cost` | `"free"`, `"used"`, `"fee"`, `"free_one"`, `"nothing_counted"`, `"refused"` | yes |   | free: in time. used: the visit is used. fee: used, and `fee` is charged. free_one: late, but one of the year's free ones. nothing_counted: late, but it does not count (`why`). refused: it can't be cancelled |
+| `cost` | `"free"`, `"used"`, `"fee"`, `"part"`, `"free_one"`, `"nothing_counted"`, `"refused"` | yes |   | free: in time. used: the visit is used. fee: used, and `fee` is charged. free_one: late, but one of the year's free ones. nothing_counted: late, but it does not count (`why`). part: it costs `charge` in place of the visit, which comes back. refused: it can't be cancelled |
+| `charge` | number or null | yes |   | With part: what it costs, in minor units |
+| `chargeOn` | `"next_payment"`, `"kept"`, `"there"` or null | yes |   | With part: on their next payment, kept of what they paid (the rest, `back`, comes back to them), or still to pay at the business |
+| `back` | number or null | yes |   | With part: what comes back, of what they paid |
+| `backTo` | `"card"`, `"credit"` or null | yes |   | With `back`: where it goes |
+| `steps` | array of object | yes |   | What a cancel costs from each moment on, earliest first |
+| `steps[].from` | string or null | yes |   | From when (ISO 8601); null: from when it is booked |
+| `steps[].cost` | `"free"`, `"uses"`, `"share"`, `"amount"`, `"no"` | yes |   |   |
+| `steps[].charge` | number or null | yes |   | With share or amount: in minor units |
 | `freeUntil` | string or null | yes |   | When a free cancel ends, or ended (ISO 8601) |
 | `fee` | number or null | yes |   | In minor units of `currency`, tax included |
 | `feeAfterFree` | number or null | yes |   | With free_one: what the next one costs, in minor units |
@@ -137,3 +145,31 @@ Platform use only (the minute cron, as the host): settle one late cancel or no-s
 | --- | --- | --- | --- | --- |
 | `id` | string | yes |   |   |
 | `outcome` | string | yes |   |   |
+
+## misses.terms
+
+What cancelling a booking not made yet would cost, from each moment on, for a pack's own tool to show before somebody books: the values it would be made with. By the same rule as the cancel itself. Nothing is made. Read-only.
+
+|  |  |
+| --- | --- |
+| Permission | `records:read` |
+| Risk | `read` |
+| Audiences | `staff`, `customer` |
+| Also | called only from a tool's run (`toolOnly`); host-internal (`hostInternal`); not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `object` | string | yes | min length 1, max length 81 |   |
+| `values` | map of any | yes |   |   |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `currency` | string or null | yes |   |   |
+| `steps` | array of object | yes |   | What a cancel costs from each moment on, earliest first |
+| `steps[].from` | string or null | yes |   | From when (ISO 8601); null: from when it is booked |
+| `steps[].cost` | `"free"`, `"uses"`, `"share"`, `"amount"`, `"no"` | yes |   |   |
+| `steps[].charge` | number or null | yes |   | With share or amount: in minor units |

@@ -1,10 +1,12 @@
-// Paying by card in the phone app (stage 171, ADR 2310): the booking tools' share of it. The host
-// makes the booking held and starts its order in one step, as for a drop-in on the website (ADR
+// Paying by card in the phone app (stage 171, ADR 2310): a customer tool's share of it. The host
+// makes the record held and starts its order in one step, as for a drop-in on the website (ADR
 // 0560): it holds every rule, keeps the place for a few minutes and gives it back when nobody
-// paid. Here is only what the three kinds of booking say the same way.
-import { type ExtensionContext, z } from "@composable-os/sdk";
+// paid. Here is only what every such tool says the same way: a class, a one to one, a room (the
+// Bookings pack) and a place in a challenge (Community).
+import { z } from "zod";
+import type { ExtensionContext } from "./contract.ts";
 
-/** What a tool answers with when the booking is held and waits to be paid for. */
+/** What a tool answers with when the record is held and waits to be paid for. */
 export const heldFields = {
   orderId: z.string().describe("Pay it with order.payInApp"),
   total: z.number().describe("In the currency's minor unit"),
@@ -49,7 +51,7 @@ async function letGoOfOthers(
   }
 }
 
-/** Holds a booking for the signed-in customer, or a child of theirs, and starts its order. */
+/** Holds a record for the signed-in customer, or a child of theirs, and starts its order. */
 export async function holdToPay(
   ctx: ExtensionContext,
   input: {

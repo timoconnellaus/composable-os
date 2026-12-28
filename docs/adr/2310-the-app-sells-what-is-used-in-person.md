@@ -54,3 +54,7 @@ and a plan with no online courses in it. A plan that includes one is bought on t
   app that does this. What to tell them is in [`docs/app-publishing.md`](../app-publishing.md).
 - A pack that sells something in person says so, or it stays on the website.
 - The gym's app needs a new build: the browser sheet is a native part (`expo-web-browser`).
+
+## Note, 2026-12-26 (stage 185)
+
+The Shop's things are sold in the app to collect at the desk. Posting one stays on the website.

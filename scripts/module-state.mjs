@@ -72,6 +72,7 @@ export const MODULE_STATE = {
   // The plan editor's keys of the prices just added, never saved (stage 151).
   "packs/memberships/client/plan-form.ts#made": ["call", BROWSER],
   // What the plan editor just saved, said once on the list that opens in its place (stage 151).
+  "packs/community/blocks/community-challenges/challenges-screen.tsx#justDone": ["call", BROWSER],
   "packs/memberships/blocks/memberships-plan-editor/plans-and-passes.tsx#justSaved": [
     "call",
     BROWSER,
@@ -311,6 +312,7 @@ export const MODULE_STATE = {
   "packages/core/src/fields/field-types.ts#zones": ["independent", "the runtime's time zone names"],
   "packages/core/src/ids.ts#lastTime": ["independent", "the id clock: time and randomness only"],
   "packages/core/src/ids.ts#lastRandom": ["independent", "the id clock: time and randomness only"],
+  "packages/core/src/lends/free.ts#batches": ["client", PER_CALL],
   "packages/core/src/occupies/index.ts#batches": ["client", PER_CALL],
   "packages/core/src/operation.ts#HOST_TOOLS": ["independent", CODE],
   "packages/core/src/operation.ts#AUDITED_READS": ["independent", "operation names, from code"],
@@ -319,6 +321,7 @@ export const MODULE_STATE = {
     "independent",
     "the release's own built screens, set once by the host",
   ],
+  "packages/core/src/intake/submit.ts#passedTokens": ["client", PER_CALL],
   "packages/core/src/operations/screens.ts#unreadable": ["independent", LOG],
   "packages/core/src/orders/moves.ts#movingNow": ["client", PER_CALL],
   "packages/core/src/photos/links.ts#keys": [
@@ -333,8 +336,8 @@ export const MODULE_STATE = {
   "packages/core/src/public-limits.ts#loggedAt": ["independent", LOG],
   "packages/core/src/rate-limit.ts#warned": ["independent", LOG],
   "packages/core/src/records/follows.ts#budgets": ["client", PER_CALL],
-  "packages/core/src/records/lifecycle.ts#moveHooks": ["independent", CODE],
-  "packages/core/src/records/lifecycle.ts#everyMoveHooks": ["independent", CODE],
+  "packages/core/src/records/move-hooks.ts#moveHooks": ["independent", CODE],
+  "packages/core/src/records/move-hooks.ts#everyMoveHooks": ["independent", CODE],
   "packages/core/src/records/stream.ts#host": [
     "independent",
     "a single-client deployment's video host, from its own env; never set on a many-client host",

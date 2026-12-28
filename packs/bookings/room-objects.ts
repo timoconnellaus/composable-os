@@ -524,8 +524,10 @@ export const roomObjects = {
       person: "person",
       of: ["room"],
       at: "startsAt",
+      until: "endsAt",
       ...GEAR_CHOICES,
       enter: ["pending", "booked"],
+      leave: ["cancelled", "cancelled_by_us", "moved", "expired"],
     },
     // Who they bring is one of the people it is for (stage 181, ADR 2410).
     guests: { place: "inside", people: "people" },

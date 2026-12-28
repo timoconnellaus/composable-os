@@ -13,17 +13,20 @@ import type { WorksAtSpec } from "./by-location.ts";
 import type { CalendarEntrySpec } from "./calendar-entry.ts";
 import type { CancelRuleSpec } from "./cancel-rule.ts";
 import type { CapacitySpec, ClaimsSpec } from "./capacity.ts";
+import type { CertificateSpec } from "./certificate.ts";
 import type { ChecklistsSpec } from "./checklists.ts";
 import type { CircleSpec } from "./circle.ts";
 import type { DiscountSpec } from "./discount.ts";
 import type { DocumentObjectNode, DocumentPathSpec, DocumentSchema } from "./document.ts";
 import type { DocumentRuleSpec } from "./document-rules.ts";
 import type { FieldTypeName } from "./field-types.ts";
+import type { FreeFirstSpec } from "./free-first.ts";
 import type { GivesSpec } from "./gives.ts";
 import type { GuestsSpec } from "./guests.ts";
 import type { IntakeSpec } from "./intake.ts";
 import type { JourneySignalSpec } from "./journey-signals.ts";
 import type { KeepsHoursSpec } from "./keeps-hours.ts";
+import type { LendsSpec } from "./lends.ts";
 import type { LimitsSpec } from "./limits.ts";
 import type { AgreeSpec, LocatedSpec } from "./located.ts";
 import type { FieldFormat } from "./manifest.ts";
@@ -42,6 +45,7 @@ import type { SellableSpec } from "./sellable.ts";
 import type { StaffedSpec } from "./staffed.ts";
 import type { StatesSpec } from "./states.ts";
 import type { StockMovesSpec, StockSpec } from "./stock.ts";
+import type { CountedSpec, TallySpec } from "./tally.ts";
 import type { TeamSpec } from "./team.ts";
 import type { PackTier } from "./tier.ts";
 import type { UniqueSpec } from "./unique.ts";
@@ -489,6 +493,21 @@ export interface ObjectSpec {
    */
   joined?: JoinedSpec;
   /**
+   * Somebody new may book one free, once (see FreeFirstSpec, ADR 2470). Shipped extensions only.
+   */
+  freeFirst?: FreeFirstSpec;
+  /**
+   * A record of it is something its person did (see CountedSpec, ADR 2440): a class attended, a
+   * workout done, a test's result. A `tally`, of any extension, may count it.
+   */
+  counted?: CountedSpec;
+  /**
+   * A record of it puts its person in something with a start and an end (see TallySpec, ADR 2440):
+   * a place in a challenge. The host counts what they did and says who sees whose. Only shipped
+   * extensions and an org's own may declare it.
+   */
+  tally?: TallySpec;
+  /**
    * What someone must have first (see NeedsSpec, ADR 2170): the field that holds it. Checked when
    * someone buys it, and on the records that name it with `agesOf`.
    */
@@ -498,6 +517,11 @@ export interface ObjectSpec {
    * 2170): a level, a skill. Names the records that say who has it.
    */
   needed?: NeededSpec;
+  /**
+   * A record of it is a certificate its customer can open and save (see CertificateSpec, ADR
+   * 2351): a level reached. Drawn from the record each time, and never stored.
+   */
+  certificate?: CertificateSpec;
   /**
    * A health-note list (see HealthNotesSpec, ADR 0643): this object's records make a list staff
    * read (a class's bookings), on which the host may mark a yes on someone's health form.
@@ -581,6 +605,11 @@ export interface ObjectSpec {
    * record on the same thing at an overlapping time, whatever object it is.
    */
   occupies?: OccupiesSpec;
+  /**
+   * A record that lends one of something people bring back (see LendsSpec, ADR 2453): the host
+   * picks a free one, says when it is due and what it costs, and charges it.
+   */
+  lends?: LendsSpec;
   /**
    * When a record is open (see KeepsHoursSpec, ADR 2051): a select field saying whether a room
    * keeps the business's hours, only its staffed hours, or its own. The host answers whether it
@@ -2097,7 +2126,9 @@ export interface PortalSectionSpec {
   /**
    * This pack's objects (`<id>.<object>`) that declare a customer, whose records mean the
    * customer has something here: the section shows only then. Never empty: a page anyone may
-   * open ("Buy a pass") is a page the client links to, not a section.
+   * open ("Buy a pass") is a page the client links to, not a section. A form object that lists
+   * its forms in Account (`intake.account`) may be named too: the section shows while there is one
+   * the customer may answer.
    */
   has: readonly string[];
 }

@@ -12,7 +12,7 @@ import { newId } from "../ids.ts";
 import { locationOfRecord } from "../locations/index.ts";
 import type { HandlerContext } from "../operation.ts";
 import { viewColumnOf } from "../records/columns.ts";
-import { onEveryRecordMove, type RecordMove } from "../records/lifecycle.ts";
+import { onEveryRecordMove, type RecordMove } from "../records/move-hooks.ts";
 import { pathReader } from "../records/windows.ts";
 import { orgReader } from "../visibility/index.ts";
 import { bookedBetween } from "./booked.ts";

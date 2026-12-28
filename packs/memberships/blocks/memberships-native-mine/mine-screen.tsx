@@ -21,6 +21,7 @@ import type {
 import {
   agreedWords,
   allowsWords,
+  bookOneToOneWords,
   changeWords,
   contractLeftWords,
   coolingOffClosedWords,
@@ -64,15 +65,19 @@ type Hooks = Pick<MembershipsHooks, "useMine" | "useMySubscriptions" | "useCooli
 export function MyMembershipsScreen({
   memberships,
   addProof,
+  onBookOneToOne,
   onManage,
 }: {
   memberships: Hooks;
   /** Draws the button that adds a photo of the proof, for leaving free or a pause: the app's camera. */
   addProof?: AddProof;
+  /** Opens where one to ones are booked, for "Book your free assessment" on a pass for one. */
+  onBookOneToOne?: () => void;
   /** Opens the business's website account page (the account shell gives it). */
   onManage?: () => void;
 }) {
   const { data, isPending, error } = memberships.useMine();
+  const free = data?.holdings.find((h) => bookOneToOneWords(h) !== null);
   const subs = memberships.useMySubscriptions();
   const all = subs.data?.items ?? [];
   const cooling = memberships.useCoolingOff(all.map((sub) => sub.id));
@@ -213,6 +218,9 @@ export function MyMembershipsScreen({
       {error ? <Text accessibilityRole="alert">We could not load your memberships.</Text> : null}
       {data ? (
         <List empty="You have no membership or pass yet.">{holdingRows(data.holdings)}</List>
+      ) : null}
+      {onBookOneToOne && free ? (
+        <Button label={bookOneToOneWords(free) ?? ""} onPress={onBookOneToOne} />
       ) : null}
       <MySubscriptions
         account={{ useSubscriptions: memberships.useMySubscriptions }}

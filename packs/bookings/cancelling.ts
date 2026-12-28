@@ -7,6 +7,7 @@ import {
   FREE_YEARS,
   type WindowBound,
 } from "@composable-os/sdk";
+import { GIVEN_AWAY, NO_SHOW_GIVEN } from "./on-the-day.ts";
 
 /** The most one missed class may cost, in the business's currency (a guess, to catch a typo). */
 export const MISS_FEE_MOST = 1_000;
@@ -38,6 +39,8 @@ export const classCancelRule = {
   late: "late_cancelled",
   missed: "no_show",
   back: { late: "excused", missed: "no_show_excused" },
+  // Their place was given away before the start, where the business counts that (ADR 2331).
+  gone: { state: NO_SHOW_GIVEN, back: GIVEN_AWAY },
   starts: "class.startsAt",
   ends: "class.endsAt",
   zone: "class.timezone",

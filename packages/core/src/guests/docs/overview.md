@@ -43,12 +43,17 @@ they are and signs before they arrive.
 
 - **Bring someone.** The member picks a class, a room or a day, types a name and a mobile, and reads what
   it costs. Both places are booked, or neither.
-- **On the friend's page.** They give their name, email and date of birth, sign, and see where to go and how to
+- **On the friend's page.** They give their name, email and date of birth, and whom to call in an emergency
+  where the business asks its members. They sign, and see where to go and how to
   get in. The door code shows on a press, while they may come in.
 - **At the desk.** Who's in now lists guests today, with who brings them, what is left to sign and when to check
   an ID. Staff can bring a guest for a member.
 - **The member can't come.** The guest's place goes with theirs, and the guest is told. What the visit took
   comes back. They read so before they cancel or change.
+- **Nobody came in time.** Where the business gives late places away, a guest's goes as well. The guest and
+  the member are told, and "Let in" on the class list puts the visit on again.
+- **The member is stopped.** Somebody on hold, suspended or paused brings nobody, and the door stops a guest
+  they had booked before.
 - **The class is moved.** The visit follows it: the door, the link and the charge go by the new time.
 - **Afterwards.** Two hours after it ends a visit is settled. A price goes on the member's next payment, once,
   if the guest came.

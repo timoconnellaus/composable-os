@@ -73,7 +73,7 @@ describe("the shipped products", () => {
       "Today",
       "Timetable",
       "Bookings",
-      "Appointments",
+      "One to ones",
       "Weekly classes",
       "Equipment",
       "Programs",
@@ -122,7 +122,7 @@ describe("the shipped products", () => {
     expect(classes?.places.map(label)).toEqual([
       "Timetable",
       "Bookings",
-      "Appointments",
+      "One to ones",
       "Weekly classes",
       "Equipment",
     ]);
@@ -295,11 +295,15 @@ describe("the check refuses", () => {
     p.menu.places.find((x) => x.key === "team")?.holds.push({ list: "shop.item" });
     p.menu.settings = {
       ...p.menu.settings,
-      shop: { packs: ["shop"], lists: ["shop.delivery", "shop.item"] },
+      shop: {
+        packs: ["shop"],
+        lists: ["shop.delivery", "shop.item"],
+        screens: ["shop/hireSetup"],
+      },
     };
     expect(messages(p)).toEqual([
-      "places.team.holds[11]: list shop.item is held twice: here and at places.shop.holds[1] (U2, one way in)",
-      "settings.shop: list shop.item is held twice: here and at places.shop.holds[1] (U2, one way in)",
+      "places.team.holds[11]: list shop.item is held twice: here and at places.shop.holds[2] (U2, one way in)",
+      "settings.shop: list shop.item is held twice: here and at places.shop.holds[2] (U2, one way in)",
     ]);
   });
 
@@ -627,9 +631,10 @@ describe("a product's demo (stage 91 step 6)", () => {
     const named = catalog.demos.gym ?? [];
     // Its set-up records; a call (equipment:location-from-place) makes none for a demo to name.
     // The demo has no pipeline yet (stage 103), so it names none of what Pipelines starts from.
+    // Nor does it open setup's draft feedback form, which clearing the demo would leave open.
     expect([...named].sort()).toEqual(
       (gym.setup ?? [])
-        .filter((e) => "record" in e && !e.key.startsWith("pipelines:"))
+        .filter((e) => "record" in e && !/^(?:pipelines|forms):/.test(e.key))
         .map((e) => e.key)
         .sort(),
     );

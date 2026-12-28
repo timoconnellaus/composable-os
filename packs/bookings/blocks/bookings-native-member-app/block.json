@@ -33,6 +33,7 @@
       "bookings-native-calendar",
       "programs-native-training",
       "community-native-feed",
+      "community-native-challenges",
       "community-native-seen",
       "content-native-news",
       "levels-native-mine",
@@ -41,6 +42,7 @@
       "bookings-native-rooms",
       "community-native-chats",
       "memberships-native-plans",
+      "shop-native-shop",
       "ticketing-native-events"
     ]
   },
