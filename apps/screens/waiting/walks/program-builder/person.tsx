@@ -9,10 +9,18 @@ import {
   DropdownMenuTrigger,
 } from "@composable-os/ui/components/dropdown-menu";
 import { toast } from "@composable-os/ui/components/sonner";
-import { ChevronDownIcon, HistoryIcon } from "lucide-react";
-import { type ReactNode, useContext } from "react";
-import { type History, type LevelRef, PersonContext, WeightUnitContext } from "./context.ts";
+import { ChevronDownIcon } from "lucide-react";
+import { useContext } from "react";
+import {
+  type History,
+  type LevelRef,
+  type Person,
+  PersonContext,
+  type Session,
+  WeightUnitContext,
+} from "./context.ts";
 import type { CardAction } from "./exercise-card.tsx";
+import { PastLine, type PastTimes } from "./history-popup.tsx";
 import {
   groupText,
   type ProgramExercise,
@@ -22,21 +30,19 @@ import {
   type WeightUnit,
 } from "./model.ts";
 import { leaveToast } from "./notes.tsx";
-import { ago, dateOf, WhenOnCard } from "./when.tsx";
+import { ago, dateOf } from "./when.ts";
 
 const NONE = "No history";
 
-function Past({ children }: { children: ReactNode }) {
-  return (
-    <p className="flex items-start gap-1.5 text-sm text-kind-violet tabular-nums">
-      <HistoryIcon aria-hidden className="mt-[3px] size-3.5 shrink-0" />
-      <span>{children}</span>
-    </p>
-  );
-}
+const latest = (history: History): Session => history.sessions.at(-1) ?? history.sessions[0];
 
 /** "3 × 8 at 57.5 kg", or "8, 8, 6 at 57.5 kg" when only the amount changed. */
-function lastText(exercise: ProgramExercise, { type, sets }: History, unit: WeightUnit) {
+function doneText(
+  exercise: ProgramExercise,
+  type: History["type"],
+  { sets }: Session,
+  unit: WeightUnit,
+) {
   const done = {
     ...exercise,
     type,
@@ -53,67 +59,146 @@ function lastText(exercise: ProgramExercise, { type, sets }: History, unit: Weig
     : groups.map((g) => groupText(done, g, unit)).join(" · ");
 }
 
+const secondsOf = (time = "0:00") => time.split(":").reduce((all, n) => all * 60 + Number(n), 0);
+
+/** What a set is measured by: the weight, the time held or the reps. */
+const measure = (type: History["type"], set: Session["sets"][number]) =>
+  type === "time" ? secondsOf(set.time) : Number(type === "reps" ? set.reps : set.weight);
+
+/** The heaviest, longest or most of some sets. At the same weight, the one with more reps. */
+const bestOf = (type: History["type"], sets: Session["sets"]) =>
+  sets.reduce((a, b) => {
+    const more = measure(type, b) - measure(type, a);
+    return more > 0 || (more === 0 && Number(b.reps) > Number(a.reps)) ? b : a;
+  });
+
+function bestText({ type, sessions }: History, unit: WeightUnit) {
+  const best = bestOf(
+    type,
+    sessions.flatMap((s) => s.sets),
+  );
+  const on = sessions.find((s) => s.sets.includes(best))?.on ?? "";
+  return `Best: ${setText(best, type, unit)}, ${ago(on).toLowerCase()}`;
+}
+
+function pastOf(
+  exercise: ProgramExercise,
+  { type, sessions }: History,
+  person: Person,
+  unit: WeightUnit,
+  title = exercise.name,
+): PastTimes {
+  return {
+    title: `${person.name}’s history: ${title}`,
+    summary: bestText({ type, sessions }, unit),
+    caption: { "weight-reps": `Heaviest set, ${unit}`, time: "Longest set", reps: "Most reps" }[
+      type
+    ],
+    times: sessions.map((s) => {
+      const best = bestOf(type, s.sets);
+      return {
+        day: s.on,
+        value: measure(type, best),
+        short: (type === "time" ? best.time : type === "reps" ? best.reps : best.weight) ?? "",
+        text: doneText(exercise, type, s, unit),
+      };
+    }),
+  };
+}
+
 function Last(props: { exercise: ProgramExercise; history: History; unit: WeightUnit }) {
+  const last = latest(props.history);
   return (
     <>
-      <WhenOnCard day={props.history.on} />: {lastText(props.exercise, props.history, props.unit)}
+      <span className="sr-only">Last time, </span>
+      <span title={dateOf(last.on)}>{ago(last.on)}</span>:{" "}
+      {doneText(props.exercise, props.history.type, last, props.unit)}
     </>
   );
 }
 
-/** What they did of it, for the exercise type it has now. `known` is false with no one to ask of. */
-export function useHistory(exercise: ProgramExercise): { known: boolean; history?: History } {
+/** What they did of it, for the exercise type it has now. */
+function useHistory(exercise: ProgramExercise) {
   const person = useContext(PersonContext)?.person;
   const history = person?.history[exercise.key];
-  return { known: !!person, ...(history?.type === exercise.type ? { history } : {}) };
+  return { person, history: history?.type === exercise.type ? history : undefined };
+}
+
+/** For beside the sets: the last time, and how long ago that was. */
+export function useLastTime(exercise: ProgramExercise) {
+  const { history } = useHistory(exercise);
+  return history && { type: history.type, ...latest(history) };
 }
 
 /** For a closed card. */
 export function LastTime({ exercise }: { exercise: ProgramExercise }) {
   const unit = useContext(WeightUnitContext);
-  const { known, history } = useHistory(exercise);
-  if (exercise.levels) return <CurrentLevel progression={exercise} />;
-  if (!known) return null;
-  return <Past>{history ? <Last exercise={exercise} history={history} unit={unit} /> : NONE}</Past>;
+  const { person, history } = useHistory(exercise);
+  if (exercise.levels) return <CurrentLevel progression={exercise} levels={exercise.levels} />;
+  if (!person) return null;
+  if (!history) return <PastLine>{NONE}</PastLine>;
+  return (
+    <PastLine past={pastOf(exercise, history, person, unit)}>
+      <Last exercise={exercise} history={history} unit={unit} />
+    </PastLine>
+  );
 }
 
 /** For above the sets of an open card. */
 export function Best({ exercise }: { exercise: ProgramExercise }) {
   const unit = useContext(WeightUnitContext);
-  const { known, history } = useHistory(exercise);
-  if (!known) return null;
+  const { person, history } = useHistory(exercise);
+  if (!person) return null;
+  if (!history) return <PastLine>{NONE}</PastLine>;
   return (
-    <Past>
-      {history ? (
-        <>
-          Best: {setText(history.best, history.type, unit)},{" "}
-          <span title={dateOf(history.best.on)}>{ago(history.best.on).toLowerCase()}</span>
-        </>
-      ) : (
-        NONE
-      )}
-    </Past>
+    <PastLine past={pastOf(exercise, history, person, unit)}>{bestText(history, unit)}</PastLine>
   );
 }
 
-function CurrentLevel({ progression }: { progression: ProgramExercise }) {
+function CurrentLevel({
+  progression,
+  levels,
+}: {
+  progression: ProgramExercise;
+  levels: ProgramExercise[];
+}) {
   const person = useContext(PersonContext)?.person;
   const unit = useContext(WeightUnitContext);
   if (!person) return null;
   const current = person.currentLevels[progression.key];
-  const level = progression.levels?.find((l) => l.key === current?.key);
+  const level = levels.find((l) => l.key === current?.key);
   const history = level && person.history[level.key];
-  const any = progression.levels?.some((l) => person.history[l.key]);
+  const times = levels
+    .flatMap((l, i) => {
+      const { type, sessions = [] } = person.history[l.key] ?? {};
+      return sessions.map((s) => ({
+        day: s.on,
+        value: i,
+        short: l.name,
+        text: type ? doneText(l, type, s, unit) : "",
+        level: l.name,
+      }));
+    })
+    .toSorted((a, b) => a.day.localeCompare(b.day));
+  const words = current ? `Current level: ${current.name}` : "No current level";
+  if (times.length === 0) return <PastLine>{current ? words : NONE}</PastLine>;
+  const past: PastTimes = {
+    title: `${person.name}’s history: ${progression.name}`,
+    summary: words,
+    caption: "Level each time",
+    times,
+    steps: levels.map((l) => l.name),
+  };
   return (
-    <Past>
-      {current ? `Current level: ${current.name}` : any ? "No current level" : NONE}
+    <PastLine past={past}>
+      {words}
       {level && history ? (
         <>
           {" · "}
           <Last exercise={level} history={history} unit={unit} />
         </>
       ) : null}
-    </Past>
+    </PastLine>
   );
 }
 
@@ -123,22 +208,23 @@ export function PastOfLevel({
   level,
   open,
 }: {
-  progression: string;
+  progression: ProgramExercise;
   level: ProgramExercise;
   open: boolean;
 }) {
-  const person = useContext(PersonContext)?.person;
   const unit = useContext(WeightUnitContext);
-  const { history } = useHistory(level);
+  const { person, history } = useHistory(level);
   if (!person || !level.name) return null;
-  const current = person.currentLevels[progression]?.key === level.key;
-  if (open && !current) return null;
+  const current = person.currentLevels[progression.key]?.key === level.key;
+  if (open) return current ? <PastLine>Current level</PastLine> : null;
+  const before = current ? "Current level · " : "";
+  if (!history) return <PastLine>{before + NONE}</PastLine>;
+  const title = `${progression.name}, ${level.name}`;
   return (
-    <Past>
-      {current ? "Current level" : null}
-      {current && !open ? " · " : null}
-      {open ? null : history ? <Last exercise={level} history={history} unit={unit} /> : NONE}
-    </Past>
+    <PastLine past={pastOf(level, history, person, unit, title)}>
+      {before}
+      <Last exercise={level} history={history} unit={unit} />
+    </PastLine>
   );
 }
 
@@ -186,7 +272,7 @@ export function LevelPick({
                   </span>
                   <span className="ml-auto pl-6 text-kind-violet tabular-nums">
                     {history
-                      ? `${lastText(l, history, unit)}, ${ago(history.on).toLowerCase()}`
+                      ? `${doneText(l, history.type, latest(history), unit)}, ${ago(latest(history).on).toLowerCase()}`
                       : NONE}
                   </span>
                 </DropdownMenuRadioItem>

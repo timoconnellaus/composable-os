@@ -131,7 +131,7 @@ export function ProgressionCard({
                 }
                 past={
                   <PastOfLevel
-                    progression={progression.key}
+                    progression={progression}
                     level={level}
                     open={openLevel === level.key}
                   />

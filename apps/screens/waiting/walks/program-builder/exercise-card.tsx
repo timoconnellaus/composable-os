@@ -55,9 +55,9 @@ import {
 } from "./model.ts";
 import { AddNote, ClinicianNotes, CoachNote, leaveToast, NoteIcon } from "./notes.tsx";
 import { NumberField } from "./number-field.tsx";
-import { Best, LastTime, useHistory } from "./person.tsx";
+import { Best, LastTime, useLastTime } from "./person.tsx";
 import { TempoGuide } from "./tempo-guide.tsx";
-import { ago, dateOf } from "./when.tsx";
+import { ago, dateOf } from "./when.ts";
 
 /** Tempo reads in the order this exercise is done. */
 const tempoGuide =
@@ -320,7 +320,7 @@ export function SetRows({
   const { sets, type, added } = exercise;
   const shown = fieldsOf(exercise);
   const labels = setLabels(sets);
-  const { history } = useHistory(exercise);
+  const history = useLastTime(exercise);
   /** What they did last time in the same place among the sets of its type. */
   const lastText = (i: number) => {
     const type = sets[i]?.type;

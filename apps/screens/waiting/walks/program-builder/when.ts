@@ -25,24 +25,5 @@ export const dateOf = (day: string) =>
     timeZone: "UTC",
   });
 
-/** On a closed card, whose arrow covers it: it lies above that to show its date, and still opens it. */
-export function WhenOnCard({ day }: { day: string }) {
-  return (
-    <button
-      type="button"
-      tabIndex={-1}
-      data-opens-card=""
-      title={dateOf(day)}
-      className="relative z-10 cursor-[inherit]"
-      onClick={(e) =>
-        e.currentTarget
-          .closest("header")
-          ?.querySelector<HTMLElement>('[data-opens-card][aria-expanded="false"]')
-          ?.click()
-      }
-    >
-      <span className="sr-only">Last time, </span>
-      {ago(day)}
-    </button>
-  );
-}
+export const shortDate = (day: string) =>
+  new Date(day).toLocaleDateString("en-AU", { day: "numeric", month: "short", timeZone: "UTC" });
