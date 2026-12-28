@@ -84,6 +84,7 @@ function levelsUnder(list: HTMLElement, groups: Group[], key: string, y: number)
 function gapsFor(list: HTMLElement, groups: Group[], key: string, y: number): Gap[] {
   const at = (all: ProgramExercise[]) => all.findIndex((x) => x.key === key);
   const over = levelsUnder(list, groups, key, y);
+  if (!over && find(groups, key)?.parts) return [];
   if (over)
     return gapsWithin(over.boxes, over.at).map((gap) =>
       over.at < 0 ? { ...gap, into: over.progression, stays: false } : gap,
@@ -163,7 +164,9 @@ export function useDrag(
           return;
       }
       // Not one it is in a superset with, and not the progression it is a level of.
-      const on = levelsUnder(el, groups, key, at.y) ? [] : groups;
+      // A level of several exercises only moves among the levels.
+      const stays = find(groups, key)?.parts || levelsUnder(el, groups, key, at.y);
+      const on = stays ? [] : groups;
       const under = on
         .filter((g) => !g.exercises.some((x) => x.key === key))
         .flatMap((g) => g.exercises)

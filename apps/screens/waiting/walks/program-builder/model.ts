@@ -29,6 +29,16 @@ export interface ProgramExercise {
   levels?: ProgramExercise[];
   /** Of a progression in a program for one person: the key of the level the coach picked. */
   pick?: string;
+  /** Of a level that is more than one exercise. Its own sets then don't count. */
+  parts?: Parts | undefined;
+}
+
+/** The exercises of a level that is more than one: all done together, or one of them chosen. */
+export interface Parts {
+  as: "superset" | "alternatives";
+  /** After each round of a superset. */
+  rest: string;
+  exercises: ProgramExercise[];
 }
 
 /** Across the card, always in this order. */
@@ -294,6 +304,39 @@ const progression = (name: string, levels: [name: string, time: string][]): Prog
     sets: [1, 2, 3].map((id) => ({ id, type: "normal", weight: "", reps: "8", time })),
   })),
 });
+const part = (
+  key: string,
+  name: string,
+  type: ExerciseType,
+  amount: Partial<ProgramSet>,
+): ProgramExercise => ({
+  ...{ key, name, type, moves: ["Up", "Down"], added: [] },
+  sets: [1, 2, 3].map((id) => ({ id, type: "normal", reps: "8", time: "0:30", ...amount })),
+});
+const handstand = progression("Handstand", [
+  ["Chest to wall", "0:40"],
+  ["Heels to wall", "0:30"],
+  ["Freestanding", "0:15"],
+]);
+const PARTS: Parts[] = [
+  {
+    as: "superset",
+    rest: "1:30",
+    exercises: [
+      part("Handstand 1", "Chest to wall hold", "time", { time: "0:40" }),
+      part("Handstand shrugs", "Handstand shrugs", "reps", { reps: "10" }),
+    ],
+  },
+  {
+    as: "alternatives",
+    rest: "",
+    exercises: [
+      part("Handstand 2", "Heels to wall hold", "time", { time: "0:30" }),
+      part("Wall walks", "Wall walks", "reps", { reps: "4" }),
+    ],
+  },
+];
+handstand.levels = handstand.levels?.map((l, i) => ({ ...l, parts: PARTS[i] }));
 export const EXERCISES: ProgramExercise[] = [
   {
     ...example("Back squat", ["Down", "Up"], "60", "8"),
@@ -320,9 +363,5 @@ export const EXERCISES: ProgramExercise[] = [
     ]),
     pick: "Front lever 4",
   },
-  progression("Handstand", [
-    ["Chest to wall", "0:40"],
-    ["Heels to wall", "0:30"],
-    ["Freestanding", "0:15"],
-  ]),
+  handstand,
 ];

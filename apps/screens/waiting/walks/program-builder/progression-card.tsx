@@ -1,7 +1,6 @@
 // A progression: one card holding every level, easiest first. A level opens where it stands, one at
 // a time, and is edited the way an exercise is.
 import { Button } from "@composable-os/ui/components/button";
-import { Input } from "@composable-os/ui/components/input";
 import { toast } from "@composable-os/ui/components/sonner";
 import { cn } from "@composable-os/ui/lib/utils";
 import { GripVerticalIcon, PlusIcon } from "lucide-react";
@@ -19,7 +18,9 @@ import {
   TypeMenu,
 } from "./exercise-card.tsx";
 import { useGlide } from "./glide.ts";
+import { LevelParts, PartsSummary, partActions } from "./level-parts.tsx";
 import type { ProgramExercise } from "./model.ts";
+import { NameInput } from "./name-input.tsx";
 import { AddNote, ClinicianNotes, CoachNote, leaveToast, NoteIcon } from "./notes.tsx";
 import { Best, LastTime, LevelPick, PastOfLevel, pickOf, useSetCurrent } from "./person.tsx";
 
@@ -53,6 +54,8 @@ export function ProgressionCard({
   latest.current = { progression, levels };
   const setLevels = (change: (levels: ProgramExercise[]) => ProgramExercise[]) =>
     onChange({ ...latest.current.progression, levels: change(latest.current.levels) });
+  const setLevel = (key: string, change: Partial<ProgramExercise>) =>
+    setLevels((all) => all.map((l) => (l.key === key ? { ...l, ...change } : l)));
 
   const list = useRef<HTMLDivElement>(null);
   useGlide(list, levels.map((l) => l.key).join(), dragged);
@@ -93,10 +96,15 @@ export function ProgressionCard({
           <div className="flex flex-wrap items-center gap-x-2 text-base">
             {pick ? (
               <span className="text-muted-foreground">
-                Level {levels.indexOf(pick) + 1} of {levels.length} ·
+                Level {levels.indexOf(pick) + 1} of {levels.length}
+                {pick.parts ? null : " ·"}
               </span>
             ) : null}
-            <SetSummary exercise={pick ?? progression} />
+            {pick?.parts ? (
+              <PartsSummary parts={pick.parts} />
+            ) : (
+              <SetSummary exercise={pick ?? progression} />
+            )}
           </div>
           <LastTime exercise={progression} />
         </div>
@@ -126,9 +134,7 @@ export function ProgressionCard({
                 picked={level === pick}
                 open={openLevel === level.key}
                 onOpen={(open) => setOpenLevel(open ? level.key : undefined)}
-                onChange={(next) =>
-                  setLevels((all) => all.map((l) => (l.key === level.key ? { ...l, ...next } : l)))
-                }
+                onChange={(change) => setLevel(level.key, change)}
                 past={
                   <PastOfLevel
                     progression={progression}
@@ -138,7 +144,11 @@ export function ProgressionCard({
                 }
                 actions={[
                   ...setCurrent(level),
-                  ...(level.name
+                  ...partActions(level, (change) => {
+                    setLevel(level.key, change);
+                    setOpenLevel(level.key);
+                  }),
+                  ...(level.name && !level.parts
                     ? [{ label: "Take out of progression", onSelect: () => onTakeOut(level.key) }]
                     : []),
                   ...(levels.length > 1
@@ -197,7 +207,6 @@ function LevelRow({
 }) {
   const latest = useRef<ProgramExercise>(level);
   latest.current = level;
-  const [name, setName] = useState("");
   const called = level.name || `level ${number}`;
   return (
     <section aria-label={`Level ${number}${level.name && `, ${level.name}`}`} className="relative">
@@ -224,40 +233,41 @@ function LevelRow({
               {picked ? <span className="sr-only">, in this program</span> : null}
             </h3>
           ) : (
-            <Input
-              autoFocus
-              aria-label={`Name of level ${number}`}
-              placeholder="Name this level"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") e.currentTarget.blur();
-                if (e.key === "Escape") setName("");
-              }}
-              onBlur={() => name.trim() && onChange({ name: name.trim() })}
-              className="relative z-10 h-8 w-48"
+            <NameInput
+              label={`Name of level ${number}`}
+              example="Name this level"
+              onName={(name) => onChange({ name })}
             />
           )}
-          {open ? (
+          {level.parts ? (
+            open ? null : (
+              <PartsSummary parts={level.parts} />
+            )
+          ) : open ? (
             <TypeMenu type={level.type} onType={(type) => onChange({ type })} />
           ) : (
             <SetSummary exercise={level} />
           )}
-          <span className="flex gap-1">
-            {open || level.note ? (
+          <span className="flex gap-1 empty:hidden">
+            {!level.parts && (open || level.note) ? (
               <NoteIcon kind="note" exercise={level} onChange={onChange} />
             ) : null}
-            {open || level.coachNote ? (
+            {!level.parts && (open || level.coachNote) ? (
               <NoteIcon kind="coachNote" exercise={level} onChange={onChange} />
             ) : null}
-            <ClinicianNotes exercise={level} />
+            {level.parts ? null : <ClinicianNotes exercise={level} />}
           </span>
           {past}
         </div>
         {actions.length > 0 ? <CardMenu actions={actions} /> : null}
         <OpenButton open={open} what={`sets of ${called}`} onOpen={onOpen} />
       </header>
-      {open ? (
+      {open && level.parts ? (
+        <div className="pr-4 pb-4 pl-17 phone:pl-14">
+          <LevelParts parts={level.parts} latest={latest} onChange={onChange} />
+        </div>
+      ) : null}
+      {open && !level.parts ? (
         <div className="flex flex-col gap-3 pr-4 pb-4 pl-17 phone:pl-14">
           {level.note && level.coachNote ? null : (
             <div className="-mt-2 -ml-3 flex flex-wrap">

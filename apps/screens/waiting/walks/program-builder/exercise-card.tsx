@@ -193,7 +193,7 @@ export function ExerciseCard({
   );
 }
 
-export function CardMenu({ actions }: { actions: CardAction[] }) {
+export function CardMenu({ actions, className }: { actions: CardAction[]; className?: string }) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -202,12 +202,21 @@ export function CardMenu({ actions }: { actions: CardAction[] }) {
           size="icon"
           aria-label="More"
           title="More"
-          className="relative z-10 -mr-3 text-muted-foreground"
+          className={cn("relative z-10 -mr-3 text-muted-foreground", className)}
         >
           <EllipsisIcon aria-hidden />
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end">
+      <DropdownMenuContent
+        align="end"
+        onCloseAutoFocus={(e) => {
+          // What was just added is named next, so the keys go there and not back to the menu.
+          const name = document.querySelector<HTMLElement>("[data-names-new]");
+          if (!name) return;
+          e.preventDefault();
+          name.focus();
+        }}
+      >
         {actions.map((a) => (
           <DropdownMenuItem key={a.label} onSelect={a.onSelect}>
             {a.label}
@@ -246,8 +255,10 @@ export function OpenButton({
 export function TypeMenu({
   type,
   onType,
+  className,
 }: {
   type: ExerciseType;
+  className?: string;
   onType: (type: ExerciseType) => void;
 }) {
   return (
@@ -256,7 +267,7 @@ export function TypeMenu({
         <Button
           variant="ghost"
           size="sm"
-          className="relative z-10 font-normal text-muted-foreground phone:-ml-3"
+          className={cn("relative z-10 font-normal text-muted-foreground phone:-ml-3", className)}
         >
           {TYPES[type].name}
           <ChevronDownIcon aria-hidden className="size-3.5" />

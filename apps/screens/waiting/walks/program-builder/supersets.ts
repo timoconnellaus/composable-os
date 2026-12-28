@@ -8,7 +8,7 @@ export interface Group {
   exercises: ProgramExercise[];
 }
 
-const FIRST_REST = "1:30";
+export const FIRST_REST = "1:30";
 
 const alone = (exercise: ProgramExercise): Group => ({
   id: exercise.key,
