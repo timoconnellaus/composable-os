@@ -1,11 +1,13 @@
 // What a tempo's four counts mean, under the field while one is typed.
 import { cn } from "@composable-os/ui/lib/utils";
-import { FIELDS, fitsTempo, TEMPO_COUNTS } from "./model.ts";
+import { fitsTempo, type ProgramExercise, tempoCounts, tempoExample } from "./model.ts";
 
 export function TempoGuide({
+  moves,
   typed,
   wrong,
 }: {
+  moves: ProgramExercise["moves"];
   typed: string;
   /** What is wrong with it, in words. */
   wrong: string | undefined;
@@ -14,7 +16,7 @@ export function TempoGuide({
   return (
     <div className="flex flex-col gap-2 text-center">
       <dl className="grid grid-cols-4">
-        {TEMPO_COUNTS.map(({ id, name }, i) => (
+        {tempoCounts(moves).map(({ id, name }, i) => (
           <div key={id} className="flex flex-col">
             <dt className="text-xs text-muted-foreground">{name}</dt>
             <dd
@@ -24,7 +26,7 @@ export function TempoGuide({
                 text[i] && !fitsTempo(text[i], i) && "text-destructive",
               )}
             >
-              {text[i] ?? FIELDS.tempo.example[i]}
+              {text[i] ?? tempoExample(moves)[i]}
             </dd>
           </div>
         ))}

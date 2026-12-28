@@ -10,6 +10,8 @@ export type ProgramSet = { id: number; type: SetType } & Partial<Record<Field, s
 export interface ProgramExercise {
   name: string;
   type: ExerciseType;
+  /** Its two moves, in the order they are done: a squat goes down then up, a pull-up up then down. */
+  moves: [first: string, second: string];
   /** The fields somebody added. Each keeps its numbers while it is off. */
   added: Field[];
   sets: ProgramSet[];
@@ -49,24 +51,29 @@ export const FIELDS: Record<Field, { head: string; name: string; example: string
     rest: { head: "Rest", name: "Rest", example: "1:30", hint: "Type a time, like 1:30" },
   };
 
-/** A tempo's four counts, in seconds, always in this order. Only the way up can be an X. */
-export const TEMPO_COUNTS = [
-  { id: "down", name: "Down" },
-  { id: "bottom", name: "Pause" },
-  { id: "up", name: "Up" },
-  { id: "top", name: "Pause" },
+/** A tempo's four counts, in seconds, in the order the exercise is done. */
+export const tempoCounts = ([first, second]: ProgramExercise["moves"]) => [
+  { id: "first", name: first },
+  { id: "first-pause", name: "Pause" },
+  { id: "second", name: second },
+  { id: "second-pause", name: "Pause" },
 ];
+const COUNTS = 4;
 
-/** Whether a character can stand at this place in a tempo. */
+/** An example that lowers slowly, whichever way the exercise starts. */
+export const tempoExample = ([first]: ProgramExercise["moves"]) =>
+  first === "Down" ? "3010" : "1030";
+
+/** Whether a character can stand at this place in a tempo: a move can be an X, a pause can't. */
 export const fitsTempo = (char: string, at: number): boolean =>
-  /\d/.test(char) || (TEMPO_COUNTS[at]?.id === "up" && char.toLowerCase() === "x");
+  /\d/.test(char) || (at % 2 === 0 && char.toLowerCase() === "x");
 
 /** What already can't be right in a tempo being typed. One that is only unfinished is fine. */
 function tempoProblem(typed: string): string | undefined {
   const chars = [...typed.trim()];
-  if (chars.some((c) => !/[\dx]/i.test(c))) return "Only numbers, or X for Up";
-  if (chars.length > TEMPO_COUNTS.length) return "Only four counts";
-  return chars.every(fitsTempo) ? undefined : "Only Up can be X";
+  if (chars.some((c) => !/[\dx]/i.test(c))) return "Only numbers or X";
+  if (chars.length > COUNTS) return "Only four counts";
+  return chars.every(fitsTempo) ? undefined : "A pause can't be X";
 }
 
 export const MAX_SETS = 20;
@@ -190,7 +197,7 @@ export function readField(field: Field, typed: string): string | null {
     case "rpe":
       return readNumber(text, LIMITS.rpe);
     case "tempo":
-      return /^\d\d[\dx]\d$/.test(text) ? text.toUpperCase() : null;
+      return /^[\dx]\d[\dx]\d$/.test(text) ? text.toUpperCase() : null;
     case "time":
     case "rest":
       return readTime(text);
@@ -208,9 +215,20 @@ export function withCount(sets: ProgramSet[], count: number): ProgramSet[] {
   ];
 }
 
-export const BACK_SQUAT: ProgramExercise = {
-  name: "Back squat",
+const example = (
+  name: string,
+  moves: ProgramExercise["moves"],
+  kg: string,
+  reps: string,
+): ProgramExercise => ({
+  name,
   type: "weight-reps",
+  moves,
   added: [],
-  sets: [1, 2, 3].map((id) => ({ id, type: "normal", kg: "60", reps: "8", time: "0:30" })),
-};
+  sets: [1, 2, 3].map((id) => ({ id, type: "normal", kg, reps, time: "0:30" })),
+});
+export const EXERCISES: ProgramExercise[] = [
+  example("Back squat", ["Down", "Up"], "60", "8"),
+  example("Overhead press", ["Up", "Down"], "30", "8"),
+  example("Seated row", ["Pull", "Return"], "40", "10"),
+];

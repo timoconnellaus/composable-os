@@ -39,14 +39,17 @@ import {
   type SetType,
   setLabels,
   TYPES,
+  tempoExample,
   withCount,
 } from "./model.ts";
 import { NumberField } from "./number-field.tsx";
 import { TempoGuide } from "./tempo-guide.tsx";
 
-const tempoGuide = (typed: string, wrong: string | undefined) => (
-  <TempoGuide typed={typed} wrong={wrong} />
-);
+/** Tempo reads in the order this exercise is done. */
+const tempoGuide =
+  (moves: ProgramExercise["moves"]) => (typed: string, wrong: string | undefined) => (
+    <TempoGuide moves={moves} typed={typed} wrong={wrong} />
+  );
 
 const SET_TYPES: { type: SetType; name: string; key: string }[] = [
   { type: "normal", name: "Normal set", key: "N" },
@@ -203,9 +206,9 @@ function OneLine({
           <NumberField
             label={`${FIELDS[f].name}, every set`}
             value={sets[0]?.[f] ?? ""}
-            example={FIELDS[f].example}
+            example={f === "tempo" ? tempoExample(exercise.moves) : FIELDS[f].example}
             hint={FIELDS[f].hint}
-            guide={f === "tempo" ? tempoGuide : undefined}
+            guide={f === "tempo" ? tempoGuide(exercise.moves) : undefined}
             problem={(typed) => fieldProblem(f, typed)}
             read={(typed) => readField(f, typed)}
             onChange={(v) => onChange({ ...exercise, sets: sets.map((s) => ({ ...s, [f]: v })) })}
@@ -390,9 +393,9 @@ function SetRows({
                     <NumberField
                       label={`${FIELDS[f].name}, set ${labels[i]}`}
                       value={set[f] ?? ""}
-                      example={FIELDS[f].example}
+                      example={f === "tempo" ? tempoExample(exercise.moves) : FIELDS[f].example}
                       hint={FIELDS[f].hint}
-                      guide={f === "tempo" ? tempoGuide : undefined}
+                      guide={f === "tempo" ? tempoGuide(exercise.moves) : undefined}
                       problem={(typed) => fieldProblem(f, typed)}
                       read={(typed) => readField(f, typed)}
                       onChange={(v) =>
