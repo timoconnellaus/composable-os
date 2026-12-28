@@ -4,10 +4,12 @@ import { reviewIn, unanswered, unpackRecord } from "./epics.mjs";
 import {
   addFindings,
   isGenerated,
+  keepPrivate,
   privateCounts,
   readAnswer,
   readReview,
   recordText,
+  unwritten,
   weekLeft,
 } from "./review-build.mjs";
 
@@ -30,7 +32,11 @@ test("a review missing a part of a finding is refused", () => {
   assert.throws(() => readReview(review(finding({ see: undefined }))), /no see/);
   assert.throws(() => readReview(review(finding({ kind: "Security" }))), /kind is one of/);
   const lines = [{ line: "People can cancel", verdict: "missing", where: "-" }];
-  assert.equal(readReview({ ...review(), lines }).findings[0].kind, "missed");
+  assert.equal(unwritten({ ...review(finding({ kind: "missed" })), lines }).length, 1);
+  const named = [{ ...lines[0], finding: "The count is wrong" }];
+  assert.equal(unwritten({ ...review(finding()), lines: named }).length, 0);
+  const kept = { findings: [finding({ kind: "security" })] };
+  assert.equal(keepPrivate(review(finding()), kept).findings[0].kind, "security");
 });
 
 test("findings are numbered across reviewers, and a second look keeps answers", () => {

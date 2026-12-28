@@ -18,8 +18,10 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   ANSWERS,
+  cleanMerge,
   isEpic,
   labelled,
+  PRIVATE_REPO,
   packRecord,
   reviewIn,
   unanswered,
@@ -29,7 +31,6 @@ import {
 import { issuesNamed, plain } from "./work-tracking.mjs";
 
 const REPO = process.env.COS_REPO ?? "timoconnellaus/composable-os";
-const PRIVATE_REPO = "Composable-OS/products";
 const MODEL = process.env.COS_REVIEW_MODEL ?? "gemini-helium-medium";
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const SKILL = join(ROOT, "skills", "review-build");
@@ -57,20 +58,26 @@ export function readReview(text) {
       if (!properties[key].enum.includes(f[key]))
         throw new Error(`${key} is one of ${properties[key].enum.join(", ")}, not "${f[key]}".`);
   }
-  // A promise it calls missing is a finding, whether or not it wrote one.
-  const missing = review.lines.filter((l) => l.verdict === "missing");
-  if (missing.length <= review.findings.filter((f) => f.kind === "missed").length) return review;
-  const added = missing.map((l) => ({
-    title: `Missing: ${l.line}`,
-    file: l.where || "-",
-    line: 0,
-    kind: "missed",
-    severity: "serious",
-    what: "The review says this was promised and is not built.",
-    see: l.where || "-",
-  }));
-  return { ...review, findings: [...review.findings, ...added] };
+  return review;
 }
+
+/**
+ * The promises a review calls missing without a finding for each. They may be a private PRD's own
+ * words, so they are not made into findings here: whoever posts the review writes one.
+ */
+export const unwritten = (review) =>
+  review.lines.filter(
+    (l) => l.verdict === "missing" && !review.findings.some((f) => f.title === l.finding),
+  );
+
+/** A finding that matches one kept privately stays private, whatever a later review calls it. */
+export const keepPrivate = (review, kept) => ({
+  ...review,
+  findings: review.findings.map((f) => {
+    const had = kept.findings.find((o) => o.file === f.file && o.title === f.title);
+    return had ? { ...f, kind: had.kind } : f;
+  }),
+});
 
 /**
  * Add reviews of one commit to a record. Findings already in it keep their numbers and answers,
@@ -148,12 +155,8 @@ export function recordText(record) {
       `${record.private.count} more kept privately, ${left.private} without an answer.`,
     );
   if (!record.findings.length && !record.private?.count) lines.push("Nothing found.");
-  if (record.cantTell?.length)
-    lines.push(
-      "",
-      "Could not tell whether it is built:",
-      ...record.cantTell.map((l) => `- ${plain(l)}`),
-    );
+  if (record.cantTell)
+    lines.push("", `${record.cantTell} promised could not be judged from the code.`);
   return `${lines.join("\n")}\n\n${packRecord(record)}`;
 }
 
@@ -358,9 +361,12 @@ const commitsOf = (n) => all(`repos/${REPO}/pulls/${n}/commits`);
 
 function setStatus(pr, record) {
   const { public: open, private: kept } = unanswered(record);
+  const hidden = readPrivate(record.private?.issue)?.findings ?? [];
   const owed = !record.opusOnly && (labelled(pr, OWED) || !record.by.includes("gemini"));
   const left = open + kept;
-  const later = unread(record, commitsOf(pr.number)).length;
+  const later = unread(record.read, [...record.findings, ...hidden], commitsOf(pr.number), (c) =>
+    cleanMerge(REPO, c),
+  ).length;
   send("POST", `repos/${REPO}/statuses/${pr.head.sha}`, {
     context: "Review answered",
     state: left || later || owed ? "pending" : "success",
@@ -392,27 +398,44 @@ function post(n, { checked, opusOnly }) {
   const reviews = ["opus", "gemini"]
     .filter((by) => existsSync(join(dir, "out", `${by}.json`)))
     .map((by) => [by, readReview(readFileSync(join(dir, "out", `${by}.json`), "utf8"))]);
-  const only = (keep) =>
-    reviews.map(([by, r]) => [by, { ...r, findings: r.findings.filter(keep) }]);
   const found = reviewIn(comments(n));
   if (!reviews.length || !(found ?? { by: reviews.map(([by]) => by) }).by.includes("opus"))
     throw new Error("The Opus review is not there yet.");
-  const open = only((f) => !isPrivate(f));
-  if (!checked) {
-    for (const [, r] of open)
-      for (const f of r.findings) console.log(`${f.kind}: ${f.title} (${f.file})\n  ${f.what}`);
-    return console.log(
-      `\nThese would be public. If one tells a stranger how to get at something, or is about money, change its kind in ${join(dir, "out")} to security, privacy or money. Then: pnpm review:build post ${n} --checked`,
-    );
-  }
-  const record = addFindings(found ?? { by: [], findings: [] }, open, at);
+  for (const [by, r] of reviews)
+    if (unwritten(r).length)
+      throw new Error(
+        `The ${NAMES[by]} review calls these missing and has no finding for them:\n${unwritten(r)
+          .map((l) => `- ${l.line}`)
+          .join(
+            "\n",
+          )}\nAdd one for each to ${join(dir, "out", `${by}.json`)}, in words that can be public, and put its title in the line's "finding".`,
+      );
+  let issue = found?.private?.issue;
+  const before = readPrivate(issue) ?? { by: [], findings: [] };
+  if (issue && !before.by.length) throw new Error("The private findings could not be read.");
+  const only = (keep) =>
+    reviews.map(([by, r]) => {
+      const held = keepPrivate(r, before);
+      return [by, { ...held, findings: held.findings.filter(keep) }];
+    });
+  const record = addFindings(
+    found ?? { by: [], findings: [] },
+    only((f) => !isPrivate(f)),
+    at,
+  );
   record.read = [...new Set([...(record.read ?? []), at])];
   if (opusOnly) record.opusOnly = true;
-  const unsure = reviews.flatMap(([, r]) => r.lines.filter((l) => l.verdict === "cant-tell"));
-  record.cantTell = [...new Set([...(record.cantTell ?? []), ...unsure.map((l) => l.line)])];
-
-  let issue = found?.private?.issue;
-  const kept = addFindings(readPrivate(issue) ?? { by: [], findings: [] }, only(isPrivate), at);
+  record.cantTell = reviews
+    .flatMap(([, r]) => r.lines)
+    .filter((l) => l.verdict === "cant-tell").length;
+  const kept = addFindings(before, only(isPrivate), at);
+  if (!checked) {
+    const { id: _, url: __, ...shown } = record;
+    console.log(recordText(shown).split("\n\n<!-- ")[0]);
+    return console.log(
+      `\nThat is what would be public, and ${kept.findings.length} would be private. If any of it tells a stranger how to get at something, is about money, or quotes a private PRD, change it in ${join(dir, "out")} first: its kind to security, privacy or money, or its words. Then: pnpm review:build post ${n} --checked`,
+    );
+  }
   if (kept.findings.length) {
     const body = `From the review of ${pr.html_url}\n\n${recordText(kept)}`;
     if (issue) {
@@ -443,7 +466,7 @@ function answer(n, which, words, ownerAgreed) {
   const exists = (kind, id) => {
     if (kind === "commit") {
       if (!/^[0-9a-f]{7,40}$/.test(id)) return false;
-      if (commitsOf(n).some((c) => c.sha.startsWith(id))) return true;
+      if (unread([finding.at], [], commitsOf(n)).some((c) => c.sha.startsWith(id))) return true;
       // Or one that reached main after it was merged.
       const since = pr.merged_at && gh([`repos/${REPO}/compare/${pr.merge_commit_sha}...${id}`]);
       const main =
@@ -456,7 +479,6 @@ function answer(n, which, words, ownerAgreed) {
   const said = readAnswer(finding, words, exists, ownerAgreed);
   if (said instanceof Error) throw said;
   finding.answer = said;
-  if (said.commit) found.fixes = [...new Set([...(found.fixes ?? []), said.commit])];
   if (hidden) {
     const body = `From the review of ${pr.html_url}\n\n${recordText(record)}`;
     const closed = unanswered(record).public === 0 ? { state: "closed" } : {};

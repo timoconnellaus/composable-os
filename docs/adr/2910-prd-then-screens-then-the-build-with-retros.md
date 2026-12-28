@@ -51,7 +51,7 @@ and made again on the next one.
     a fresh Opus agent and Gemini through Antigravity, looking for corners cut, tests that prove
     nothing and promises missed. Each finding is answered: fixed, wrong with the proof, or left to an
     issue. Security, privacy and money findings are kept in a private repository, because this one
-    is public. The record says which commit was read: a later commit that no answer names as a fix is
+    is public. The record says which commit was read: any other commit that no answer names as a fix is
     looked at again before the review counts as answered. A pull request that needs no review has the label
     `no-review`, and its description says why.
 

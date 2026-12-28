@@ -42,6 +42,8 @@ Never one from a fork: its text would reach a model here. The command refuses it
    to security, privacy or money first. Then `post <pr> --checked`. Those three kinds go to an issue
    in the private repository, and the pull request says only how many. Never write one of them in a
    public comment, commit or issue.
+   It refuses a promise called missing that has no finding: write one in the review's file, in words
+   that can be public, and put its title in the line's `finding`.
 5. **Answer each finding yourself, after reading the code it names.** A reviewer can be wrong and
    sound sure.
    - `pnpm review:build answer <pr> 3 fixed <commit>`, a commit of this pull request, or one that

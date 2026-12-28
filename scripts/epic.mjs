@@ -18,6 +18,7 @@
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import {
+  cleanMerge,
   epicProblem,
   isEpic,
   labelled,
@@ -25,6 +26,7 @@ import {
   newBody,
   nextStep,
   onlyWords,
+  PRIVATE_REPO,
   readSteps,
   readWaits,
   reviewIn,
@@ -33,6 +35,7 @@ import {
   stageFor,
   stagesOf,
   unanswered,
+  unpackRecord,
   unread,
   writeStep,
   writeWaits,
@@ -153,6 +156,18 @@ const subIssues = (n) =>
     ...(i.sub_issues_summary?.total === 0 ? [] : subIssues(i.number)),
   ]);
 
+function unreadOf(number, review) {
+  const kept = review.private?.issue
+    ? unpackRecord(gh([`repos/${PRIVATE_REPO}/issues/${review.private.issue}`])?.body)
+    : null;
+  return unread(
+    review.read,
+    [...review.findings, ...(kept?.findings ?? [])],
+    all(`repos/${REPO}/pulls/${number}/commits`),
+    (c) => cleanMerge(REPO, c),
+  ).length;
+}
+
 /** The pull requests for an epic or its issues, opened since the epic was, with their reviews. */
 function pullsOf(epic, issues) {
   const parts = new Map([epic, ...issues].map((i) => [i.number, i]));
@@ -178,7 +193,7 @@ function pullsOf(epic, issues) {
       draft: pr.draft,
       review,
       unanswered: review ? unanswered(review) : { public: 0, private: 0, owner: 0 },
-      unread: review ? unread(review, all(`repos/${REPO}/pulls/${number}/commits`)).length : 0,
+      unread: review ? unreadOf(number, review) : 0,
       geminiOwed: labelled(pr, "gemini-owed") || !review?.by.includes("gemini"),
       needsReview:
         !onlyWords(files) &&

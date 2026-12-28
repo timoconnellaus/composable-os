@@ -6,12 +6,12 @@ import { chmodSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { newBody, STEPS, writeStep } from "./epics.mjs";
+import { newBody, STEPS, unread, writeStep } from "./epics.mjs";
 
 const REPO = "o/r";
 const HEAD = "a".repeat(40);
 const FIX = "b".repeat(40);
-const commit = (sha) => ({ sha, parents: [{}] });
+const commit = (sha, ...parents) => ({ sha, parents: parents.map((p) => ({ sha: p })) });
 
 const FAKE = `#!/usr/bin/env node
 const fs = require("fs");
@@ -73,7 +73,7 @@ function world(more = {}) {
   };
   const get = {
     "repos/o/r/pulls/5": pull,
-    "repos/o/r/pulls/5/commits": [commit(HEAD)],
+    "repos/o/r/pulls/5/commits": [commit(HEAD, "main")],
     "repos/o/r/issues/5/comments": [],
     ...more.get,
   };
@@ -81,6 +81,7 @@ function world(more = {}) {
   const db = () => JSON.parse(readFileSync(file));
   return {
     db,
+    out: (by) => join(out, `${by}.json`),
     change(edit) {
       const now = db();
       edit(now.get);
@@ -129,22 +130,57 @@ test("a review is answered when each finding is, and a commit nobody read opens 
   w.reviewed("gemini", HEAD, finding("Anyone can read invoices", "security"));
   w.run("review-build", "post", "5", "--checked");
   assert.equal(w.run("review-build", "answer", "5", "1", "fixed", FIX).ok, false, "not a commit");
-  w.change((get) => get["repos/o/r/pulls/5/commits"].push(commit(FIX)));
+  assert.equal(w.run("review-build", "answer", "5", "1", "fixed", HEAD).ok, false, "what was read");
+  w.change((get) => get["repos/o/r/pulls/5/commits"].push(commit(FIX, HEAD)));
   assert.ok(w.run("review-build", "answer", "5", "1", "fixed", FIX.slice(0, 9)).ok);
   assert.equal(w.status(), "pending", "the private one is open");
   assert.ok(w.run("review-build", "answer", "5", "p1", "fixed", FIX.slice(0, 9)).ok);
   assert.equal(w.status(), "success");
+  assert.equal(w.db().get["repos/o/r/issues/5/comments"][0].body.split(FIX.slice(0, 9)).length, 3);
   assert.equal(w.db().get["repos/Composable-OS/products/issues/77"].state, "closed");
 
-  w.change((get) => get["repos/o/r/pulls/5/commits"].push(commit("c".repeat(40))));
+  w.change((get) => get["repos/o/r/pulls/5/commits"].push(commit("c".repeat(40), FIX)));
   assert.match(w.run("review-build", "status", "5").says, /look again/);
   assert.equal(w.status(), "pending");
 
-  w.reviewed("gemini", "c".repeat(40), finding("Anyone can read invoices", "security"));
+  w.reviewed("gemini", "c".repeat(40), finding("Anyone can read invoices", "bug"));
   w.run("review-build", "post", "5", "--checked");
   assert.equal(w.status(), "pending", "found again, so it was not fixed");
   assert.equal(w.db().get["repos/Composable-OS/products/issues/77"].state, "open");
   assert.doesNotMatch(w.public(), /invoices/);
+});
+
+test("what is shown before posting is what is posted, and a promise is never quoted", () => {
+  const w = world();
+  w.reviewed("opus", HEAD, finding("The count is wrong"));
+  const file = w.out("opus");
+  const review = JSON.parse(readFileSync(file));
+  review.lines = [{ line: "Private words", verdict: "cant-tell", where: "-" }];
+  writeFileSync(file, JSON.stringify(review));
+  const shown = w.run("review-build", "post", "5").says.split("\n\nThat is what")[0];
+  w.run("review-build", "post", "5", "--checked");
+  const [posted] = w.db().get["repos/o/r/issues/5/comments"][0].body.split("\n\n<!-- ");
+  assert.equal(shown.trim(), posted.trim());
+  assert.match(posted, /Read it\./);
+  assert.doesNotMatch(w.public(), /Private words/);
+  review.lines = [{ line: "Private words", verdict: "missing", where: "-" }];
+  writeFileSync(file, JSON.stringify(review));
+  const refused = w.run("review-build", "post", "5", "--checked");
+  assert.match(refused.says, /no finding for them/);
+});
+
+test("a commit merged in from a branch is unread, whatever order GitHub lists it in", () => {
+  const [read, side, merge] = ["r", "s", "m"];
+  const commits = [commit(side, "main"), commit(read, "main"), commit(merge, read, side)];
+  const left = (clean) => unread([read], [], commits, clean).map((c) => c.sha);
+  assert.deepEqual(left(), [side, merge]);
+  assert.deepEqual(
+    left(() => true),
+    [side],
+  );
+  assert.deepEqual(unread(["gone"], [], commits).length, 3);
+  const answered = [{ answer: { is: "fixed", commit: side } }];
+  assert.deepEqual(unread([merge], answered, commits), []);
 });
 
 test("without Gemini a review is owed, unless Opus alone was enough", () => {

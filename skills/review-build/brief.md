@@ -36,7 +36,9 @@ what was already there. Change nothing and run nothing that writes.
 
 - `lines`: every promise in the PRD, or in the spec's acceptance criteria when there is no PRD, with
   `built`, `missing` or `cant-tell`, and the file and line that shows it. Never guess: `cant-tell` is
-  a good answer.
+  a good answer. Every `missing` line also needs a finding, of kind `missed` unless a private kind fits.
+  Put that finding's exact title in the line's `finding`. The finding is published and the PRD is
+  not, so say what is missing from the product in your own words and never quote `prd.md`.
 - `findings`: each with one file and line, what is wrong, and how somebody can see it for
   themselves. `serious` means a person would be hurt, misled or stopped by it. Report only what you
   followed through the code to the end. Leave out style, naming and "consider adding".

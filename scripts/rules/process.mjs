@@ -127,17 +127,16 @@ export function find({ files, read }) {
   const has = new Set(files);
   const maybe = (file) => (has.has(file) ? read(file) : null);
   return files.flatMap((file) => {
+    if (!PRDS_PUBLIC && /^docs\/prds\/(?!README\.md$)/.test(file))
+      return [
+        {
+          file,
+          line: 1,
+          say: "is in docs/prds, and the owner has not said PRDs can be public. Keep it in its private document (docs/prds/README.md)",
+        },
+      ];
     const [, folder, name] = /^docs\/(prds|stages)\/([^/]+\.md)$/.exec(file) ?? [];
-    if (folder === "prds" && name !== "README.md")
-      return PRDS_PUBLIC
-        ? prd(file, read(file))
-        : [
-            {
-              file,
-              line: 1,
-              say: "is a PRD, and the owner has not said PRDs can be public. Keep it in its private document (docs/prds/README.md)",
-            },
-          ];
+    if (folder === "prds" && name !== "README.md") return prd(file, read(file));
     if (folder === "stages" && isSpecFile(name)) return spec(file, read(file), maybe);
     return [];
   });

@@ -41,10 +41,13 @@ test("a PRD names its epic and says whether the owner agreed it", () => {
 });
 
 test("no PRD is published until the owner says so", () => {
-  const found = find({ files: ["docs/prds/README.md", "docs/prds/x.md"], read });
+  const found = find({
+    files: ["docs/prds/README.md", "docs/prds/x.md", "docs/prds/gym/x.html"],
+    read,
+  });
   assert.deepEqual(
     found.map((f) => f.file),
-    ["docs/prds/x.md"],
+    ["docs/prds/x.md", "docs/prds/gym/x.html"],
   );
 });
 

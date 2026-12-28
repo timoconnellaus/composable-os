@@ -2,6 +2,11 @@
 // The lines and the label are written only by scripts/epic.mjs; this reads them, and
 // scripts/work-tracking.mjs checks them.
 
+import { spawnSync } from "node:child_process";
+
+/** Where security, privacy and money findings are kept. */
+export const PRIVATE_REPO = "Composable-OS/products";
+
 /** The label each stage carries. Any one of them makes an issue an epic. */
 export const STAGES = [
   "epic: not started",
@@ -156,14 +161,38 @@ export function reviewIn(comments) {
 }
 
 /**
- * The commits nobody has read: those after the newest one a reviewer read, apart from the ones an
- * answer names as its fix and merges from main. `commits` is GitHub's list for the pull request.
+ * The commits nobody has read: every one that is not in the history of a commit a reviewer read,
+ * apart from those an answer names as its fix and merges that changed nothing of their own.
+ * `commits` is GitHub's list for the pull request, which mixes merged branches by date, so the
+ * parents are followed. `findings` are the public and the private ones.
  */
-export function unread(review, commits) {
-  const at = commits.findLastIndex((c) => (review.read ?? []).includes(c.sha));
-  return commits
-    .slice(at + 1)
-    .filter((c) => c.parents.length < 2 && !(review.fixes ?? []).some((f) => c.sha.startsWith(f)));
+export function unread(read, findings, commits, clean = () => false) {
+  const bySha = new Map(commits.map((c) => [c.sha, c]));
+  const seen = new Set();
+  const left = [...(read ?? [])];
+  while (left.length) {
+    const sha = left.pop();
+    if (seen.has(sha)) continue;
+    seen.add(sha);
+    left.push(...(bySha.get(sha)?.parents ?? []).map((p) => p.sha));
+  }
+  const fixes = findings.map((f) => f.answer?.commit).filter(Boolean);
+  return commits.filter(
+    (c) =>
+      !seen.has(c.sha) &&
+      !fixes.some((f) => c.sha.startsWith(f)) &&
+      !(c.parents.length > 1 && clean(c)),
+  );
+}
+
+/** Whether a merge is what git makes of its two parents by itself, with nothing edited in it. */
+export function cleanMerge(repo, { sha, parents }) {
+  const git = (...args) => spawnSync("git", args, { encoding: "utf8" });
+  if (parents.length !== 2) return false;
+  if (git("fetch", "--quiet", `https://github.com/${repo}.git`, sha).status !== 0) return false;
+  const made = git("merge-tree", "--write-tree", ...parents.map((p) => p.sha));
+  const is = git("rev-parse", `${sha}^{tree}`);
+  return made.status === 0 && is.status === 0 && made.stdout.trim() === is.stdout.trim();
 }
 
 const open = (f) => !ANSWERS.includes(f.answer?.is);

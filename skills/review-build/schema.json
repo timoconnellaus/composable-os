@@ -11,7 +11,8 @@
         "properties": {
           "line": { "type": "string" },
           "verdict": { "type": "string", "enum": ["built", "missing", "cant-tell"] },
-          "where": { "type": "string" }
+          "where": { "type": "string" },
+          "finding": { "type": "string" }
         }
       }
     },
