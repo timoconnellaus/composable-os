@@ -151,7 +151,7 @@ export function guestCostLine(cost: GuestCost): string {
 /** Who may come, said under the form. Empty when there is nothing to say. */
 export function guestRules(mine: Pick<MyGuests, "memberThere" | "youngest">): string {
   return [
-    mine.memberThere ? "You need to check in first." : "",
+    mine.memberThere ? "You need to check in first, and they leave when you do." : "",
     mine.youngest ? `Guests are ${mine.youngest} and over.` : "",
   ]
     .filter(Boolean)

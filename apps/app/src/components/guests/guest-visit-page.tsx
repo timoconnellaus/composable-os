@@ -204,10 +204,12 @@ function Facts({ visit }: { visit: GuestVisit }) {
     ],
     ...(bring.length ? ([["Bring", bring.join(", ")]] as [string, string][]) : []),
     ...(visit.memberThere
-      ? ([["Getting in", `Come in with ${visit.member ?? "them"}, after they check in.`]] as [
-          string,
-          string,
-        ][])
+      ? ([
+          [
+            "Getting in",
+            `Come in with ${visit.member ?? "them"}, after they check in. Leave when they do.`,
+          ],
+        ] as [string, string][])
       : []),
   ];
   return (

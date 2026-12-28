@@ -143,7 +143,9 @@ describe.each(both)("Bring a friend on %s", (_, screen) => {
     await write("Mobile", "0400 000 111");
     await press("Reformer");
     expect(host.textContent).toContain("Free. After this, 0 of 2 free visits left this month.");
-    expect(host.textContent).toContain("You need to check in first. Guests are 16 and over.");
+    expect(host.textContent).toContain(
+      "You need to check in first, and they leave when you do. Guests are 16 and over.",
+    );
     await press("Book them and send the link");
     expect(bring).toHaveBeenCalledWith({
       to: CLASS,

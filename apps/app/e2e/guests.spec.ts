@@ -119,7 +119,9 @@ test("the desk books a guest in, who signs on their own page and comes in after 
   const phone = await context.newPage();
   await phone.goto(`${url.pathname}${url.search}`);
   await expect(phone.getByRole("heading", { name: /^Priya is bringing you to / })).toBeVisible();
-  await expect(phone.getByText("Come in with Priya, after they check in.")).toBeVisible();
+  await expect(
+    phone.getByText("Come in with Priya, after they check in. Leave when they do."),
+  ).toBeVisible();
   await phone.getByLabel("Email").fill(`${unique("nia").toLowerCase()}@example.com`);
   const born = async (year: string) => {
     for (const [list, option] of [
