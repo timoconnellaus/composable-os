@@ -22,7 +22,7 @@ import { hostView } from "../orders/moves.ts";
 import { assertCreateRules } from "../records/states.ts";
 import { localParts } from "../time/local.ts";
 import { memberFirstName } from "./door.ts";
-import { type Link, newLink } from "./link.ts";
+import { type Link, newLink, ownAddress } from "./link.ts";
 import {
   type Cost,
   type GuestPast,
@@ -113,7 +113,7 @@ async function find(ctx: HandlerContext, input: Bring): Promise<Found> {
       known: true,
       firstName: row.first_name,
       lastName: row.last_name,
-      email: row.email,
+      email: row.email ?? (row.link_ended ? null : await ownAddress(ctx.db, row.person_id)),
       mobile: row.mobile,
       linkEnded: Boolean(row.link_ended),
     };
@@ -381,10 +381,12 @@ function costWords(cost: Cost, name: string): string {
 
 /** Another link for somebody, in place of the last. */
 export async function linkAgain(ctx: HandlerContext, visit: GuestVisit): Promise<Link> {
+  const email =
+    visit.email ?? (visit.link_ended ? null : await ownAddress(ctx.db, visit.person_id));
   const link = await newLink(ctx, {
     visitId: visit.id,
     endsAt: visit.ends_at,
-    email: visit.email,
+    email,
     linkEnded: Boolean(visit.link_ended),
     sent: Number(visit.links_sent),
   });
@@ -392,6 +394,7 @@ export async function linkAgain(ctx: HandlerContext, visit: GuestVisit): Promise
     ctx.db
       .updateTable("core_guest_visit")
       .set({
+        email,
         token_hash: link.hash,
         token_until: link.until,
         links_sent: sql`links_sent + 1`,

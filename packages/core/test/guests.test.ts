@@ -804,6 +804,23 @@ describe("their link", () => {
     expect((await visitRow(done.id)).person_id).toBe(personOf(known));
   });
 
+  it("goes to a guest themselves once their record has an address, and no longer to the member", async () => {
+    await rules({ atOnce: 2 });
+    const who = await member();
+    const done = await bring(who, toClass(await klass(later(NOW, DAY))), friend());
+    await visitor("guest.visit", linkOf(done.link.url));
+    const guest = (await visitRow(done.id)).person_id as string;
+    const email = `${unique("joined").toLowerCase()}@guests.example`;
+    await staff("person.update", { id: guest, emails: [{ email, primary: true }] });
+    // They have joined, say: the link the member was given opens nothing of theirs.
+    expect((await refusal(visitor("guest.visit", linkOf(done.link.url)))).code).toBe("not_found");
+    const EMAILED = { sent: "email", url: null };
+    expect(await own(who, "me.guests.link", { id: done.id })).toEqual(EMAILED);
+    const next = await bring(who, toClass(await klass(later(NOW, 2 * DAY))), { visitId: done.id });
+    expect(next.link).toEqual(EMAILED);
+    expect((await visitRow(next.id)).email).toBe(email);
+  });
+
   it("goes with somebody who is erased, and with who brought them their name", async () => {
     const who = await member();
     const [a, b] = [

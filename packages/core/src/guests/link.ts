@@ -95,6 +95,26 @@ export async function newLink(
   };
 }
 
+/**
+ * The address on a guest's own record, when none was typed for the visit. Somebody made from a mobile
+ * alone may have joined since: their link then goes to them, never through the member again.
+ */
+export async function ownAddress(
+  db: HandlerContext["db"],
+  personId: string,
+): Promise<string | null> {
+  const row = await db
+    .selectFrom("core_person_emails")
+    .select("email")
+    .where("person_id", "=", personId)
+    .orderBy("is_primary", "desc")
+    .orderBy("position")
+    .orderBy("id")
+    .limit(1)
+    .executeTakeFirst();
+  return row?.email ?? null;
+}
+
 /** The visit a link opens; null for a wrong id, a wrong token and an old link alike. */
 export async function visitFor(
   ctx: Pick<HandlerContext, "db" | "now">,
@@ -111,7 +131,9 @@ export async function visitFor(
     .where("g.token_until", ">", ctx.now)
     .where("p.deleted_at", "is", null)
     .executeTakeFirst();
-  return row ?? null;
+  if (!row) return null;
+  // Passed on by the member, and since then the record has an address: it is no longer the link's.
+  return row.email === null && (await ownAddress(ctx.db, row.person_id)) ? null : row;
 }
 
 /** What they come to, as the page says it. */

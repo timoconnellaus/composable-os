@@ -12,7 +12,8 @@ A friend should sign before they come, and not need an app or an account to do i
 1. **One link for one visit.** `/guest/<id>` with 256 random bits, kept as a hash. It ends with the visit, or
    when the visit is cancelled, when a newer link is sent, or when staff merge the friend with somebody else.
 2. **It is emailed when there is an address**, and the member is not shown it. Else the member gets it once, to
-   pass on. Nobody is texted.
+   pass on. Nobody is texted. Once the friend's own record has an address, because they joined, say, the link
+   the member had ends and a new one goes to that address.
 3. **The page shows what was typed for this visit** and the gym's own words. It never shows what a record holds.
 4. **They say who they are and sign on it.** The youngest age, the limits and what the class asks first are
    judged again there. Signing goes through the same code as every other link (`operations/link-signing.ts`).
