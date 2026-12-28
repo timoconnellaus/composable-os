@@ -1807,8 +1807,35 @@ host known not to be live; every audit row under it keeps the real time beside i
 
 ### Stage
 
-One unit of the build roadmap. Each stage has an interview, an agreed spec in `docs/stages/`, and a
-separate build session.
+One unit of the build roadmap: an agreed spec in `docs/stages/` and a separate build session. A
+feature's spec is written from its **PRD** and its agreed screens (ADR 2910).
+
+### PRD
+
+What people need to do in one feature or part of the application, and the words for it, in plain
+business language, agreed with the owner before a screen is drawn (ADR 2910). It is private until the
+owner says otherwise (`docs/prds/README.md`). It says
+what and why; a **Stage**'s spec says how.
+_Avoid_: requirements document, spec (a stage's)
+
+### Epic
+
+The GitHub issue for one feature or part of the application, from its PRD to its last retro. It
+has eight lines ticked in order, one label says which stage it is at, and each piece of work is a
+sub-issue (ADR 1950).
+
+### Retro
+
+The short look back that closes the PRD, the screens and the deployed back end of a feature. Its
+result is a changed skill, rule or check, never a document (ADR 2910).
+
+### Review
+
+(of a build)
+
+A finished pull request read by models that did not build it, looking for corners cut and promises
+missed. Each **finding** is answered: fixed, wrong, or left to an issue (ADR 2910).
+_Avoid_: retro (that changes the process)
 
 ### Hosted deployment
 

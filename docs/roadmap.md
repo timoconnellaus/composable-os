@@ -1,8 +1,8 @@
 # Roadmap
 
-Each stage runs as: **interview** (agree how it works) → **spec** in `docs/stages/NN-name.md` → a
-**build session** in its own worktree → review → merge. Stages are usable on their own and reduce
-risk for the next.
+A feature starts with a PRD and its screens ([`AGENTS.md`](../AGENTS.md), How a feature is built).
+Then each stage of its build is a **spec** in `docs/stages/NN-name.md` → a **build session** in its
+own worktree → review → merge. Stages are usable on their own and reduce risk for the next.
 
 A stage's row gives its state at the time its spec was agreed. Step-by-step progress is in the
 spec's Status section (`docs/stages/NN-*.md`), which each build step updates; build steps do not

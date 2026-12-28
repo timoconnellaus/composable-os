@@ -24,7 +24,22 @@ Nobody could see all of it at once, and a piece could be dropped without anyone 
 5. **The repository is public.** No customer's name, private product or unfixed security weakness
    goes in an issue, a milestone or a label. That work is tracked in a private repository.
 
+**Amended 2026-12-29 (the owner): epics.**
+
+6. **One epic for each feature or part of the application.** It is an issue, and each piece of work
+   is a sub-issue of it (GitHub's own). A bug fix, a small change or maintenance needs no epic.
+7. **One label says which stage it is at,** and makes it an epic: `epic: not started`, `epic: prd`,
+   `epic: screens`, `epic: build` or `epic: deployed`. It follows the epic's eight lines, and both are
+   changed only by `pnpm epic` ([ADR 2910](2910-prd-then-screens-then-the-build-with-retros.md)).
+   The epic closes with its last retro.
+8. **A PRD names its epic (`Epic: #12`).** `pnpm lint` fails a PRD with no epic, and an agreed spec
+   with no PRD. "Names its issue" also fails a pull request adding a PRD whose epic is not an open
+   epic, and one building under an epic whose PRD is not agreed. The daily list adds the epics whose
+   lines and label disagree.
+
 ## Consequences
 
 - Branch protection does not require the check. Making it required is the owner's to decide.
+- The checks find a new feature by its spec or its PRD. One built from an issue alone, with neither,
+  is for the review to catch.
 - The daily list knows only what has an issue or a pull request. A branch with neither is missed.

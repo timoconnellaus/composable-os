@@ -20,8 +20,9 @@ release becomes Apache 2.0 after two years) with a CLA.
 
 ## How the owner works
 
-- **One stage at a time: interview → spec → build → review → PR → merge.** Interviews run ahead of
-  builds so an agreed spec is always waiting.
+- **PRD → screens → back end and tests → deploy, with a short retro closing each**
+  ([`../AGENTS.md`](../AGENTS.md), How a feature is built). PRDs and screens run ahead of builds so
+  an agreed spec is always waiting.
 - **Interviews use the `interviewer` skill and its `kim` CLI.** Give each question a recommended
   default and the short reason. The owner accepts most defaults in one click and pushes back in the
   interview's chat when something is overthought. Answers arrive through the skill's hooks.
@@ -43,7 +44,8 @@ release becomes Apache 2.0 after two years) with a CLA.
 ## Tracking
 
 - **Stages** are tracked by `pnpm stage:status` and each spec's Status section, not the roadmap.
-- **Every piece of work has a GitHub issue** (ADR 1950).
+- **Every piece of work has a GitHub issue, and every feature an epic** whose label says which
+  stage it is at (ADR 1950).
 
 ## How a build session is run
 
