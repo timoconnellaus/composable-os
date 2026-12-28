@@ -42,7 +42,7 @@ import {
   withType,
   withWorkout,
 } from "./blocks.ts";
-import { DragContext, type Round, RoundContext } from "./context.ts";
+import { BesideContext, DragContext, type Round, RoundContext } from "./context.ts";
 import { useDrag, withFresh } from "./drag.ts";
 import { Carried, GapLine } from "./drag-parts.tsx";
 import { type CardAction, StillCard } from "./exercise-card.tsx";
@@ -74,11 +74,14 @@ type Saving =
   | { what: "progression"; name: string; progression: ProgramExercise };
 
 export function WeekList({
+  only,
   week,
   onWeek,
   open,
   onOpen,
 }: {
+  /** In the library: one thing by itself, whose name is at the top of the page. */
+  only?: "block" | "workout" | "progression" | undefined;
   week: Week;
   onWeek: ChangeWeek;
   /** The workouts that are open. */
@@ -208,6 +211,7 @@ export function WeekList({
     }));
   const nameOf = (w: Workout) => w.name || `Workout ${workouts.indexOf(w) + 1}`;
   const blockActions = (block: Block): CardAction[] => {
+    if (only === "block") return [];
     const at = blocks.indexOf(block);
     const beside = (i: number) => blocks[i]?.workout === block.workout;
     const move = (before: number, workout = block.workout) =>
@@ -272,10 +276,12 @@ export function WeekList({
           ...(blocks.find((b) => b.id === group.block)?.type
             ? []
             : togetherActions(group, g, exercise.key)),
-          ...(exercise.levels
+          ...(exercise.levels && !only
             ? [save({ what: "progression", name: exercise.name, progression: exercise })]
             : []),
-          { label: "Remove exercise", onSelect: () => remove(group, exercise) },
+          ...(only === "progression"
+            ? []
+            : [{ label: "Remove exercise", onSelect: () => remove(group, exercise) }]),
         ]
       : [];
   };
@@ -336,7 +342,7 @@ export function WeekList({
   // One flat list, so a card stays the same card (open or not) as it moves in and out of a superset.
   const rows: ReactElement<{ style?: CSSProperties }>[] = [];
   const panels: ReactNode[] = [];
-  const numbers = numbersOf(week);
+  const numbers = numbersOf(week, !!only && only !== "workout");
   const movesWith = (block: string) =>
     !!drag && [block, blocks.find((b) => b.id === block)?.workout].includes(drag.key);
   const addGroup = (group: Group, g: number, { first, last, round }: Standing) => {
@@ -373,6 +379,7 @@ export function WeekList({
                 <StillCard exercise={x} place="later" />
               ) : x.levels ? (
                 <ProgressionCard
+                  alone={only === "progression"}
                   progression={x}
                   levels={x.levels}
                   onTakeOut={(key) => onGroups((all) => moveOut(all, key, g + 1, group.block))}
@@ -425,23 +432,29 @@ export function WeekList({
   };
   const addBlock = (block: Block, i: number) => {
     const faint = movesWith(block.id) && "opacity-40";
-    rows.push(
-      <div
-        key={`block ${block.id}`}
-        data-row={`block ${block.id}`}
-        data-block={block.id}
-        onPointerDown={(e) => onPointerDown(e, block.id)}
-        className={cn("transition-opacity duration-150", i > 0 ? "mt-10" : "mt-6", faint)}
-      >
-        <BlockHeading
-          block={block}
-          letter={letterOf(i)}
-          onChange={(change) => setBlock(block.id, change)}
-          onType={(type) => onWeek((now) => withType(now, block.id, type))}
-          actions={blockActions(block)}
-        />
-      </div>,
-    );
+    if (only !== "progression")
+      rows.push(
+        <div
+          key={`block ${block.id}`}
+          data-row={`block ${block.id}`}
+          data-block={block.id}
+          onPointerDown={(e) => onPointerDown(e, block.id)}
+          className={cn(
+            "transition-opacity duration-150",
+            i > 0 ? "mt-10" : only !== "block" && "mt-6",
+            faint,
+          )}
+        >
+          <BlockHeading
+            block={block}
+            letter={letterOf(i)}
+            alone={only === "block"}
+            onChange={(change) => setBlock(block.id, change)}
+            onType={(type) => onWeek((now) => withType(now, block.id, type))}
+            actions={blockActions(block)}
+          />
+        </div>,
+      );
     const own = groups.filter((g) => g.block === block.id);
     if (block.type)
       rows.push(
@@ -465,6 +478,7 @@ export function WeekList({
         round: roundOfBlock(block, n, own.length),
       });
     });
+    if (only === "progression") return;
     rows.push(
       <div
         key={`add ${block.id}`}
@@ -491,6 +505,7 @@ export function WeekList({
   };
   // Behind a workout's rows, so they can stay one flat list.
   const addPanel = (workout: Workout, start: number, i: number) =>
+    !only &&
     panels.push(
       <div
         key={workout.id}
@@ -505,48 +520,50 @@ export function WeekList({
       />,
     );
   workouts.forEach((workout, i) => {
-    const isOpen = open.includes(workout.id);
+    const isOpen = !!only || open.includes(workout.id);
     const start = rows.length;
     const faint = workout.id === drag?.key && "opacity-40";
-    rows.push(
-      <div
-        key={`workout ${workout.id}`}
-        data-row={`workout ${workout.id}`}
-        data-workout={workout.id}
-        data-closed={isOpen ? undefined : workout.id}
-        onPointerDown={(e) => onPointerDown(e, workout.id)}
-        className={cn("relative transition-opacity duration-150", i > 0 && WORKOUT_GAP, faint)}
-      >
-        <HoldLine
-          hold={drag?.held?.over === workout.id ? drag.held.hold : undefined}
-          corners="rounded-xl"
-        />
-        <WorkoutHeading
-          week={week}
-          workout={workout}
-          open={isOpen}
-          onOpen={(to) => openWorkout(workout.id, to)}
-          onChange={(change) =>
-            onWeek((now) => ({
-              ...now,
-              workouts: now.workouts.map((w) => (w.id === workout.id ? { ...w, ...change } : w)),
-            }))
-          }
-          actions={workoutActions(workout, i)}
-        />
-      </div>,
-    );
+    if (!only)
+      rows.push(
+        <div
+          key={`workout ${workout.id}`}
+          data-row={`workout ${workout.id}`}
+          data-workout={workout.id}
+          data-closed={isOpen ? undefined : workout.id}
+          onPointerDown={(e) => onPointerDown(e, workout.id)}
+          className={cn("relative transition-opacity duration-150", i > 0 && WORKOUT_GAP, faint)}
+        >
+          <HoldLine
+            hold={drag?.held?.over === workout.id ? drag.held.hold : undefined}
+            corners="rounded-xl"
+          />
+          <WorkoutHeading
+            week={week}
+            workout={workout}
+            open={isOpen}
+            onOpen={(to) => openWorkout(workout.id, to)}
+            onChange={(change) =>
+              onWeek((now) => ({
+                ...now,
+                workouts: now.workouts.map((w) => (w.id === workout.id ? { ...w, ...change } : w)),
+              }))
+            }
+            actions={workoutActions(workout, i)}
+          />
+        </div>,
+      );
     if (!isOpen) {
       addPanel(workout, start, i);
       return;
     }
     blocks.filter((b) => b.workout === workout.id).forEach(addBlock);
+    if (only === "block" || only === "progression") return;
     rows.push(
       <div
         key={`end ${workout.id}`}
         data-row={`end ${workout.id}`}
         data-workout-end={workout.id}
-        className={cn("mt-8 pb-5 transition-opacity duration-150", faint)}
+        className={cn("mt-8 transition-opacity duration-150", !only && "pb-5", faint)}
       >
         {typeof savedPlace === "object" && savedPlace.workout === workout.id ? (
           <Mark after={blocks.filter((b) => b.workout === workout.id).length} className="mb-4" />
@@ -569,10 +586,11 @@ export function WeekList({
     const at = workouts.findIndex(
       (w) => typeof savedPlace === "object" && w.id === savedPlace.workout,
     );
+    if (only) return "Adding to this workout";
     return at < 0 ? "Adding after the last workout" : `Adding to Workout ${at + 1}`;
   };
   const whereText = (label = "") => {
-    if (label !== "Add exercise" || !inBlock) return label;
+    if (label !== "Add exercise" || !inBlock || only === "block") return label;
     const letter = letterOf(blocks.filter((b) => b.workout === inBlock.workout).indexOf(inBlock));
     return `Adding to ${letter} ${inBlock.name}`.trim();
   };
@@ -581,7 +599,7 @@ export function WeekList({
     savedPlace === "end"
       ? workouts.filter((w) => w.name === name).length
       : blocks.filter((b) => b.workout === savedPlace?.workout && b.name === name).length;
-  const beside = document.getElementById("beside");
+  const beside = document.getElementById(useContext(BesideContext));
   return (
     <PlaceContext
       value={{
@@ -601,27 +619,29 @@ export function WeekList({
         <DragContext value={{ drag, dragged, onPointerDown }}>
           {panels}
           {rows.map((row, i) => cloneElement(row, { style: { gridRow: i + 1, gridColumn: 1 } }))}
-          <div
-            data-row="add workout"
-            style={{ gridRow: rows.length + 1 }}
-            className="-ml-5 mt-8 phone:-ml-3"
-          >
-            {savedPlace === "end" ? (
-              <Mark
-                after={workouts.length}
-                className="mb-4 w-[calc(100%+1.25rem)] phone:w-[calc(100%+0.75rem)]"
+          {only ? null : (
+            <div
+              data-row="add workout"
+              style={{ gridRow: rows.length + 1 }}
+              className="-ml-5 mt-8 phone:-ml-3"
+            >
+              {savedPlace === "end" ? (
+                <Mark
+                  after={workouts.length}
+                  className="mb-4 w-[calc(100%+1.25rem)] phone:w-[calc(100%+0.75rem)]"
+                />
+              ) : null}
+              <AddMenu
+                what="workout"
+                onEmpty={() => {
+                  const added = newWorkout();
+                  onWeek((now) => withWorkout(now, added, now.workouts.length));
+                  for (const { id } of added.workouts) openWorkout(id, true);
+                }}
+                onSaved={() => browseSaved("end")}
               />
-            ) : null}
-            <AddMenu
-              what="workout"
-              onEmpty={() => {
-                const added = newWorkout();
-                onWeek((now) => withWorkout(now, added, now.workouts.length));
-                for (const { id } of added.workouts) openWorkout(id, true);
-              }}
-              onSaved={() => browseSaved("end")}
-            />
-          </div>
+            </div>
+          )}
         </DragContext>
         {gap ? <GapLine list={list} y={gap.y} inside={gap.inside} /> : null}
         {drag && dragged ? (
@@ -666,6 +686,7 @@ export function WeekList({
             <LibraryPanel
               start={library.typed}
               tab={library.tab}
+              tabs={only === "workout" ? ["exercises", "blocks"] : only ? ["exercises"] : undefined}
               onTab={toTab}
               counts={countsIn(week, place?.current.workout)}
               savedCount={savedCount}

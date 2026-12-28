@@ -38,6 +38,12 @@ export const DragContext = createContext<{
   onPointerDown: (e: PointerEvent<HTMLElement>, key: string) => void;
 }>({ onPointerDown: () => undefined });
 
+/** In the library: for anyone, so without weights. */
+export const ForAnyoneContext = createContext(false);
+
+/** Where the library opens beside what is on the page, by its id. */
+export const BesideContext = createContext("beside");
+
 /** In a block with a block type: an exercise asks for one round, not for sets. */
 export const RoundContext = createContext<Round | undefined>(undefined);
 

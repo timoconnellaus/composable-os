@@ -52,8 +52,8 @@ export type ChangeWeek = (change: (week: Week) => Week) => void;
 export const letterOf = (i: number): string =>
   (i < 26 ? "" : letterOf(Math.floor(i / 26) - 1)) + String.fromCharCode(65 + (i % 26));
 
-/** A1, A2 and so on, by each exercise's key. The letters start again in each workout. */
-export const numbersOf = ({ workouts, blocks, groups }: Week) =>
+/** A1, A2 and so on, or plain 1, 2, by each exercise's key. The letters start again in each workout. */
+export const numbersOf = ({ workouts, blocks, groups }: Week, plain = false) =>
   new Map(
     workouts.flatMap((w) =>
       blocks
@@ -62,7 +62,7 @@ export const numbersOf = ({ workouts, blocks, groups }: Week) =>
           groups
             .filter((g) => g.block === b.id)
             .flatMap((g) => g.exercises)
-            .map((x, n) => [x.key, `${letterOf(i)}${n + 1}`] as const),
+            .map((x, n) => [x.key, `${plain ? "" : letterOf(i)}${n + 1}`] as const),
         ),
     ),
   );

@@ -17,6 +17,22 @@ export interface LibraryItem {
   clinicianNotes?: NonNullable<ProgramExercise["clinicianNotes"]>;
   /** A progression, to be copied. */
   progression?: ProgramExercise;
+  /** Said here, or else worked out from what the made-up ones have. */
+  movement?: "spot" | "held" | "ground" | "machine";
+  cues?: string;
+  video?: string;
+  difficulty?: string;
+  perSide?: boolean;
+  swaps?: Swap[];
+}
+
+export type How = "Easier" | "About the same" | "Harder";
+/** One to do instead, and how hard it is beside this one. */
+export interface Swap {
+  name: string;
+  how: How;
+  /** The joint it is kinder to. */
+  kinder?: string | undefined;
 }
 
 /** Each on a line: its name, types, first move, body areas, equipment and movement. */
@@ -111,11 +127,16 @@ Plank|Hollow hold|Harder
 Run|Bike|Easier`
   .trim()
   .split("\n")
-  .map((line) => line.split("|") as [string, string, keyof typeof FLIPPED]);
-const FLIPPED = { Easier: "Harder", Harder: "Easier", "About the same": "About the same" };
+  .map((line) => line.split("|") as [string, string, How]);
+export const FLIPPED: Record<How, How> = {
+  Easier: "Harder",
+  Harder: "Easier",
+  "About the same": "About the same",
+};
 
 /** What can be done instead of it. The link works both ways. */
-export const swapsOf = (name: string) =>
+export const swapsOf = ({ name, swaps }: LibraryItem): Swap[] =>
+  swaps ??
   SWAPS.flatMap(([one, other, how]) =>
     one === name
       ? [{ name: other, how }]
@@ -123,7 +144,8 @@ export const swapsOf = (name: string) =>
         ? [{ name: one, how: FLIPPED[how] }]
         : [],
   );
-export const cueOf = ({ movements }: LibraryItem) =>
+export const cueOf = ({ movements, cues }: LibraryItem) =>
+  cues ??
   (["Overhead", ...movements] as const)
     .filter((m) => movements.includes(m))
     .map((m) => CUES[m])
@@ -195,6 +217,8 @@ export const FILTERS = [
   { of: "movements", name: "Movement" },
 ] as const;
 export type Picked = Record<(typeof FILTERS)[number]["of"], string[]>;
+
+export const NOTHING_PICKED: Picked = { areas: [], equipment: [], movements: [] };
 
 /** Any of those picked in a filter, and something from every filter used. */
 export const narrowed = (library: LibraryItem[], picked: Picked) =>

@@ -31,26 +31,30 @@ import { WholeProgram } from "./whole-program.tsx";
 
 export function Program({
   title,
-  start,
-  gymLabels,
+  actions = [],
+  phases,
+  onPhases: change,
+  labels,
+  onLabel,
 }: {
-  title: string;
-  start: Phase[];
-  gymLabels: PhaseLabel[];
+  /** None in the library, where the page has its name at the top. */
+  title?: string;
+  actions?: CardAction[];
+  phases: Phase[];
+  onPhases: ChangePhases;
+  labels: PhaseLabel[];
+  onLabel: (label: PhaseLabel) => void;
 }) {
   const [view, setView] = useState("week");
   // The workout pressed in the whole program: its week shows it open and in view.
   const [sought, setSought] = useState<string>();
-  const [phases, setPhases] = useState(start);
-  const [labels, setLabels] = useState(gymLabels);
   const [labelling, setLabelling] = useState<string>();
   const [picked, setPicked] = useState<string>();
   const [open, setOpen] = useState(() =>
-    (start[0]?.weeks[0]?.own?.workouts ?? []).slice(0, 1).map((w) => w.id),
+    (phases[0]?.weeks[0]?.own?.workouts ?? []).slice(0, 1).map((w) => w.id),
   );
   useEffect(followKeyboard, []);
   const strip = useRef<HTMLElement>(null);
-  const change: ChangePhases = setPhases;
   const weeks = weeksOf(phases);
   const shown = weeks.find((w) => w.id === picked) ?? weeks[0];
   if (!shown) return null;
@@ -170,11 +174,12 @@ export function Program({
   return (
     <Tabs value={view} onValueChange={setView} className="gap-6">
       <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
-        <h1 className="text-xl font-semibold">{title}</h1>
+        {title ? <h1 className="text-xl font-semibold">{title}</h1> : null}
         <TabsList>
           <TabsTrigger value="week">Week</TabsTrigger>
           <TabsTrigger value="whole">Whole program</TabsTrigger>
         </TabsList>
+        <CardMenu actions={actions} label="Program options" className="ml-auto" />
       </div>
       <TabsContent value="whole">
         <WholeProgram
@@ -252,7 +257,7 @@ export function Program({
           taken={labels.map((l) => l.name)}
           onClose={() => setLabelling(undefined)}
           onAdd={(label) => {
-            setLabels((all) => [...all, label]);
+            onLabel(label);
             change((now) => withLabel(now, labelling, label.id));
             setLabelling(undefined);
           }}

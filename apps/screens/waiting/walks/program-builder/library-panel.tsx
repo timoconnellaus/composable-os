@@ -1,13 +1,6 @@
 // The gym's whole library, beside the workout or in a drawer on a phone: search it, narrow it, and
 // press or drag what goes in.
-import { Badge } from "@composable-os/ui/components/badge";
 import { Button } from "@composable-os/ui/components/button";
-import {
-  DropdownMenu,
-  DropdownMenuCheckboxItem,
-  DropdownMenuContent,
-  DropdownMenuTrigger,
-} from "@composable-os/ui/components/dropdown-menu";
 import { Input } from "@composable-os/ui/components/input";
 import { Sheet, SheetContent, SheetTitle } from "@composable-os/ui/components/sheet";
 import { Tabs, TabsList, TabsTrigger } from "@composable-os/ui/components/tabs";
@@ -27,18 +20,18 @@ import { InMark } from "./in-mark.tsx";
 import {
   byName,
   cueOf,
-  FILTERS,
   fromLibrary,
   hasWords,
   isNamed,
   LibraryContext,
   type LibraryItem,
+  NOTHING_PICKED,
   narrowed,
   newItem,
-  type Picked,
   search,
   swapsOf,
 } from "./library.ts";
+import { LibraryFilters } from "./library-filters.tsx";
 import type { LibraryPlace } from "./library-place.tsx";
 import { type ExerciseType, type ProgramExercise, TYPES } from "./model.ts";
 import { ClinicianMark } from "./notes.tsx";
@@ -66,12 +59,12 @@ const TABS: { id: LibraryTab; name: string; hint: string }[] = [
   },
 ];
 
-const NONE: Picked = { areas: [], equipment: [], movements: [] };
 const idOf = (x: LibraryItem) => `${x.name}${x.progression ? " levels" : ""}`;
 
 export function LibraryPanel({
   start,
   tab,
+  tabs = ["exercises", "blocks", "workouts"],
   onTab,
   place,
   savedPlace,
@@ -86,6 +79,8 @@ export function LibraryPanel({
   /** What was being searched for already. */
   start: string;
   tab: LibraryTab;
+  /** Those with something that can go in here. */
+  tabs?: LibraryTab[] | undefined;
   onTab: (tab: LibraryTab) => void;
   /** Where the next exercise goes. None until somebody says. */
   place: LibraryPlace | undefined;
@@ -107,7 +102,7 @@ export function LibraryPanel({
   const [searches, setSearches] = useState({ exercises: start, blocks: "", workouts: "" });
   const typed = searches[tab];
   const setTyped = (text: string) => setSearches((now) => ({ ...now, [tab]: text }));
-  const [picked, setPicked] = useState(NONE);
+  const [picked, setPicked] = useState(NOTHING_PICKED);
   const [opened, setOpened] = useState<string>();
   const [added, setAdded] = useState(0);
   const list = useRef<HTMLUListElement>(null);
@@ -137,12 +132,6 @@ export function LibraryPanel({
   const fits = library.filter((x) => !place || place.progressions || !x.progression);
   const kept = narrowed(fits, picked);
   const found = typed.trim() ? search(kept, typed) : kept.toSorted(byName);
-  const tags = FILTERS.flatMap(({ of }) => picked[of].map((tag) => ({ of, tag })));
-  const toggle = (of: keyof Picked, tag: string) =>
-    setPicked((now) => ({
-      ...now,
-      [of]: now[of].includes(tag) ? now[of].filter((t) => t !== tag) : [...now[of], tag],
-    }));
   const created =
     typed.trim() && !library.some((x) => !x.progression && isNamed(x, typed))
       ? newItem(typed, place?.newType ?? "weight-reps")
@@ -184,15 +173,20 @@ export function LibraryPanel({
                 <XIcon aria-hidden />
               </Button>
             </div>
-            <Tabs value={tab} onValueChange={(v) => onTab(TABS.find((t) => t.id === v)?.id ?? tab)}>
-              <TabsList className="w-full">
-                {TABS.map(({ id, name }) => (
-                  <TabsTrigger key={id} value={id}>
-                    {name}
-                  </TabsTrigger>
-                ))}
-              </TabsList>
-            </Tabs>
+            {tabs.length > 1 ? (
+              <Tabs
+                value={tab}
+                onValueChange={(v) => onTab(TABS.find((t) => t.id === v)?.id ?? tab)}
+              >
+                <TabsList className="w-full">
+                  {TABS.filter((t) => tabs.includes(t.id)).map(({ id, name }) => (
+                    <TabsTrigger key={id} value={id}>
+                      {name}
+                    </TabsTrigger>
+                  ))}
+                </TabsList>
+              </Tabs>
+            ) : null}
           </>
         )}
         <div className="relative">
@@ -214,51 +208,7 @@ export function LibraryPanel({
           />
         </div>
         {tab === "exercises" ? (
-          <div className="flex flex-wrap gap-1.5 phone:-mx-4 phone:flex-nowrap phone:overflow-x-auto phone:px-4">
-            {FILTERS.map(({ of, name }) => (
-              <DropdownMenu key={of}>
-                <DropdownMenuTrigger asChild>
-                  <Button variant="outline" size="sm" className="gap-1 has-[>svg]:px-2.5">
-                    {name}
-                    <ChevronDownIcon aria-hidden />
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="start" className="max-h-80">
-                  {[...new Set(library.flatMap((x) => x[of]))].sort().map((tag) => (
-                    <DropdownMenuCheckboxItem
-                      key={tag}
-                      checked={picked[of].includes(tag)}
-                      // It stays open, to pick several.
-                      onSelect={(e) => e.preventDefault()}
-                      onCheckedChange={() => toggle(of, tag)}
-                    >
-                      {tag}
-                    </DropdownMenuCheckboxItem>
-                  ))}
-                </DropdownMenuContent>
-              </DropdownMenu>
-            ))}
-          </div>
-        ) : null}
-        {tab === "exercises" && tags.length > 0 ? (
-          <div className="flex flex-wrap items-center gap-1.5">
-            {tags.map(({ of, tag }) => (
-              <Badge key={`${of} ${tag}`} variant="secondary" asChild>
-                <button
-                  type="button"
-                  aria-label={`Remove ${tag}`}
-                  className="cursor-pointer pointer-coarse:min-h-9"
-                  onClick={() => toggle(of, tag)}
-                >
-                  {tag}
-                  <XIcon aria-hidden />
-                </button>
-              </Badge>
-            ))}
-            <Button variant="ghost" size="sm" className="h-7" onClick={() => setPicked(NONE)}>
-              Clear
-            </Button>
-          </div>
+          <LibraryFilters items={library} picked={picked} onPicked={setPicked} />
         ) : null}
       </header>
       {placed ? null : (
@@ -281,7 +231,7 @@ export function LibraryPanel({
               swaps={
                 item.progression
                   ? []
-                  : swapsOf(item.name).flatMap(({ name, how }) => {
+                  : swapsOf(item).flatMap(({ name, how }) => {
                       const other = library.find((x) => x.name === name && !x.progression);
                       return other ? [{ item: other, how }] : [];
                     })

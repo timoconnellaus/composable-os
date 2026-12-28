@@ -19,7 +19,7 @@ export function SaveDialog({
   onClose,
   onSave,
 }: {
-  what: "block" | "workout" | "progression";
+  what: "block" | "workout" | "progression" | "program";
   /** The name it has now. */
   start: string;
   taken: string[];

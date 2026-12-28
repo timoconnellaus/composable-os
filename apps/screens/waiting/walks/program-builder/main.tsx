@@ -1,5 +1,7 @@
 // The program builder, drawn a part at a time (design/tools/walk.mjs --page program-builder/main.tsx).
-import { Toaster } from "@composable-os/ui/components/sonner";
+import { Button } from "@composable-os/ui/components/button";
+import { Sheet, SheetContent, SheetTitle } from "@composable-os/ui/components/sheet";
+import { Toaster, toast } from "@composable-os/ui/components/sonner";
 import { StrictMode, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { type Chrome, ChromeShell } from "../../../parts/shell/chrome.tsx";
@@ -8,20 +10,26 @@ import "./phone.css";
 import { wearWords } from "../../../src/words.ts";
 import { inOrder } from "./blocks.ts";
 import {
+  BesideContext,
+  ForAnyoneContext,
   type History,
   type LevelRef,
   type Person,
   PersonContext,
   WeightUnitContext,
 } from "./context.ts";
-import { LIBRARY, LibraryContext } from "./library.ts";
+import { LIBRARY, LibraryContext, type LibraryItem } from "./library.ts";
+import { LibraryPage } from "./library-page.tsx";
 import { EXERCISES, type ProgramExercise } from "./model.ts";
+import type { PhaseLabel } from "./phases.ts";
 import { Program } from "./program.tsx";
 import { LABELS, phasesFrom, SAMPLES, WORKOUTS } from "./samples.ts";
-import type { Saved } from "./saved.ts";
-import { SAVED } from "./saved-samples.ts";
+import { SaveDialog } from "./save-dialog.tsx";
+import { contentOf, type Kind } from "./shelf.ts";
 import { Shortcuts } from "./shortcuts.tsx";
 import { single, superset } from "./supersets.ts";
+import { ThingPage } from "./thing-page.tsx";
+import { useLibrary } from "./use-library.ts";
 
 document.documentElement.dataset.brand = "Gym";
 document.documentElement.dataset.theme = "Light";
@@ -38,20 +46,17 @@ const chrome: Omit<Chrome, "width" | "height"> = {
     current: label === "Programs",
     waiting: false,
   })),
-  sidebar: {
-    menu: [
-      { label: "Programs", icon: "clipboard-list", current: true },
-      { label: "Exercises", icon: "dumbbell", current: false },
-    ],
-    acrossLabel: "Across the business",
-    across: [
-      { label: "People", icon: "users", current: false },
-      { label: "Payments", icon: "credit-card", current: false },
-      { label: "Reports", icon: "chart-column", current: false },
-      { label: "Settings", icon: "settings", current: false },
-    ],
-  },
   tabs: null,
+};
+
+const ACROSS = {
+  acrossLabel: "Across the business",
+  across: [
+    { label: "People", icon: "users", current: false },
+    { label: "Payments", icon: "credit-card", current: false },
+    { label: "Reports", icon: "chart-column", current: false },
+    { label: "Settings", icon: "settings", current: false },
+  ],
 };
 
 // A gym in pounds, to look at: add ?weight=lb.
@@ -157,9 +162,23 @@ const SAM: Person = {
   },
 };
 
+type View = "programs" | "library";
+const MENU: { view: View; label: string; icon: string }[] = [
+  { view: "programs", label: "Programs", icon: "clipboard-list" },
+  { view: "library", label: "Library", icon: "library" },
+];
+const MAIN = "min-h-0 min-w-0 flex-1 overflow-auto p-8 phone:scroll-pt-14 phone:p-4";
+
 function Page() {
-  const [library, setLibrary] = useState(LIBRARY);
-  const [saved, setSaved] = useState<Saved[]>(SAVED);
+  const [view, setView] = useState<View>("programs");
+  const [kind, setKind] = useState<Kind>("exercise");
+  const [menu, setMenu] = useState(false);
+  const shelf = useLibrary();
+  const { things, open, library, saved, onCreate, onSave } = shelf;
+  const [phases, setPhases] = useState(START);
+  const [labels, setLabels] = useState(LABELS);
+  const onLabel = (label: PhaseLabel) => setLabels((all) => [...all, label]);
+  const [saving, setSaving] = useState(false);
   const [size, setSize] = useState({ width: innerWidth, height: innerHeight });
   const [person, setPerson] = useState(SAM);
   const onCurrent = (progression: string, level?: LevelRef) =>
@@ -172,38 +191,133 @@ function Page() {
     addEventListener("resize", on);
     return () => removeEventListener("resize", on);
   }, []);
+  const rows = MENU.map(({ view: to, ...row }) => ({
+    ...row,
+    current: view === to,
+    onPick: () => {
+      setMenu(false);
+      if (to === "library") shelf.onBack();
+      setView(to);
+    },
+  }));
+  const phone = size.width < 768;
+  // What clinicians wrote is about Sam, so only Sam's program has it.
+  const forSam = library.map((x) => ({ ...x, ...notesFor(x) }));
   return (
     <WeightUnitContext value={unit}>
       <div
         className="overflow-hidden [&_[data-slot=sidebar-wrapper]]:min-h-0"
         style={{ height: size.height }}
       >
-        <ChromeShell chrome={{ ...chrome, width: size.width, height: size.height }}>
-          <div className="flex min-h-0 flex-1">
-            <main className="min-h-0 min-w-0 flex-1 overflow-auto p-8 phone:scroll-pt-14 phone:p-4">
+        <ChromeShell
+          chrome={{
+            ...chrome,
+            sidebar: { ...ACROSS, menu: rows },
+            width: size.width,
+            height: size.height,
+            ...(phone ? { onMenu: () => setMenu(true) } : {}),
+          }}
+        >
+          <div className={view === "programs" ? "flex min-h-0 flex-1" : "hidden"}>
+            <main className={MAIN}>
               <PersonContext value={{ person, onCurrent }}>
-                <LibraryContext
-                  value={{
-                    library,
-                    onCreate: (item) => setLibrary((all) => [...all, item]),
-                    saved,
-                    onSave: (one) => setSaved((all) => [...all, one]),
-                  }}
-                >
-                  <Program title="Program for Sam" start={START} gymLabels={LABELS} />
+                <LibraryContext value={{ library: forSam, onCreate, saved, onSave }}>
+                  <Program
+                    title="Program for Sam"
+                    actions={[
+                      // Once the menu has gone, so the two don't fight over the keys.
+                      {
+                        label: "Save to library",
+                        onSelect: () => setTimeout(() => setSaving(true)),
+                      },
+                    ]}
+                    {...{ phases, labels, onLabel }}
+                    onPhases={setPhases}
+                  />
                 </LibraryContext>
               </PersonContext>
             </main>
             {/* Where the library opens. */}
             <div id="beside" className="contents" />
           </div>
+          <LibraryContext value={{ library, onCreate, saved, onSave }}>
+            {view === "library" && !open ? (
+              <main className={MAIN}>
+                <LibraryPage
+                  {...{ things, kind, labels }}
+                  removed={shelf.removed}
+                  onKind={setKind}
+                  actionsFor={shelf.actionsFor}
+                  onOpen={shelf.onOpen}
+                  onNew={() => shelf.onNew(kind)}
+                  onBringBack={shelf.onBringBack}
+                />
+              </main>
+            ) : null}
+            {view === "library" && open ? (
+              <ForAnyoneContext value>
+                <BesideContext value="beside-library">
+                  <div className="flex min-h-0 flex-1">
+                    <main key={open.id} className={MAIN}>
+                      <ThingPage
+                        thing={open}
+                        taken={things
+                          .filter((t) => t.kind === open.kind && t !== open)
+                          .map((t) => contentOf(t).name)}
+                        actions={shelf.actionsFor(open)}
+                        {...{ labels, onLabel }}
+                        onBack={shelf.onBack}
+                        onChange={(change) => shelf.onChange(open.id, change)}
+                        onPublish={(programs) => shelf.publish(open, programs)}
+                      />
+                    </main>
+                    <div id="beside-library" className="contents" />
+                  </div>
+                </BesideContext>
+              </ForAnyoneContext>
+            ) : null}
+          </LibraryContext>
         </ChromeShell>
       </div>
+      <Sheet open={menu} onOpenChange={setMenu}>
+        <SheetContent side="left" aria-describedby={undefined} className="gap-1 p-3">
+          <SheetTitle className="px-3 py-2">Menu</SheetTitle>
+          {rows.map(({ label, current, onPick }) => (
+            <Button
+              key={label}
+              variant={current ? "secondary" : "ghost"}
+              aria-current={current ? "page" : undefined}
+              className="h-12 justify-start text-base"
+              onClick={onPick}
+            >
+              {label}
+            </Button>
+          ))}
+        </SheetContent>
+      </Sheet>
+      {saving ? (
+        <SaveDialog
+          what="program"
+          start=""
+          taken={things.filter((t) => t.kind === "program").map((t) => contentOf(t).name)}
+          onClose={() => setSaving(false)}
+          onSave={(name) => {
+            shelf.onSaveProgram(name, phases);
+            setSaving(false);
+            toast("Saved to library");
+          }}
+        />
+      ) : null}
       <Shortcuts />
-      <Toaster position={size.width < 768 ? "top-center" : "bottom-left"} closeButton />
+      <Toaster position={phone ? "top-center" : "bottom-left"} closeButton />
     </WeightUnitContext>
   );
 }
+
+const notesFor = ({ name, progression }: LibraryItem) => {
+  const { clinicianNotes } = (!progression && LIBRARY.find((x) => x.name === name)) || {};
+  return clinicianNotes ? { clinicianNotes } : {};
+};
 
 const root = document.getElementById("root");
 if (root)

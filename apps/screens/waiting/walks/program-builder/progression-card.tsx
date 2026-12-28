@@ -32,6 +32,7 @@ import { withParts } from "./supersets.ts";
 import { HoldLine } from "./tie.tsx";
 
 export function ProgressionCard({
+  alone = false,
   progression,
   levels,
   onTakeOut,
@@ -40,6 +41,8 @@ export function ProgressionCard({
   place,
   number,
 }: {
+  /** By itself in the library: only its levels, as the page has its name at the top. */
+  alone?: boolean;
   number: string | undefined;
   progression: ProgramExercise;
   levels: ProgramExercise[];
@@ -49,7 +52,7 @@ export function ProgressionCard({
   actions: CardAction[];
   place: Place | undefined;
 }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(alone);
   const pick = usePick(progression);
   const inRound = useContext(RoundContext);
   const { drag, onPointerDown } = useContext(DragContext);
@@ -99,35 +102,37 @@ export function ProgressionCard({
 
   return (
     <article aria-label={progression.name} className={cn(CARD, place && PLACE[place], "gap-0 p-0")}>
-      <header className="group/card flex min-h-10 cursor-grab items-start gap-3 p-4 select-none">
-        <Picture />
-        <div className="flex min-h-10 min-w-0 flex-1 flex-col">
-          <div className="flex min-h-10 flex-wrap items-center gap-x-2">
-            <BlockNumber number={number} />
-            <h2 className="text-lg leading-7 font-semibold">{progression.name}</h2>
-            <LevelPick
-              progression={progression}
-              onPick={(pick) => onChange({ ...latest.current.progression, pick })}
-            />
-          </div>
-          <div className={UNDER_DOTS}>
-            <div className="flex flex-wrap items-center gap-x-2 text-base">
-              <Steps of={levels.length} at={pick ? levels.indexOf(pick) + 1 : 0} />
-              {pick ? (
-                <span className="text-muted-foreground">
-                  Level {levels.indexOf(pick) + 1} of {levels.length}
-                  {pick.parts ? null : " ·"}
-                </span>
-              ) : null}
-              {pick?.parts ? null : <SetSummary exercise={pick ?? progression} />}
-              <When />
+      {alone ? null : (
+        <header className="group/card flex min-h-10 cursor-grab items-start gap-3 p-4 select-none">
+          <Picture />
+          <div className="flex min-h-10 min-w-0 flex-1 flex-col">
+            <div className="flex min-h-10 flex-wrap items-center gap-x-2">
+              <BlockNumber number={alone ? undefined : number} />
+              <h2 className="text-lg leading-7 font-semibold">{progression.name}</h2>
+              <LevelPick
+                progression={progression}
+                onPick={(pick) => onChange({ ...latest.current.progression, pick })}
+              />
             </div>
-            <LastTime exercise={progression} />
+            <div className={UNDER_DOTS}>
+              <div className="flex flex-wrap items-center gap-x-2 text-base">
+                <Steps of={levels.length} at={pick ? levels.indexOf(pick) + 1 : 0} />
+                {pick ? (
+                  <span className="text-muted-foreground">
+                    Level {levels.indexOf(pick) + 1} of {levels.length}
+                    {pick.parts ? null : " ·"}
+                  </span>
+                ) : null}
+                {pick?.parts ? null : <SetSummary exercise={pick ?? progression} />}
+                <When />
+              </div>
+              <LastTime exercise={progression} />
+            </div>
           </div>
-        </div>
-        <CardMenu actions={actions} />
-        <OpenButton open={open} what="levels" onOpen={setOpen} />
-      </header>
+          <CardMenu actions={actions} />
+          <OpenButton open={open} what="levels" onOpen={setOpen} />
+        </header>
+      )}
       {/* Only the progression has a turn, not each exercise in it. */}
       <RoundContext value={inRound && { ...inRound, when: undefined }}>
         {pick?.parts && !open ? (
@@ -153,6 +158,7 @@ export function ProgressionCard({
                 }}
                 className={cn(
                   "relative border-t border-border bg-card transition-opacity duration-150",
+                  alone && i === 0 && "rounded-t-xl border-t-0",
                   level.key === drag?.key && "opacity-40",
                 )}
               >
@@ -200,7 +206,7 @@ export function ProgressionCard({
                   }
                   actions={[
                     ...partActions(level, (as) => setAdding({ to: level.key, as })),
-                    ...(!level.parts
+                    ...(!level.parts && !alone
                       ? [{ label: "Take out of progression", onSelect: () => onTakeOut(level.key) }]
                       : []),
                     ...(levels.length > 1
@@ -210,7 +216,12 @@ export function ProgressionCard({
                 />
               </div>
             ))}
-            <div className="relative flex items-center gap-3 border-t border-border px-4 py-2">
+            <div
+              className={cn(
+                "relative flex items-center gap-3 border-border px-4 py-2",
+                !(alone && levels.length === 0) && "border-t",
+              )}
+            >
               <Path from="top-0" to="bottom-1/2" />
               <span className="relative grid w-10 shrink-0 place-items-center">
                 <span className="grid size-7 place-items-center rounded-full border border-dashed border-foreground/40 bg-card text-muted-foreground">

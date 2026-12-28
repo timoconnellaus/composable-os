@@ -7,6 +7,7 @@ import {
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
 } from "@composable-os/ui/components/dropdown-menu";
+import { cn } from "@composable-os/ui/lib/utils";
 import { ChevronDownIcon, GripVerticalIcon } from "lucide-react";
 import { useState } from "react";
 import { BLOCK_TYPES, type BlockType } from "./block-types.ts";
@@ -18,12 +19,15 @@ import { NoteIcon } from "./notes.tsx";
 export function BlockHeading({
   block,
   letter,
+  alone,
   onChange,
   onType,
   actions,
 }: {
   block: Block;
   letter: string;
+  /** In the library, where the page has its name at the top. */
+  alone?: boolean;
   onChange: (change: Partial<Block>) => void;
   onType: (type: BlockType | undefined) => void;
   actions: CardAction[];
@@ -32,26 +36,33 @@ export function BlockHeading({
   return (
     <header
       data-notes=""
-      className="group/block flex cursor-grab relative items-center gap-2 pr-4 phone:flex-wrap phone:pr-20 select-none"
+      className={cn(
+        "group/block flex relative items-center gap-2 pr-4 phone:flex-wrap phone:pr-20 select-none",
+        alone ? "min-h-9" : "cursor-grab",
+      )}
     >
       <h2 className="sr-only">
         Block {letter}
         {block.name && `, ${block.name}`}
       </h2>
-      <span
-        aria-hidden
-        className="grid h-9 min-w-7 shrink-0 place-items-center text-3xl leading-none font-bold"
-      >
-        <span className="pointer-fine:group-hover/block:hidden">{letter}</span>
-        <GripVerticalIcon className="hidden size-6 pointer-fine:group-hover/block:block" />
-      </span>
-      <NameLine
-        key={block.name}
-        label={`Name of block ${letter}`}
-        placeholder="Name this block"
-        name={block.name}
-        onName={(name) => onChange({ name })}
-      />
+      {alone ? null : (
+        <>
+          <span
+            aria-hidden
+            className="grid h-9 min-w-7 shrink-0 place-items-center text-3xl leading-none font-bold"
+          >
+            <span className="pointer-fine:group-hover/block:hidden">{letter}</span>
+            <GripVerticalIcon className="hidden size-6 pointer-fine:group-hover/block:block" />
+          </span>
+          <NameLine
+            key={block.name}
+            label={`Name of block ${letter}`}
+            placeholder="Name this block"
+            name={block.name}
+            onName={(name) => onChange({ name })}
+          />
+        </>
+      )}
       {block.type || picking ? (
         <BlockTypeMenu type={block.type} open={picking} onOpen={setPicking} onType={onType} />
       ) : null}

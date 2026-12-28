@@ -85,7 +85,7 @@ const Muted = ({ children }: { children: ReactNode }) => (
   <p className="text-sm text-muted-foreground tabular-nums">{children}</p>
 );
 
-function InBlock({ saved: { its } }: { saved: Saved }) {
+export function InBlock({ saved: { its } }: { saved: Saved }) {
   return its.blocks.map((block) => (
     <div key={block.id}>
       {block.type ? <Muted>{typeText(block)}</Muted> : null}
@@ -94,7 +94,7 @@ function InBlock({ saved: { its } }: { saved: Saved }) {
   ));
 }
 
-function InWorkout({ saved: { its } }: { saved: Saved }) {
+export function InWorkout({ saved: { its } }: { saved: Saved }) {
   return (
     <ul aria-label="Blocks" className="mt-1 flex flex-col gap-1.5 text-sm">
       {its.blocks.map((block, i) => (

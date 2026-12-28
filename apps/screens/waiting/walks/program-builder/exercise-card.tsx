@@ -35,7 +35,7 @@ import {
 } from "react";
 import { flushSync } from "react-dom";
 import { mainOf } from "./alternatives.ts";
-import { RoundContext, WeightUnitContext } from "./context.ts";
+import { ForAnyoneContext, RoundContext, WeightUnitContext } from "./context.ts";
 import {
   type ExerciseType,
   FIELDS,
@@ -256,15 +256,24 @@ export function When() {
   return when ? <p className="text-base text-muted-foreground tabular-nums">{when}</p> : null;
 }
 
-export function CardMenu({ actions, className }: { actions: CardAction[]; className?: string }) {
+export function CardMenu({
+  actions,
+  label = "More",
+  className,
+}: {
+  actions: CardAction[];
+  label?: string;
+  className?: string;
+}) {
+  if (actions.length === 0) return null;
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <Button
           variant="ghost"
           size="icon"
-          aria-label="More"
-          title="More"
+          aria-label={label}
+          title={label}
           className={cn("relative z-10 -mr-3 text-muted-foreground phone:-mr-1", className)}
         >
           <EllipsisIcon aria-hidden />
@@ -433,7 +442,10 @@ function Rows({
   reps?: string | undefined;
 }) {
   const { sets, type, added } = exercise;
-  const shown = rounds ? roundFieldsOf(exercise) : fieldsOf(exercise);
+  const forAnyone = useContext(ForAnyoneContext);
+  const shown = (rounds ? roundFieldsOf(exercise) : fieldsOf(exercise)).filter(
+    (f) => !forAnyone || f !== "weight",
+  );
   const what = rounds ? "round" : "set";
   const labels = setLabels(sets);
   const last = useLastTime(exercise);
@@ -596,7 +608,7 @@ function Rows({
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end">
                     {TYPES[type].extra
-                      .filter((f) => !rounds || f !== "rest")
+                      .filter((f) => (!rounds || f !== "rest") && (!forAnyone || f !== "weight"))
                       .map((f) => (
                         <DropdownMenuCheckboxItem
                           key={f}

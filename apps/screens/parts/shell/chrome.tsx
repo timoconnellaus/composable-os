@@ -33,6 +33,8 @@ interface Row {
   /** The design's icon, by its lucide name ("house", "panel-left"). */
   icon: string;
   current: boolean;
+  /** For a drawing that goes from one page to another. */
+  onPick?: () => void;
 }
 
 export interface Chrome {
@@ -47,6 +49,8 @@ export interface Chrome {
   slices: { label: string; current: boolean; waiting: boolean; count?: number }[];
   sidebar?: { menu: Row[]; acrossLabel: string; across: Row[] } | null;
   tabs?: { label: string; current: boolean }[] | null;
+  /** The button that opens the menu on a phone. */
+  onMenu?: () => void;
   /** Review mode's button in the top bar (stage 105): on or off, and the comments waiting for you. */
   review?: { on: boolean; waiting?: number };
 }
@@ -60,7 +64,7 @@ function Rows({ rows }: { rows: Row[] }) {
   return rows.map((row) => {
     const Icon = iconOf(row.icon);
     return (
-      <SidebarMenuButton key={row.label} isActive={row.current}>
+      <SidebarMenuButton key={row.label} isActive={row.current} {...(row.onPick ? { onClick: row.onPick } : {})}>
         <Icon />
         <span>{row.label}</span>
       </SidebarMenuButton>
@@ -139,7 +143,7 @@ export function ChromeShell({ chrome, children }: { chrome: Chrome; children: Re
           className="text-topbar-foreground [&_[data-variant=ghost]]:hover:bg-topbar-muted [&_[data-variant=ghost]]:hover:text-topbar-foreground"
           businessName={chrome.businessName}
           sidebarTrigger={
-            <Button variant="ghost" size="icon" className="size-full" aria-label="Menu">
+            <Button variant="ghost" size="icon" className="size-full" aria-label="Menu" {...(chrome.onMenu ? { onClick: chrome.onMenu } : {})}>
               <PanelLeftIcon />
             </Button>
           }
