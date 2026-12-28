@@ -5,50 +5,6 @@ import { OrbitControls } from "three/orbit";
 import { skeleton } from "./skeleton.js";
 import { BAR_HEIGHT, BAR_RADIUS } from "./stand.js";
 
-const SKIN = new THREE.Color("#c6c9d1");
-const CLOTH = new THREE.Color("#1d2558");
-const LIME = new THREE.Color("#c5f135");
-
-/** Skin with clothes painted on by the two cloth numbers, so their edges are sharp at any size. */
-function dressed() {
-  const material = new THREE.MeshStandardMaterial({
-    color: 0xffffff,
-    roughness: 0.62,
-    side: THREE.DoubleSide,
-  });
-  material.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, {
-      skinColour: { value: SKIN },
-      clothColour: { value: CLOTH },
-      limeColour: { value: LIME },
-    });
-    shader.vertexShader = shader.vertexShader
-      .replace(
-        "#include <common>",
-        "#include <common>\nattribute vec2 cloth;\nvarying vec2 vCloth;",
-      )
-      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvCloth = cloth;");
-    shader.fragmentShader = shader.fragmentShader
-      .replace(
-        "#include <common>",
-        "#include <common>\nvarying vec2 vCloth;\nuniform vec3 skinColour, clothColour, limeColour;",
-      )
-      .replace(
-        "#include <color_fragment>",
-        `vec2 soft = max(fwidth(vCloth), vec2(1e-5));
-        vec2 on = smoothstep(-soft, soft, vCloth);
-        diffuseColor.rgb = mix(mix(skinColour, clothColour, on.x), limeColour, on.y * on.x);`,
-      )
-      .replace(
-        "#include <opaque_fragment>",
-        `float rim = pow(1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), 3.0);
-        outgoingLight += vec3(0.16, 0.2, 0.42) * rim * smoothstep(0.0, 0.01, vCloth.x);
-        #include <opaque_fragment>`,
-      );
-  };
-  return material;
-}
-
 const matrix = ({ o, m }) =>
   new THREE.Matrix4().set(
     m[0],
@@ -69,16 +25,26 @@ const matrix = ({ o, m }) =>
     1,
   );
 
-function fill(mesh, skin) {
-  const geometry = new THREE.BufferGeometry();
-  const set = (name, data, n) =>
-    geometry.setAttribute(name, new THREE.BufferAttribute(new Float32Array(data), n));
-  set("position", skin.position, 3);
-  set("normal", skin.normal, 3);
-  set("cloth", skin.cloth, 2);
-  geometry.setIndex(skin.index);
-  mesh.geometry.dispose();
-  mesh.geometry = geometry;
+/** One mesh for each colour, all sharing the same points. */
+function dressed({ position, normal, pieces }) {
+  const shared = new THREE.BufferGeometry();
+  shared.setAttribute("position", new THREE.BufferAttribute(position, 3));
+  shared.setAttribute("normal", new THREE.BufferAttribute(normal, 3));
+  return pieces.map(({ colour, index }) => {
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute("position", shared.getAttribute("position"));
+    geometry.setAttribute("normal", shared.getAttribute("normal"));
+    geometry.setIndex(new THREE.BufferAttribute(Uint32Array.from(index), 1));
+    const material = new THREE.MeshStandardMaterial({
+      color: colour,
+      roughness: 0.62,
+      side: THREE.DoubleSide,
+    });
+    const mesh = new THREE.Mesh(geometry, material);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    return mesh;
+  });
 }
 
 export function stage(canvas) {
@@ -105,17 +71,7 @@ export function stage(canvas) {
 
   const figure = new THREE.Group();
   figure.matrixAutoUpdate = false;
-  const material = dressed();
-  const part = () => {
-    const mesh = new THREE.Mesh(new THREE.BufferGeometry(), material);
-    mesh.castShadow = true;
-    mesh.receiveShadow = true;
-    mesh.matrixAutoUpdate = false;
-    figure.add(mesh);
-    return mesh;
-  };
-  const main = part();
-  const ends = {};
+  let worn = null;
   scene.add(figure);
 
   const floor = new THREE.Group();
@@ -145,12 +101,23 @@ export function stage(canvas) {
     floor,
     /** Puts a drawn figure on the stage. */
     show(drawn) {
-      fill(main, drawn.body);
-      for (const { name, base, skin } of drawn.ends) {
-        ends[name] ??= part();
-        if (ends[name].skin !== skin) fill(ends[name], skin);
-        ends[name].skin = skin;
-        ends[name].matrix.copy(matrix(base));
+      if (worn !== drawn.pieces) {
+        for (const mesh of [...figure.children]) {
+          mesh.geometry.dispose();
+          mesh.material.dispose();
+          figure.remove(mesh);
+        }
+        figure.add(...dressed(drawn));
+        worn = drawn.pieces;
+      }
+      const { position, normal } = figure.children[0].geometry.attributes;
+      position.array.set(drawn.position);
+      normal.array.set(drawn.normal);
+      position.needsUpdate = true;
+      normal.needsUpdate = true;
+      for (const { geometry } of figure.children) {
+        geometry.boundingSphere = null;
+        geometry.boundingBox = null;
       }
     },
     /** Moves the whole figure. */

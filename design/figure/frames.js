@@ -1,13 +1,10 @@
 /** Where every bone is for a pose (forward kinematics). Plain numbers only. */
 
 import {
-  add,
   chain,
   clamp,
   degrees,
-  length,
   mirrorRot,
-  mix,
   mul,
   place,
   radians,
@@ -15,7 +12,6 @@ import {
   rx,
   ry,
   rz,
-  scale,
   step,
   sub,
   swing,
@@ -189,24 +185,6 @@ export function footPoints(body) {
 
 /** Finger joints for a grip from 0 (open) to 100 (closed). */
 export const fingerBend = (grip) => [grip * 0.82, grip * 1.1, grip * 0.65];
-
-/** The thumb's three bones: length, and the way each points when open and when gripping. */
-const THUMB = [
-  { long: 0.043, open: [-0.008, 0.032, 0.027], shut: [-0.024, 0.03, 0.02] },
-  { long: 0.031, open: [-0.003, 0.028, 0.013], shut: [-0.023, 0.018, -0.01] },
-  { long: 0.023, open: [-0.001, 0.022, 0.008], shut: [-0.009, 0.011, -0.018] },
-];
-
-/** The thumb's joints and tip in the hand: outward, down toward the fingers, and forward. */
-export function thumbPoints(body, curl) {
-  const w = body.hand.breadth / 0.088;
-  const points = [[-0.01, 0.026, 0.02]];
-  for (const { long, open, shut } of THUMB) {
-    const way = mix(open, shut, curl / 100);
-    points.push(add(points.at(-1), scale(way, long / length(way))));
-  }
-  return points.map(([x, y, z]) => [x, y * w, z * w]);
-}
 
 /** Middle of the closed hand, where a bar sits. */
 export function gripPoint(body, f, side) {

@@ -79,6 +79,12 @@ contract and its fake books, ours) were deleted in stage 73 step 9 (decision 29)
 contract, its file source and its conformance suite stay, as `@composable-os/booking-system`: no
 longer a gatekeeper, a library core reads a gym's file export with (stage 65, ADR 0920).
 
+## Data taken from others
+
+| Upstream | Licence | Taken | At |
+| --- | --- | --- | --- |
+| [makehumancommunity/makehuman](https://github.com/makehumancommunity/makehuman) v1.3.0 | CC0 1.0 for the assets, which is all we use (its program is AGPL, and none of it is copied) | The base body mesh, 28 body shapes and the default bone weights, mixed into a man and a woman, fitted to our rig and changed (plain head, our own clothes) in `design/figure/mesh-man.js` and `mesh-woman.js`. Files and licence: [`LICENSE.makehuman.txt`](design/figure/LICENSE.makehuman.txt); rebuilt by `design/figure/make/build.mjs` | `1f508f6083b2f823dab15de924b3bde72e08d77c` |
+
 ## Ported, not vendored: release tooling (stage 8)
 
 `scripts/release/manifest-lib.ts`, `build-release.ts` and `packages/release` follow Cloudflare OS's

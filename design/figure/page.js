@@ -2,7 +2,7 @@
 
 import { BODIES } from "./body.js";
 import { movement, partFor, parts } from "./controls.js";
-import { COARSE, FINE, sculptor } from "./flesh.js";
+import { sculptor } from "./figure.js";
 import { rootRotation } from "./frames.js";
 import { whyFor } from "./limits.js";
 import { add, inside, scale } from "./math.js";
@@ -33,7 +33,6 @@ const state = {
 const QUIET = { why: "", whyAxis: "" };
 let view;
 let panel;
-let rest = 0;
 let measuring = 0;
 let queued = false;
 
@@ -48,22 +47,19 @@ function remember() {
   if (state.past.length > 200) state.past.shift();
 }
 
-/** Draws soon: quickly while things move, then finely once they rest. */
-function draw(now = COARSE) {
-  if (!queued) {
-    queued = true;
-    requestAnimationFrame(() => {
-      queued = false;
-      paint(now);
-    });
-  }
-  clearTimeout(rest);
-  rest = setTimeout(() => paint(FINE), 160);
+/** Draws once before the next frame, however often it is asked. */
+function draw() {
+  if (queued) return;
+  queued = true;
+  requestAnimationFrame(() => {
+    queued = false;
+    paint();
+  });
 }
 
-function paint(size) {
+function paint() {
   const { rig, sculpt } = rigFor(state.body);
-  view.show(sculpt.draw(state.pose, size));
+  view.show(sculpt.draw(state.pose));
   view.stand({ o: state.pose.root.position, m: rootRotation(state.pose.root) }, state.support);
   view.bones(rig.frames(state.pose));
   view.render();
@@ -109,7 +105,7 @@ function take(next) {
   remember();
   Object.assign(state, next, QUIET);
   state.pose = settled(state.pose);
-  draw(FINE);
+  draw();
   view.frame();
   refresh();
 }
@@ -119,7 +115,7 @@ function undo() {
   if (!back) return;
   const moved = back.support !== state.support || back.body !== state.body;
   Object.assign(state, back, QUIET);
-  draw(FINE);
+  draw();
   if (moved) view.frame();
   refresh();
 }
@@ -194,7 +190,7 @@ function start() {
     reset: () => take({ support: "floor", pose: standing() }),
   });
   state.pose = settled(state.pose);
-  paint(FINE);
+  paint();
   view.frame();
   refresh();
 }

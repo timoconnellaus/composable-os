@@ -100,6 +100,44 @@ test("check() names what is wrong with a pose set by hand", () => {
   }
 });
 
+test("hands can rest on hips and thighs, and legs can cross", () => {
+  for (const rig of rigs) {
+    const { body } = rig;
+    /* how near the palm comes to a place beside the body, through poses the body can hold */
+    const palm = (start, target) => {
+      let pose = start;
+      for (let i = 0; i < 25; i++) pose = reach(rig, pose, "left", "hand", target).pose;
+      fine(rig, pose, "hand at rest on the body");
+      return distance(endPoint(body, rig.frames(pose), "left", "hand"), target);
+    };
+    const hip = [0.205, 1 + body.lowBack[0][0] * 0.5, 0.03];
+    assert.ok(palm(standing(), hip) < 0.03, `${body.id} hand on hip ${palm(standing(), hip)}`);
+    let seat = standing();
+    for (const side of ["left", "right"]) {
+      seat = rig.move(seat, `${side}.hip`, "turn", 0).pose;
+      seat = rig.move(seat, `${side}.shoulder`, "raise", 35).pose;
+      seat = rig.move(seat, `${side}.hip`, "bend", 80).pose;
+      seat = rig.move(seat, `${side}.knee`, "bend", 80).pose;
+    }
+    const lap = [body.hipHalf + 0.01, 1.12, 0.27];
+    assert.ok(palm(seat, lap) < 0.03, `${body.id} hand on thigh ${palm(seat, lap)}`);
+
+    let crossed = seat;
+    for (const [joint, axis, to] of [
+      ["hip", "bend", 116],
+      ["knee", "bend", 45],
+      ["hip", "out", -30],
+      ["knee", "bend", 95],
+    ]) {
+      crossed = rig.move(crossed, `left.${joint}`, axis, to).pose;
+    }
+    const f = rig.frames(crossed);
+    const ahead = (part) => f[`left.${part}`].o[0] - f[`right.${part}`].o[0];
+    assert.ok(ahead("shin") < 0.06, `${body.id} knee over knee ${ahead("shin")}`);
+    assert.ok(ahead("foot") < -0.1, `${body.id} foot across ${ahead("foot")}`);
+  }
+});
+
 test("left and right mirror each other", () => {
   const rnd = dice(11);
   for (const rig of rigs) {

@@ -1,0 +1,57 @@
+The body meshes in mesh-man.js and mesh-woman.js are made from MakeHuman's base body.
+
+Source:   https://github.com/makehumancommunity/makehuman
+Version:  v1.3.0, commit 1f508f6083b2f823dab15de924b3bde72e08d77c
+Licence:  CC0 1.0 Universal (public domain), https://creativecommons.org/publicdomain/zero/1.0/legalcode
+
+What its LICENSE.md, section C, says of the files used:
+
+  "The assets are defined as any data contributing to the graphical output of MakeHuman. This
+  includes: The base mesh and proxies; Targets and modifiers; ... These assets have been released
+  under CC0 1.0 Universal. In summary this means that to the fullest extent possible, it is the
+  intention of the MakeHuman project that anyone can do whatever they want with it."
+
+Each mesh and shape file also begins: "This asset was explicitly released as CC0 in september 2020."
+The two bone files carry "license": "CC0".
+
+MakeHuman's program code is under the AGPL. None of it is used or copied: make/ reads the data files
+with code written for this folder. No MakeHuman clothes are used; the clothes are cut from the body
+mesh by make/dress.mjs, and the head is drawn by make/head.mjs.
+
+What we changed: mixed the shapes into two bodies, fitted them to the joints and bone lengths in
+body.js, moved the bone weights onto our own bones, replaced the head with a plain one, smoothed the
+trunk, shaped the woman's bust and added clothes.
+
+Files read, under makehuman/data (31):
+
+  3dobjs/base.obj
+  rigs/default.mhskel
+  rigs/default_weights.mhw
+  targets/breast/female-young-averagemuscle-averageweight-mincup-maxfirmness.target
+  targets/breast/female-young-averagemuscle-minweight-mincup-maxfirmness.target
+  targets/breast/female-young-maxmuscle-averageweight-mincup-maxfirmness.target
+  targets/breast/female-young-maxmuscle-minweight-mincup-maxfirmness.target
+  targets/macrodetails/african-female-young.target
+  targets/macrodetails/african-male-young.target
+  targets/macrodetails/asian-female-young.target
+  targets/macrodetails/asian-male-young.target
+  targets/macrodetails/caucasian-female-young.target
+  targets/macrodetails/caucasian-male-young.target
+  targets/macrodetails/proportions/female-young-averagemuscle-averageweight-idealproportions.target
+  targets/macrodetails/proportions/female-young-averagemuscle-minweight-idealproportions.target
+  targets/macrodetails/proportions/female-young-maxmuscle-averageweight-idealproportions.target
+  targets/macrodetails/proportions/female-young-maxmuscle-minweight-idealproportions.target
+  targets/macrodetails/proportions/male-young-averagemuscle-averageweight-idealproportions.target
+  targets/macrodetails/proportions/male-young-averagemuscle-minweight-idealproportions.target
+  targets/macrodetails/proportions/male-young-maxmuscle-averageweight-idealproportions.target
+  targets/macrodetails/proportions/male-young-maxmuscle-minweight-idealproportions.target
+  targets/macrodetails/universal-female-young-averagemuscle-averageweight.target
+  targets/macrodetails/universal-female-young-averagemuscle-minweight.target
+  targets/macrodetails/universal-female-young-maxmuscle-averageweight.target
+  targets/macrodetails/universal-female-young-maxmuscle-minweight.target
+  targets/macrodetails/universal-male-young-averagemuscle-averageweight.target
+  targets/macrodetails/universal-male-young-averagemuscle-minweight.target
+  targets/macrodetails/universal-male-young-maxmuscle-averageweight.target
+  targets/macrodetails/universal-male-young-maxmuscle-minweight.target
+  targets/stomach/stomach-tone-incr.target
+  targets/torso/torso-vshape-incr.target

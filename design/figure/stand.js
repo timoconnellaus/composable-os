@@ -1,19 +1,12 @@
 /** Where the body rests: on the floor, or hanging from a bar. Also where its weight sits. */
 
-import { rods } from "./contact.js";
+import { lowest } from "./contact.js";
 import { gripPoint } from "./frames.js";
 import { add, mix, place, scale } from "./math.js";
 import { copy } from "./pose.js";
 
 export const BAR_HEIGHT = 2.3;
 export const BAR_RADIUS = 0.014;
-
-/** Lowest point of the body for its frames. */
-export function lowest(body, f) {
-  let low = Number.POSITIVE_INFINITY;
-  for (const { a, b, r } of Object.values(rods(body, f))) low = Math.min(low, a[1] - r, b[1] - r);
-  return low;
-}
 
 /** Middle of the two closed hands. */
 export const betweenHands = (body, f) =>

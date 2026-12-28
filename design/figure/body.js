@@ -1,5 +1,5 @@
 /**
- * The two bodies: how long each bone is, where each joint sits and how thick each part is.
+ * The two bodies: how long each bone is, and where each joint sits.
  * Metres. x is toward the figure's left, y up, z forward; the middle of the hip joints is zero.
  *
  * Sources
@@ -17,7 +17,7 @@
  * - Spine joint heights share the length between the hips and the seventh neck vertebra in the usual
  *   proportions (lumbar about 38%, thoracic 62%); their depths draw a normal standing curve. Those
  *   depths, and the spacing of the hip joints, are typical values rather than survey means.
- * Girths start from the same survey and are drawn leaner at the waist, for a trained person.
+ * Girths are not here: they come from the drawn body (mesh.js), which is fitted to these bones.
  */
 
 /** @typedef {typeof MAN} Body */
@@ -58,26 +58,6 @@ const MAN = {
   head: { height: 0.232, breadth: 0.154, length: 0.2 },
   elbowStraight: 0,
   carry: 8,
-  /** Sizes the flesh is built from (radii and half widths). */
-  flesh: {
-    hipHalfWidth: 0.173,
-    waistHalfWidth: 0.134,
-    chestHalfWidth: 0.156,
-    pelvisDepth: 0.104,
-    waistDepth: 0.098,
-    chestDepth: 0.117,
-    neck: 0.057,
-    arm: 1,
-    forearm: 1,
-    wrist: 0.027,
-    thigh: 1,
-    calf: 1,
-    shoulder: 1.05,
-    back: 1,
-    chest: 1,
-    bust: 0,
-    glute: 1,
-  },
 };
 
 const WOMAN = {
@@ -114,25 +94,6 @@ const WOMAN = {
   head: { height: 0.218, breadth: 0.148, length: 0.19 },
   elbowStraight: -5,
   carry: 12,
-  flesh: {
-    hipHalfWidth: 0.176,
-    waistHalfWidth: 0.109,
-    chestHalfWidth: 0.132,
-    pelvisDepth: 0.1,
-    waistDepth: 0.086,
-    chestDepth: 0.102,
-    neck: 0.044,
-    arm: 0.74,
-    forearm: 0.78,
-    wrist: 0.0225,
-    thigh: 0.93,
-    calf: 0.86,
-    shoulder: 0.74,
-    back: 0.76,
-    chest: 0.72,
-    bust: 1,
-    glute: 1,
-  },
 };
 
 export const BODIES = { man: MAN, woman: WOMAN };

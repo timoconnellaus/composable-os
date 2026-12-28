@@ -1,168 +1,52 @@
-/** Parts of the body that would pass through each other. Each part is a round-ended rod. */
+/**
+ * Parts of the body that would pass through each other. It works from the drawn body, clothes and
+ * all: points on one part's surface may not go under another part's surface.
+ */
 
-import { BODIES } from "./body.js";
-import { fingerBend, footPoints, thumbPoints } from "./frames.js";
-import { add, distance, mix, place, rz, scale, sub, turnVec } from "./math.js";
-import { headShape, onSpine, slices } from "./trunk.js";
+import { HANGERS, hangerAt, hangers } from "./hang.js";
+import { distance, mix, place, sub } from "./math.js";
+import { deepIn, placed, shapeOf } from "./shape.js";
 
-const OFTEN = 0.011;
-
-/** The rods for a pose. Radii are a little under the skin, since flesh gives. */
-export function rods(body, f) {
-  const k = body.flesh;
-  const out = {};
-  const rod = (name, a, b, r) => {
-    out[name] = { a, b, r, middle: mix(a, b, 0.5), half: distance(a, b) / 2 };
-  };
-  const at = onSpine(body, f);
-  slices(body).forEach(({ name, bone, x, y, z, r }, i) => {
-    rod(`${name}#${i}`, at(bone, -x, y, z), at(bone, x, y, z), r * 0.96);
-  });
-  const { skull, face } = headShape(body);
-  const middle = ([y, z]) => at("head", 0, y, z);
-  rod("head#skull", middle(skull.a), middle(skull.b), skull.r * 0.96);
-  rod("head#face", middle(face.a), middle(face.b), (face.ra + face.rb) / 2);
-  rod("neck", place(f.neck0, [0, 0.02, 0]), place(f.head, [0, 0, 0]), k.neck * 0.9);
-  for (const side of ["left", "right"]) limbRods(body, f, side, rod);
-  return out;
-}
-
-function limbRods(body, f, side, rod) {
-  const s = side === "left" ? 1 : -1;
-  const k = body.flesh;
-  const at = (name) => f[`${side}.${name}`];
-  const down = (frame, y, x = 0, z = 0) => place(frame, [s * x, -y, z]);
-  const arm = at("arm");
-  rod(`${side}.arm`, down(arm, body.upperArm * 0.42), down(arm, body.upperArm), 0.04 * k.arm);
-  const fore = at("forearm");
-  rod(`${side}.forearm`, down(fore, 0.03), down(fore, body.forearm), 0.031 * k.forearm);
-  const hand = at("hand");
-  const l = body.hand.length;
-  const w = body.hand.breadth / 0.088;
-  const { grip, thumb } = hands.get(f)?.[side] ?? { grip: 0, thumb: 0 };
-  const [first, second, third] = fingerBend(grip);
-  const bent = (deg) => turnVec(rz(-s * deg), [0, -1, 0]);
-  [0.022, -0.02].forEach((across, i) => {
-    const z = across * w;
-    rod(`${side}.palm#${i}`, down(hand, 0.02, 0, z * 0.7), down(hand, 0.47 * l, 0, z), 0.018 * w);
-    const knuckle = [0, -0.49 * l, z];
-    const middle = add(knuckle, scale(bent(first), 0.2 * l));
-    const end = add(middle, scale(bent(first + second), 0.13 * l));
-    const tip = add(end, scale(bent(first + second + third), 0.08 * l));
-    rod(`${side}.fingers#${i}`, place(hand, knuckle), place(hand, middle), 0.014 * w);
-    rod(`${side}.fingers#${i}end`, place(hand, middle), place(hand, tip), 0.013 * w);
-  });
-  const points = thumbPoints(body, thumb).map(([x, y, z]) => down(hand, y, x, z));
-  rod(`${side}.thumb`, points[1], points[3], 0.0105 * w);
-  const thigh = at("thigh");
-  rod(
-    `${side}.thigh`,
-    down(thigh, body.thigh * 0.4),
-    down(thigh, body.thigh * 0.96),
-    0.067 * k.thigh,
-  );
-  /* the seat and hip, for hands and heels */
-  rod(
-    `${side}.hip`,
-    place(f.pelvis, [s * 0.055, 0.05, -0.055]),
-    down(thigh, 0.09, 0.012, -0.036),
-    0.066 * k.glute,
-  );
-  rod(
-    `${side}.groin`,
-    down(thigh, 0, 0.012),
-    down(thigh, body.thigh * 0.45, 0.006),
-    0.078 * k.thigh,
-  );
-  const shin = at("shin");
-  rod(`${side}.shin`, down(shin, 0.04, 0, -0.01), down(shin, body.shin * 0.55, 0, -0.01), 0.048);
-  rod(`${side}.ankle`, down(shin, body.shin * 0.55), down(shin, body.shin), 0.033);
-  const foot = at("foot");
-  const p = footPoints(body);
-  [-0.02, 0.022].forEach((x, i) => {
-    rod(
-      `${side}.foot#${i}`,
-      place(foot, [s * x * 0.3, p.sole + 0.03, p.heel + 0.03]),
-      place(foot, [s * x, p.ballY + 0.006, p.ball - 0.01]),
-      0.026,
-    );
-    rod(
-      `${side}.toes#${i}`,
-      place(at("toes"), [s * x, 0.002, 0]),
-      place(at("toes"), [s * x, -0.002, p.toe - p.ball - 0.012 - 0.018 * i]),
-      0.014,
-    );
-  });
-}
-
-const hands = new WeakMap();
-/** Frames don't say how closed the hands are, so that is noted here for the finger rods. */
-export function noteHands(f, joints) {
-  hands.set(f, { left: joints.left.hand, right: joints.right.hand });
-}
-
-const twice = (...names) => names.flatMap((n) => [`${n}#0`, `${n}#1`]);
-const ARM = [
-  "arm",
-  "forearm",
-  ...twice("palm", "fingers"),
-  "fingers#0end",
-  "fingers#1end",
-  "thumb",
-];
-const LEG = ["thigh", "shin", "ankle", ...twice("foot", "toes")];
-const HIP = ["hip", "groin"];
-const TRUNK = [
-  ...slices(BODIES.man).map(({ name }, i) => `${name}#${i}`),
-  "head#skull",
-  "head#face",
-  "neck",
-];
-
-/** The plain name of a rod: no side, no number. */
-const plain = (name) => name.split(".").at(-1).split("#")[0];
-
-/** How far two parts may press into each other before it counts (metres). */
+/** Parts stop this far short of each other (metres), which covers what the measuring leaves out. */
+const SHORT = 0.005;
+/** Soft parts may press this far in near the shoulder or hip, where flesh gives way, and all along. */
 const GIVE = {
-  "arm shoulders": 0.045,
-  "arm chest": 0.04,
-  "arm ribs": 0.03,
-  "arm neck": 0.03,
-  "arm head": 0.03,
-  "forearm chest": 0.02,
-  "thigh belly": 0.05,
-  "thigh ribs": 0.04,
-  "thigh chest": 0.03,
-  "thigh thigh": 0.03,
-  "foot hip": 0.03,
-  "foot groin": 0.03,
-  "ankle hip": 0.03,
-  "arm thigh": 0.03,
-  "arm shin": 0.022,
+  "arm trunk": [0.045, 0.004],
+  "thigh trunk": [0.05, 0],
+  "forearm trunk": [0, -0.0025],
+  "thigh thigh": [0.034, 0.012],
 };
 
-/** Every pair worth checking, with how much it may give. */
+const HARD = [0, 0];
+
+/** Every pair worth checking: the part whose points are tried, the part they may not enter. */
 export const PAIRS = (() => {
   const list = [];
   const pair = (a, b) => {
-    const [x, y] = [plain(a), plain(b)];
-    list.push([a, b, GIVE[`${x} ${y}`] ?? GIVE[`${y} ${x}`] ?? OFTEN]);
+    const kind = [a, b].map((name) => name.split(".").at(-1)).join(" ");
+    list.push([a, b, GIVE[kind] ?? HARD]);
   };
   for (const s of ["left", "right"]) {
-    const other = s === "left" ? "right" : "left";
-    for (const a of ARM) {
-      for (const t of TRUNK) pair(`${s}.${a}`, t);
-      for (const o of [s, other]) for (const l of [...HIP, ...LEG]) pair(`${s}.${a}`, `${o}.${l}`);
+    const o = s === "left" ? "right" : "left";
+    const both = (...names) => names.flatMap((name) => [`${s}.${name}`, `${o}.${name}`]);
+    const legs = both("thigh", "shin", "foot", "toes");
+    for (const to of ["trunk", "head", ...legs, `${o}.forearm`, ...both("arm")]) {
+      pair(`${s}.hand`, to);
     }
-    for (const l of LEG) {
-      for (const t of TRUNK) if (!(l === "thigh" && plain(t) === "pelvis")) pair(`${s}.${l}`, t);
+    for (const to of ["trunk", "head", ...legs, `${o}.arm`]) pair(`${s}.forearm`, to);
+    for (const to of ["trunk", "head", ...legs]) pair(`${s}.arm`, to);
+    for (const part of ["foot", "toes"]) {
+      for (const to of ["trunk", "head", ...both("thigh"), `${o}.shin`]) pair(`${s}.${part}`, to);
     }
-    for (const l of LEG.slice(2)) for (const h of HIP) pair(`${s}.${l}`, `${s}.${h}`);
-    for (const l of LEG.slice(1)) for (const h of HIP) pair(`${s}.${l}`, `${other}.${h}`);
-    for (const a of ARM.slice(2)) pair(`${s}.${a}`, `${s}.arm`);
+    for (const to of ["trunk", "head", `${o}.thigh`]) pair(`${s}.shin`, to);
+    for (const to of ["trunk", "head"]) pair(`${s}.thigh`, to);
   }
-  for (const a of ARM) for (const b of ARM) pair(`left.${a}`, `right.${b}`);
-  for (const a of LEG) for (const b of LEG) pair(`left.${a}`, `right.${b}`);
+  for (const part of ["hand", "forearm", "arm", "thigh", "shin", "foot", "toes"]) {
+    pair(`left.${part}`, `right.${part}`);
+    pair(`right.${part}`, `left.${part}`);
+  }
+  pair("left.toes", "right.foot");
+  pair("right.toes", "left.foot");
   return list;
 })();
 
@@ -193,46 +77,117 @@ export function gap(p1, q1, p2, q2) {
   );
 }
 
-const PART_WORDS = {
-  shoulders: "chest",
-  ribs: "ribs",
-  palm: "hand",
-  arm: "upper arm",
-  shin: "calf",
-  groin: "thigh",
-  pelvis: "hips",
-};
-
-function words(a, b) {
-  const [sa, na] = a.includes(".") ? a.split(".") : ["", a];
-  const [sb, nb] = b.includes(".") ? b.split(".") : ["", b];
-  const name = (n) => PART_WORDS[plain(n)] ?? plain(n);
-  const meet = ["fingers", "toes"].includes(plain(na)) ? "meet" : "meets";
-  if (sb === "") return `The ${name(na)} ${meet} the ${name(nb)}`;
-  if (sa === sb) return `The ${name(na)} ${meet} the ${name(nb)} on the same side`;
-  return `The ${sa} ${name(na)} ${meet} the ${sb} ${name(nb)}`;
+/** Lines down the middle of each part, and how far from them its surface can be. */
+function cores(body, f) {
+  const out = {
+    trunk: [
+      [f.pelvis.o, f.low2.o, 0.21],
+      [f.low2.o, f.up3.o, 0.24],
+    ],
+    head: [[f.neck1.o, place(f.head, [0, body.head.height * 0.4, 0]), 0.13]],
+  };
+  const { ankleHeight, foot } = body;
+  for (const s of ["left", "right"]) {
+    const at = (name) => f[`${s}.${name}`];
+    const down = (name, y) => place(at(name), [0, -y, 0]);
+    out[`${s}.arm`] = [[at("arm").o, at("forearm").o, 0.085]];
+    out[`${s}.forearm`] = [[at("forearm").o, at("hand").o, 0.065]];
+    out[`${s}.hand`] = [[at("hand").o, down("hand", body.hand.length * 0.6), 0.1]];
+    out[`${s}.thigh`] = [[at("thigh").o, at("shin").o, 0.13]];
+    out[`${s}.shin`] = [[at("shin").o, at("foot").o, 0.085]];
+    const sole = [0, -ankleHeight * 0.6, foot.length * 0.45];
+    out[`${s}.foot`] = [[at("foot").o, place(at("foot"), sole), 0.085]];
+    out[`${s}.toes`] = [[at("toes").o, place(at("toes"), [0, 0, foot.length * 0.2]), 0.065]];
+  }
+  return out;
 }
 
-/** True when two rods are too far apart to touch, by the balls that hold them. */
-const apart = (x, y, room) => {
-  const far = room + x.half + y.half;
-  const dx = x.middle[0] - y.middle[0];
-  const dy = x.middle[1] - y.middle[1];
-  const dz = x.middle[2] - y.middle[2];
-  return dx * dx + dy * dy + dz * dz > far * far;
-};
+const close = (a, b) => a.some(([p, q, r]) => b.some(([s, t, u]) => gap(p, q, s, t) < r + u));
+
+const joints = new WeakMap();
+/** Frames don't hold the pose's own angles, which the hands and forearms need. */
+export const noteJoints = (f, of) => joints.set(f, of);
+
+const WORDS = { arm: "upper arm", shin: "calf" };
+/** The trunk's parts by how high up the spine they are. */
+const HEIGHTS = [
+  ["hips", "pelvis"],
+  ["belly", "low1"],
+  ["ribs", "up0"],
+  ["chest", "up2"],
+];
+
+function words(f, a, b, cloudPoint, p) {
+  const [sa, pa] = a.split(".");
+  const [sb, pb] = b.includes(".") ? b.split(".") : ["", b];
+  let first = WORDS[pa] ?? pa;
+  if (/f1-/.test(cloudPoint)) first = "thumb";
+  else if (/f\d-/.test(cloudPoint)) first = "fingers";
+  const meets = first === "fingers" || first === "toes" ? "meet" : "meets";
+  if (pb === "trunk") {
+    const far = HEIGHTS.map(([name, bone]) => [name, distance(f[bone].o, p)]);
+    const [[name]] = far.sort((x, y) => x[1] - y[1]);
+    return `The ${first} ${meets} the ${name}`;
+  }
+  const second = WORDS[pb] ?? pb;
+  if (!sb) return `The ${first} ${meets} the ${second}`;
+  if (sa === sb) return `The ${first} ${meets} the ${second} on the same side`;
+  return `The ${sa} ${first} ${meets} the ${sb} ${second}`;
+}
 
 /** Every pair of parts that press further into each other than flesh allows. */
 export function overlaps(body, f) {
-  const parts = rods(body, f);
+  const shape = shapeOf(body);
+  const core = cores(body, f);
+  const of = joints.get(f);
+  const points = {};
+  const tests = {};
+  let hung = null;
   const found = [];
-  for (const [a, b, give] of PAIRS) {
-    const x = parts[a];
-    const y = parts[b];
-    const room = x.r + y.r - give;
-    if (apart(x, y, room)) continue;
-    const over = room - gap(x.a, x.b, y.a, y.b);
-    if (over > 1e-7) found.push({ joint: a, axis: "contact", with: b, over, why: words(a, b) });
+  for (const [a, b, [near, all]] of PAIRS) {
+    if (!close(core[a], core[b])) continue;
+    hung ??= hangers(shape.mesh.rest, f, of);
+    points[a] ??= placed(shape.clouds[a], hung);
+    tests[b] ??= b.endsWith("hand") ? inHand(shape, hung, b) : deepIn(shape, b, f, of);
+    let worst = 0;
+    let at = -1;
+    points[a].forEach((p, i) => {
+      const deep = tests[b](p) + SHORT - all - (near - all) * shape.clouds[a][i].soft;
+      if (deep > worst) {
+        worst = deep;
+        at = i;
+      }
+    });
+    if (at < 0) continue;
+    const { hanger } = shape.clouds[a][at];
+    const why = words(f, a, b, HANGERS[hanger], points[a][at]);
+    found.push({ joint: a, axis: "contact", with: b, over: worst, why });
   }
   return found;
+}
+
+/** How deep a point is in a hand: its palm and fingers as rods, since the fingers curl. */
+function inHand({ fingers: { finger, palm, heel } }, hung, part) {
+  const [side] = part.split(".");
+  const at = (name) => hung[hangerAt[`${side}.${name}`]];
+  const rods = [];
+  for (const n of [1, 2, 3, 4, 5]) {
+    const [a, b, c] = [1, 2, 3].map((i) => at(`f${n}-${i}`));
+    const tip = place(c, [0, -finger * 2.2, 0]);
+    const wrist = at("hand").o;
+    if (n > 1) rods.push([wrist, a.o, palm], [wrist, mix(wrist, a.o, 0.35), heel]);
+    rods.push([a.o, b.o, n > 1 ? finger : palm], [b.o, c.o, finger], [c.o, tip, finger * 0.9]);
+  }
+  return (p) => Math.max(...rods.map(([a, b, r]) => r - gap(p, p, a, b)));
+}
+
+/** Lowest point of the drawn body. */
+export function lowest(body, f) {
+  const shape = shapeOf(body);
+  const hung = hangers(shape.mesh.rest, f, joints.get(f));
+  let low = Number.POSITIVE_INFINITY;
+  for (const cloud of Object.values(shape.clouds)) {
+    for (const [, y] of placed(cloud, hung)) low = Math.min(low, y);
+  }
+  return low;
 }
