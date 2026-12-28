@@ -4,7 +4,7 @@
 //
 //   pnpm review:build prepare <pr> [--prd <file>]  a throwaway copy with the brief and the change
 //   pnpm review:build gemini <pr> [--again]        Gemini reads the copy, writes out/gemini.json
-//   pnpm review:build post <pr>                    number the findings and put them on the pull request
+//   pnpm review:build post <pr> [--checked] [--opus-only]  show what would be public; --checked posts it
 //   pnpm review:build answer <pr> <finding> fixed <commit> | wrong "<why>" | later <issue> | owner "<question>"
 //   pnpm review:build status <pr>                  what is left; sets the status on the newest commit
 //
@@ -24,16 +24,18 @@ import {
   reviewIn,
   unanswered,
   unpackRecord,
+  unread,
 } from "./epics.mjs";
 import { issuesNamed, plain } from "./work-tracking.mjs";
 
 const REPO = process.env.COS_REPO ?? "timoconnellaus/composable-os";
 const PRIVATE_REPO = "Composable-OS/products";
-const MODEL = process.env.COS_REVIEW_MODEL ?? "gemini-helium-high";
+const MODEL = process.env.COS_REVIEW_MODEL ?? "gemini-helium-medium";
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const SKILL = join(ROOT, "skills", "review-build");
 const OWED = "gemini-owed";
 const PRIVATE_KINDS = ["security", "privacy", "money"];
+const SCHEMA = JSON.parse(readFileSync(join(SKILL, "schema.json"), "utf8"));
 const GENERATED =
   /^(?:pnpm-lock\.yaml|packages\/core\/api\/|apps\/docs\/public\/|apps\/docs\/src\/content\/docs\/(?:reference\/|packs\/[\w-]+\/(?:tools|data-model)\.md)|products\/test\/__snapshots__\/)|\.(?:png|jpe?g|webp|snap)$|\.gen\.\w+$/;
 
@@ -46,20 +48,42 @@ export function readReview(text) {
   const review = typeof text === "string" ? JSON.parse(text) : text;
   if (!Array.isArray(review?.findings) || !Array.isArray(review.lines))
     throw new Error("The review has no findings list or no lines list.");
-  for (const f of review.findings)
+  const { properties } = SCHEMA.properties.findings.items;
+  for (const f of review.findings) {
     for (const key of ["title", "file", "line", "kind", "severity", "what", "see"])
       if (f[key] === undefined) throw new Error(`A finding has no ${key}: ${JSON.stringify(f)}`);
-  return review;
+    // A misspelt kind would put a private finding on the public pull request.
+    for (const key of ["kind", "severity"])
+      if (!properties[key].enum.includes(f[key]))
+        throw new Error(`${key} is one of ${properties[key].enum.join(", ")}, not "${f[key]}".`);
+  }
+  // A promise it calls missing is a finding, whether or not it wrote one.
+  const missing = review.lines.filter((l) => l.verdict === "missing");
+  if (missing.length <= review.findings.filter((f) => f.kind === "missed").length) return review;
+  const added = missing.map((l) => ({
+    title: `Missing: ${l.line}`,
+    file: l.where || "-",
+    line: 0,
+    kind: "missed",
+    severity: "serious",
+    what: "The review says this was promised and is not built.",
+    see: l.where || "-",
+  }));
+  return { ...review, findings: [...review.findings, ...added] };
 }
 
-/** Add reviews to a record. Findings already in it keep their numbers and answers. */
-export function addFindings(record, reviews) {
-  const findings = [...record.findings];
-  const has = new Set(findings.map((f) => `${f.by} ${f.file} ${f.title}`));
+/**
+ * Add reviews of one commit to a record. Findings already in it keep their numbers and answers,
+ * except one answered "fixed" that a review of a later commit finds again.
+ */
+export function addFindings(record, reviews, at) {
+  const findings = record.findings.map((f) => ({ ...f }));
   for (const [by, review] of reviews)
     for (const f of review.findings) {
-      if (has.has(`${by} ${f.file} ${f.title}`)) continue;
-      findings.push({ n: findings.length + 1, by, ...f });
+      const had = findings.find((o) => o.by === by && o.file === f.file && o.title === f.title);
+      if (!had) findings.push({ n: findings.length + 1, by, at, ...f });
+      else if (had.answer?.is === "fixed" && had.at !== at)
+        Object.assign(had, f, { at, answer: undefined });
     }
   return { ...record, findings, by: [...new Set([...record.by, ...reviews.map(([by]) => by)])] };
 }
@@ -115,7 +139,7 @@ export function recordText(record) {
     "",
     ...record.findings.map(
       (f) =>
-        `${f.n}. **${plain(f.title)}** (${f.severity}, ${NAMES[f.by] ?? f.by}) \`${f.file}:${f.line}\`\n   ${plain(f.what)}\n   To see it: ${plain(f.see)}\n   ${answerText(f.answer)}`,
+        `${f.n}. **${plain(f.title)}** (${f.severity}, ${NAMES[f.by] ?? f.by}) \`${String(f.file).replace(/[^\w./@ ()[\]+-]/g, "")}:${f.line}\`\n   ${plain(f.what)}\n   To see it: ${plain(f.see)}\n   ${answerText(f.answer)}`,
     ),
   ];
   if (record.private?.count)
@@ -124,6 +148,12 @@ export function recordText(record) {
       `${record.private.count} more kept privately, ${left.private} without an answer.`,
     );
   if (!record.findings.length && !record.private?.count) lines.push("Nothing found.");
+  if (record.cantTell?.length)
+    lines.push(
+      "",
+      "Could not tell whether it is built:",
+      ...record.cantTell.map((l) => `- ${plain(l)}`),
+    );
   return `${lines.join("\n")}\n\n${packRecord(record)}`;
 }
 
@@ -194,7 +224,9 @@ function prepare(n, prdFile) {
   const put = (name, text) => writeFileSync(join(about, name), text);
   const files = sh("git", ["diff", "--name-only", base, head]).trim().split("\n");
   put("files.txt", files.map((f) => (isGenerated(f) ? `${f} (generated)` : f)).join("\n"));
-  put("diff.patch", sh("git", ["diff", base, head, "--", ...files.filter((f) => !isGenerated(f))]));
+  const written = files.filter((f) => !isGenerated(f));
+  // With no file named, git would give them all.
+  put("diff.patch", written.length ? sh("git", ["diff", base, head, "--", ...written]) : "");
   const said = [];
   let prd = prdFile;
   for (const issue of issuesNamed(pr.body, REPO)
@@ -270,7 +302,7 @@ function gemini(n, { again, local }) {
     throw new Error(`Prepare it first: pnpm review:build prepare ${n}`);
   const brief = readFileSync(join(dir, "brief.md"), "utf8");
   const second = again
-    ? "\n\nThis is a second look: serious findings from the first were fixed. Check those fixes and what they touched, not the whole change again.\n"
+    ? `\n\nThis is a second look: findings from the first were fixed. Check those fixes and what they touched, not the whole change again. If one is not fixed, give it again with the same file and title.\n\n${fixedBefore(n)}\n`
     : "";
   const tools =
     "You can only read files, by path. There is no shell and no search: a command is refused and ends your turn. Read what you need, then give the review.";
@@ -294,7 +326,6 @@ function gemini(n, { again, local }) {
   }
   const after = usageLeft();
   writeFileSync(join(dir, "out", "gemini.json"), JSON.stringify(got.review, null, 2));
-  if (!local) gh(["-X", "DELETE", `repos/${REPO}/issues/${n}/labels/${OWED}`]);
   const { usage, duration_seconds: seconds, num_turns: turns } = got.reply;
   console.log(
     JSON.stringify({
@@ -309,23 +340,39 @@ function gemini(n, { again, local }) {
   console.log(`${got.review.findings.length} findings\n${got.review.summary}`);
 }
 
+/** What a second look is told was fixed. A private finding of Opus's is not given to Gemini. */
+function fixedBefore(n) {
+  const found = reviewIn(comments(n));
+  const kept = readPrivate(found?.private?.issue)?.findings.filter((f) => f.by === "gemini");
+  return [...(found?.findings ?? []), ...(kept ?? [])]
+    .filter((f) => f.answer?.is === "fixed")
+    .map((f) => `- ${f.title} (${f.file}:${f.line}), fixed in ${f.answer.commit}. ${f.what}`)
+    .join("\n");
+}
+
 const comments = (n) => all(`repos/${REPO}/issues/${n}/comments`);
 const readPrivate = (issue) =>
   issue ? unpackRecord(gh([`repos/${PRIVATE_REPO}/issues/${issue}`])?.body) : null;
 
+const commitsOf = (n) => all(`repos/${REPO}/pulls/${n}/commits`);
+
 function setStatus(pr, record) {
   const { public: open, private: kept } = unanswered(record);
-  const owed = labelled(pr, OWED) || !record.by.includes("gemini");
+  const owed = !record.opusOnly && (labelled(pr, OWED) || !record.by.includes("gemini"));
   const left = open + kept;
+  const later = unread(record, commitsOf(pr.number)).length;
   send("POST", `repos/${REPO}/statuses/${pr.head.sha}`, {
     context: "Review answered",
-    state: left || owed ? "pending" : "success",
+    state: left || later || owed ? "pending" : "success",
     description: left
       ? `${left} finding${left === 1 ? "" : "s"} without an answer`
-      : owed
-        ? "Gemini's review is still to come"
-        : "Every finding has an answer",
+      : later
+        ? `${later} commit${later === 1 ? "" : "s"} since the review that no answer names`
+        : owed
+          ? "Gemini's review is still to come"
+          : "Every finding has an answer",
   });
+  if (later) console.log(`${later} commits since the review that no answer names: look again.`);
 }
 
 function saveRecord(pr, found, record) {
@@ -338,33 +385,48 @@ function saveRecord(pr, found, record) {
   console.log(`${left.public + left.private} without an answer (${left.private} private).`);
 }
 
-function post(n) {
+function post(n, { checked, opusOnly }) {
   const pr = readPull(n);
   const dir = place(n);
-  if (readFileSync(join(dir, "head"), "utf8") !== pr.head.sha)
-    console.log("The pull request has changed since it was reviewed.");
+  const at = readFileSync(join(dir, "head"), "utf8");
   const reviews = ["opus", "gemini"]
     .filter((by) => existsSync(join(dir, "out", `${by}.json`)))
     .map((by) => [by, readReview(readFileSync(join(dir, "out", `${by}.json`), "utf8"))]);
-  if (!reviews.some(([by]) => by === "opus")) throw new Error("The Opus review is not there yet.");
   const only = (keep) =>
     reviews.map(([by, r]) => [by, { ...r, findings: r.findings.filter(keep) }]);
   const found = reviewIn(comments(n));
-  const record = addFindings(
-    found ?? { by: [], findings: [] },
-    only((f) => !isPrivate(f)),
-  );
+  if (!reviews.length || !(found ?? { by: reviews.map(([by]) => by) }).by.includes("opus"))
+    throw new Error("The Opus review is not there yet.");
+  const open = only((f) => !isPrivate(f));
+  if (!checked) {
+    for (const [, r] of open)
+      for (const f of r.findings) console.log(`${f.kind}: ${f.title} (${f.file})\n  ${f.what}`);
+    return console.log(
+      `\nThese would be public. If one tells a stranger how to get at something, or is about money, change its kind in ${join(dir, "out")} to security, privacy or money. Then: pnpm review:build post ${n} --checked`,
+    );
+  }
+  const record = addFindings(found ?? { by: [], findings: [] }, open, at);
+  record.read = [...new Set([...(record.read ?? []), at])];
+  if (opusOnly) record.opusOnly = true;
+  const unsure = reviews.flatMap(([, r]) => r.lines.filter((l) => l.verdict === "cant-tell"));
+  record.cantTell = [...new Set([...(record.cantTell ?? []), ...unsure.map((l) => l.line)])];
 
   let issue = found?.private?.issue;
-  const kept = addFindings(readPrivate(issue) ?? { by: [], findings: [] }, only(isPrivate));
+  const kept = addFindings(readPrivate(issue) ?? { by: [], findings: [] }, only(isPrivate), at);
   if (kept.findings.length) {
     const body = `From the review of ${pr.html_url}\n\n${recordText(kept)}`;
-    if (issue) send("PATCH", `repos/${PRIVATE_REPO}/issues/${issue}`, { body });
-    else {
+    if (issue) {
+      const open = unanswered(kept).public ? { state: "open" } : {};
+      send("PATCH", `repos/${PRIVATE_REPO}/issues/${issue}`, { body, ...open });
+    } else {
       const title = `Review findings on ${REPO} pull request ${n}`;
       issue = send("POST", `repos/${PRIVATE_REPO}/issues`, { title, body }).number;
     }
     record.private = privateCounts(kept, issue);
+  }
+  if (reviews.some(([by]) => by === "gemini") && labelled(pr, OWED)) {
+    gh(["-X", "DELETE", `repos/${REPO}/issues/${n}/labels/${OWED}`]);
+    pr.labels = pr.labels.filter((l) => l.name !== OWED);
   }
   saveRecord(pr, found, record);
 }
@@ -379,14 +441,22 @@ function answer(n, which, words, ownerAgreed) {
   const finding = record?.findings.find((f) => f.n === Number(number));
   if (!finding) throw new Error(`No finding ${which}. A private one is p1, p2 and so on.`);
   const exists = (kind, id) => {
-    if (kind === "commit")
-      return /^[0-9a-f]{7,40}$/.test(id) && !!gh([`repos/${REPO}/commits/${id}`]);
+    if (kind === "commit") {
+      if (!/^[0-9a-f]{7,40}$/.test(id)) return false;
+      if (commitsOf(n).some((c) => c.sha.startsWith(id))) return true;
+      // Or one that reached main after it was merged.
+      const since = pr.merged_at && gh([`repos/${REPO}/compare/${pr.merge_commit_sha}...${id}`]);
+      const main =
+        since?.status === "ahead" && gh([`repos/${REPO}/compare/${id}...${pr.base.ref}`]);
+      return ["ahead", "identical"].includes(main?.status);
+    }
     const it = gh([`repos/${hidden ? PRIVATE_REPO : REPO}/issues/${id}`]);
     return it?.state === "open" && !it.pull_request;
   };
   const said = readAnswer(finding, words, exists, ownerAgreed);
   if (said instanceof Error) throw said;
   finding.answer = said;
+  if (said.commit) found.fixes = [...new Set([...(found.fixes ?? []), said.commit])];
   if (hidden) {
     const body = `From the review of ${pr.html_url}\n\n${recordText(record)}`;
     const closed = unanswered(record).public === 0 ? { state: "closed" } : {};
@@ -415,7 +485,11 @@ function main(argv) {
   if (command === "prepare") return prepare(n, prd);
   if (command === "gemini")
     return gemini(n, { again: flags.includes("--again"), local: flags.includes("--local") });
-  if (command === "post") return post(n);
+  if (command === "post")
+    return post(n, {
+      checked: flags.includes("--checked"),
+      opusOnly: flags.includes("--opus-only"),
+    });
   if (command === "answer")
     return answer(n, rest[0], rest.slice(1), flags.includes("--owner-agreed"));
   if (command === "status") return status(n);

@@ -18,6 +18,8 @@ packs, menu and words) is `products/<id>/product.ts`; a deployed host is `hosts/
 - **Work that gives people something new to do, or changes how something works for them, needs a
   PRD.** A bug fix, a small change inside what was agreed and maintenance need none
   (`write-prd`, Which work needs one). Under an epic, everything else waits for its PRD.
+- **PRDs are private** until the owner says they can be public: never in this repository, an issue
+  or a pull request, and a link to one opens only for the owner.
 - **When the screens or the build show the PRD is wrong,** settle it with the owner and change the
   PRD first, then the work. It is never skipped.
 - **One epic for each feature or part** (ADR 1950): eight lines and a stage label, changed only by

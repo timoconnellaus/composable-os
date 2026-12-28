@@ -1,6 +1,6 @@
 ---
 name: write-prd
-description: Write a PRD (requirements document) with the owner before any screen or code - what people need to do and the words we use, in plain business language, settled one question at a time and kept in docs/prds. Use when starting a new feature in Composable OS, when an existing part of the application is redone, or when asked for a PRD, requirements or what a feature should do.
+description: Write a PRD (requirements document) with the owner before any screen or code - what people need to do and the words we use, in plain business language, settled one question at a time and kept private until the owner says otherwise. Use when starting a new feature in Composable OS, when an existing part of the application is redone, or when asked for a PRD, requirements or what a feature should do.
 ---
 
 # Write a PRD with the owner
@@ -49,7 +49,8 @@ The first step of a feature (ADR 2910). The screens are designed from it
 6. **The owner agrees the whole of it.** Only then set its status to agreed, put its new words in
    `CONTEXT.md` and tick the line with a link to it: `pnpm epic done <number> 1 <link>`.
    **It stays in the private document.** The owner has not said that agreed PRDs can be public, so
-   none goes in `docs/prds/`, an issue or a pull request until they do (`docs/prds/README.md`).
+   none goes in `docs/prds/`, an issue or a pull request until they do (`docs/prds/README.md`;
+   `pnpm lint` refuses one). The link is in a public issue: check that it opens only for the owner.
 7. **Run the retro** ([`retro`](../retro/SKILL.md)) in the same session, on the decisions the owner
    had to correct. Its line moves the epic to its screens.
 

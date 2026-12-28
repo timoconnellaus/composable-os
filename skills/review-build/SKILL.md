@@ -16,8 +16,9 @@ looks at the work; a [`retro`](../retro/SKILL.md) changes the process.
 | Pull request | Reviewed by |
 | --- | --- |
 | Builds part of an epic, or touches money, permissions, sign-in or private details | Opus, then Gemini |
-| Other code | Opus |
-| A PRD, documents only, a small fix | Neither has to |
+| Other code | Opus (`post --opus-only`) |
+| Documents only, or a bug fix | Neither has to |
+| Under an epic, and there is truly nothing to review | Neither: label it `no-review` and say why in its description |
 
 Never one from a fork: its text would reach a model here. The command refuses it.
 
@@ -32,13 +33,19 @@ Never one from a fork: its text would reach a model here. The command refuses it
    ([`schema.json`](schema.json)) and where to write (`out/opus.json`), and nothing about what you
    think of the work.
 3. **Gemini:** `pnpm review:build gemini <pr>`. It can run while Opus does; neither sees the other's
-   review. It tries twice.
-4. **Put the findings on the pull request:** `pnpm review:build post <pr>`. Security, privacy and
-   money findings go to an issue in the private repository, and the pull request says only how
-   many. Never write one of those in a public comment, commit or issue.
+   review. It tries twice, and prints how much of its week is left. At medium effort a change of
+   3,000 lines took 11% of a week (2026-12-29); at high effort one of 10,000 lines took 32%, so
+   high is for a change to money, permissions, sign-in or private details that is hard to follow:
+   `COS_REVIEW_MODEL=gemini-helium-high`.
+4. **Put the findings on the pull request:** `pnpm review:build post <pr>` shows what would
+   be public and posts nothing. Read it: a weakness that a reviewer called a bug has its kind changed
+   to security, privacy or money first. Then `post <pr> --checked`. Those three kinds go to an issue
+   in the private repository, and the pull request says only how many. Never write one of them in a
+   public comment, commit or issue.
 5. **Answer each finding yourself, after reading the code it names.** A reviewer can be wrong and
    sound sure.
-   - `pnpm review:build answer <pr> 3 fixed <commit>`
+   - `pnpm review:build answer <pr> 3 fixed <commit>`, a commit of this pull request, or one that
+     reached main after it.
    - `pnpm review:build answer <pr> 3 wrong "<what proves it>"`. For "this test proves nothing",
      break the feature where the finding says and show that the test fails.
    - `pnpm review:build answer <pr> 3 later <issue>`. Something the PRD promised is left for later
@@ -48,6 +55,8 @@ Never one from a fork: its text would reach a model here. The command refuses it
    disagreement about money, privacy or permission is the owner's:
    `pnpm review:build answer <pr> 3 owner "<question>"`.
 7. **If something serious was fixed,** run `prepare`, then `gemini <pr> --again` and `post`, once.
+   It is told what was fixed, and a finding it gives again is open again. A commit after the review
+   that no answer names also needs this.
 8. **Merge when nothing is without an answer:** `pnpm review:build status <pr>` after the last push.
 
 The epic's line "Reviews answered on every pull request" can't be ticked until this is done for all

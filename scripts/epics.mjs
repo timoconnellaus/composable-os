@@ -102,6 +102,9 @@ export function epicProblem(issue) {
   if (!steps) return "does not have its eight lines";
   const next = nextStep(steps);
   if (!next) return issue.state === "closed" ? null : "is finished and still open";
+  // One the owner drops is closed as not planned.
+  if (issue.state === "closed")
+    return issue.state_reason === "not_planned" ? null : `is closed and "${next.name}" is not done`;
   if (steps.slice(next.n).some((s) => s.done))
     return `has a later line ticked before "${next.name}"`;
   if (steps.some((s) => s.done && !s.proof && !s.note)) return "has a line ticked with no proof";
@@ -109,10 +112,19 @@ export function epicProblem(issue) {
   return should === stages[0] ? null : `is labelled "${stages[0]}" and its lines say "${should}"`;
 }
 
-/** Whether every file is words, a picture or a drawing: nothing that runs. */
+const isWords = (f) =>
+  /^[^/]+\.md$/.test(f) ||
+  (/^(?:docs|skills|\.kim|\.claude\/skills)\//.test(f) && !/\.(?:[cm]?[jt]sx?|sh|py)$/.test(f));
+/** Whether every file is words, a picture or a drawing: nothing that runs. `files` is GitHub's list. */
 export const onlyWords = (files) =>
   files.length > 0 &&
-  files.every((f) => /^(?:docs|skills|\.kim|\.claude\/skills)\//.test(f) || /^[^/]+\.md$/.test(f));
+  files.every((f) => [f.filename, f.previous_filename].filter(Boolean).every(isWords));
+
+/** Whether an epic's first line is ticked, with its proof. */
+export const prdAgreed = (epic) => {
+  const first = readSteps(epic.body)?.[0];
+  return !!(first?.done && first.proof);
+};
 
 // ---- Review findings (scripts/review-build.mjs) ----
 
@@ -124,7 +136,9 @@ export const packRecord = (record) =>
 
 /** The review a comment holds, or null. */
 export function unpackRecord(text) {
-  const json = new RegExp(`<!-- ${MARK}(\\{.*\\}) -->`).exec(text ?? "")?.[1];
+  // The last one: what comes before it is a reviewer's words.
+  const at = (text ?? "").lastIndexOf(`<!-- ${MARK}`);
+  const json = at < 0 ? null : /^<!-- [\w-]+:(\{.*\}) -->/.exec(text.slice(at))?.[1];
   if (!json) return null;
   try {
     return JSON.parse(json);
@@ -139,6 +153,17 @@ export function reviewIn(comments) {
     .filter((c) => c.author_association === "OWNER" && unpackRecord(c.body))
     .at(-1);
   return last ? { id: last.id, url: last.html_url, ...unpackRecord(last.body) } : null;
+}
+
+/**
+ * The commits nobody has read: those after the newest one a reviewer read, apart from the ones an
+ * answer names as its fix and merges from main. `commits` is GitHub's list for the pull request.
+ */
+export function unread(review, commits) {
+  const at = commits.findLastIndex((c) => (review.read ?? []).includes(c.sha));
+  return commits
+    .slice(at + 1)
+    .filter((c) => c.parents.length < 2 && !(review.fixes ?? []).some((f) => c.sha.startsWith(f)));
 }
 
 const open = (f) => !ANSWERS.includes(f.answer?.is);

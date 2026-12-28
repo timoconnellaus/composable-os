@@ -71,6 +71,9 @@ test("an epic whose lines and label disagree is found", () => {
   assert.match(epicProblem(epic(skipped, "epic: prd")), /later line ticked/);
   const bare = newBody("A").replace("[ ] 1", "[x] 1");
   assert.match(epicProblem(epic(bare, "epic: prd")), /no proof/);
+  const shut = { ...epic(ticked(2), "epic: screens"), state: "closed" };
+  assert.match(epicProblem(shut), /closed and "Screens agreed" is not done/);
+  assert.equal(epicProblem({ ...shut, state_reason: "not_planned" }), null);
 });
 
 test("a line is ticked only in order, and with proof", () => {
@@ -101,6 +104,8 @@ test("the build is not done while an issue under the epic is open, bugs and late
 
 test("reviews are answered when every pull request has one and nothing in it is open", () => {
   const steps = readSteps(ticked(5));
+  const issues = [{ number: 1, state: "closed", labels: [] }];
+  assert.match(refusal(steps, 6, { issues, pulls: [] }), /No merged pull request/);
   const pull = (more) => ({
     number: 7,
     state: "closed",
@@ -109,12 +114,14 @@ test("reviews are answered when every pull request has one and nothing in it is 
     unanswered: { public: 0, private: 0, owner: 0 },
     ...more,
   });
-  const at = (more) => refusal(steps, 6, { issues: [], pulls: [pull(more)] });
+  const at = (more) => refusal(steps, 6, { issues, pulls: [pull(more)] });
   assert.equal(at({}), null);
-  assert.match(at({ state: "open" }), /still open/);
+  assert.match(at({ state: "open" }), /No merged/);
   assert.match(at({ review: null }), /no review/);
   assert.equal(at({ review: null, needsReview: false }), null);
   assert.match(at({ geminiOwed: true }), /owes its Gemini review/);
+  assert.match(at({ unread: 1 }), /changed after its review/);
+  assert.match(refusal(steps, 6, none), /Nothing is under/);
   assert.match(at({ unanswered: { public: 1, private: 0 } }), /1 finding with/);
   assert.match(at({ unanswered: { public: 0, private: 2 } }), /2 findings with/);
 });
@@ -170,8 +177,11 @@ test("the dashboard gets a count of private findings and nothing else about them
 });
 
 test("only words, pictures and drawings need no review and no PRD", () => {
-  assert.equal(onlyWords(["docs/a.md", ".kim/mockups/x.html", "README.md"]), true);
-  assert.equal(onlyWords(["docs/a.md", "packs/x/a.ts"]), false);
-  assert.equal(onlyWords(["packs/x/README.md"]), false);
-  assert.equal(onlyWords([]), false);
+  const words = (...names) => onlyWords(names.map((filename) => ({ filename })));
+  assert.equal(words("docs/a.md", ".kim/mockups/x.html", "README.md"), true);
+  assert.equal(words("docs/a.md", "packs/x/a.ts"), false);
+  assert.equal(words("packs/x/README.md"), false);
+  assert.equal(words(".claude/skills/x/run.mjs"), false);
+  assert.equal(words(), false);
+  assert.equal(onlyWords([{ filename: "docs/a.md", previous_filename: "packs/x/a.ts" }]), false);
 });

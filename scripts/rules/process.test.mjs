@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { test } from "node:test";
-import { headerLine, prd, spec } from "./process.mjs";
+import { find, headerLine, prd, spec } from "./process.mjs";
 
 const AGREED = "# PRD: X\n\nEpic: #12\n\nStatus: **PRD agreed (owner, 2026-12-30)**\n\n## Why\n";
 const page = "<p>Classes</p>";
@@ -40,9 +40,18 @@ test("a PRD names its epic and says whether the owner agreed it", () => {
   assert.equal(prd("p.md", "# X\n").length, 3);
 });
 
+test("no PRD is published until the owner says so", () => {
+  const found = find({ files: ["docs/prds/README.md", "docs/prds/x.md"], read });
+  assert.deepEqual(
+    found.map((f) => f.file),
+    ["docs/prds/x.md"],
+  );
+});
+
 test("a spec not marked ready, or agreed before this began, is left alone", () => {
   assert.deepEqual(check("Status: **proposed, 2026-12-31. Not agreed: do not build.**"), []);
   assert.deepEqual(check("Status: **spec agreed** (owner, 2026-12-25)."), []);
+  assert.deepEqual(check('Status: **proposed.** Build it when this says "spec agreed".'), []);
 });
 
 test("a spec marked ready names its agreed PRD and its compared, agreed screens", () => {

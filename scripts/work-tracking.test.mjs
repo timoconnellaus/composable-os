@@ -112,9 +112,9 @@ test("what is built under an epic waits for its PRD; everything else is let thro
   const all = {
     30: before,
     31: after,
-    40: { labels: [] },
-    41: { labels: [] },
-    42: { labels: [] },
+    40: { number: 40, labels: [] },
+    41: { number: 41, labels: [] },
+    42: { number: 42, labels: [] },
     43: { labels: [{ name: "bug" }] },
   };
   const parents = { 40: before, 41: after, 43: before };
@@ -134,6 +134,22 @@ test("what is built under an epic waits for its PRD; everything else is let thro
   assert.equal(order("Closes #43"), true, "a bug");
   assert.equal(order("Part of #40", "docs/prds/x.md"), true, "the PRD itself");
   assert.equal(order("Part of #40", "a.ts", { labels: [{ name: "no-prd" }] }), true);
+  parents[42] = { number: 40, labels: [] };
+  assert.equal(order("Part of #42"), false, "two levels down");
+  parents[42] = { number: 41, labels: [] };
+  assert.equal(order("Part of #42"), true, "two levels down, and agreed");
+  delete parents[42];
+  all[31].body = all[31].body.replace(" ([proof](https://a.test))", "");
+  assert.equal(order("Part of #41"), false, "ticked by hand, with no proof");
+  all[31].body = after.body = writeStep(before.body, {
+    ...STEPS[0],
+    n: 1,
+    done: true,
+    proof: "https://a.test",
+  });
+  assert.equal(order("Closes #31"), false, "an epic is not closed by a pull request");
+  const split = "@@\n+PRD:\n+epic #30\n";
+  assert.equal(order("Closes #42", "docs/stages/300-x.md", {}, split), false);
   const spec = (n) => order("Closes #42", "docs/stages/300-x.md", {}, `@@\n+PRD: epic #${n}\n`);
   assert.equal(spec(31), true);
   assert.equal(spec(30), false);

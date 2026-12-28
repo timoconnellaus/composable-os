@@ -28,6 +28,9 @@ test("a review missing a part of a finding is refused", () => {
   assert.equal(readReview(JSON.stringify(review(finding()))).findings.length, 1);
   assert.throws(() => readReview("{}"), /no findings list/);
   assert.throws(() => readReview(review(finding({ see: undefined }))), /no see/);
+  assert.throws(() => readReview(review(finding({ kind: "Security" }))), /kind is one of/);
+  const lines = [{ line: "People can cancel", verdict: "missing", where: "-" }];
+  assert.equal(readReview({ ...review(), lines }).findings[0].kind, "missed");
 });
 
 test("findings are numbered across reviewers, and a second look keeps answers", () => {
@@ -48,6 +51,13 @@ test("findings are numbered across reviewers, and a second look keeps answers", 
   assert.equal(again.findings.length, 4);
   assert.deepEqual(again.findings[1].answer, { is: "later", issue: 5 });
   assert.deepEqual(again.by, ["opus", "gemini"]);
+  again.findings[1].answer = { is: "fixed", commit: "abcdef1" };
+  const found = [["gemini", review(finding())]];
+  assert.ok(
+    addFindings(again, found, undefined).findings[1].answer,
+    "the same review, posted twice",
+  );
+  assert.equal(addFindings(again, found, "later").findings[1].answer, undefined, "found again");
 });
 
 test("an answer holds what proves it", () => {

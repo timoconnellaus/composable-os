@@ -11,8 +11,10 @@
 //
 // <proof> is a link. Two other answers are taken: "nothing to change" for a retro, and
 // "not needed: <why>" for the two screens lines of a feature with no screens.
-// Lines are ticked in order. Line 5 waits for the epic's own issues, line 6 for every review
-// finding to have an answer. Needs the gh CLI; COS_REPO names another repository.
+// Lines are ticked in order. From line 5 the epic's own issues are closed, and from line 6 every
+// pull request is merged and reviewed, with an answer to every finding. A script that reads the list
+// runs `node scripts/epic.mjs list --json`: pnpm prints lines of its own first. Needs the gh CLI;
+// COS_REPO names another repository.
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import {
@@ -31,6 +33,7 @@ import {
   stageFor,
   stagesOf,
   unanswered,
+  unread,
   writeStep,
   writeWaits,
 } from "./epics.mjs";
@@ -40,6 +43,8 @@ const REPO = process.env.COS_REPO ?? "timoconnellaus/composable-os";
 const RETROS = [2, 4, 8];
 /** An issue under an epic with one of these does not hold up "Back end and tests built". */
 const NOT_THE_BUILD = ["bug", "later"];
+/** A pull request with this needs no review; its description says why. */
+const NO_REVIEW = "no-review";
 
 /** What `<proof>` may be for a line: a link, or the words that stand in for one. Null when neither. */
 export function readProof(n, words) {
@@ -58,18 +63,23 @@ export function refusal(steps, n, { issues, pulls }) {
     if (steps[n - 1].done) return `Line ${n} is already done. The next is ${next.n}. ${next.name}.`;
     return `Line ${n} comes after ${next.n}. ${next.name}, which is not done.`;
   }
-  if (n === 5) {
+  if (n >= 5) {
+    if (!issues.length)
+      return `Nothing is under this epic. Put its issues there: pnpm epic add <number> <issue>.`;
     const left = issues.filter(
       (i) => i.state === "open" && !NOT_THE_BUILD.some((label) => labelled(i, label)),
     );
     if (left.length)
       return `Still open under this epic: ${left.map((i) => `#${i.number}`).join(", ")}.`;
   }
-  if (n === 6) {
+  if (n >= 6) {
+    if (!pulls.some((p) => p.state === "closed"))
+      return `No merged pull request names this epic or an issue under it ("Part of #12").`;
     const wrong = pulls.flatMap((p) => {
       if (p.state === "open") return [`#${p.number} is still open`];
       if (!p.needsReview) return [];
       if (!p.review) return [`#${p.number} has no review`];
+      if (p.unread) return [`#${p.number} changed after its review`];
       if (p.geminiOwed) return [`#${p.number} still owes its Gemini review`];
       const left = p.unanswered.public + p.unanswered.private;
       return left
@@ -136,7 +146,12 @@ const all = (path) =>
     gh([`${path}${path.includes("?") ? "&" : "?"}per_page=100`, "--paginate", "--slurp"]) ?? []
   ).flat();
 
-const subIssues = (n) => all(`repos/${REPO}/issues/${n}/sub_issues`);
+/** Every issue under one, at any depth. */
+const subIssues = (n) =>
+  all(`repos/${REPO}/issues/${n}/sub_issues`).flatMap((i) => [
+    i,
+    ...(i.sub_issues_summary?.total === 0 ? [] : subIssues(i.number)),
+  ]);
 
 /** The pull requests for an epic or its issues, opened since the epic was, with their reviews. */
 function pullsOf(epic, issues) {
@@ -154,7 +169,7 @@ function pullsOf(epic, issues) {
     if (!named.length || pr.created_at < epic.created_at) return [];
     if (pr.state === "closed" && !pr.merged_at) return [];
     const review = reviewIn(all(`repos/${REPO}/issues/${number}/comments`));
-    const files = all(`repos/${REPO}/pulls/${number}/files`).map((f) => f.filename);
+    const files = all(`repos/${REPO}/pulls/${number}/files`);
     return {
       number,
       title: pr.title,
@@ -163,8 +178,12 @@ function pullsOf(epic, issues) {
       draft: pr.draft,
       review,
       unanswered: review ? unanswered(review) : { public: 0, private: 0, owner: 0 },
-      geminiOwed: labelled(pr, "gemini-owed"),
-      needsReview: !onlyWords(files) && !named.every((n) => labelled(parts.get(n), "bug")),
+      unread: review ? unread(review, all(`repos/${REPO}/pulls/${number}/commits`)).length : 0,
+      geminiOwed: labelled(pr, "gemini-owed") || !review?.by.includes("gemini"),
+      needsReview:
+        !onlyWords(files) &&
+        !labelled(pr, NO_REVIEW) &&
+        !named.every((n) => labelled(parts.get(n), "bug")),
     };
   });
 }
@@ -252,7 +271,7 @@ function run([command, first, ...rest]) {
         `Line ${n} needs a link that proves it${RETROS.includes(n) ? ', or "nothing to change"' : ""}${MAY_BE_UNNEEDED.includes(n) ? ', or "not needed: <why>"' : ""}.`,
       );
     const issues = n >= 5 ? subIssues(first) : [];
-    const why = refusal(steps, n, { issues, pulls: n === 6 ? pullsOf(epic, issues) : [] });
+    const why = refusal(steps, n, { issues, pulls: n >= 6 ? pullsOf(epic, issues) : [] });
     if (why) throw new Error(why);
     const step = { ...steps[n - 1], done: true, ...proof };
     const after = steps.with(n - 1, step);

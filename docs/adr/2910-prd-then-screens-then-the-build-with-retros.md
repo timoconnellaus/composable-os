@@ -18,12 +18,12 @@ and made again on the next one.
 1. **The order is PRD, screens, back end and tests, deploy.** Each step is finished before
    the next starts, and a short retro closes it. `AGENTS.md` (How a feature
    is built) is where the steps are written.
-2. **A PRD says what people need; a stage spec says how it is built.** PRDs are in `docs/prds/`, in
+2. **A PRD says what people need; a stage spec says how it is built.** A PRD is in
    plain business language with no screens or technical design. The spec is written after the screens
    are agreed, links the PRD and the mockups, and does not repeat them. A feature has one PRD and as
    many specs as its build needs. Whether agreed PRDs can be in this public repository is not yet
-   decided by the owner; until it is, an agreed PRD stays private and its spec names the epic
-   (`PRD: epic #12`). It names the feature's epic. It can change during the build, first and with a dated note; it is never skipped.
+   decided by the owner; until it is, an agreed PRD stays private, its spec names the epic
+   (`PRD: epic #12`) and `pnpm lint` refuses one in `docs/prds/`. It names the feature's epic. It can change during the build, first and with a dated note; it is never skipped.
 3. **The corrections list covers every screen, drawn or built, whoever finds the mistake.** A
    correction goes on it the same day, and later mockups are compared with it (`kim compare`).
 4. **A check holds the order** (`scripts/rules/process.mjs`, in `pnpm lint` and CI's documents job).
@@ -43,7 +43,7 @@ and made again on the next one.
 8. **An epic has eight lines, ticked in order by one command** (`pnpm epic`, `scripts/epic.mjs`), each
    with a link that proves it: PRD agreed, its retro, screens agreed, their retro, back end and tests
    built, reviews answered, live, final retro. The command moves the stage label, so the two can't
-   disagree, and `pnpm epic list --json` is what a page showing every part reads.
+   disagree, and `node scripts/epic.mjs list --json` is what a page showing every part reads.
 9. **Once a part has an epic, what has not been started under it waits for its PRD,** even if its spec
    was agreed before. Work with no epic carries on. "Names its issue" holds this on each pull
    request that names an issue under an epic; a bug, an issue labelled `no-prd` and documents pass.
@@ -51,7 +51,9 @@ and made again on the next one.
     a fresh Opus agent and Gemini through Antigravity, looking for corners cut, tests that prove
     nothing and promises missed. Each finding is answered: fixed, wrong with the proof, or left to an
     issue. Security, privacy and money findings are kept in a private repository, because this one
-    is public.
+    is public. The record says which commit was read: a later commit that no answer names as a fix is
+    looked at again before the review counts as answered. A pull request that needs no review has the label
+    `no-review`, and its description says why.
 
 ## Consequences
 

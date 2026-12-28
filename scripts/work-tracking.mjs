@@ -14,7 +14,7 @@
 // never reaches a shell.
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { epicProblem, isEpic, labelled, onlyWords, readSteps } from "./epics.mjs";
+import { epicProblem, isEpic, labelled, onlyWords, prdAgreed, STAGES } from "./epics.mjs";
 
 /** A pull request opened before this is left alone by the check; the daily list still shows it. */
 export const CHECKED_FROM = "2026-12-26T00:00:00Z";
@@ -29,15 +29,17 @@ export const QUIET_DAYS = 3;
 const TITLE = "Work with no issue, or gone quiet";
 const DAY = 24 * 60 * 60 * 1000;
 
+const CLOSES = "close[sd]?|fix(?:e[sd])?|resolve[sd]?";
+
 /** The issues of this repository that a description says it closes or is part of. */
-export function issuesNamed(body, repo) {
+export function issuesNamed(body, repo, words = `${CLOSES}|part of`) {
   const text = (body ?? "")
     .replace(/<!--[\s\S]*?-->/g, " ")
     .replace(/```[\s\S]*?```/g, " ")
     .replace(/`[^`\n]*`/g, " ");
   const here = repo.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   const named = new RegExp(
-    String.raw`\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?|part of):?\s+(?:(?:${here})?#|https://github\.com/${here}/issues/)(\d+)\b`,
+    String.raw`\b(?:${words}):?\s+(?:(?:${here})?#|https://github\.com/${here}/issues/)(\d+)\b`,
     "gi",
   );
   return [...new Set([...text.matchAll(named)].map((m) => Number(m[1])))];
@@ -59,26 +61,39 @@ export function checkEpics(files, find) {
     : { ok: true };
 }
 
-const prdAgreed = (epic) => readSteps(epic.body)?.[0].done === true;
-
 /**
  * Whether what this pull request builds has its PRD agreed. Asked only of an issue under an epic:
- * most work has none yet. `parentOf` gives the issue an issue is under, or null.
+ * most work has none yet. `parentOf` gives the issue an issue is under, or null. Nor may it close an
+ * epic: its last line does that.
  */
 export function checkOrder(pr, files, repo, find, parentOf) {
   const wrong = [];
-  if (!labelled(pr, NO_PRD) && !onlyWords(files.map((f) => f.filename)))
+  for (const n of issuesNamed(pr.body, repo, CLOSES))
+    if (isEpic(find(n) ?? {}))
+      return {
+        ok: false,
+        says: `#${n} is an epic, which only its last line closes. Say "Part of #${n}".`,
+      };
+  const epicOf = (issue) => {
+    let up = issue;
+    while (up && !isEpic(up)) up = parentOf(up.number);
+    return up;
+  };
+  if (!labelled(pr, NO_PRD) && !onlyWords(files))
     for (const n of issuesNamed(pr.body, repo)) {
       const issue = find(n);
       if (!issue || issue.pull_request || labelled(issue, "bug") || labelled(issue, NO_PRD))
         continue;
-      const epic = isEpic(issue) ? issue : parentOf(n);
-      if (epic && isEpic(epic) && !prdAgreed(epic))
-        wrong.push(`#${n} is under epic #${epic.number}, whose PRD is not agreed`);
+      const epic = epicOf(issue);
+      if (epic && !prdAgreed(epic))
+        wrong.push(`the PRD of epic #${epic.number}, which it is part of, is not agreed`);
     }
   // A spec whose PRD is not in this public repository names the epic instead (docs/prds/README.md).
-  for (const { filename, patch } of files) {
-    const n = /^docs\/stages\//.test(filename) && /^\+PRD: epic #(\d+)\s*$/m.exec(patch ?? "")?.[1];
+  for (const { filename, patch, changes } of files) {
+    if (!/^docs\/stages\/[^/]+\.md$/.test(filename)) continue;
+    if (changes && patch === undefined)
+      wrong.push(`${filename} is too large a change for GitHub to show, so its PRD can't be read`);
+    const n = /^\+PRD:\s*(?:\n\+\s*)?epic #(\d+)\s*$/m.exec(patch ?? "")?.[1];
     if (!n) continue;
     const epic = find(Number(n));
     if (!epic || !isEpic(epic) || !prdAgreed(epic))
@@ -132,14 +147,14 @@ export function checkPull(pr, repo, find) {
 const quiet = (item, now) => Math.floor((now - Date.parse(item.updated_at)) / DAY);
 
 /** What the daily list holds, from the open pull requests and the open issues. */
-export function findings({ pulls, issues, repo, now }) {
+export function findings({ pulls, issues, closed = [], repo, now }) {
   const building = issues.filter((i) => labelled(i, BUILDING));
   const named = new Set(pulls.flatMap((pr) => issuesNamed(pr.body, repo)));
   return {
     untracked: pulls.filter((pr) => !excused(pr) && !issuesNamed(pr.body, repo).length),
     stalled: building.filter((i) => !named.has(i.number) && quiet(i, now) >= QUIET_DAYS),
     quietPulls: pulls.filter((pr) => quiet(pr, now) >= QUIET_DAYS),
-    epics: issues.filter(epicProblem),
+    epics: [...issues, ...closed].filter(epicProblem),
   };
 }
 
@@ -229,7 +244,11 @@ function runDaily(repo, dry) {
   const now = Date.now();
   const pulls = all(`repos/${repo}/pulls?state=open`);
   const issues = all(`repos/${repo}/issues?state=open`).filter((i) => !i.pull_request);
-  const text = reportText(findings({ pulls, issues, repo, now }), { repo, now });
+  // An epic closed before its last line is found here too.
+  const closed = STAGES.flatMap((s) =>
+    all(`repos/${repo}/issues?state=closed&labels=${encodeURIComponent(s)}`),
+  );
+  const text = reportText(findings({ pulls, issues, closed, repo, now }), { repo, now });
   const plan = decide(
     text,
     issues.filter((i) => labelled(i, REPORT)).map((i) => i.number),

@@ -13,6 +13,9 @@ export const why =
 /** The day this began: a spec agreed earlier is built as it was agreed. */
 export const BEGAN = "2026-12-29";
 
+/** Whether agreed PRDs may be in this public repository. Only the owner changes it (ADR 2910). */
+export const PRDS_PUBLIC = false;
+
 const REASON = /^not needed: \S+(?:\s+\S+){2,}/i;
 const AGREED = /\bagreed \(owner, \d{4}-\d{2}-\d{2}\)/;
 
@@ -60,6 +63,7 @@ export function spec(file, text, read) {
   const status = headerLine(text, "Status");
   if (!status)
     return [{ file, line: 1, say: "has no Status line above its first section, such as proposed" }];
+  if (/^\*\*(?:draft|proposed)\b/i.test(status.text)) return [];
   const said = /\bspec agreed\b(.*)/i.exec(status.text)?.[1];
   if (said === undefined) return [];
   const day = /\d{4}-\d{2}-\d{2}/.exec(said)?.[0];
@@ -124,7 +128,16 @@ export function find({ files, read }) {
   const maybe = (file) => (has.has(file) ? read(file) : null);
   return files.flatMap((file) => {
     const [, folder, name] = /^docs\/(prds|stages)\/([^/]+\.md)$/.exec(file) ?? [];
-    if (folder === "prds" && name !== "README.md") return prd(file, read(file));
+    if (folder === "prds" && name !== "README.md")
+      return PRDS_PUBLIC
+        ? prd(file, read(file))
+        : [
+            {
+              file,
+              line: 1,
+              say: "is a PRD, and the owner has not said PRDs can be public. Keep it in its private document (docs/prds/README.md)",
+            },
+          ];
     if (folder === "stages" && isSpecFile(name)) return spec(file, read(file), maybe);
     return [];
   });

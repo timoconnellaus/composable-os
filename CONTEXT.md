@@ -1498,7 +1498,8 @@ feature's spec is written from its **PRD** and its agreed screens (ADR 2910).
 
 **PRD**
 What people need to do in one feature or part of the application, and the words for it, in plain
-business language, agreed with the owner before a screen is drawn (`docs/prds/`, ADR 2910). It says
+business language, agreed with the owner before a screen is drawn (ADR 2910). It is private until the
+owner says otherwise (`docs/prds/README.md`). It says
 what and why; a **Stage**'s spec says how.
 _Avoid_: requirements document, spec (a stage's)
 
