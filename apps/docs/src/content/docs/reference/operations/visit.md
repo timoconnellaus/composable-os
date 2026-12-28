@@ -113,7 +113,7 @@ Visits, newest first: with personId one person's, else everyone who came to a lo
 
 ## visit.stopped
 
-People with a plan running who have not been in for so many days, longest away first, and when they last came (null: not since the plan began). Left out: someone on hold, whose plan is paused, or who is already leaving. Empty until the business has kept visits for that many days. Read-only.
+People with a plan running who have not been in for so many days, longest away first, and when they last came (null: not since the plan began). Counted from the day a pause or a suspension of theirs ended, where that is later. Left out: someone on hold, suspended, whose plan is paused or not started yet, or who is already leaving. Empty until the business has kept visits for that many days. Read-only.
 
 |  |  |
 | --- | --- |
@@ -136,7 +136,7 @@ People with a plan running who have not been in for so many days, longest away f
 | `items[].personId` | string | yes |   |   |
 | `items[].name` | string | yes |   |   |
 | `items[].lastAt` | string or null | yes |   |   |
-| `items[].since` | string | yes |   | When they last came, or when the plan began |
+| `items[].since` | string | yes |   | When they last came, the plan began or they were back from time away |
 | `items[].days` | number | yes |   | Whole days since then |
 | `items[].plan` | string | yes |   |   |
 

@@ -21,6 +21,8 @@ Screens a shipped pack declares are built into the admin and shown to whoever co
 | `personWeekly` | Every week | [bookings-weekly](/reference/blocks/bookings-weekly/) (`PersonWeekly`) |   | [repeatsFor](/packs/bookings/tools/#repeatsfor), [repeatStopFor](/packs/bookings/tools/#repeatstopfor) | `person`, tab `bookings` |
 | `today` | Today's classes | [bookings-today](/reference/blocks/bookings-today/) (`TodayClasses`) |   | [day](/packs/bookings/tools/#day) |   |
 | `asks` | Asked for a place | [bookings-today](/reference/blocks/bookings-today/) (`TodayAsks`) |   | [placeAsks](/packs/bookings/tools/#placeasks), [answerPlace](/packs/bookings/tools/#answerplace) |   |
+| `small` | Too few booked | [bookings-today](/reference/blocks/bookings-today/) (`TodaySmallClasses`) |   | [smallClasses](/packs/bookings/tools/#smallclasses), [keepClass](/packs/bookings/tools/#keepclass), [cancelClass](/packs/bookings/tools/#cancelclass) |   |
+| `stopped` | Stopped coming | [bookings-today](/reference/blocks/bookings-today/) (`TodayStoppedComing`) |   | [stoppedComing](/packs/bookings/tools/#stoppedcoming), [stoppedDone](/packs/bookings/tools/#stoppeddone) |   |
 | `oneToOnes` | My one to ones | [bookings-coach-day](/reference/blocks/bookings-coach-day/) (`CoachDay`) | `bookings`, 25 | [coachOneToOnes](/packs/bookings/tools/#coachonetoones), [coachMark](/packs/bookings/tools/#coachmark), [coachWeeklyTimes](/packs/bookings/tools/#coachweeklytimes), [coachReviews](/packs/bookings/tools/#coachreviews) |   |
 | `todayReviews` | Reviews due | [bookings-coach-day](/reference/blocks/bookings-coach-day/) (`TodayReviews`) |   | [coachReviews](/packs/bookings/tools/#coachreviews), [coachMark](/packs/bookings/tools/#coachmark) |   |
 | `todayCover` | To cover | [bookings-cover](/reference/blocks/bookings-cover/) (`TodayCover`) |   | [coverNeeded](/packs/bookings/tools/#coverneeded), [coverSave](/packs/bookings/tools/#coversave) |   |
@@ -57,7 +59,7 @@ Web. The member's check-in code on the gym's website, for a member at the door w
 
 Web. A class's list, for its coach and the desk (stage 31a step 7; stage 96 step 7): who is booked and who waits (and who was asked about a place, and what they said), drawn by the generated ClassListView. [The block](/reference/blocks/bookings-class-list/).
 
-<img class="cos-screen" src="/screens/bookings-class-list.png" alt="bookings-class-list, drawn with dummy data" width="390" height="953" loading="lazy" decoding="async" />
+<img class="cos-screen" src="/screens/bookings-class-list.png" alt="bookings-class-list, drawn with dummy data" width="390" height="1250" loading="lazy" decoding="async" />
 
 ### bookings-coach-asks
 
@@ -91,7 +93,7 @@ Web. Covering a coach who is away (stage 174, ADR 2346): who is away with people
 
 ### bookings-desk
 
-Web. The front desk, for staff (stage 31a): one day's classes, and booking someone into one, a member on file or a walk-in. [The block](/reference/blocks/bookings-desk/).
+Web. The form that books someone into one class (stage 31a): a member on file, or someone new. [The block](/reference/blocks/bookings-desk/).
 
 <img class="cos-screen" src="/screens/bookings-desk.png" alt="bookings-desk, drawn with dummy data" width="720" height="782" loading="lazy" decoding="async" />
 
@@ -231,7 +233,7 @@ Web. Today's classes on a wall screen (stage 83 step 5; decision 17): from the b
 
 Web. What cancelling late and not turning up cost, as sentences (stage 164, ADRs 2240 to 2242; the mock-up .kim/mockups/gym/classes, `set`, `set-fee` and `set-stop`). [The block](/reference/blocks/bookings-settings/).
 
-<img class="cos-screen" src="/screens/bookings-settings.png" alt="bookings-settings, drawn with dummy data" width="1100" height="3143" loading="lazy" decoding="async" />
+<img class="cos-screen" src="/screens/bookings-settings.png" alt="bookings-settings, drawn with dummy data" width="1100" height="3297" loading="lazy" decoding="async" />
 
 ### bookings-staff-timetable
 
@@ -243,13 +245,13 @@ Web. The small card beside a class pressed on the desk's week (the owner, 2026-1
 
 Web. The timetable for a gym's site (stage 31a; drawn by TimetableView, stage 96 step 8): the week's classes, and for a signed-in member a Book or Cancel button on each. [The block](/reference/blocks/bookings-timetable/).
 
-<img class="cos-screen" src="/screens/bookings-timetable.png" alt="bookings-timetable, drawn with dummy data" width="1280" height="930" loading="lazy" decoding="async" />
+<img class="cos-screen" src="/screens/bookings-timetable.png" alt="bookings-timetable, drawn with dummy data" width="1280" height="998" loading="lazy" decoding="async" />
 
 ### bookings-today
 
 Web. Today's classes on the Today page, still to run and done, for the front desk or the owner. [The block](/reference/blocks/bookings-today/).
 
-<img class="cos-screen" src="/screens/bookings-today.png" alt="bookings-today, drawn with dummy data" width="1024" height="536" loading="lazy" decoding="async" />
+<img class="cos-screen" src="/screens/bookings-today.png" alt="bookings-today, drawn with dummy data" width="1024" height="819" loading="lazy" decoding="async" />
 
 ### bookings-weekly
 
