@@ -5,10 +5,15 @@ import { createRoot } from "react-dom/client";
 import { type Chrome, ChromeShell } from "../../../parts/shell/chrome.tsx";
 import "../../../frames/frames.css";
 import { wearWords } from "../../../src/words.ts";
-import { WeightUnitContext } from "./exercise-card.tsx";
+import {
+  type History,
+  type LevelRef,
+  type Person,
+  PersonContext,
+  WeightUnitContext,
+} from "./context.ts";
 import { ExerciseList } from "./exercise-list.tsx";
 import { EXERCISES, type ProgramExercise } from "./model.ts";
-import { type Person, PersonContext } from "./person.tsx";
 import { Shortcuts } from "./shortcuts.tsx";
 import { startWith, superset } from "./supersets.ts";
 
@@ -54,32 +59,54 @@ const [squat, press, row, ...others] = EXERCISES as [
 ];
 const START = startWith([squat, superset([press, row]), ...others]);
 
+const times = (all: string[], on: string, best: string, bestOn: string): History => ({
+  type: "time",
+  on,
+  sets: all.map((time) => ({ time })),
+  best: { time: best, on: bestOn },
+});
+const lifts = (
+  weight: string,
+  reps: string[],
+  on: string,
+  best: { weight: string; reps: string; on: string },
+): History => ({ type: "weight-reps", on, sets: reps.map((r) => ({ weight, reps: r })), best });
+
+// Made up. No Romanian deadlift and no handstand yet.
 const SAM: Person = {
   name: "Sam",
-  progressions: {
-    "Front lever": {
-      current: { key: "Front lever 3", name: "One leg" },
-      done: {
-        "Front lever 1": "3 × 0:20, 3 Nov",
-        "Front lever 2": "3 × 0:12, 24 Nov",
-        "Front lever 3": "3 × 0:11, 21 Dec",
-      },
-    },
+  history: {
+    "Back squat": lifts("57.5", ["8", "8", "6"], "21 Dec", {
+      weight: "70",
+      reps: "5",
+      on: "2 Nov",
+    }),
+    "Overhead press": lifts("27.5", ["8", "8", "8"], "21 Dec", {
+      weight: "32.5",
+      reps: "5",
+      on: "9 Nov",
+    }),
+    "Seated row": lifts("40", ["10", "10", "9"], "18 Dec", {
+      weight: "45",
+      reps: "8",
+      on: "30 Nov",
+    }),
+    "Front lever 1": times(["0:20", "0:20", "0:20"], "3 Nov", "0:25", "3 Nov"),
+    "Front lever 2": times(["0:12", "0:12", "0:12"], "24 Nov", "0:15", "17 Nov"),
+    "Front lever 3": times(["0:11", "0:11", "0:09"], "21 Dec", "0:12", "14 Dec"),
   },
+  currentLevels: { "Front lever": { key: "Front lever 3", name: "One leg" } },
 };
 
 function Page() {
   const [size, setSize] = useState({ width: innerWidth, height: innerHeight });
   const [groups, setGroups] = useState(START);
   const [person, setPerson] = useState(SAM);
-  const onCurrent = (progression: string, current?: { key: string; name: string }) =>
-    setPerson((all) => ({
-      ...all,
-      progressions: {
-        ...all.progressions,
-        [progression]: { done: all.progressions[progression]?.done ?? {}, current },
-      },
-    }));
+  const onCurrent = (progression: string, level?: LevelRef) =>
+    setPerson((all) => {
+      const { [progression]: _, ...others } = all.currentLevels;
+      return { ...all, currentLevels: level ? { ...others, [progression]: level } : others };
+    });
   useEffect(() => {
     const on = () => setSize({ width: innerWidth, height: innerHeight });
     addEventListener("resize", on);

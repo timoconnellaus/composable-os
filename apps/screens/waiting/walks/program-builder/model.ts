@@ -152,6 +152,16 @@ export function levelsText(levels: ProgramExercise[]): string {
   return levels.length > 1 && first && last ? `${count} · ${first} to ${last}` : count;
 }
 
+/** One set that was done: "8 at 57.5 kg". */
+export function setText(
+  set: Partial<Record<Field, string>>,
+  type: ExerciseType,
+  unit: WeightUnit,
+): string {
+  if (type === "time") return set.time ?? "";
+  return type === "reps" ? `${set.reps} reps` : `${set.reps} at ${set.weight} ${unit}`;
+}
+
 /** 1, 2, 3 for the normal sets; W and D for the others. */
 export function setLabels(sets: ProgramSet[]): string[] {
   let n = 0;

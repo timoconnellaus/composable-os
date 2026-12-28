@@ -1,4 +1,5 @@
-// A program for one person: the level the coach picks for them, beside the one they are on.
+// A program for one person: what they have done, in the one colour a program keeps for it, and the
+// level the coach picks beside the one they are on.
 import { Button } from "@composable-os/ui/components/button";
 import {
   DropdownMenu,
@@ -8,29 +9,127 @@ import {
   DropdownMenuTrigger,
 } from "@composable-os/ui/components/dropdown-menu";
 import { toast } from "@composable-os/ui/components/sonner";
-import { ChevronDownIcon } from "lucide-react";
-import { createContext, useContext } from "react";
-import type { ProgramExercise } from "./model.ts";
+import { ChevronDownIcon, HistoryIcon } from "lucide-react";
+import { type ReactNode, useContext } from "react";
+import { type History, type LevelRef, PersonContext, WeightUnitContext } from "./context.ts";
+import type { CardAction } from "./exercise-card.tsx";
+import {
+  groupText,
+  type ProgramExercise,
+  type ProgramSet,
+  setGroups,
+  setText,
+  type WeightUnit,
+} from "./model.ts";
 import { leaveToast } from "./notes.tsx";
 
-/** A level by its key, with the name it goes by in case it is not in this program's copy. */
-type LevelRef = Pick<ProgramExercise, "key" | "name">;
+const NONE = "No history";
 
-export interface Person {
-  name: string;
-  /** By progression: the level they are on, and what they last did at each level. */
-  progressions: Record<string, { current?: LevelRef; done: Record<string, string> }>;
+function Past({ children }: { children: ReactNode }) {
+  return (
+    <p className="flex items-start gap-1.5 text-sm text-kind-violet tabular-nums">
+      <HistoryIcon aria-hidden className="mt-[3px] size-3.5 shrink-0" />
+      <span>{children}</span>
+    </p>
+  );
 }
 
-/** Undefined where the program is not for one person. */
-export const PersonContext = createContext<
-  { person: Person; onCurrent: (progression: string, level?: LevelRef) => void } | undefined
->(undefined);
+const joined = (...parts: (string | undefined)[]) => parts.filter((p) => p).join(" · ");
+
+/** "3 × 8 at 57.5 kg, 21 Dec", or "8, 8, 6 at 57.5 kg, 21 Dec" when only the amount changed. */
+function lastText(exercise: ProgramExercise, { type, sets, on }: History, unit: WeightUnit) {
+  const done = {
+    ...exercise,
+    type,
+    added: [],
+    sets: sets.map((s, id): ProgramSet => ({ type: "normal", ...s, id })),
+  };
+  const groups = setGroups(done);
+  const [first] = done.sets;
+  const alike = done.sets.every((s) => s.type === first?.type && s.weight === first.weight);
+  const text =
+    first && groups.length > 1 && alike
+      ? `${sets.map((s) => (type === "time" ? s.time : s.reps)).join(", ")}${
+          type === "weight-reps" ? ` at ${first.weight} ${unit}` : ""
+        }`
+      : groups.map((g) => groupText(done, g, unit)).join(" · ");
+  return `${text}, ${on}`;
+}
+
+/** What they did of it, for the exercise type it has now. `known` is false with no one to ask of. */
+export function useHistory(exercise: ProgramExercise): { known: boolean; history?: History } {
+  const person = useContext(PersonContext)?.person;
+  const history = person?.history[exercise.key];
+  return { known: !!person, ...(history?.type === exercise.type ? { history } : {}) };
+}
+
+/** For a closed card. */
+export function LastTime({ exercise }: { exercise: ProgramExercise }) {
+  const unit = useContext(WeightUnitContext);
+  const { known, history } = useHistory(exercise);
+  if (exercise.levels) return <CurrentLevel progression={exercise} />;
+  if (!known) return null;
+  return <Past>{history ? `Last time: ${lastText(exercise, history, unit)}` : NONE}</Past>;
+}
+
+/** For above the sets of an open card. */
+export function Best({ exercise }: { exercise: ProgramExercise }) {
+  const unit = useContext(WeightUnitContext);
+  const { known, history } = useHistory(exercise);
+  if (!known) return null;
+  return (
+    <Past>
+      {history ? `Best: ${setText(history.best, history.type, unit)}, ${history.best.on}` : NONE}
+    </Past>
+  );
+}
+
+function CurrentLevel({ progression }: { progression: ProgramExercise }) {
+  const person = useContext(PersonContext)?.person;
+  const unit = useContext(WeightUnitContext);
+  if (!person) return null;
+  const current = person.currentLevels[progression.key];
+  const level = progression.levels?.find((l) => l.key === current?.key);
+  const history = level && person.history[level.key];
+  const any = progression.levels?.some((l) => person.history[l.key]);
+  return (
+    <Past>
+      {current
+        ? joined(
+            `Current level: ${current.name}`,
+            level && history && `Last time: ${lastText(level, history, unit)}`,
+          )
+        : any
+          ? "No current level"
+          : NONE}
+    </Past>
+  );
+}
+
+/** Beside a level: that they are on it and, closed, the last time they did it. */
+export function PastOfLevel({
+  progression,
+  level,
+  open,
+}: {
+  progression: string;
+  level: ProgramExercise;
+  open: boolean;
+}) {
+  const person = useContext(PersonContext)?.person;
+  const unit = useContext(WeightUnitContext);
+  const { history } = useHistory(level);
+  if (!person || !level.name) return null;
+  const current =
+    person.currentLevels[progression]?.key === level.key ? "Current level" : undefined;
+  const last = open ? undefined : history ? lastText(level, history, unit) : NONE;
+  return current || last ? <Past>{joined(current, last)}</Past> : null;
+}
 
 export const pickOf = (progression: ProgramExercise) =>
   progression.levels?.find((l) => l.key === progression.pick);
 
-/** Which level the program asks for, each with what the person last did at it. */
+/** Which level the program asks for, each with the last time the person did it. */
 export function LevelPick({
   progression,
   onPick,
@@ -39,8 +138,9 @@ export function LevelPick({
   onPick: (key: string) => void;
 }) {
   const person = useContext(PersonContext)?.person;
+  const unit = useContext(WeightUnitContext);
   if (!person) return null;
-  const { current, done } = person.progressions[progression.key] ?? { done: {} };
+  const current = person.currentLevels[progression.key];
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -58,63 +158,53 @@ export function LevelPick({
         <DropdownMenuRadioGroup value={progression.pick ?? ""} onValueChange={onPick}>
           {progression.levels
             ?.filter((l) => l.name)
-            .map((l) => (
-              <DropdownMenuRadioItem key={l.key} value={l.key}>
-                <span>
-                  {l.name}
-                  {l.key === current?.key ? (
-                    <span className="block text-muted-foreground">Current level</span>
-                  ) : null}
-                </span>
-                <span className="ml-auto pl-6 text-muted-foreground tabular-nums">
-                  {done[l.key] ?? "Not done yet"}
-                </span>
-              </DropdownMenuRadioItem>
-            ))}
+            .map((l) => {
+              const history = person.history[l.key];
+              return (
+                <DropdownMenuRadioItem key={l.key} value={l.key}>
+                  <span>
+                    {l.name}
+                    {l.key === current?.key ? (
+                      <span className="block text-kind-violet">Current level</span>
+                    ) : null}
+                  </span>
+                  <span className="ml-auto pl-6 text-kind-violet tabular-nums">
+                    {history ? lastText(l, history, unit) : NONE}
+                  </span>
+                </DropdownMenuRadioItem>
+              );
+            })}
         </DropdownMenuRadioGroup>
       </DropdownMenuContent>
     </DropdownMenu>
   );
 }
 
-/** The level they are on, and one press to make it the one picked. */
-export function LevelNow({ progression }: { progression: ProgramExercise }) {
+/** The menu's way to say which level they are on. */
+export function useSetCurrent(progression: string) {
   const context = useContext(PersonContext);
-  if (!context) return null;
-  const { person, onCurrent } = context;
-  const { name } = person;
-  const current = person.progressions[progression.key]?.current;
-  const pick = pickOf(progression);
-  const same = pick && pick.key === current?.key;
-  const set = (to: LevelRef) => {
-    onCurrent(progression.key, { key: to.key, name: to.name });
-    toast(`${name} is now on ${to.name}`, {
-      action: {
-        label: "Undo",
-        onClick: () => {
-          leaveToast();
-          onCurrent(progression.key, current);
+  /** `named` where the menu is not the level's own. */
+  return (level: LevelRef | undefined, named = false): CardAction[] => {
+    if (!context || !level?.name) return [];
+    const { person, onCurrent } = context;
+    const before = person.currentLevels[progression];
+    if (before?.key === level.key) return [];
+    return [
+      {
+        label: `Set ${named ? `${level.name} ` : ""}as ${person.name}’s current level`,
+        onSelect: () => {
+          onCurrent(progression, { key: level.key, name: level.name });
+          toast(`${level.name} is ${person.name}’s current level`, {
+            action: {
+              label: "Undo",
+              onClick: () => {
+                leaveToast();
+                onCurrent(progression, before);
+              },
+            },
+          });
         },
       },
-    });
+    ];
   };
-  return (
-    <p className="flex min-h-8 flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
-      {same
-        ? `This is ${name}’s current level`
-        : current
-          ? `${name} is on ${current.name}`
-          : `${name} has no current level`}
-      {pick && !same ? (
-        <Button
-          variant="outline"
-          size="sm"
-          className="relative z-10 text-foreground"
-          onClick={() => set(pick)}
-        >
-          {current ? `Move ${name} to ${pick.name}` : `Start ${name} on ${pick.name}`}
-        </Button>
-      ) : null}
-    </p>
-  );
 }

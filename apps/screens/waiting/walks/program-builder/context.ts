@@ -1,0 +1,31 @@
+// What every card in a program shares: what the gym weighs in, and who the program is for.
+import { createContext } from "react";
+import type { ExerciseType, Field, ProgramExercise, ProgramSet, WeightUnit } from "./model.ts";
+
+export const WeightUnitContext = createContext<WeightUnit>("kg");
+
+/** A level by its key, with the name it goes by in case it is not in this program's copy. */
+export type LevelRef = Pick<ProgramExercise, "key" | "name">;
+
+type DoneSet = Partial<Record<Field, string>>;
+
+/** What someone has done of an exercise, for one exercise type. */
+export interface History {
+  type: ExerciseType;
+  on: string;
+  sets: (DoneSet & Partial<Pick<ProgramSet, "type">>)[];
+  best: DoneSet & { on: string };
+}
+
+export interface Person {
+  name: string;
+  /** By an exercise's or a level's key. */
+  history: Record<string, History>;
+  /** By a progression's key. */
+  currentLevels: Record<string, LevelRef>;
+}
+
+/** Undefined where the program is not for one person. */
+export const PersonContext = createContext<
+  { person: Person; onCurrent: (progression: string, level?: LevelRef) => void } | undefined
+>(undefined);

@@ -5,7 +5,7 @@ import { Input } from "@composable-os/ui/components/input";
 import { toast } from "@composable-os/ui/components/sonner";
 import { cn } from "@composable-os/ui/lib/utils";
 import { GripVerticalIcon, PlusIcon } from "lucide-react";
-import { type PointerEvent, useRef, useState } from "react";
+import { type PointerEvent, type ReactNode, useRef, useState } from "react";
 import {
   CARD,
   type CardAction,
@@ -21,7 +21,7 @@ import {
 import { useGlide } from "./glide.ts";
 import type { ProgramExercise } from "./model.ts";
 import { AddNote, ClinicianNotes, CoachNote, leaveToast, NoteIcon } from "./notes.tsx";
-import { LevelNow, LevelPick, pickOf } from "./person.tsx";
+import { Best, LastTime, LevelPick, PastOfLevel, pickOf, useSetCurrent } from "./person.tsx";
 
 export function ProgressionCard({
   progression,
@@ -46,6 +46,7 @@ export function ProgressionCard({
 }) {
   const [open, setOpen] = useState(false);
   const pick = pickOf(progression);
+  const setCurrent = useSetCurrent(progression.key);
   const [openLevel, setOpenLevel] = useState<string>();
   // What stands by the time an Undo is pressed.
   const latest = useRef({ progression, levels });
@@ -97,9 +98,9 @@ export function ProgressionCard({
             ) : null}
             <SetSummary exercise={pick ?? progression} />
           </div>
-          <LevelNow progression={progression} />
+          <LastTime exercise={progression} />
         </div>
-        <CardMenu actions={actions} />
+        <CardMenu actions={[...setCurrent(pick, true), ...actions]} />
         <OpenButton open={open} what="levels" onOpen={setOpen} />
       </header>
       {open ? (
@@ -128,7 +129,15 @@ export function ProgressionCard({
                 onChange={(next) =>
                   setLevels((all) => all.map((l) => (l.key === level.key ? { ...l, ...next } : l)))
                 }
+                past={
+                  <PastOfLevel
+                    progression={progression.key}
+                    level={level}
+                    open={openLevel === level.key}
+                  />
+                }
                 actions={[
+                  ...setCurrent(level),
                   ...(level.name
                     ? [{ label: "Take out of progression", onSelect: () => onTakeOut(level.key) }]
                     : []),
@@ -170,6 +179,7 @@ function LevelRow({
   level,
   number,
   picked,
+  past,
   open,
   onOpen,
   onChange,
@@ -179,6 +189,7 @@ function LevelRow({
   number: number;
   /** The one the program asks this person for. */
   picked: boolean;
+  past: ReactNode;
   open: boolean;
   onOpen: (open: boolean) => void;
   onChange: (change: Partial<ProgramExercise>) => void;
@@ -241,6 +252,7 @@ function LevelRow({
             ) : null}
             <ClinicianNotes exercise={level} />
           </span>
+          {past}
         </div>
         {actions.length > 0 ? <CardMenu actions={actions} /> : null}
         <OpenButton open={open} what={`sets of ${called}`} onOpen={onOpen} />
@@ -254,6 +266,7 @@ function LevelRow({
             </div>
           )}
           <CoachNote exercise={level} onChange={onChange} />
+          <Best exercise={level} />
           <SetRows exercise={level} latest={latest} onChange={onChange} />
         </div>
       ) : null}

@@ -1,4 +1,5 @@
 // One exercise in a workout: its sets summed up while closed, a row for each once opened.
+
 import { Button } from "@composable-os/ui/components/button";
 import {
   DropdownMenu,
@@ -22,7 +23,6 @@ import {
   XIcon,
 } from "lucide-react";
 import {
-  createContext,
   Fragment,
   type KeyboardEvent,
   type ReactNode,
@@ -34,6 +34,7 @@ import {
   useState,
 } from "react";
 import { flushSync } from "react-dom";
+import { WeightUnitContext } from "./context.ts";
 import {
   type ExerciseType,
   FIELDS,
@@ -48,12 +49,13 @@ import {
   type SetType,
   setGroups,
   setLabels,
+  setText,
   TYPES,
   tempoExample,
-  type WeightUnit,
 } from "./model.ts";
 import { AddNote, ClinicianNotes, CoachNote, leaveToast, NoteIcon } from "./notes.tsx";
 import { NumberField } from "./number-field.tsx";
+import { Best, LastTime, useHistory } from "./person.tsx";
 import { TempoGuide } from "./tempo-guide.tsx";
 
 /** Tempo reads in the order this exercise is done. */
@@ -62,9 +64,6 @@ const tempoGuide =
   (typed: string, wrong: string | undefined) => (
     <TempoGuide moves={moves} example={example} typed={typed} wrong={wrong} />
   );
-
-/** The gym's own unit, the same on every card. */
-export const WeightUnitContext = createContext<WeightUnit>("kg");
 
 const SET_TYPES: { type: SetType; name: string; key: string }[] = [
   { type: "normal", name: "Normal set", key: "N" },
@@ -130,6 +129,7 @@ export function StillCard({ exercise, place }: { exercise: ProgramExercise; plac
             {exercise.name}
           </p>
           <SetSummary exercise={exercise} />
+          <LastTime exercise={exercise} />
         </div>
       </div>
     </div>
@@ -174,6 +174,7 @@ export function ExerciseCard({
             </span>
           </div>
           {open ? null : <SetSummary exercise={exercise} />}
+          {open ? null : <LastTime exercise={exercise} />}
           {open && !(exercise.note && exercise.coachNote) ? (
             <div className="-ml-3 flex flex-wrap">
               <AddNote kind="note" exercise={exercise} onChange={onNote} />
@@ -185,6 +186,7 @@ export function ExerciseCard({
         <OpenButton open={open} what="sets" onOpen={setOpen} />
       </header>
       {open ? <CoachNote exercise={exercise} onChange={onNote} /> : null}
+      {open ? <Best exercise={exercise} /> : null}
       {open ? <SetRows exercise={exercise} latest={latest} onChange={onChange} /> : null}
     </article>
   );
@@ -317,6 +319,14 @@ export function SetRows({
   const { sets, type, added } = exercise;
   const shown = fieldsOf(exercise);
   const labels = setLabels(sets);
+  const { history } = useHistory(exercise);
+  /** What they did last time in the same place among the sets of its type. */
+  const lastText = (i: number) => {
+    const type = sets[i]?.type;
+    const nth = sets.slice(0, i).filter((s) => s.type === type).length;
+    const last = history?.sets.filter((s) => (s.type ?? "normal") === type)[nth];
+    return history && last ? setText(last, history.type, unit) : "–";
+  };
   const unit = useContext(WeightUnitContext);
   const table = useRef<HTMLTableElement>(null);
   const [justAdded, setJustAdded] = useState<number>();
@@ -433,6 +443,14 @@ export function SetRows({
               <th scope="col" className="w-14 font-medium">
                 Set
               </th>
+              {history ? (
+                <th
+                  scope="col"
+                  className={cn(cell, "w-32 font-medium text-kind-violet phone:w-24")}
+                >
+                  Last time
+                </th>
+              ) : null}
               {shown.map((f) => (
                 <th key={f} scope="col" className={cn(cell, "font-medium")}>
                   {f === "weight" ? unit : FIELDS[f].head}
@@ -483,6 +501,16 @@ export function SetRows({
                 <th scope="row" className="font-normal">
                   <SetMenu label={labels[i] ?? ""} set={set} onType={(t) => setType(i, t)} />
                 </th>
+                {history ? (
+                  <td
+                    className={cn(
+                      cell,
+                      "px-1 text-center text-sm text-kind-violet tabular-nums phone:text-xs",
+                    )}
+                  >
+                    {lastText(i)}
+                  </td>
+                ) : null}
                 {shown.map((f) => (
                   <td key={f} className={cn(cell, "p-0")}>
                     <NumberField
