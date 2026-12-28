@@ -32,8 +32,10 @@ import {
   type RecurringUnit,
   WEEKDAYS,
 } from "@composable-os/sdk";
+import { sql } from "kysely";
 import { sameJson } from "../ai/sorted-json.ts";
 import { addDaysToDate } from "../automations/cron.ts";
+import { keptBack } from "../capacity/keeps.ts";
 import { ConflictError, NotFoundError, ValidationError } from "../errors.ts";
 import { getObject, listObjects } from "../fields/index.ts";
 import type { ObjectDefinition, RecurringDefinition } from "../fields/types.ts";
@@ -43,12 +45,14 @@ import { atClosedLocation, defaultZoneOf, locationOfRecord } from "../locations/
 import { largestAt } from "../locations/values.ts";
 import { thingNotApplied, thingsTaken, withoutThings } from "../occupies/index.ts";
 import type { HandlerContext } from "../operation.ts";
+import { viewColumnOf } from "../records/columns.ts";
 import { followersOn } from "../records/follows.ts";
 import type { Mover } from "../records/transitions.ts";
 import { extensionSettingValues } from "../records/windows.ts";
 import type { MarkSource } from "../routine-mail/marks.ts";
 import { loadGeneralSettings } from "../settings.ts";
 import {
+  alsoNotApplied,
   assertPlansStaffFree,
   certificateNotApplied,
   generationClash,
@@ -460,6 +464,8 @@ export interface GenerateResult {
   made: number;
   /** More dates are due than one run makes: the series runs again on the next tick. */
   more: boolean;
+  /** The records made, where others go with each (`also`). */
+  records: string[];
 }
 
 /**
@@ -498,7 +504,7 @@ export async function generateSeries(
   if (!series || !rule) {
     ctx.write(armSeriesStatement(object.name, id, nextDaily, ctx.now));
     noteSeriesBump(ctx, object.name, id);
-    return { made: 0, more: false };
+    return { made: 0, more: false, records: [] };
   }
   const last = addDaysToDate(today, await horizonOf(ctx, def));
   const generated = generatedOf(def);
@@ -527,6 +533,7 @@ export async function generateSeries(
   const batch = due.slice(0, Math.max(0, limit));
   const staffed = generated.staffed;
   const stateField = generated.states?.field;
+  const ids: string[] = [];
   for (const occurrence of batch) {
     const values: Record<string, unknown> = {
       ...occurrenceValues(def, rule, occurrence, series),
@@ -572,6 +579,7 @@ export async function generateSeries(
       by: "host",
       copied: occurrenceSources(def, object.name, id, series, Object.keys(values)),
     });
+    ids.push(record);
     // The rosterers are told the date and why (stage 45 step 3, ADR 0624).
     if (clash) await patternNotApplied(ctx, generated, record, occurrence.date, planned, clash);
     if (gaps.length) {
@@ -609,7 +617,89 @@ export async function generateSeries(
         .where("record_id", "=", id),
     );
   }
-  return { made: batch.length, more };
+  return { made: batch.length, more, records: def.also ? ids : [] };
+}
+
+/**
+ * Gives a record a series made whoever else goes with it every time (stage 173, ADR 2334), after it
+ * is stored: they are on shifts at its times. Each person is judged alone, by the last record before
+ * it that says whether they go every time: one they were left off (busy that day) says nothing, nor
+ * does somebody else put on one record only. Somebody who is on something else then, or has left, is
+ * left off and the rosterers are told.
+ */
+export async function joinMade(
+  ctx: HandlerContext,
+  made: ObjectDefinition,
+  id: string,
+): Promise<number> {
+  const row = await occurrenceOf(ctx, made.name, id);
+  const def = row ? getObject(row.series_object)?.recurring : undefined;
+  const goes = def?.also ? getObject(def.also.object) : undefined;
+  const who = goes?.staffed?.who.field;
+  const column = (object: ObjectDefinition, name: string | undefined) => {
+    const field = object.fields.find((f) => f.name === name);
+    return field ? viewColumnOf(field) : null;
+  };
+  if (!row || !def?.also || !goes || !who) return 0;
+  const [on, every, whoColumn] = [def.also.on, def.also.every, who].map((n) => column(goes, n));
+  const [link, starts] = [def.link, def.into.starts].map((n) => column(made, n));
+  const record = await records().load(ctx, made, id);
+  if (!on || !every || !whoColumn || !link || !starts || !record) return 0;
+  const { rows } = await sql<{ who: string | null; every: unknown; on_id: string }>`
+    SELECT * FROM (
+      SELECT DISTINCT ON (g.${sql.ref(whoColumn)}) g.${sql.ref(whoColumn)} AS who,
+        g.${sql.ref(every)} AS every, g.${sql.ref(on)} AS on_id
+      FROM ${sql.table(goes.source)} g JOIN ${sql.table(made.source)} r ON r.id = g.${sql.ref(on)}
+      WHERE r.${sql.ref(link)} = ${row.series_id}
+        AND r.${sql.ref(starts)} < ${record[def.into.starts]}
+        AND g.${sql.ref(every)} IS NOT NULL
+      ORDER BY g.${sql.ref(whoColumn)}, r.${sql.ref(starts)} DESC, g.${sql.ref(every)} DESC
+    ) before
+    UNION ALL
+    SELECT g.${sql.ref(whoColumn)}, g.${sql.ref(every)}, g.${sql.ref(on)}
+    FROM ${sql.table(goes.source)} g
+    WHERE g.${sql.ref(on)} = ${id}`.execute(ctx.db);
+  const here = new Set(rows.filter((r) => r.on_id === id).map((r) => r.who));
+  const always = new Set(
+    rows.filter((r) => r.on_id !== id && r.every && Number(r.every) === 1).map((r) => r.who),
+  );
+  let joined = 0;
+  for (const person of always) {
+    if (!person || here.has(person)) continue;
+    const times = Object.fromEntries(
+      [goes.staffed?.starts, goes.staffed?.ends, goes.staffed?.zone]
+        .filter((name): name is string => Boolean(name))
+        .map((name) => [name, record[name] ?? null]),
+    );
+    const values = { [def.also.on]: id, [who]: person, [def.also.every]: true };
+    // In the state it is made in: a shift only counts while it is live.
+    const state = goes.states ? { [goes.states.field]: goes.states.initial } : {};
+    const planned = { ...state, ...values, ...times };
+    const clash = await generationClash(ctx, goes, planned);
+    if (
+      clash ||
+      (await personDeactivated(ctx, goes, planned)) ||
+      (await generationGaps(ctx, goes, planned)).length
+    ) {
+      const title = made.titleField ? record[made.titleField] : null;
+      await alsoNotApplied(
+        ctx,
+        goes,
+        {
+          object: made.name,
+          id,
+          title: typeof title === "string" && title ? title : made.label,
+          date: row.local_date,
+        },
+        planned,
+        clash,
+      );
+      continue;
+    }
+    await records().create(ctx, goes, values, { by: "host" });
+    joined += 1;
+  }
+  return joined;
 }
 
 // --- Writes to a series, a generated record or a closure (record.ts calls these) ----------------
@@ -1387,7 +1477,8 @@ export async function seriesChanged(
   for (const plan of plans) {
     // Booked meanwhile, or given back: the plan no longer holds and the change is tried again.
     if (generated.capacity) {
-      ctx.write(guardStatement("claimed", generated.name, plan.id, plan.claimed));
+      const kept = await keptBack(ctx.db, generated.name, plan.id);
+      ctx.write(guardStatement("claimed", generated.name, plan.id, plan.claimed + kept));
     }
     if (plan.action === "update") {
       await records().update(ctx, generated, plan.id, plan.values, {
@@ -1440,7 +1531,7 @@ export async function seriesChanged(
   }
 }
 
-/** Places held and taken on a record (0 when its object has no capacity). */
+/** Places people hold and have taken on a record (0 when its object has no capacity). */
 export async function claimedOn(ctx: HandlerContext, object: ObjectDefinition, id: string) {
   if (!object.capacity) return 0;
   const row = await ctx.db
@@ -1449,7 +1540,7 @@ export async function claimedOn(ctx: HandlerContext, object: ObjectDefinition, i
     .where("object_type", "=", object.name)
     .where("record_id", "=", id)
     .executeTakeFirst();
-  return row ? row.held + row.taken : 0;
+  return row ? row.held + row.taken - (await keptBack(ctx.db, object.name, id)) : 0;
 }
 
 /** A closure's valid range, or null. */
@@ -1603,8 +1694,10 @@ export async function closureWritten(
     "recurring.close",
   );
   for (const t of targets) {
-    if (t.generated.capacity)
-      ctx.write(guardStatement("claimed", t.generated.name, t.id, t.claimed));
+    if (t.generated.capacity) {
+      const kept = await keptBack(ctx.db, t.generated.name, t.id);
+      ctx.write(guardStatement("claimed", t.generated.name, t.id, t.claimed + kept));
+    }
     const values = { ...t.told, [t.stateField]: t.cancel };
     await records().update(ctx, t.generated, t.id, values, { by: "host" });
   }

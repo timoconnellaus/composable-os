@@ -8795,6 +8795,10 @@
                 ],
                 "description": "Their ask for a place in it, or their child's; null when there is none to show"
               },
+              "turnUp": {
+                "type": "boolean",
+                "description": "Nobody books it: whoever comes is ticked in when they arrive (stage 173)"
+              },
               "cancelBy": {
                 "description": "Until when a place booked now may be cancelled in time, giving the class back (ISO 8601, as the host works it out); null when not known. Later a cancel is late.",
                 "type": ["string", "null"]
@@ -8945,6 +8949,7 @@
               "needs",
               "askFirst",
               "asked",
+              "turnUp",
               "cancelBy",
               "state",
               "running",
@@ -10471,6 +10476,10 @@
                   ],
                   "description": "Their ask for a place in it, or their child's; null when there is none to show"
                 },
+                "turnUp": {
+                  "type": "boolean",
+                  "description": "Nobody books it: whoever comes is ticked in when they arrive (stage 173)"
+                },
                 "cancelBy": {
                   "description": "Until when a place booked now may be cancelled in time, giving the class back (ISO 8601, as the host works it out); null when not known. Later a cancel is late.",
                   "type": ["string", "null"]
@@ -10621,6 +10630,7 @@
                 "needs",
                 "askFirst",
                 "asked",
+                "turnUp",
                 "cancelBy",
                 "state",
                 "running",

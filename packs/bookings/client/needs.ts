@@ -1,5 +1,5 @@
 // What stands between somebody and a class before they press Book (stage 157): a level or a skill
-// they do not have, or a class whose places are asked for. The web's and the phone's timetable say
+// they do not have, a class whose places are asked for, or one nobody books (stage 173). The web's and the phone's timetable say
 // it the same way; the answers are the host's (x.bookings.timetable, and book's refusal).
 
 export type { Needs } from "@composable-os/sdk/needs-words";
@@ -66,12 +66,13 @@ export const needsPlaces = (
 /** Why a class cannot be booked with one press: something is missing, or its places are asked for. */
 export type InTheWay =
   | { kind: "needs"; status: string; line: string; places: NeedsPlace[] }
+  | { kind: "turnUp" }
   | { kind: "ask" }
   | { kind: "asked"; askId: string }
   | { kind: "no" };
 
 export function inTheWay(
-  klass: Pick<TimetableClass, "needs" | "askFirst" | "asked">,
+  klass: Pick<TimetableClass, "needs" | "askFirst" | "asked" | "turnUp">,
 ): InTheWay | null {
   const { needs, asked } = klass;
   if (asked) return asked.state === "no" ? { kind: "no" } : { kind: "asked", askId: asked.id };
@@ -83,5 +84,6 @@ export function inTheWay(
       places: needsPlaces(needs.from),
     };
   }
+  if (klass.turnUp) return { kind: "turnUp" };
   return klass.askFirst ? { kind: "ask" } : null;
 }

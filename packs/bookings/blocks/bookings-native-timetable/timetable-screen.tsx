@@ -812,6 +812,8 @@ export function TimetableScreen({
     switch (way.kind) {
       case "needs":
         return { line: way.line, actions: way.places.flatMap(goTo) };
+      case "turnUp":
+        return { line: t("gym.classes.turnUpLine"), actions: [] };
       case "ask":
         return {
           line: t("gym.needs.askLine"),

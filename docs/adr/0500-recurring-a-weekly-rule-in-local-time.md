@@ -197,3 +197,8 @@ cancels. See [ADR 2143](2143-a-cancelled-class-stays-on-the-timetable.md).
 A closure is listed in Settings → Opening hours as a day the business is closed, and a special day
 there that stops classes makes a closure through this behaviour. `closurePreview` counts what a
 closure would stop on one date, the occurrences not made yet included.
+
+## Amended 2026-12-27: what goes with each one made (stage 173, [ADR 2335](2335-what-goes-with-each-weeks-class.md))
+
+`also` names an object whose records go with each record the host makes: a second coach every week.
+`recurring.join` puts one on those already made.

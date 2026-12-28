@@ -38,6 +38,7 @@ import { buildUsageOperations } from "./build-usage.ts";
 import { campaignOperations } from "./campaign.ts";
 import { capacityOperations } from "./capacity.ts";
 import { capacityEntryOperations } from "./capacity-entry.ts";
+import { capacityKeepsOperations } from "./capacity-keeps.ts";
 import { careOperations } from "./care.ts";
 import { carerOperations } from "./carer.ts";
 import { chatOperations } from "./chat.ts";
@@ -193,6 +194,7 @@ import { waiverOperations } from "./waivers.ts";
 import { warningOperations } from "./warning.ts";
 import { warningBackOperations } from "./warning-back.ts";
 import { warningGiveOperations } from "./warning-give.ts";
+import { whoIsHereOperations } from "./who-is-here.ts";
 
 // biome-ignore format: one spread per line keeps parallel additions conflict-free.
 export const coreOperations = [
@@ -306,8 +308,8 @@ export const coreOperations = [
   ...agesOperations,
   ...needsOperations,
   ...personLinkOperations,
-  ...comingOperations,
   ...familyOperations,
+  ...whoIsHereOperations,
   ...waiverOperations,
   ...careOperations,
   ...owingOperations,
@@ -327,6 +329,7 @@ export const coreOperations = [
   ...fileOperations,
   ...photoOperations,
   ...carerOperations,
+  ...comingOperations,
   ...personCodeOperations,
   ...orderOperations,
   ...creditOperations,
@@ -339,6 +342,7 @@ export const coreOperations = [
   ...subscriptionOfferOperations,
   ...myOperations,
   ...capacityOperations,
+  ...capacityKeepsOperations,
   ...capacityEntryOperations,
   ...stockOperations,
   ...recurringOperations,

@@ -46,6 +46,7 @@ import type {
   houseRulesSave,
   whatToBring,
 } from "../bring.ts";
+import type { ClassDay } from "../class-day.ts";
 import type {
   coaches,
   coachPage,
@@ -63,6 +64,16 @@ import type {
 } from "../make-up-tools.ts";
 import { t } from "../messages/en.ts";
 import type { letOff, missed, myMisses } from "../misses.ts";
+import type {
+  classCoachAdd,
+  classCoachRemove,
+  keepClass,
+  letBackIn,
+  setGroup,
+  smallClasses,
+  stoppedComing,
+  stoppedDone,
+} from "../on-the-day-tools.ts";
 import type {
   bookOneToOne,
   cancelOneToOne,
@@ -182,6 +193,7 @@ export * from "./bring.ts";
 export * from "./care.ts";
 export * from "./make-ups.ts";
 export * from "./needs.ts";
+export * from "./roll.ts";
 export * from "./settings.ts";
 
 type Io<T extends { input: z.ZodType; output: z.ZodType }> = {
@@ -265,6 +277,21 @@ export type BookingsOperations = SigningOperations & {
   "x.bookings.undoAttended": { kind: "mutation" } & Io<typeof undoAttended>;
   "x.bookings.markNoShow": { kind: "mutation" } & Io<typeof markNoShow>;
   "x.bookings.markAll": { kind: "mutation" } & Io<typeof markAll>;
+  // The day of a class (stage 173).
+  "x.bookings.letBackIn": { kind: "mutation" } & Io<typeof letBackIn>;
+  "x.bookings.setGroup": { kind: "mutation" } & Io<typeof setGroup>;
+  "x.bookings.smallClasses": { kind: "query" } & Io<typeof smallClasses>;
+  "x.bookings.keepClass": { kind: "mutation" } & Io<typeof keepClass>;
+  "x.bookings.classCoachAdd": { kind: "mutation" } & Io<typeof classCoachAdd>;
+  "x.bookings.classCoachRemove": { kind: "mutation" } & Io<typeof classCoachRemove>;
+  "x.bookings.stoppedComing": { kind: "query" } & Io<typeof stoppedComing>;
+  "x.bookings.stoppedDone": { kind: "mutation" } & Io<typeof stoppedDone>;
+  /** The profile pictures of people staff may read: an address each, for them alone. */
+  "photo.profile.get": {
+    kind: "query";
+    input: { people?: string[] };
+    output: { items: { person: string; url: string; smallUrl: string | null }[] };
+  };
   "x.bookings.move": { kind: "mutation" } & Io<typeof move>;
   "x.bookings.cancelClass": { kind: "mutation" } & Io<typeof cancelClass>;
   // What to bring and the house rules (stage 179).
@@ -590,9 +617,36 @@ export function classTime(
 }
 
 /** How full a class is, for staff: "7 of 12" (places taken of its places), "7 booked" when unlimited. */
-export function takenLabel(klass: { booked: number; places: number | null }): string {
-  return klass.places == null ? `${klass.booked} booked` : `${klass.booked} of ${klass.places}`;
+export function takenLabel(klass: {
+  booked: number;
+  places: number | null;
+  day?: Pick<ClassDay, "turnUp" | "limit" | "over" | "short">;
+}): string {
+  const { day } = klass;
+  if (day?.turnUp) {
+    return klass.booked
+      ? t("gym.staffClass.here", { count: klass.booked })
+      : t("gym.staffClass.turnUp");
+  }
+  // Fewer than its places while its staff members take fewer (stage 173).
+  const most = day?.limit ?? klass.places;
+  const taken = most == null ? `${klass.booked} booked` : `${klass.booked} of ${most}`;
+  if (day?.over) return t("gym.staffClass.over", { taken, count: day.over });
+  return day?.short ? t("gym.small.chip", { taken, needs: day.short.needs }) : taken;
 }
+
+/** "7 of 12 booked", for a line that says nothing else of it. */
+export function bookedLabel(klass: Parameters<typeof takenLabel>[0]): string {
+  const taken = takenLabel(klass);
+  const plain = !klass.day?.turnUp && !klass.day?.over && !klass.day?.short;
+  return plain && klass.places != null ? `${taken} booked` : taken;
+}
+
+/** Whether staff should look at a class before its day: too few people, or too many. */
+export const wantsALook = (klass: {
+  state: string | null;
+  day: Pick<ClassDay, "over" | "short">;
+}) => klass.state === "scheduled" && (klass.day.over > 0 || klass.day.short !== null);
 
 /** What a class's places say ("5 places left", "Full"), from the host's numbers. */
 export function placesLabel(places: TimetableClass["places"]): string {
@@ -976,6 +1030,15 @@ export const BOOKINGS_HOOKS_CALL = {
   useUndoAttended: ["x.bookings.undoAttended"],
   useMarkNoShow: ["x.bookings.markNoShow"],
   useMarkAll: ["x.bookings.markAll"],
+  useFaces: ["photo.profile.get"],
+  useLetBackIn: ["x.bookings.letBackIn"],
+  useSetGroup: ["x.bookings.setGroup"],
+  useSmallClasses: ["x.bookings.smallClasses"],
+  useKeepClass: ["x.bookings.keepClass"],
+  useClassCoachAdd: ["x.bookings.classCoachAdd"],
+  useClassCoachRemove: ["x.bookings.classCoachRemove"],
+  useStoppedComing: ["x.bookings.stoppedComing"],
+  useStoppedDone: ["x.bookings.stoppedDone"],
   useMove: ["x.bookings.move"],
   useOfferPlace: ["x.bookings.offerPlace"],
   useMoveUp: ["x.bookings.moveUpWaitlist"],
@@ -1307,6 +1370,45 @@ function allBookingsHooks(
     /** A coach or staff: tick everyone still booked on a class. */
     useMarkAll() {
       return useMutation(api.mutation("x.bookings.markAll"));
+    },
+    /** A coach or staff: the faces of the people on a list, the first 50 (none asked, none read). */
+    useFaces(people: readonly string[]) {
+      return useQuery({
+        ...api.query("photo.profile.get", { people: people.slice(0, 50) }),
+        enabled: people.length > 0,
+      });
+    },
+    /** A coach or staff: let in someone whose place was given away, when there is one. */
+    useLetBackIn() {
+      return useMutation(api.mutation("x.bookings.letBackIn"));
+    },
+    /** A coach or staff: put people into a group or a lane, for this class only. */
+    useSetGroup() {
+      return useMutation(api.mutation("x.bookings.setGroup"));
+    },
+    /** Staff: the classes with too few people that wait for somebody to decide. */
+    useSmallClasses() {
+      return useQuery(api.query("x.bookings.smallClasses", {}));
+    },
+    /** A person on the staff: run a class however few are booked, or not after all. */
+    useKeepClass() {
+      return useMutation(api.mutation("x.bookings.keepClass"));
+    },
+    /** Staff: put another person on a class, this once or every week. */
+    useClassCoachAdd() {
+      return useMutation(api.mutation("x.bookings.classCoachAdd"));
+    },
+    /** Staff: take them off it again. Nobody booked loses a place. */
+    useClassCoachRemove() {
+      return useMutation(api.mutation("x.bookings.classCoachRemove"));
+    },
+    /** Staff: who has a plan and has not been in for as long as the business set. */
+    useStoppedComing() {
+      return useQuery(api.query("x.bookings.stoppedComing", {}));
+    },
+    /** Staff: they have been spoken to; nothing more is said until they come and stop again. */
+    useStoppedDone() {
+      return useMutation(api.mutation("x.bookings.stoppedDone"));
     },
     /** Staff: move a booking to another class with its use (refused whole when it cannot). */
     useMove() {

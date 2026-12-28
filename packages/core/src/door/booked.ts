@@ -11,8 +11,9 @@ import type { HandlerContext } from "../operation.ts";
 import { titleOf } from "../operations/record-defaults.ts";
 import { bookedThing } from "../person-stops/enforce.ts";
 import { viewColumnOf } from "../records/columns.ts";
-import { pathReader, windowRefusal } from "../records/windows.ts";
+import { boundMoment, pathReader, windowNumber, windowRefusal } from "../records/windows.ts";
 import { orgReader, visibleSource } from "../visibility/index.ts";
+import { VISIT_HOURS } from "./visits.ts";
 
 export interface BookedNow {
   object: ObjectDefinition;
@@ -28,6 +29,11 @@ export interface BookedNow {
   marked: boolean;
   /** Whether checking in now may tick it: the move's own window is open. */
   opens: boolean;
+  /**
+   * When checking oneself in for it closes, or closed (ADR 2331): from then it opens no door, and
+   * only staff tick them. Null when it never does, and once they have come, by a tick or a visit.
+   */
+  closes: string | null;
   /** The room, or another thing, it takes while it is on (`occupies`). */
   thing: { object: string; id: string } | null;
   /** There is money to pay for it and it has not been paid: it does not open the door by itself. */
@@ -72,6 +78,77 @@ async function mayTick(
   if (!move) return false;
   const reader = pathReader(orgReader(ctx.db), object, values);
   return !(await windowRefusal(ctx, reader, move.window, object.label));
+}
+
+/**
+ * The soonest of the moments checking in closes (ADR 2331), passed or to come, or null. One whose
+ * number is empty closes nothing; one that is only for those in their state by then (`madeBefore`)
+ * never binds somebody booked later.
+ */
+async function closesAt(
+  ctx: HandlerContext,
+  object: ObjectDefinition,
+  id: string,
+  values: Record<string, unknown>,
+): Promise<string | null> {
+  const closes = object.personRules?.came?.closes;
+  if (!closes?.length) return null;
+  const org = orgReader(ctx.db);
+  const reader = pathReader(org, object, values);
+  let since: number | undefined;
+  let soonest: number | null = null;
+  for (const one of closes) {
+    const at = await boundMoment(org, reader, one.until);
+    if (at === null) continue;
+    if (one.madeBefore) {
+      // 0 before is never, as it is for the timed move that gives the place away (ADR 2330).
+      const before = typeof one.until === "string" ? undefined : one.until.minutesBefore;
+      if (before !== undefined && ((await windowNumber(reader, before, Math.max)) ?? 0) <= 0) {
+        continue;
+      }
+      since ??= await enteredAt(ctx, object, id);
+      if (since >= at) continue;
+    }
+    if (soonest === null || at < soonest) soonest = at;
+  }
+  return soonest === null ? null : new Date(soonest).toISOString();
+}
+
+/** Whether they came in there for something at `starts` before `until`: they are not late for it. */
+async function cameInBy(
+  ctx: HandlerContext,
+  personId: string,
+  location: string,
+  starts: string,
+  until: string,
+): Promise<boolean> {
+  const from = new Date(Date.parse(starts) - VISIT_HOURS * 3_600_000).toISOString();
+  const visit = await ctx.db
+    .selectFrom("core_visit")
+    .select("id")
+    .where("person_id", "=", personId)
+    .where("location_id", "=", location)
+    .where("at", ">", from)
+    .where("at", "<", until)
+    .limit(1)
+    .executeTakeFirst();
+  return visit !== undefined;
+}
+
+/** When a record entered the state it is in (0 when it is not known: as long ago as can be). */
+async function enteredAt(
+  ctx: HandlerContext,
+  object: ObjectDefinition,
+  id: string,
+): Promise<number> {
+  const row = await ctx.db
+    .selectFrom("core_transition_history")
+    .select("entered_at")
+    .where("object_type", "=", object.name)
+    .where("record_id", "=", id)
+    .where("left_at", "is", null)
+    .executeTakeFirst();
+  return row ? Date.parse(row.entered_at) : 0;
 }
 
 /**
@@ -133,16 +210,19 @@ export async function bookedBetween(
       if (at && location !== at) continue;
       const came = row[state] === rules.came.state;
       const kind = (await bookedThing(ctx, object, values)).what[0];
+      const startsAt = String(row.came_starts);
+      const shut = came ? null : await closesAt(ctx, object, String(row.id), values);
       out.push({
         object,
         id: String(row.id),
         title: (kind ? await titleOf(reader, kind.object, kind.id) : null) ?? object.label,
         location,
-        startsAt: String(row.came_starts),
+        startsAt,
         endsAt: String(row.came_ends),
         came,
         marked: came && (!rules.came.at || Boolean(values[rules.came.at])),
         opens: !came && (await mayTick(ctx, object, values)),
+        closes: shut && !(await cameInBy(ctx, personId, location, startsAt, shut)) ? shut : null,
         thing:
           takes && row.came_thing
             ? { object: takes.thingObject, id: String(row.came_thing) }

@@ -27,6 +27,7 @@ import { unmovedGuards } from "../records/states.ts";
 import { boundMoment, pathReader, staffOnlySet, windowNumber } from "../records/windows.ts";
 import { guardStatement } from "../recurring/bookkeeping.ts";
 import { orgReader } from "../visibility/index.ts";
+import { settleOnClaim } from "./keeps.ts";
 import { creditSimulatedClaim, readCounter } from "./records.ts";
 
 /** The ids of a claimant record's live (held or confirmed) claims now. */
@@ -170,13 +171,15 @@ export async function beforeCutoff(
 
 /**
  * The statements that hand one place on `on` to the waitlist when the claimant record `claimant`
- * gave a place back on it in this batch, and anyone other than it is waiting there: the counter's
- * held up by one and a waitlist hold, both on the same two conditions, so both happen or neither
- * does. Keyed to the claim really released, not to the state change (ADR 0520): `claims` are the
- * ids of the record's claims that were live when the write was planned, and the condition is that
- * one of them is now released, at `now`, on `on`. A claim goes from live to released once, so
- * only the batch that released it can match. A record holding nothing (an erased Person's
- * booking, kept anonymous) has no live claim, and is given no hand-on.
+ * gave a place back on it in this batch, and anyone other than it is waiting there: a waitlist
+ * hold, and with it the counter's held up by one, so both happen or neither does. Only while the
+ * place is still free: one that came free where more had a place than it takes now (a coach is
+ * away, ADR 2333) is kept back and goes to nobody. Keyed to the claim really released, not to the
+ * state change (ADR 0520): `claims` are the ids of the record's claims that were live when the
+ * write was planned, and the condition is that one of them is now released, at `now`, on `on`. A
+ * claim goes from live to released once, so only the batch that released it can match. A record
+ * holding nothing (an erased Person's booking, kept anonymous) has no live claim, and is given no
+ * hand-on.
  */
 export function handOnStatements(
   t: WaitlistTarget,
@@ -191,16 +194,56 @@ export function handOnStatements(
   const ids = "(SELECT v FROM jsonb_array_elements_text(CAST(? AS jsonb)) AS v)";
   const at = "CAST(? AS timestamptz)";
   const released = `EXISTS (SELECT 1 FROM core_capacity_claim r WHERE r.id IN ${ids} AND r.object_type = ? AND r.record_id = ? AND r.state = 'released' AND r.released_at = ?)`;
-  const conditions = `${released} AND ${waitersSql(t)}`;
-  const params = [JSON.stringify(claims), t.claims.object, on, now, on, t.waitlist.state, claimant];
+  const free =
+    "EXISTS (SELECT 1 FROM core_capacity k WHERE k.object_type = ? AND k.record_id = ? AND (k.places IS NULL OR k.held + k.taken < k.places))";
+  const conditions = `${released} AND ${waitersSql(t)} AND ${free}`;
+  const params = [
+    ...[JSON.stringify(claims), t.claims.object, on, now, on, t.waitlist.state, claimant],
+    ...[t.claims.object, on],
+  ];
   return [
-    CompiledQuery.raw(
-      `UPDATE core_capacity SET held = held + 1, updated_at = ? WHERE object_type = ? AND record_id = ? AND ${conditions}`,
-      [now, t.claims.object, on, ...params],
-    ),
     CompiledQuery.raw(
       `INSERT INTO core_capacity_claim (id, object_type, record_id, pool_object_type, pool_record_id, quantity, state, for_type, for_id, created_at, updated_at) SELECT ?, ?, ?, NULL, NULL, 1, 'held', ?, ?, ${at}, ${at} WHERE ${conditions}`,
       [id, t.claims.object, on, WAITLIST_FOR, t.object.name, now, now, ...params],
+    ),
+    CompiledQuery.raw(
+      "UPDATE core_capacity SET held = held + 1, updated_at = ? WHERE object_type = ? AND record_id = ? AND EXISTS (SELECT 1 FROM core_capacity_claim h WHERE h.id = ?)",
+      [now, t.claims.object, on, id],
+    ),
+  ];
+}
+
+/**
+ * The statements that hand places which came free with nobody giving one back (a coach added, the
+ * places kept for staff let go, ADR 2333) to the waitlist, one for each who waits and has none
+ * held for them yet. Nothing where it has no waitlist, or from its cut-off on.
+ */
+export async function handOnFree(
+  ctx: HandlerContext,
+  claimant: ObjectDefinition,
+  on: string,
+): Promise<CompiledQuery[]> {
+  const t = waitlistOf(claimant);
+  if (!t || !(await beforeCutoff(ctx, t, { [t.claims.on]: on }))) return [];
+  const hold = [t.claims.object, on, WAITLIST_FOR, t.object.name];
+  return [
+    CompiledQuery.raw(
+      `WITH n AS (
+        SELECT greatest(0, least(
+          k.places - k.held - k.taken,
+          (SELECT count(*) FROM ${ident(t.source)} w WHERE w.${ident(t.onColumn)} = ? AND w.${ident(t.stateColumn)} = ?)
+            - (SELECT count(*) FROM core_capacity_claim c WHERE c.object_type = ? AND c.record_id = ? AND c.for_type = ? AND c.for_id = ? AND c.state = 'held')
+        )) AS free FROM core_capacity k WHERE k.object_type = ? AND k.record_id = ? AND k.places IS NOT NULL
+      ), counted AS (
+        UPDATE core_capacity SET held = held + n.free FROM n WHERE object_type = ? AND record_id = ? AND n.free > 0
+      )
+      INSERT INTO core_capacity_claim (id, object_type, record_id, quantity, state, for_type, for_id, created_at, updated_at)
+      SELECT CAST(? AS text) || '_' || i, ?, ?, 1, 'held', ?, ?, CAST(? AS timestamptz), CAST(? AS timestamptz) FROM n, generate_series(1, n.free) AS i`,
+      [
+        ...[on, t.waitlist.state, ...hold],
+        ...[t.claims.object, on, t.claims.object, on],
+        ...[newId("capacityClaim"), ...hold, ctx.now, ctx.now],
+      ],
     ),
   ];
 }
@@ -227,6 +270,7 @@ export async function handOnAfterRelease(
   // Read before the erase's batch runs: the claims it is about to release.
   const claims = await liveClaimIds(ctx.db, object.name, id);
   if (!claims.length) return;
+  await settleOnClaim(ctx, object, id, { [t.claims.on]: on }, false);
   if (!(await beforeCutoff(ctx, t, { [t.claims.on]: on }))) return;
   ctx.write(...handOnStatements(t, on, id, claims, newId("capacityClaim"), ctx.now));
 }

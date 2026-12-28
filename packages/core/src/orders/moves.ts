@@ -24,6 +24,7 @@ import { listWords } from "@composable-os/sdk";
 import { aboutAdult } from "../ages/adults.ts";
 import { type GuestAcceptance, guestMinorNotice } from "../agreements/enforce.ts";
 import { gearForHeld } from "../bring/enforce.ts";
+import { keptBack } from "../capacity/keeps.ts";
 import { requireContact } from "../care/enforce.ts";
 import { normaliseCustomerEmail, sameEmailPeople } from "../customers/accounts.ts";
 import type { Deal } from "../discounts/deal.ts";
@@ -66,6 +67,7 @@ import {
   type OrderRow,
   type PricedLine,
 } from "./orders.ts";
+import { withdrawRefund } from "./refund-withdrawn.ts";
 import { viewRow } from "./sellable.ts";
 import { currencyDecimals, loadOrderCurrency, noOrderCurrency, toMinorUnits } from "./settings.ts";
 
@@ -520,7 +522,9 @@ export async function startHeld(ctx: HandlerContext, input: StartHeldInput): Pro
       const raw = await reader.setting(moves.holdCap.setting);
       const percent =
         typeof raw === "number" && Number.isFinite(raw) && raw >= 0 ? raw : DEFAULT_HOLD_PERCENT;
-      const places = Number(capacity?.places ?? 0);
+      // Places kept back are not given out, and their own hold is nobody's (ADR 2333).
+      const kept = await keptBack(ctx.db, target, on);
+      const places = Number(capacity?.places ?? 0) - kept;
       const cap = Math.max(1, Math.ceil((places * percent) / 100));
       // Signed-in members' own unpaid holds are not the guests': the trigger counts every unpaid
       // hold, so they are added to what it may count (read now; a member's hold made at the same
@@ -548,7 +552,7 @@ export async function startHeld(ctx: HandlerContext, input: StartHeldInput): Pro
           .executeTakeFirst()) as { n?: number } | undefined;
         members = Number(counted?.n ?? 0);
       }
-      ctx.write(guardStatement("held_cap", target, on, cap + members));
+      ctx.write(guardStatement("held_cap", target, on, cap + members + (kept ? 1 : 0)));
     }
   }
   // A guardian's purchase for a child holds to the live link at commit (ADR 0540).
@@ -1188,9 +1192,12 @@ const recordMoves: MoveHook = async (ctx, move) => {
   const to = move.to.id;
   const leavesHeld = from === moves.held && to !== moves.paid;
   const refunds = from !== moves.held && moves.refund.includes(to);
-  if (!leavesHeld && !refunds) return;
+  // Has its place again, after leaving it in a way that owed the money back.
+  const returns = to === moves.paid && moves.refund.includes(from);
+  if (!leavesHeld && !refunds && !returns) return;
   const order = await orderOfRecord(ctx, move.object, move.id);
   if (!order) return;
+  if (returns) return withdrawRefund(ctx, order);
   const label =
     move.object.fields
       .find((f) => f.name === move.object.states?.field)

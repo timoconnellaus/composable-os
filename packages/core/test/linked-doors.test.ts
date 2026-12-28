@@ -846,6 +846,36 @@ describe("who a door is for", () => {
     await minute();
     expect(doors.use("front", card.number)).toBe(true);
   });
+
+  it("a class's check-in closing shuts it to who is late, and not to who came in time", async () => {
+    await settings({ plans: [{ object: PLAN, id: plan, getsIn: "bookings" }] });
+    const [late, early] = [await member(), await member()];
+    const klass = await create(KLASS, {
+      name: "Boxing",
+      startsAt: minutes(now, 10),
+      endsAt: minutes(now, 70),
+      closesAfter: 5,
+    });
+    const starts = minutes(now, 10);
+    for (const { id } of [late, early]) {
+      await create(BOOKING, { name: "B", klass, person: id });
+    }
+    await minute();
+    expect(doors.use("front", early.card.number)).toBe(true);
+    await minute();
+    // The door's own clock closes it, whether or not the host is heard from again.
+    now = minutes(starts, 5);
+    expect(doors.use("front", late.card.number)).toBe(false);
+    expect((await own(late.who, "me.getIn")).reason).not.toBeNull();
+    // Out to the car and back: they came in time.
+    expect(doors.use("front", early.card.number)).toBe(true);
+    // The time changed, and everybody booked is told to the doors again.
+    const closesAfter = (value: number | null) =>
+      staff("record.update", { object: KLASS, id: klass, values: { closesAfter: value } });
+    await closesAfter(20);
+    await minute();
+    expect(doors.use("front", late.card.number)).toBe(true);
+  });
 });
 
 describe("a door that can't be reached", () => {

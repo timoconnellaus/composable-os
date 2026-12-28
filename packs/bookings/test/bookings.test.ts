@@ -10,6 +10,7 @@ import { createTestHost, ExtensionToolError } from "@composable-os/sdk/testing";
 import { describe, expect, it } from "vitest";
 import bookings from "../index.ts";
 import { MAKE_UP_SPEC } from "../make-ups.ts";
+import { classKeeps, giveAwayMoves } from "../on-the-day.ts";
 import { localMidnight } from "../tools.ts";
 
 const STAFF = { kind: "staff", userId: "usr_desk", name: "Desk" } as const;
@@ -33,6 +34,9 @@ const CLASS = {
   held: 0,
   available: 9,
 };
+
+/** When a list opens: the class type's own time, else the business's (stage 173). */
+const OPENS = { field: "class.classType.checkInOpensMinutes", setting: "checkInOpensMinutes" };
 
 const LOCATIONS = [
   { id: "loc_main", name: "Kestrel Lane" },
@@ -140,6 +144,11 @@ function host(operations: Record<string, (input: Record<string, unknown>) => unk
         dependants: [{ personId: "per_kid", name: "Kit" }],
         guardians: [],
       }),
+      // On the day (stage 173): nothing is counted by who gives a class, and nobody is new.
+      "capacity.kept": () => ({ items: [] }),
+      "state.ahead": () => ({ items: [] }),
+      "person.listMarks": () => ({ marks: [] }),
+      "extensionSettings.mine": () => ({ values: {} }),
       ...operations,
     },
   });
@@ -177,6 +186,8 @@ describe("bookings pack (test host)", () => {
       "staffmember",
       "series",
       "class",
+      "classcoach",
+      "stopped",
       "closure",
       "booking",
       // Stage 182: a class to use in place of one they missed, and the terms one may end with.
@@ -227,6 +238,18 @@ describe("bookings pack (test host)", () => {
       "waitlistWay",
       "answerMinutes",
       "waitlistMost",
+      "checkInOpensMinutes",
+      "checkInClosesMinutes",
+      "giveAwayMinutes",
+      "smallClassFewer",
+      "smallClassMinutes",
+      "smallClassThen",
+      "coachPlaces",
+      "youngUnder",
+      "youngCoachPlaces",
+      "staffPlaces",
+      "staffPlacesMinutes",
+      "turnUp",
       "reminderMinutes",
       "dropInPrice",
       // What someone on a plan pays (stage 183, ADR 2430).
@@ -320,6 +343,8 @@ describe("bookings pack (test host)", () => {
     expect(states?.create?.staffOnly).toEqual([
       "class.classType.staffOnly",
       "class.classType.askFirst",
+      // Stage 173: nobody books a class people just turn up to.
+      "class.classType.turnUp",
     ]);
     // A class that is not scheduled binds staff too (ADR 0507).
     expect(states?.create?.closed).toEqual("class.closed");
@@ -327,7 +352,16 @@ describe("bookings pack (test host)", () => {
     expect(states?.follows).toEqual({
       relation: "class",
       when: { cancelled: "cancelled_by_us" },
-      from: ["booked", "waiting", "pending", "attended", "no_show", "late_cancelled", "lost"],
+      from: [
+        "booked",
+        "waiting",
+        "pending",
+        "attended",
+        "no_show",
+        "late_cancelled",
+        "no_show_given",
+        "lost",
+      ],
     });
     // A member joins a waitlist (step 5, the host checks the class is full); nothing a customer
     // does creates a booking held while paying (step 8).
@@ -372,7 +406,14 @@ describe("bookings pack (test host)", () => {
         person: "person",
         holder: "holder",
         spendIn: ["booked"],
-        returnIn: ["cancelled", "excused", "no_show_excused", "cancelled_by_us", "moved"],
+        returnIn: [
+          "cancelled",
+          "excused",
+          "no_show_excused",
+          "cancelled_by_us",
+          "moved",
+          "given_away",
+        ],
         at: "class.startsAt",
         copy: { classType: "class.classType", location: "class.location" },
         local: { weekday: "weekday", minute: "minute", zone: "class.timezone" },
@@ -437,6 +478,11 @@ describe("bookings pack (test host)", () => {
       "notification.send",
       // A class list's "health note" mark (stage 44, decision 18).
       "agreement.listHealthNotes",
+      // The day of a class (stage 173).
+      "capacity.kept",
+      "state.ahead",
+      "person.listMarks",
+      "visit.stopped",
       // Photos and signing beside a name, and whom to call for one person (stage 178).
       "care.listMarks",
       "person.careOnList",
@@ -521,6 +567,8 @@ describe("bookings pack (test host)", () => {
         until: "endsAt",
         when: { field: "state", in: ["scheduled"] },
       },
+      // Places past what its coaches take, and those kept for staff (stage 173).
+      keeps: classKeeps,
     });
     // Staff's own reason and the online link are in no read an outsider has.
     for (const read of [m.objects.class?.public?.read, m.objects.class?.customerVia?.read]) {
@@ -863,6 +911,7 @@ describe("bookings pack (test host)", () => {
         watching: null,
         needs: null,
         askFirst: false,
+        turnUp: false,
         asked: null,
         startsAt: CLASS.startsAt,
         endsAt: CLASS.endsAt,
@@ -992,7 +1041,7 @@ describe("bookings pack (test host)", () => {
         held: "pending",
         paid: "booked",
         expired: "expired",
-        refund: ["cancelled", "excused", "no_show_excused", "cancelled_by_us"],
+        refund: ["cancelled", "excused", "no_show_excused", "cancelled_by_us", "given_away"],
         price: { field: "class.classType.dropInPrice", setting: "dropInPrice" },
         title: "class.title",
         order: "dropInOrder",
@@ -1466,6 +1515,8 @@ describe("bookings pack (test host)", () => {
         gear: [],
         gearDue: 0,
         gearPaid: null,
+        marks: { firstTime: false, birthday: false, owes: false },
+        group: null,
       },
     ]);
   });
@@ -1544,7 +1595,7 @@ describe("bookings pack (test host)", () => {
     const moves = booking?.moves ?? [];
     expect(moves.find((x) => x.from === "booked" && x.to === "attended")).toMatchObject({
       by: ["staff", "host"],
-      window: { from: { at: "class.startsAt", minutesBefore: 60 } },
+      window: { from: { at: "class.startsAt", minutesBefore: OPENS } },
       bindsStaff: true,
     });
     expect(moves.find((x) => x.from === "booked" && x.to === "no_show")).toMatchObject({
@@ -1573,6 +1624,8 @@ describe("bookings pack (test host)", () => {
         minutesAfter: 30,
         ifAnyIn: ["attended", "no_show"],
       },
+      // The place of somebody who has not come, before the start (stage 173).
+      ...giveAwayMoves,
     ]);
     // A class is cancelled by the host, and by cancelClass alone: a person's, or approved by one.
     expect(m.objects.class?.states?.moves.find((x) => x.to === "cancelled")).toMatchObject({
@@ -1720,6 +1773,9 @@ describe("bookings pack (test host)", () => {
         adult: null,
         gear: [],
         missing: false,
+        goneAt: null,
+        marks: { firstTime: false, birthday: false, owes: false },
+        group: null,
       },
     ]);
     // A list the host gives no mark for (the assistant reading it): no mark, the list as before.
@@ -1933,6 +1989,7 @@ describe("bookings pack (test host)", () => {
       "attended",
       "no_show",
       "late_cancelled",
+      "no_show_given",
       // Lost in a suspension (stage 180): the class's cancel gives it back all the same.
       "lost",
     ]);

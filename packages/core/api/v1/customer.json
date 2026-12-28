@@ -8542,6 +8542,7 @@
                       "closed",
                       "plan_hours",
                       "bookings_only",
+                      "checkin_closed",
                       "staffed_only",
                       "needs",
                       "birth_date_needed",
@@ -8715,6 +8716,7 @@
                       "closed",
                       "plan_hours",
                       "bookings_only",
+                      "checkin_closed",
                       "staffed_only",
                       "needs",
                       "birth_date_needed",
@@ -10475,6 +10477,7 @@
                       "closed",
                       "plan_hours",
                       "bookings_only",
+                      "checkin_closed",
                       "staffed_only",
                       "needs",
                       "birth_date_needed",
@@ -10677,6 +10680,7 @@
                       "closed",
                       "plan_hours",
                       "bookings_only",
+                      "checkin_closed",
                       "staffed_only",
                       "needs",
                       "birth_date_needed",
@@ -19863,7 +19867,7 @@
     },
     {
       "name": "photo.profile.get",
-      "description": "The profile pictures of these people (at most 50), as addresses for you alone: your own and a linked child's, or, for staff, anyone's they may read. Someone with none, or whose picture you may not see, is left out. Without people, your own. Read-only.",
+      "description": "The profile pictures of these people (at most 50), as addresses for you alone: your own and a linked child's, or, for staff, anyone's they may read (a role held to today: whoever is on one of today's lists). Someone with none, or whose picture you may not see, is left out. Without people, your own. Read-only.",
       "risk": "read",
       "audiences": [
         "customer"
@@ -34804,6 +34808,10 @@
                       ],
                       "description": "Their ask for a place in it, or their child's; null when there is none to show"
                     },
+                    "turnUp": {
+                      "type": "boolean",
+                      "description": "Nobody books it: whoever comes is ticked in when they arrive (stage 173)"
+                    },
                     "cancelBy": {
                       "description": "Until when a place booked now may be cancelled in time, giving the class back (ISO 8601, as the host works it out); null when not known. Later a cancel is late.",
                       "type": [
@@ -34998,6 +35006,7 @@
                     "needs",
                     "askFirst",
                     "asked",
+                    "turnUp",
                     "cancelBy",
                     "state",
                     "running",
@@ -36298,6 +36307,10 @@
                 ],
                 "description": "Their ask for a place in it, or their child's; null when there is none to show"
               },
+              "turnUp": {
+                "type": "boolean",
+                "description": "Nobody books it: whoever comes is ticked in when they arrive (stage 173)"
+              },
               "cancelBy": {
                 "description": "Until when a place booked now may be cancelled in time, giving the class back (ISO 8601, as the host works it out); null when not known. Later a cancel is late.",
                 "type": [
@@ -36492,6 +36505,7 @@
               "needs",
               "askFirst",
               "asked",
+              "turnUp",
               "cancelBy",
               "state",
               "running",
@@ -38465,6 +38479,10 @@
                   ],
                   "description": "Their ask for a place in it, or their child's; null when there is none to show"
                 },
+                "turnUp": {
+                  "type": "boolean",
+                  "description": "Nobody books it: whoever comes is ticked in when they arrive (stage 173)"
+                },
                 "cancelBy": {
                   "description": "Until when a place booked now may be cancelled in time, giving the class back (ISO 8601, as the host works it out); null when not known. Later a cancel is late.",
                   "type": [
@@ -38666,6 +38684,7 @@
                 "needs",
                 "askFirst",
                 "asked",
+                "turnUp",
                 "cancelBy",
                 "state",
                 "running",
@@ -49595,6 +49614,10 @@
                   ],
                   "description": "Their ask for a place in it, or their child's; null when there is none to show"
                 },
+                "turnUp": {
+                  "type": "boolean",
+                  "description": "Nobody books it: whoever comes is ticked in when they arrive (stage 173)"
+                },
                 "cancelBy": {
                   "description": "Until when a place booked now may be cancelled in time, giving the class back (ISO 8601, as the host works it out); null when not known. Later a cancel is late.",
                   "type": [
@@ -49789,6 +49812,7 @@
                 "needs",
                 "askFirst",
                 "asked",
+                "turnUp",
                 "cancelBy",
                 "state",
                 "running",

@@ -7,7 +7,7 @@
 // phone the week is a strip of its days over one day's hours.
 import { addDays, clockIn, formatDay } from "@composable-os/client";
 import type { BookingsHooks, Clash } from "@composable-os/pack-bookings/client";
-import { clockLine, streamHex, takenLabel } from "@composable-os/pack-bookings/client";
+import { clockLine, streamHex, takenLabel, wantsALook } from "@composable-os/pack-bookings/client";
 import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
 import { TwoAtOnce } from "../bookings-parts/staff-lines.tsx";
@@ -135,7 +135,9 @@ function ClassBlock({
         current && "ring-2 ring-ring",
       )}
       press={{
-        "aria-label": `Open ${name}`,
+        "aria-label": [`Open ${name}`, wantsALook(klass) ? takenLabel(klass) : ""]
+          .filter(Boolean)
+          .join(", "),
         "data-class": klass.id,
         ...(current ? { "data-current": "" } : {}),
         onClick: (event) => onOpen?.(klass.id, event.currentTarget),
@@ -158,13 +160,18 @@ function ClassBlock({
       >
         {name}
       </span>
-      {height >= 40 ? (
+      {height >= 40 && (height >= 56 || !wantsALook(klass)) ? (
         <span className="text-muted-foreground">
           {narrow ? clockLine(starts).replace(" ", "") : clockLine(starts)}
         </span>
       ) : null}
-      {height >= 56 ? (
-        <span className="text-muted-foreground">{off ? "Cancelled" : takenLabel(klass)}</span>
+      {/* One to look at says so even where only one line fits: its time is where it stands. */}
+      {height >= 56 || (height >= 40 && wantsALook(klass)) ? (
+        <span
+          className={wantsALook(klass) ? "font-medium text-attention" : "text-muted-foreground"}
+        >
+          {off ? "Cancelled" : takenLabel(klass)}
+        </span>
       ) : null}
     </Pressable>
   );

@@ -65,6 +65,11 @@ A location may ask for a level or a skill before somebody gets in: an induction.
 said after what their plan says and before a time with nobody on. It is not asked of somebody booked in
 now. A photo of the member is still not a reason.
 
+## Amended 2026-12-27: check-in has closed (stage 173, [ADR 2331](2331-check-in-closes-and-a-place-can-go.md))
+
+A new reason, `checkin_closed`: a person checking themselves in after it has closed. At the tablet it
+comes before the rest. On their own phone a plan that lets them in still does. Staff are not bound.
+
 ## Amended 2026-12-26 (stage 190, [ADR 2501](2501-a-doors-list-is-worked-out-ahead.md))
 
 The same function is asked at later moments, to work out what a door that opens by itself is told ahead. A

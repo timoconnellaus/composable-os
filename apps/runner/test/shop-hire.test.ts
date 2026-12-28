@@ -383,6 +383,42 @@ describe("with a class", { timeout: 60_000 }, () => {
     const out = await tool<{ loan: Loan }>("handOut", { loanId: his[0]?.id });
     expect(out.loan.state).toBe("out");
   });
+
+  it("frees it as their place is given away, and keeps one again once they are let in", async () => {
+    const pads = await saveHire({ name: "Knee pads", counts: [{ count: 1 }] });
+    const { gearId } = await run<{ gearId: string }>(
+      "x.bookings.gearSave",
+      { name: "Pads", must: true, borrow: true, borrowPrice: 3, lendId: pads.id },
+      staff(),
+    );
+    const type = await create("bookings.classtype", { name: unique("Mats "), giveAwayMinutes: 5 });
+    await run(
+      "x.bookings.bringSave",
+      { kind: "classType", id: type, gearIds: [gearId], know: { lines: [] } },
+      staff(),
+    );
+    const startsAt = Date.now() + 20 * 60_000;
+    const klass = await create("bookings.class", {
+      classType: type,
+      startsAt: new Date(startsAt).toISOString(),
+      endsAt: new Date(startsAt + HOUR).toISOString(),
+      timezone: "UTC",
+      places: 10,
+    });
+    const ann = await member("late");
+    await givePass(ann.personId);
+    const { bookingId } = await book(ann, klass, { gear: [{ item: gearId, way: "borrow" }] });
+    const needed = async () =>
+      (await tool<{ needed: Loan[] }>("whatsOut", { personId: ann.personId })).needed;
+    expect(await needed()).toHaveLength(1);
+    await runTimedMovesDue(db, { clock: () => new Date(startsAt - 5 * 60_000) });
+    expect((await get("bookings.booking", bookingId as string)).state).toBe("given_away");
+    expect(await needed()).toEqual([]);
+    expect(await run("x.bookings.letBackIn", { bookingId }, staff())).toMatchObject({
+      result: "in",
+    });
+    expect(await needed()).toMatchObject([{ name: "Knee pads", state: "booked" }]);
+  });
 });
 
 describe("sold out, then back", { timeout: 60_000 }, () => {

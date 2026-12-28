@@ -137,6 +137,7 @@ export async function personMoments(
     ...booked.flatMap((b) => [
       ...opens.map((minutes) => iso(Date.parse(b.startsAt) - minutes * 60_000)),
       iso(Date.parse(b.endsAt)),
+      b.closes,
     ]),
     ...late,
     ...documents,

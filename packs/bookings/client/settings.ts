@@ -128,11 +128,24 @@ export const CLASS_TYPE_RULES = [
   "adultUnder",
   "adultMost",
   "adultPlace",
+  // The day itself (stage 173).
+  "checkInOpensMinutes",
+  "checkInClosesMinutes",
+  "giveAwayMinutes",
+  "smallClassFewer",
+  "smallClassMinutes",
+  "smallClassThen",
+  "coachPlaces",
+  "youngUnder",
+  "youngCoachPlaces",
+  "staffPlaces",
+  "staffPlacesMinutes",
 ] as const;
 /** Who books it, its ages, and what it needs first: "Who can book" on a class type's page. */
 export const CLASS_TYPE_WHO = [
   "staffOnly",
   "askFirst",
+  "turnUp",
   "agesFrom",
   "agesTo",
   "agesIn",

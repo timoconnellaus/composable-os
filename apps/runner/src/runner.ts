@@ -36,6 +36,7 @@ import {
   runDuplicateCron,
   runFollowUpsDue,
   runHealthSweep,
+  runKeepsDue,
   runLendsDue,
   runMissesDue,
   runOutsideListsDue,
@@ -600,6 +601,7 @@ export async function minuteTick(env: Env, at: Date) {
       publishing: null,
       reindex: null,
       recurring: null,
+      keeps: null,
       waitlist: null,
       repeats: null,
       timedMoves: null,
@@ -671,6 +673,14 @@ export async function minuteTick(env: Env, at: Date) {
   const recurring = await minuteStep("recurring", () =>
     runRecurringDue(env.DB, {
       clock: () => at,
+      floor: parseFloor(env.APPROVAL_FLOOR),
+      events: jobsEventSink(jobScopeOf(env)),
+    }),
+  );
+  // Kept places (stage 173, ADR 2333): those kept for staff let go at their time, and a changed
+  // number of places for each coach. Before the waitlists, which give out what comes free.
+  const keeps = await minuteStep("kept places", () =>
+    runKeepsDue(env.DB, {
       floor: parseFloor(env.APPROVAL_FLOOR),
       events: jobsEventSink(jobScopeOf(env)),
     }),
@@ -914,6 +924,7 @@ export async function minuteTick(env: Env, at: Date) {
     publishing,
     reindex,
     recurring,
+    keeps,
     waitlist,
     repeats,
     timedMoves,

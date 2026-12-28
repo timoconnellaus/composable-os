@@ -10,10 +10,15 @@
 // A booking with money still to pay opens nothing by itself (`personRules.came.paid`): where nothing
 // else lets them in, paying for it is what they are asked to do.
 //
+// Somebody checking themselves in (`self`: the tablet, their own phone) is late once their class's
+// check-in has closed (stage 173, ADR 2331): what they booked then opens nothing, and the tablet
+// sends them to the desk whatever else they hold. A plan that gets them in anyway still opens the
+// door from their own phone. Staff are never bound by it.
+//
 // What a business has not said stops nobody, with one exception: a code opens an empty building, so
 // for the code a location that has not said when staff are on is taken to have nobody on.
 import { flag } from "@composable-os/db";
-import { formatMinor } from "@composable-os/sdk/display";
+import { formatClock, formatMinor } from "@composable-os/sdk/display";
 import type { Kysely } from "kysely";
 import { adultsOf } from "../ages/adults.ts";
 import { savedName } from "../ages/enforce.ts";
@@ -69,6 +74,7 @@ export const DOOR_REASONS = [
   "closed",
   "plan_hours",
   "bookings_only",
+  "checkin_closed",
   "staffed_only",
   "needs",
   "birth_date_needed",
@@ -287,8 +293,8 @@ const says = (
 /**
  * Whether `personId` may come in at `here` now. `asked: "code"` is the code on their own phone, for
  * a door nobody watches; `"desk"` the tablet or staff, where someone looks. `why`: what the
- * reader may be told of a hold. `past`: reasons staff were shown and let them past; any
- * other still stops them.
+ * reader may be told of a hold. `self`: they check themselves in, with nobody deciding. `past`:
+ * reasons staff were shown and let them past; any other still stops them.
  */
 export async function mayComeIn(
   ctx: HandlerContext,
@@ -297,6 +303,7 @@ export async function mayComeIn(
   options: {
     asked: "code" | "desk";
     why: Hears;
+    self?: boolean;
     past?: readonly DoorReasonCode[];
     door?: DoorFor;
     /** What they have booked from before now until a day after it at the least, read already. */
@@ -309,14 +316,28 @@ export async function mayComeIn(
       (b) => b.location === here.place.id && b.endsAt > ctx.now && b.startsAt < ahead,
     ) ?? (await bookedBetween(ctx, personId, ctx.now, ahead, here.place.id));
   const opens = later(ctx.now, here.door.opensBefore * 60_000);
-  const booked = upcoming.filter((b) => b.startsAt <= opens);
+  const around = upcoming.filter((b) => b.startsAt <= opens);
+  const { door } = options;
+  const shut = (b: BookedNow) => options.self === true && b.closes !== null && b.closes <= ctx.now;
+  const booked = around.filter((b) => !shut(b));
+  // The door of a room asks only about what is on in it.
+  const lets = (b: BookedNow) => door?.who !== "booked" || inRoom(b, door.room);
+  const late = booked.some(lets) ? undefined : around.find((b) => shut(b) && lets(b));
   const passed: DoorReasonCode[] = [];
-  for await (const reason of reasonsFor(ctx, personId, here, options, upcoming, booked)) {
+  for await (const reason of reasonsFor(ctx, personId, here, options, {
+    upcoming,
+    booked,
+    late,
+  })) {
     if (reason.final || !options.past?.includes(reason.code)) return { reason, passed, booked };
     passed.push(reason.code);
   }
   return { reason: null, passed, booked };
 }
+
+/** Whether what someone booked is on in this room. */
+const inRoom = (b: BookedNow, room: { object: string; id: string }) =>
+  b.thing?.object === room.object && b.thing.id === room.id;
 
 const later = (now: string, ms: number) => new Date(Date.parse(now) + ms).toISOString();
 
@@ -325,10 +346,15 @@ async function* reasonsFor(
   ctx: HandlerContext,
   personId: string,
   here: PlaceNow,
-  options: { asked: "code" | "desk"; why: Hears; door?: DoorFor },
-  upcoming: readonly BookedNow[],
-  booked: readonly BookedNow[],
+  options: { asked: "code" | "desk"; why: Hears; self?: boolean; door?: DoorFor },
+  theirs: {
+    upcoming: readonly BookedNow[];
+    booked: readonly BookedNow[];
+    /** What they are too late to check themselves in for, with nothing else on around now. */
+    late: BookedNow | undefined;
+  },
 ): AsyncGenerator<DoorReason> {
+  const { upcoming, booked, late } = theirs;
   const now = ctx.now;
   const zone = here.place.timezone;
   const from = (at: string) => fromWords(at, now, zone);
@@ -350,6 +376,14 @@ async function* reasonsFor(
     );
   }
 
+  const closedAt = late?.closes ?? null;
+  const tooLate =
+    options.self && closedAt
+      ? says("checkin_closed", "message", `Check-in closed at ${formatClock(closedAt, zone)}.`)
+      : null;
+  // At the tablet they stop here: staff at the desk say whether they may still join in.
+  if (tooLate && options.asked === "desk") yield tooLate;
+
   const alone = nobodyOn(here, options.asked);
   const staffFrom = here.staffed.now ? null : here.staffed.changesAt;
   const staffLine = staffFrom ? ` Staff are here ${from(staffFrom)}.` : "";
@@ -362,10 +396,11 @@ async function* reasonsFor(
     yield* needsReason();
   } else if (door?.who === "booked") {
     const { room } = door;
-    const into = (b: BookedNow) => b.thing?.object === room.object && b.thing.id === room.id;
+    const into = (b: BookedNow) => inRoom(b, room);
     const now = booked.filter(into);
     if (!now.some((b) => !b.unpaid)) {
       const toPay = now[0];
+      if (tooLate && !toPay) yield tooLate;
       const next = upcoming.find((b) => into(b) && !b.unpaid);
       const at = next ? later(next.startsAt, -here.door.opensBefore * 60_000) : null;
       yield toPay
@@ -383,6 +418,10 @@ async function* reasonsFor(
     for await (const reason of planReasons()) {
       onPlan = false;
       if (!toPay) {
+        if (tooLate && options.asked === "code") {
+          yield tooLate;
+          break;
+        }
         yield reason;
         continue;
       }

@@ -43,6 +43,7 @@ import {
   actsFor,
   assertMayShare,
   childrenMayShare,
+  heldToRole,
   inPictureTurn,
   MEMBER_FILE_USES,
   MEMBER_FILES_MAX_BYTES,
@@ -503,6 +504,8 @@ export const photoServe = defineOperation({
     if (!row || !key || !(await mayOpen(ctx, row, { checking: checks(ctx), looking: true }))) {
       throw photoNotFound();
     }
+    // A pack role with nobody to look after reaches this for the faces on its lists alone.
+    if (row.use !== "profile" && heldToRole(ctx) && !ctx.roleLooksAfter) throw photoNotFound();
     if (row.use === "private") ctx.auditRead?.({ files: [row.id], person: row.person_id });
     return { key, type: row.type };
   },
@@ -736,8 +739,8 @@ export const photoProfileGet = defineOperation({
   name: "photo.profile.get",
   description:
     "The profile pictures of these people (at most 50), as addresses for you alone: your own and " +
-    "a linked child's, or, for staff, anyone's they may read. Someone with none, or whose picture " +
-    "you may not see, is left out. Without people, your own. Read-only.",
+    "a linked child's, or, for staff, anyone's they may read (a role held to today: whoever " +
+    "is on one of today's lists). Someone with none, or whose picture you may not see, is left out. Without people, your own. Read-only.",
   input: z.object({ people: z.array(personId).min(1).max(50).optional() }),
   output: z.object({ items: z.array(pictureOut.extend({ person: z.string() })) }),
   permission: "records:read",

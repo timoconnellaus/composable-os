@@ -27,6 +27,8 @@ import {
   forPacks,
   OWNER_CLIENT_OPERATIONS,
   ownerClientOperations,
+  PACK_ROLE_FACES,
+  PACK_ROLE_PHOTO_SERVE,
   PACK_ROLE_PRIVATE_FILES,
   type PackRolesFile,
   packRoleReaches,
@@ -85,6 +87,11 @@ const computedRoles: PackRolesFile = {
             Object.values(object.fields).some((f) => f.type === "file" && f.members === "private")
           );
         });
+        // The faces on its lists of the day (ADR 2334): the same, by the manifest's objects.
+        const today = Object.keys(role.today ?? {}).filter(
+          (name) => manifest.objects?.[name.slice(manifest.id.length + 1)]?.healthNotes,
+        );
+        const faces = role.people === "basics" && today.length > 0;
         return {
           name: held.name,
           pack: manifest.id,
@@ -96,7 +103,9 @@ const computedRoles: PackRolesFile = {
             .filter((op) => audiencesOf(op).includes("staff") && !op.toolOnly)
             .filter(
               (op) =>
-                packRoleReaches(held, op) || (files && PACK_ROLE_PRIVATE_FILES.includes(op.name)),
+                packRoleReaches(held, op) ||
+                (files && PACK_ROLE_PRIVATE_FILES.includes(op.name)) ||
+                (faces && [PACK_ROLE_FACES, PACK_ROLE_PHOTO_SERVE].includes(op.name)),
             )
             .map((op) => op.name)
             .sort(),

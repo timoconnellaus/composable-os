@@ -474,7 +474,7 @@ export type Operations = {
   "me.door.code": {
     kind: "mutation";
     input: { location?: string; another?: boolean };
-    output: { code: (string) | (null); fresh: boolean; showFor: (number) | (null); reason: ({ code: ("on_hold") | ("paused") | ("no_plan") | ("not_here") | ("closed") | ("plan_hours") | ("bookings_only") | ("staffed_only") | ("needs") | ("birth_date_needed") | ("too_young") | ("with_adult") | ("sign_alone") | ("sign") | ("owing"); words: string; step: ("message") | ("pay") | ("sign") | ("birth_date") | ("book") | ("plans") | ("wait") | ("health"); from: (string) | (null); documentIds: string[] }) | (null) };
+    output: { code: (string) | (null); fresh: boolean; showFor: (number) | (null); reason: ({ code: ("on_hold") | ("paused") | ("no_plan") | ("not_here") | ("closed") | ("plan_hours") | ("bookings_only") | ("checkin_closed") | ("staffed_only") | ("needs") | ("birth_date_needed") | ("too_young") | ("with_adult") | ("sign_alone") | ("sign") | ("owing"); words: string; step: ("message") | ("pay") | ("sign") | ("birth_date") | ("book") | ("plans") | ("wait") | ("health"); from: (string) | (null); documentIds: string[] }) | (null) };
   };
   /**
    * Open a door you, a signed-in customer, are at. Judged as you press: result is open, no (with the reason, as me.getIn gives it) or far (move closer to the door). at is where the phone is: used for this one answer and kept nowhere. An entry is a visit.
@@ -482,7 +482,7 @@ export type Operations = {
   "me.door.open": {
     kind: "mutation";
     input: { door: string; at: { lat: number; lng: number; accuracy: number } };
-    output: { result: ("open") | ("no") | ("far"); reason: ({ code: ("on_hold") | ("paused") | ("no_plan") | ("not_here") | ("closed") | ("plan_hours") | ("bookings_only") | ("staffed_only") | ("needs") | ("birth_date_needed") | ("too_young") | ("with_adult") | ("sign_alone") | ("sign") | ("owing"); words: string; step: ("message") | ("pay") | ("sign") | ("birth_date") | ("book") | ("plans") | ("wait") | ("health"); from: (string) | (null); documentIds: string[] }) | (null) };
+    output: { result: ("open") | ("no") | ("far"); reason: ({ code: ("on_hold") | ("paused") | ("no_plan") | ("not_here") | ("closed") | ("plan_hours") | ("bookings_only") | ("checkin_closed") | ("staffed_only") | ("needs") | ("birth_date_needed") | ("too_young") | ("with_adult") | ("sign_alone") | ("sign") | ("owing"); words: string; step: ("message") | ("pay") | ("sign") | ("birth_date") | ("book") | ("plans") | ("wait") | ("health"); from: (string) | (null); documentIds: string[] }) | (null) };
   };
   /**
    * Ask to change the address you sign in with, as a signed-in customer who signed in within the last 15 minutes (else sign_in_again). A code is emailed to the new address; enter it with me.email.confirm within 15 minutes. Nothing changes until then. Asking again replaces the earlier request. The answer is the same whatever the address: whether it can be used is said only when the code is entered.
@@ -602,7 +602,7 @@ export type Operations = {
   "me.getIn": {
     kind: "query";
     input: { location?: string };
-    output: { location: { id: string; name: string; timezone: string }; way: (("door") | ("code") | ("tablet")) | (null); doors: { id: string; name: string }[]; ownCode: boolean; stopped: { label: string; at: string }[]; button: boolean; comeIn: boolean; reason: ({ code: ("on_hold") | ("paused") | ("no_plan") | ("not_here") | ("closed") | ("plan_hours") | ("bookings_only") | ("staffed_only") | ("needs") | ("birth_date_needed") | ("too_young") | ("with_adult") | ("sign_alone") | ("sign") | ("owing"); words: string; step: ("message") | ("pay") | ("sign") | ("birth_date") | ("book") | ("plans") | ("wait") | ("health"); from: (string) | (null); documentIds: string[] }) | (null); at: string; open: (boolean) | (null); nobodyOn: boolean; staffFrom: (string) | (null); help: ({ emergency: (string) | (null); phone: (string) | (null); defibrillator: (string) | (null); firstAid: (string) | (null); address: (string) | (null) }) | (null) };
+    output: { location: { id: string; name: string; timezone: string }; way: (("door") | ("code") | ("tablet")) | (null); doors: { id: string; name: string }[]; ownCode: boolean; stopped: { label: string; at: string }[]; button: boolean; comeIn: boolean; reason: ({ code: ("on_hold") | ("paused") | ("no_plan") | ("not_here") | ("closed") | ("plan_hours") | ("bookings_only") | ("checkin_closed") | ("staffed_only") | ("needs") | ("birth_date_needed") | ("too_young") | ("with_adult") | ("sign_alone") | ("sign") | ("owing"); words: string; step: ("message") | ("pay") | ("sign") | ("birth_date") | ("book") | ("plans") | ("wait") | ("health"); from: (string) | (null); documentIds: string[] }) | (null); at: string; open: (boolean) | (null); nobodyOn: boolean; staffFrom: (string) | (null); help: ({ emergency: (string) | (null); phone: (string) | (null); defibrillator: (string) | (null); firstAid: (string) | (null); address: (string) | (null) }) | (null) };
   };
   /**
    * The door code, as a signed-in customer who may come in right now; otherwise the first reason why not. Judged afresh on every call: show the code only for showFor seconds, ask again, and hide it if the answer changes. Each showing is recorded, and counts as coming in. warning is said the first time: what bringing someone in leads to.
@@ -610,7 +610,7 @@ export type Operations = {
   "me.getIn.code": {
     kind: "mutation";
     input: { location?: string };
-    output: { code: (string) | (null); showFor: (number) | (null); warning: (string) | (null); reason: ({ code: ("on_hold") | ("paused") | ("no_plan") | ("not_here") | ("closed") | ("plan_hours") | ("bookings_only") | ("staffed_only") | ("needs") | ("birth_date_needed") | ("too_young") | ("with_adult") | ("sign_alone") | ("sign") | ("owing"); words: string; step: ("message") | ("pay") | ("sign") | ("birth_date") | ("book") | ("plans") | ("wait") | ("health"); from: (string) | (null); documentIds: string[] }) | (null) };
+    output: { code: (string) | (null); showFor: (number) | (null); warning: (string) | (null); reason: ({ code: ("on_hold") | ("paused") | ("no_plan") | ("not_here") | ("closed") | ("plan_hours") | ("bookings_only") | ("checkin_closed") | ("staffed_only") | ("needs") | ("birth_date_needed") | ("too_young") | ("with_adult") | ("sign_alone") | ("sign") | ("owing"); words: string; step: ("message") | ("pay") | ("sign") | ("birth_date") | ("book") | ("plans") | ("wait") | ("health"); from: (string) | (null); documentIds: string[] }) | (null) };
   };
   /**
    * Your health, as a signed-in customer, and each child's linked to you: what staff need before they can train (a doctor's letter, how they are now, or only time), what was sent, who reads it, and once it is read, until when they are OK to train and the one line other staff see. Also whether a first payment waits until they can train. Read-only.
@@ -1093,7 +1093,7 @@ export type Operations = {
     output: { items: ({ id: string; type: ("image/jpeg") | ("application/pdf"); width: (number) | (null); height: (number) | (null); url: string; smallUrl: (string) | (null); until: string })[] };
   };
   /**
-   * The profile pictures of these people (at most 50), as addresses for you alone: your own and a linked child's, or, for staff, anyone's they may read. Someone with none, or whose picture you may not see, is left out. Without people, your own. Read-only.
+   * The profile pictures of these people (at most 50), as addresses for you alone: your own and a linked child's, or, for staff, anyone's they may read (a role held to today: whoever is on one of today's lists). Someone with none, or whose picture you may not see, is left out. Without people, your own. Read-only.
    */
   "photo.profile.get": {
     kind: "query";

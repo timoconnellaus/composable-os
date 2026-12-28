@@ -12,6 +12,7 @@ import {
   type OutsideInvocationContext,
   refreshSchemaRegistry,
   runRepeatsDue,
+  runTimedMovesDue,
 } from "@composable-os/core";
 import { env } from "@composable-os/db/testing/env";
 import { beforeAll, describe, expect, it } from "vitest";
@@ -412,6 +413,65 @@ describe("an adult who needs a place", () => {
     });
     await run<Out>("x.bookings.cancel", { bookingId: child, confirm: true }, as(parent));
     expect(await live(id)).toEqual([]);
+  });
+
+  it("keeps their place while a child is ticked in, and loses it with the last child's (ADR 2331)", async () => {
+    const type = await typeOf({
+      adultUnder: 13,
+      adultPlace: "place",
+      adultMost: 3,
+      giveAwayMinutes: 5,
+    });
+    const { parent, leo, child } = await family(9);
+    const ava = await child("Ava", 6);
+    const adult = { personId: parent.personId };
+    const startsAt = Date.now() + 30 * 60_000;
+    const soon = () =>
+      create("bookings.class", {
+        classType: type,
+        startsAt: new Date(startsAt).toISOString(),
+        endsAt: new Date(startsAt + HOUR).toISOString(),
+        timezone: "UTC",
+        places: 10,
+      });
+    const passed = () =>
+      runTimedMovesDue(db, { clock: () => new Date(startsAt - 5 * 60_000 + 1_000) });
+    const states = async (id: string) =>
+      Object.fromEntries((await bookingsOn(id)).map((b) => [b.person, b.state]));
+
+    // Only Leo is ticked: Ava's place goes, and the parent in the room with Leo keeps theirs.
+    const here = await soon();
+    for (const one of [leo, ava]) {
+      expect(await book(parent, here, { forPersonId: one, adult })).toMatchObject({
+        result: "booked",
+      });
+    }
+    const ticked = (await live(here)).find((b) => b.person === leo)?.id;
+    await run("x.bookings.markAttended", { bookingId: ticked }, staff());
+    // Nobody comes to this one: the last child's place takes the parent's with it.
+    const nobody = await soon();
+    const both = await family(9);
+    const theirs = { personId: both.parent.personId };
+    await book(both.parent, nobody, { forPersonId: both.leo, adult: theirs });
+    expect(await live(nobody)).toHaveLength(2);
+    await passed();
+    expect(await states(here)).toEqual({
+      [leo]: "attended",
+      [ava]: "given_away",
+      [parent.personId]: "booked",
+    });
+    expect(await states(nobody)).toEqual({
+      [both.leo]: "given_away",
+      [both.parent.personId]: "given_away",
+    });
+    // Let back in, the child has the parent's place taken again too.
+    const lost = (await bookingsOn(nobody)).find((b) => b.person === both.leo)?.id;
+    await run("x.bookings.letBackIn", { bookingId: lost }, staff());
+    const back = await bookingsOn(nobody);
+    expect(back.find((b) => b.id === lost)?.state).not.toBe("given_away");
+    expect(
+      back.filter((b) => b.person === both.parent.personId && b.state !== "given_away"),
+    ).toHaveLength(1);
   });
 
   it("gets neither place when one is left, and says so", async () => {

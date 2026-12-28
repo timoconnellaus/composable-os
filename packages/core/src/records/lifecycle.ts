@@ -5,7 +5,8 @@
 import { enforceAgesEntry } from "../ages/enforce.ts";
 import { enforceEntry } from "../agreements/enforce.ts";
 import { settleGear } from "../bring/enforce.ts";
-import { assertClaimRelationKept, claimantMove } from "../capacity/claimants.ts";
+import { assertClaimRelationKept, claimantMove, claimKind } from "../capacity/claimants.ts";
+import { settleOnClaim, settleOnPerson } from "../capacity/keeps.ts";
 import { waitlistMove } from "../capacity/waitlist.ts";
 import { enforceContactEntry } from "../care/enforce.ts";
 import { ForbiddenError, ValidationError } from "../errors.ts";
@@ -98,6 +99,12 @@ function assertGuestHeld(object: ObjectDefinition, after: Record<string, unknown
     });
   }
 }
+
+/** Whether a record is in a state it only follows what it is on into: a class called off. */
+const followsNow = (object: ObjectDefinition, values: Record<string, unknown>): boolean =>
+  Object.values(object.states?.follows?.when ?? {}).includes(
+    String(values[object.states?.field ?? ""] ?? ""),
+  );
 
 /**
  * Applies `object`'s lifecycle to a write. `before` is the record's values before (null on
@@ -276,8 +283,24 @@ export async function applyTransition(
     if (outcome.moved && object.claims) {
       const after = { ...(before ?? {}), ...written, ...outcome.values };
       await waitlistMove(ctx, object, id, before, after, options.by, "before");
+      // What its class keeps back (ADR 2333) is settled first for a place taken, and before a place
+      // given back is handed on. A class that is called off takes its bookings with it: nothing
+      // more is given out on it.
+      const had = claimKind(object, before) !== null;
+      const has = claimKind(object, after) !== null;
+      const follows = options.by === "host" && followsNow(object, after);
+      if (has && !had) await settleOnClaim(ctx, object, id, after, true);
       await claimantMove(ctx, object, id, before, after);
+      if (had && !has && !follows) await settleOnClaim(ctx, object, id, after, false);
       await waitlistMove(ctx, object, id, before, after, options.by, "after");
+    }
+    // One more, or one fewer, giving what it is on (a class's coaches, ADR 2333).
+    if (outcome.moved && !(options.by === "host" && followsNow(object, outcome.values))) {
+      await settleOnPerson(ctx, object, id, {
+        ...(before ?? {}),
+        ...written,
+        ...outcome.values,
+      });
     }
     // A state that moves stock (ADR 0681): its own record's, or its lines', in this batch.
     if (outcome.moved) {

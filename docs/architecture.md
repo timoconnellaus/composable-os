@@ -2315,6 +2315,14 @@ themselves in. `watch` is an object of the pack for somebody who only wants to b
 (`waitlist.moveUp`), `most` (`list_full`) and `drop` (a set time to cancel for free, which the cancel's
 windows read as `orLater`) are the rest of a business's choices.
 
+**Kept places** ([ADR 2333](adr/2333-places-a-class-keeps-back.md),
+`packages/core/src/capacity/keeps.ts`, `operations/capacity-keeps.ts`). `capacity.keeps` says how many
+of a record's places are not given out now: `each` (so many for each person giving it, with a number
+of their own for younger children) and `staff` (only staff give them out, until a moment). The host
+holds them on the counter (`for_type 'kept'`), settled in the batch of every write that changes them
+and by the minute cron (`runKeepsDue`); what comes free goes to the waitlist. `capacity.kept` says
+the most a record takes now and by how many it is over.
+
 **`gives`** ([ADR 2141](adr/2141-a-link-only-people-booked-are-given.md),
 `packages/sdk/src/gives.ts`, `packages/core/src/visibility/gives.ts`). A value kept on the record a
 claimant points to (a class's online link) that its customer is given only while their record is in a
@@ -2395,7 +2403,11 @@ the Trash onto a parent that moved it, and a runtime extension cannot follow ano
 staff alone make when it binds staff, and a spender's `movedFrom.state` is entered only inside the
 new record's create ([ADR 0551](adr/0551-staff-bound-windows-and-a-move-only-by-its-new-record.md)).
 A tool may declare `personApproves`: anyone but a person is queued for one, whatever the preset, and
-such a tool may be named in a move's `tools` ([ADR 0552](adr/0552-a-tool-a-person-approves.md)).
+such a tool may be named in a move's `tools` ([ADR 0552](adr/0552-a-tool-a-person-approves.md)). A move may
+be due `minutesBefore` its moment instead, never more than `lateBy` minutes late, with conditions
+(`when`, `unless`, `ifFewer`, `sinceBefore`), and `within` keeps the moment inside another time, such as
+check-in's opening; `state.ahead` says what will be moved and when
+([ADR 2330](adr/2330-a-move-made-before-a-moment.md)).
 
 **Declared uniqueness** ([ADR 0502](adr/0502-declared-uniqueness.md),
 `packages/core/src/records/unique.ts`). `unique: [{ fields, states? }]` is a partial unique index
@@ -3549,7 +3561,9 @@ every request of `GET /api/v1/photos/<id>`, which also needs the same account's 
 personal limits and the storage cap are guard rows in the upload's batch. `photo.takeDown` hides a
 shared one at once and notifies `photos:check`. The daily maintenance deletes what nothing took and
 what is on a record a day in the Trash; erase, merge and the reconciler's drops reach the table, and a
-trigger queues both stored keys. No operation is on MCP, a pack role's or on the client-app binding.
+trigger queues both stored keys. No operation is on MCP or on the client-app binding. A pack role
+reaches the private files of the People it looks after (ADR 2320), and a coach the profile pictures of
+who is on today's classes (`onTodaysLists`, ADR 2334).
 `packages/client/src/photos.ts` sends and shows them, and `blocks/native-photos` draws them.
 
 **Locations** ([ADR 0910](adr/0910-locations-a-base-record-inside-the-one-organisation.md),
@@ -3794,7 +3808,12 @@ the desk) and a native timetable marked `noPurchase`. The booking declares its w
 to today's classes, `only: "changes"`), ticking from an hour before the class, no-shows by `states.after` 30 minutes
 after the end where the list was taken, `move` (the new booking's create with `movedFrom`) and
 `cancelClass` (a tool a person approves, the class's only staff way into `cancelled`), and a web
-`bookings-class-list` block. Drop-ins (step 8, [ADR 0560](adr/0560-a-paid-line-moves-a-record-that-exists.md)):
+`bookings-class-list` block. The day of a class (stage 173, ADRs
+[2330](adr/2330-a-move-made-before-a-moment.md) to [2336](adr/2336-ticks-made-with-no-signal.md)): when
+check-in opens and closes, a place given away, too few people (`smallClasses`, `keepClass`), places
+for each coach (`bookings.classcoach`, `classCoachAdd`, `classCoachRemove`), places kept for staff,
+classes nobody books, walk-ins (`bookFor` with `walkIn`), groups (`setGroup`), ticks kept on the phone
+with no signal, and who has stopped coming (`stoppedComing`). Drop-ins (step 8, [ADR 0560](adr/0560-a-paid-line-moves-a-record-that-exists.md)):
 the booking declares `sellable.moves`, `buy` (customers and the public) has the host make it
 `pending` with its order (`order.startHeld`), and a web `bookings-drop-in` block opens the
 provider's page. Messages (step 9, [ADR 0572](adr/0572-bookings-messages-the-dashboard-and-the-coachs-app-screen.md)):

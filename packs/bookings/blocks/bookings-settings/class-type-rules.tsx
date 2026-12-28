@@ -37,6 +37,15 @@ import { SelectItem } from "../ui-select/select.tsx";
 import { SettingChoice, SettingLine } from "../ui-setting-sentence/setting-sentence.tsx";
 import { type AtLocations, type LocationHooks, RulesAt, useAtLocations } from "./at-locations.tsx";
 import { AfterLine, FeePick, FeeWarning, NightLine } from "./cancel-rules.tsx";
+import {
+  CheckInLine,
+  GiveAwayLine,
+  PerCoachLine,
+  SmallClassLine,
+  StaffPlacesLine,
+  type WordRule,
+  YoungLine,
+} from "./on-the-day.tsx";
 import { RulePick, WordPick } from "./rule-choice.tsx";
 import {
   AnswerLine,
@@ -72,14 +81,27 @@ const closesPick = (rule: NumberRule, label: string) => (
   </>
 );
 
-/** Each rule's sentence; the night before is one, of two of them. */
-type Sentence = Exclude<ClassTypeRule, "nightCutoffMinute">;
-const SENTENCES = CLASS_TYPE_RULES.filter((name): name is Sentence => name !== "nightCutoffMinute");
+/** The rules that stand in another's sentence, by that other: added and taken away with it. */
+const WITH = {
+  nightBeforeMinute: ["nightCutoffMinute"],
+  checkInOpensMinutes: ["checkInClosesMinutes"],
+  smallClassFewer: ["smallClassMinutes", "smallClassThen"],
+  youngUnder: ["youngCoachPlaces"],
+  staffPlaces: ["staffPlacesMinutes"],
+} as const satisfies Partial<Record<ClassTypeRule, readonly ClassTypeRule[]>>;
+type Second = (typeof WITH)[keyof typeof WITH][number];
+type Sentence = Exclude<ClassTypeRule, Second>;
+
+const withOf = (name: Sentence): readonly ClassTypeRule[] =>
+  name in WITH ? WITH[name as keyof typeof WITH] : [];
+const SECOND = new Set<ClassTypeRule>(Object.values(WITH).flat());
+const SENTENCES = CLASS_TYPE_RULES.filter((name): name is Sentence => !SECOND.has(name));
 
 function Rule({
   name,
   rule,
-  night,
+  ruleOf,
+  then,
   after,
   place,
   lastFee,
@@ -88,8 +110,10 @@ function Rule({
 }: {
   name: Exclude<Sentence, "waitlistWay">;
   rule: NumberRule;
-  /** The time the night before, which the night before's sentence holds too. */
-  night: NumberRule;
+  /** Another number its sentence holds too: the time the night before, when check-in closes. */
+  ruleOf: (name: Second) => NumberRule;
+  /** What is done with a class that has too few people. */
+  then: WordRule;
   /** The last fee shown, which the warning stands under. */
   lastFee: boolean;
   after: { value: string | null; onPick: (value: string | null) => void };
@@ -158,7 +182,7 @@ function Rule({
     case "lateMinutes":
       return <CancelLine rule={rule} at={at} />;
     case "nightBeforeMinute":
-      return <NightLine before={rule} at={night} />;
+      return <NightLine before={rule} at={ruleOf("nightCutoffMinute")} />;
     case "afterFree":
       return (
         <AfterLine
@@ -201,6 +225,44 @@ function Rule({
       return <MostWaitingLine rule={rule} />;
     case "reminderMinutes":
       return <ReminderLine rule={rule} at={at} />;
+    case "checkInOpensMinutes":
+      return (
+        <CheckInLine
+          at={at}
+          rules={{
+            checkInOpensMinutes: rule,
+            checkInClosesMinutes: ruleOf("checkInClosesMinutes"),
+          }}
+        />
+      );
+    case "giveAwayMinutes":
+      return <GiveAwayLine own at={at} rules={{ giveAwayMinutes: rule }} />;
+    case "smallClassFewer":
+      return (
+        <SmallClassLine
+          own
+          at={at}
+          then={then}
+          rules={{ smallClassFewer: rule, smallClassMinutes: ruleOf("smallClassMinutes") }}
+        />
+      );
+    case "coachPlaces":
+      return <PerCoachLine own at={at} rules={{ coachPlaces: rule }} />;
+    case "youngUnder":
+      return (
+        <YoungLine
+          at={at}
+          rules={{ youngUnder: rule, youngCoachPlaces: ruleOf("youngCoachPlaces") }}
+        />
+      );
+    case "staffPlaces":
+      return (
+        <StaffPlacesLine
+          own
+          at={at}
+          rules={{ staffPlaces: rule, staffPlacesMinutes: ruleOf("staffPlacesMinutes") }}
+        />
+      );
     case "adultUnder":
       return (
         <SettingLine>
@@ -280,9 +342,9 @@ function Rules({ bookings, classTypeId }: { bookings: Hooks; classTypeId: string
   const shown = SENTENCES.filter(
     (name) =>
       has(name) ||
-      (name === "nightBeforeMinute" && has("nightCutoffMinute")) ||
+      withOf(name).some(has) ||
       added.includes(name) ||
-      Object.keys(at.own(name)).length,
+      [name, ...withOf(name)].some((one) => Object.keys(at.own(one)).length > 0),
   );
   const lastFee = shown.filter((name) => name === "lateFee" || name === "noShowFee").at(-1);
   const left = SENTENCES.filter((name) => !shown.includes(name));
@@ -335,10 +397,15 @@ function Rules({ bookings, classTypeId }: { bookings: Hooks; classTypeId: string
                 none: t("gym.classSettings.asUsual"),
                 onPick: (value) => void pick(name, value),
               }}
-              night={{
-                value: numberOf(values.nightCutoffMinute),
+              ruleOf={(second) => ({
+                value: numberOf(values[second]),
                 none: t("gym.classSettings.asUsual"),
-                onPick: (value) => void pick("nightCutoffMinute", value),
+                onPick: (value) => void pick(second, value),
+              })}
+              then={{
+                value: typeof values.smallClassThen === "string" ? values.smallClassThen : null,
+                none: t("gym.classSettings.asUsual"),
+                onPick: (value) => void pick("smallClassThen", value),
               }}
               after={{
                 value: typeof values.afterFree === "string" ? values.afterFree || null : null,
@@ -394,7 +461,14 @@ function WhoCanBook({
   const id = useId();
   const from = numberOf(values.agesFrom);
   const to = numberOf(values.agesTo);
-  const booksIt = values.staffOnly === true ? "staff" : values.askFirst === true ? "ask" : "all";
+  const booksIt =
+    values.turnUp === true
+      ? "nobody"
+      : values.staffOnly === true
+        ? "staff"
+        : values.askFirst === true
+          ? "ask"
+          : "all";
   return (
     <Card className="gap-1 px-4.5 py-4 shadow-none" role="group" aria-labelledby={id}>
       <h2 id={id} className="text-base font-semibold">
@@ -407,16 +481,24 @@ function WhoCanBook({
           value={booksIt}
           {...(busy ? { disabled: true } : {})}
           onValueChange={(picked) =>
-            void onChange({ staffOnly: picked === "staff", askFirst: picked === "ask" })
+            void onChange({
+              staffOnly: picked === "staff",
+              askFirst: picked === "ask",
+              turnUp: picked === "nobody",
+            })
           }
         >
           <SelectItem value="all">{t("gym.classType.who.all")}</SelectItem>
           <SelectItem value="staff">{t("gym.classType.who.staff")}</SelectItem>
           <SelectItem value="ask">{t("gym.classType.who.ask")}</SelectItem>
+          <SelectItem value="nobody">{t("gym.classType.who.nobody")}</SelectItem>
         </SettingChoice>
       </SettingLine>
       {booksIt === "ask" ? (
         <p className="pb-1.5 text-sm text-muted-foreground">{t("gym.classType.who.askLine")}</p>
+      ) : null}
+      {booksIt === "nobody" ? (
+        <p className="pb-1.5 text-sm text-muted-foreground">{t("gym.classType.who.nobodyLine")}</p>
       ) : null}
       <AgesPick
         className="-ml-3 has-[[role=combobox]]:ml-0"

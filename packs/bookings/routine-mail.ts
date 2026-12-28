@@ -1485,31 +1485,91 @@ export const bookingsRoutineMail = {
     about: "booking",
     essential: false,
     ...PHONE,
-    slots: { ...CLASS_SLOTS, ...BRING_SLOTS },
+    slots: {
+      ...CLASS_SLOTS,
+      ...BRING_SLOTS,
+      // When the place of somebody who has not checked in is given away (stage 173, ADR 2331).
+      by: { at: true, zone: "class.timezone", optional: true },
+      early: { flag: true },
+    },
     messages: {
       reminder: {
         subject: "Reminder: {class}",
         text: [
           "A reminder: you are booked into {class} on {when}[, in {room}].",
           ...BRING_LINES,
+          "[Check in by {by}. After that your place goes to someone else.]",
           "If you cannot come, cancel when you sign in, so someone waiting can have the place.",
           "",
           SIGN_IN,
         ].join("\n"),
         textMessage:
-          "Reminder: {class}, {day} at {time}. Can't come? Cancel when you sign in, so someone waiting gets the place.",
-        push: { title: "Reminder for {day}", body: "{class} at {time}." },
+          "Reminder: {class}, {day} at {time}.[{early} Check in early.] Can't come? Cancel when you sign in, so someone waiting gets the place.",
+        push: {
+          title: "Reminder for {day}[{early}: check in early]",
+          body: "{class} at {time}.",
+        },
         guardian: {
           subject: "Reminder: {class} ({member})",
           text: [
             "A reminder: {member} is booked into {class} on {when}[, in {room}].",
             ...THEIR_BRING_LINES,
+            "[{member} has to be checked in by {by}. After that the place goes to someone else.]",
             "If they cannot come, cancel when you sign in, so someone waiting can have the place.",
             "",
             SIGN_IN,
           ].join("\n"),
-          textMessage: "Reminder: {member} is booked into {short}, {day} at {time}.",
-          push: { title: "Reminder for {day}", body: "{member}: {short} at {time}." },
+          textMessage:
+            "Reminder: {member} is booked into {short}, {day} at {time}.[{early} Check in early to keep the place.]",
+          push: {
+            title: "Reminder for {day}[{early}: check in early]",
+            body: "{member}: {short} at {time}.",
+          },
+        },
+      },
+    },
+  },
+
+  // Somebody who had not checked in by the time places are given away (stage 173, ADR 2331).
+  placeGiven: {
+    label: "Places given away",
+    description:
+      "When somebody has not checked in by the time the {term:business} gives places away: their " +
+      "place has gone, and whether it counts as a no-show. To the {term:customer} and their " +
+      "parents or guardians.",
+    about: "booking",
+    // They may be on their way.
+    urgent: true,
+    ...PHONE,
+    slots: { ...CLASS_SLOTS, counts: { flag: true } },
+    messages: {
+      given: {
+        subject: "Your place was given away: {class}",
+        text: [
+          "You had not checked in for {class} on {when}, so your place was given away.",
+          "[{counts}It counts as a no-show.]",
+          "If you are nearly there, ask at the desk whether there is still room.",
+          "",
+          SIGN_IN,
+        ].join("\n"),
+        textMessage:
+          "You had not checked in for {short} at {time}, so your place was given away. Nearly there? Ask at the desk.",
+        push: {
+          title: "Your place was given away",
+          body: "{short} at {time}. Nearly there? Ask at the desk.",
+        },
+        guardian: {
+          subject: "{member}'s place was given away: {class}",
+          text: [
+            "{member} had not been checked in for {class} on {when}, so the place was given away.",
+            "[{counts}It counts as a no-show.]",
+            "If you are nearly there, ask at the desk whether there is still room.",
+            "",
+            SIGN_IN,
+          ].join("\n"),
+          textMessage:
+            "{member} had not been checked in for {short} at {time}, so the place was given away.",
+          push: { title: "A place was given away", body: "{member}: {short} at {time}." },
         },
       },
     },

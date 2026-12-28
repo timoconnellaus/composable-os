@@ -40,6 +40,7 @@ import {
   lateWords,
   staffLateWords,
 } from "./cancel-cost.ts";
+import { classDays, dayOut, marksOf, marksOut } from "./class-day.ts";
 import {
   gearIn,
   gearLine,
@@ -68,6 +69,7 @@ import {
   notCovered,
   withoutNeeds,
 } from "./needs.ts";
+import { GIVEN_AWAY, NO_SHOW_GIVEN } from "./on-the-day.ts";
 import { costNow, costWords, oneToOneCost } from "./one-to-one-cost.ts";
 import { FREE_SESSION } from "./one-to-one-objects.ts";
 import { secondKept } from "./one-to-one-rules.ts";
@@ -119,6 +121,7 @@ export interface RecordShape {
   title?: string | null;
   values: Record<string, unknown>;
   createdAt?: string | null;
+  updatedAt?: string | null;
 }
 
 export interface ListShape {
@@ -235,6 +238,9 @@ export const classOutput = z.object({
       "Nobody books it themselves: they ask for a place (askPlace) and staff say yes or no",
     ),
   asked: askOf,
+  turnUp: z
+    .boolean()
+    .describe("Nobody books it: whoever comes is ticked in when they arrive (stage 173)"),
   cancelBy: z
     .string()
     .nullable()
@@ -529,6 +535,7 @@ export async function describeClasses(
     const usual = text(v.usualStaffMember);
     const cancelled = text(v.state) === "cancelled";
     const mode = onlineMode(v, types.get(text(v.classType) ?? ""));
+    const turnUp = flag(types.get(text(v.classType) ?? "")?.turnUp);
     const { link, ...counts } = await placesOf(ctx, klass.id);
     out.push({
       id: klass.id,
@@ -551,7 +558,9 @@ export async function describeClasses(
         : null,
       notes: text(v.notes),
       ...counts,
-      opensAt: entries.get(klass.id)?.opensAt ?? null,
+      // Nobody books one people just turn up to, so nobody waits for it to open.
+      opensAt: turnUp ? null : (entries.get(klass.id)?.opensAt ?? null),
+      turnUp,
       state: cancelled ? "cancelled" : "scheduled",
       running:
         !cancelled &&
@@ -988,7 +997,7 @@ const daysOn = (date: string, days: number): string =>
 /** Everything a read answers, page by page: a filter is of the whole window, never of one page. */
 export async function everyPage(
   ctx: Ctx,
-  operation: "public.list",
+  operation: "public.list" | "record.list",
   input: Record<string, unknown>,
 ) {
   const items: RecordShape[] = [];
@@ -2517,6 +2526,25 @@ export const findPeople = defineTool({
   },
 });
 
+/** Whether somebody with no place may be added as they walk in: always, to a class nobody books. */
+async function takesWalkIns(ctx: Ctx, classId: string): Promise<boolean> {
+  const { values } = await ctx.ops.call<{ values: Record<string, unknown> }>(
+    "extensionSettings.mine",
+    {},
+  );
+  if (values.walkIns !== false) return true;
+  const klass = await readClass(ctx, "record.get", classId);
+  const types = await byIds(ctx, "record.list", CLASS_TYPE, [text(klass?.classType)]);
+  return [...types.values()].some((type) => flag(type.turnUp));
+}
+
+/** A walk-in is ticked as they are added; before the list opens they are booked and no more. */
+async function tickedIn(ctx: Ctx, walkIn: boolean, made: { result: string; bookingId: string }) {
+  if (!walkIn || made.result !== "booked") return {};
+  const out = await markBooking(ctx, made.bookingId, "attended", ["booked"]);
+  return { ticked: out.result === "attended" };
+}
+
 export const bookFor = defineTool({
   description:
     "Staff book a person into a class: someone on file (`personId`; look them up with " +
@@ -2545,9 +2573,14 @@ export const bookFor = defineTool({
         givenName: z.string().trim().min(1).max(100),
         familyName: z.string().trim().max(100).optional(),
         email: z.string().trim().email().max(320).optional(),
+        phone: z.string().trim().min(5).max(40).optional(),
       })
       .optional()
       .describe("A walk-in who is not on file yet"),
+    walkIn: z
+      .boolean()
+      .default(false)
+      .describe("They are here now: tick them in as well, where the business takes walk-ins"),
     confirmNew: z
       .boolean()
       .default(false)
@@ -2565,9 +2598,15 @@ export const bookFor = defineTool({
     gear: gearIn,
   }),
   output: z.union([
-    booked.extend({ personId: z.string() }),
+    booked.extend({
+      personId: z.string(),
+      ticked: z.boolean().optional().describe("With walkIn: whether they are ticked in"),
+    }),
     waiting.extend({ personId: z.string() }),
     refused,
+    refused.extend({
+      reason: z.literal("no_walk_ins").describe("The business has walk-ins turned off"),
+    }),
     passesRules,
   ]),
   risk: "write",
@@ -2587,6 +2626,9 @@ export const bookFor = defineTool({
         "invalid_input",
         "paidAtDesk is for a free place taken now; put them on the waitlist without it",
       );
+    }
+    if (input.walkIn && !(await takesWalkIns(ctx, input.classId))) {
+      return refuse("no_walk_ins", "Walk-ins are off. Someone with a place already can come in.");
     }
     const staff = ctx.caller?.kind === "staff" ? ctx.caller : null;
     const values = {
@@ -2618,7 +2660,8 @@ export const bookFor = defineTool({
         );
         if ("asks" in past) return past.asks;
         if ("held" in past) return heldRefusal(ctx, past.held);
-        return { ...(await answerOf(ctx, input.classId, past.made)), personId: input.personId };
+        const answer = await answerOf(ctx, input.classId, past.made);
+        return { ...answer, personId: person, ...(await tickedIn(ctx, input.walkIn, answer)) };
       }
       const walkIn = input.newPerson as NonNullable<typeof input.newPerson>;
       // The person and the booking in one batch, after the duplicate check (ADR 0507).
@@ -2629,6 +2672,7 @@ export const bookFor = defineTool({
               givenName: walkIn.givenName,
               ...(walkIn.familyName ? { familyName: walkIn.familyName } : {}),
               ...(walkIn.email ? { emails: [{ email: walkIn.email }] } : {}),
+              ...(walkIn.phone ? { phones: [{ number: walkIn.phone }] } : {}),
             },
             object: BOOKING,
             field: "person",
@@ -2641,13 +2685,14 @@ export const bookFor = defineTool({
         object: BOOKING,
         id: made.id,
       });
-      return {
+      const answer = {
         result: "booked" as const,
         bookingId: made.id,
         classId: input.classId,
         personId: made.personId,
         holderId: text(booking.values.holder),
       };
+      return { ...answer, ...(await tickedIn(ctx, input.walkIn, answer)) };
     } catch (error) {
       const both = await noRoomForBoth(ctx, error, input);
       if (both) return both;
@@ -2840,6 +2885,7 @@ const staffClass = z.object({
       link: z.string().nullable().describe("This class's own link; null: its class type's"),
     })
     .describe("Whether it is joined online"),
+  day: dayOut,
 });
 
 const MODES = ["in_person", "also", "only"] as const;
@@ -2866,6 +2912,9 @@ async function staffClasses(ctx: Ctx, classes: RecordShape[]) {
   const locations = await locationsOf(ctx, "location.list", classes);
   const name = (found: Map<string, Record<string, unknown>>, id: unknown) =>
     text(found.get(text(id) ?? "")?.name);
+  const days = await classDays(ctx, classes, types, (who) =>
+    byIds(ctx, "record.list", STAFF_MEMBER, who),
+  );
   return classes.map((klass) => {
     const v = klass.values;
     const typeId = text(v.classType);
@@ -2906,6 +2955,7 @@ async function staffClasses(ctx: Ctx, classes: RecordShape[]) {
         mode: modeOf(onlineMode(v, type)) ?? "in_person",
         link: text(v.onlineLink),
       },
+      day: days.get(klass.id) as z.infer<typeof dayOut>,
     };
   });
 }
@@ -4295,6 +4345,11 @@ const passedOverForCoach = (
 ): "on_hold" | "other" | null =>
   reason === null ? null : reason === "on_hold" && onHoldNow ? "on_hold" : "other";
 
+const groupOut = z
+  .string()
+  .nullable()
+  .describe("The group or lane staff put them in, for this class only");
+
 /** When a waiter's turn is: staff moved them up, else when they joined (ADR 2252). */
 const turnOf = (booking: RecordShape) =>
   text(booking.values.queuedAt) ?? text(booking.createdAt) ?? "";
@@ -4351,6 +4406,8 @@ export const classList = defineTool({
         gear: listedGear,
         gearDue: z.number().describe("What the gear comes to, in the currency's major unit"),
         gearPaid: z.enum(["with_booking", "at_desk"]).nullable(),
+        marks: marksOut,
+        group: groupOut,
       }),
     ),
     gearLine: gearLine,
@@ -4364,11 +4421,12 @@ export const classList = defineTool({
     const { klass, bookings, names } = await listOf(ctx, input.classId);
     ctx.live.watch(BOOKING, "class", klass.id);
     const booked = bookings.filter((b) => text(b.values.state) === "booked").map((b) => b.id);
-    const [notes, care, held, { words: needs, without }, inTimeUntil] = await Promise.all([
+    const [notes, care, held, { words: needs, without }, marks, inTimeUntil] = await Promise.all([
       healthNotesOf(ctx, klass.id, names),
       careMarksOf(ctx, klass.id, names),
       onHoldOf(ctx, names),
       missingOf(ctx, klass, names),
+      marksOf(ctx, klass, names.size > 0),
       // Until when a cancel is in time: the host's answer for each booked one, as mine gives it.
       Promise.all(booked.map((id) => cancelInTimeUntil(ctx, id))),
     ]);
@@ -4422,6 +4480,8 @@ export const classList = defineTool({
           gear: gearOn(booking.values),
           gearDue: num(booking.values.gearDue) ?? 0,
           gearPaid: paidHow(booking.values.gearPaid),
+          marks: marks(personId),
+          group: text(booking.values.group),
         };
       }),
       gearLine: gearLineOf(bookings),
@@ -4457,7 +4517,7 @@ const listRefused = z.object({
   reason: z
     .enum(["not_found", "not_started", "not_booked", "changed", "not_today"])
     .describe(
-      "not_started: the list opens an hour before the class (see opensAt). not_booked: the " +
+      "not_started: the list is not open yet (see opensAt). not_booked: the " +
         "booking is not one that can be marked (cancelled, waiting, moved…; see state). changed: " +
         "it changed meanwhile; look again. not_today: a staff member marks names on today's classes " +
         "only; another day's are the desk's.",
@@ -4482,8 +4542,21 @@ const STATE_WORDS: Record<string, string> = {
   left: "off the waitlist",
   pending: "held while paying",
   expired: "expired",
+  [GIVEN_AWAY]: "without a place: it went to someone else",
+  [NO_SHOW_GIVEN]: "marked as not come, and the place went to someone else",
 };
+/** Of a booking whose place went to someone else because they had not come. */
+const GONE = new Set([GIVEN_AWAY, NO_SHOW_GIVEN]);
 const words = (state: string | null) => STATE_WORDS[state ?? ""] ?? state ?? "unknown";
+
+const sameMoment = (a: string, b: string | null) => b !== null && Date.parse(a) === Date.parse(b);
+
+/** When a name was ticked: when the phone says, if it was today and not ahead of this clock. */
+function whenMarked(at: string | undefined): string {
+  const now = Date.now();
+  const said = at ? Date.parse(at) : Number.NaN;
+  return new Date(said <= now && said > now - DAY ? said : now).toISOString();
+}
 
 type MarkOut = z.infer<typeof marked> | z.infer<typeof alreadyMarked> | z.infer<typeof listRefused>;
 
@@ -4498,6 +4571,7 @@ async function markBooking(
   bookingId: string,
   to: "attended" | "no_show" | "booked",
   from: readonly string[],
+  seen: { at?: string | undefined; markedAt?: string | undefined } = {},
 ): Promise<MarkOut> {
   const no = (
     reason: z.infer<typeof listRefused>["reason"],
@@ -4528,13 +4602,17 @@ async function markBooking(
   };
   const state = text(record.values.state) ?? "";
   if (state === to) return already(record);
+  // Unticked on a phone with no signal: only the tick that phone saw, never one made since.
+  if (seen.markedAt && !sameMoment(seen.markedAt, text(record.values.markedAt))) {
+    return already(record);
+  }
   if (!from.includes(state)) {
     return no("not_booked", `This booking is ${words(state)}: it cannot be marked.`, state);
   }
   const values =
     to === "booked"
       ? { state: to, markedAt: null, markedBy: null, markedByName: null }
-      : { state: to, markedAt: new Date().toISOString(), ...marker(ctx) };
+      : { state: to, markedAt: whenMarked(seen.at), ...marker(ctx) };
   try {
     await ctx.ops.call("record.update", { object: BOOKING, id: bookingId, from: state, values });
   } catch (error) {
@@ -4548,7 +4626,7 @@ async function markBooking(
         "not_started",
         to === "no_show"
           ? "A no-show is marked once the class has started."
-          : "The class's list opens an hour before it starts.",
+          : "The list for this class is not open yet.",
         state,
         text(details.opensAt),
       );
@@ -4585,22 +4663,38 @@ export const markAttended = defineTool({
     "after it (a late correction: a no-show ticked becomes attended). Of two staff members ticking one " +
     "name at once, one tick is made and the other is told who was first. A booking that is " +
     "cancelled, waiting or moved cannot be ticked. The use it spent stays spent.",
-  input: z.object({ bookingId: z.string().min(1).max(64) }),
+  input: z.object({
+    bookingId: z.string().min(1).max(64),
+    at: z
+      .string()
+      .datetime({ offset: true })
+      .optional()
+      .describe("When they were ticked, on a phone that had no signal then; left out: now"),
+  }),
   output: markOutput,
   risk: "write",
   permission: "bookings:staffmember",
-  handler: (input, ctx) => markBooking(ctx, input.bookingId, "attended", ["booked", "no_show"]),
+  handler: (input, ctx) =>
+    markBooking(ctx, input.bookingId, "attended", ["booked", "no_show"], { at: input.at }),
 });
 
 export const undoAttended = defineTool({
   description:
     "Untick a booking ticked by mistake: it is booked again (and, once the class is 30 minutes " +
     "over with others ticked, the host makes it a no-show). Who ticked it and when are cleared.",
-  input: z.object({ bookingId: z.string().min(1).max(64) }),
+  input: z.object({
+    bookingId: z.string().min(1).max(64),
+    markedAt: z
+      .string()
+      .datetime({ offset: true })
+      .optional()
+      .describe("Undo only the tick made at this moment; one made since is left as it is"),
+  }),
   output: markOutput,
   risk: "write",
   permission: "bookings:staffmember",
-  handler: (input, ctx) => markBooking(ctx, input.bookingId, "booked", ["attended"]),
+  handler: (input, ctx) =>
+    markBooking(ctx, input.bookingId, "booked", ["attended"], { markedAt: input.markedAt }),
 });
 
 export const markNoShow = defineTool({
@@ -4761,9 +4855,20 @@ export const roster = defineTool({
         adult: adultShown,
         gear: listedGearOnly,
         missing,
+        marks: marksOut,
+        group: groupOut,
+        goneAt: z
+          .string()
+          .nullable()
+          .describe("Of one whose place was given away because they had not come: when it went"),
       }),
     ),
     gearLine: gearLine,
+    reader: z
+      .string()
+      .nullable()
+      .describe("The account reading it: ticks a device keeps until there is a signal are theirs"),
+    walkIns: z.boolean().describe("Whether somebody not booked may be added as they walk in"),
   }),
   risk: "read",
   permission: "bookings:staffmember",
@@ -4772,11 +4877,13 @@ export const roster = defineTool({
   async handler(input, ctx) {
     const { klass, bookings, names } = await listOf(ctx, input.classId);
     ctx.live.watch(BOOKING, "class", klass.id);
-    const [notes, care, held, { words: needs, without }] = await Promise.all([
+    const [notes, care, held, { words: needs, without }, marks, walkIns] = await Promise.all([
       healthNotesOf(ctx, klass.id, names),
       careMarksOf(ctx, klass.id, names),
       onHoldOf(ctx, names),
       missingOf(ctx, klass, names),
+      marksOf(ctx, klass, names.size > 0),
+      klass.day.turnUp || takesWalkIns(ctx, klass.id),
     ]);
     return {
       class: klass,
@@ -4803,9 +4910,14 @@ export const roster = defineTool({
           adult: adultOn(booking.values),
           gear: gearOnlyOn(booking.values),
           missing: personId !== null && without.has(personId),
+          marks: marks(personId),
+          group: text(booking.values.group),
+          goneAt: GONE.has(text(booking.values.state) ?? "") ? (booking.updatedAt ?? null) : null,
         };
       }),
       gearLine: gearLineOf(bookings),
+      reader: marker(ctx).markedBy,
+      walkIns,
     };
   },
 });

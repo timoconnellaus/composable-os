@@ -1,7 +1,7 @@
 // The adult's place with a child's (stage 167, ADR 2271), beside the record code that makes and
 // changes both: ages/adults.ts decides, this writes, in the child's own batch.
 
-import { placeForAdult, releaseAdult } from "../ages/adults.ts";
+import { adultGoesWith, placeForAdult, releaseAdult } from "../ages/adults.ts";
 import { enforceAdultEntry } from "../agreements/enforce.ts";
 import { enforceContactEntry } from "../care/enforce.ts";
 import type { ObjectDefinition } from "../fields/types.ts";
@@ -70,7 +70,8 @@ export async function adultWithNew(
 /**
  * After a change to a child's record: the adult's place is made where a new adult needs one, and
  * the one before gives theirs back when no child is with them any more. The host's own moves (a
- * class called off, an order expiring) move each record themselves.
+ * class called off, an order expiring) move each record themselves, but for a place given away before
+ * the start (ADR 2331): the clock leaves the adult's to the child's.
  */
 export async function adultWithChange(
   ctx: HandlerContext,
@@ -84,7 +85,22 @@ export async function adultWithChange(
   asks?: Mover,
 ): Promise<void> {
   const spec = object.agesOf?.adult;
-  if (!spec?.as || (by === "host" && !asks)) return;
+  if (!spec?.as) return;
+  if (by === "host" && !asks) {
+    const to = outcome.moved?.id;
+    const given = object.states?.after?.some((rule) => rule.minutesBefore && rule.to === to);
+    if (!to || !given || !before[spec.with]) return;
+    const from = before[object.states?.field as string];
+    await adultGoesWith(
+      ctx,
+      object,
+      id,
+      before,
+      { from: typeof from === "string" ? from : null, to },
+      codeFor(ctx, object, by),
+    );
+    return;
+  }
   const code = codeFor(ctx, object, by, asks);
   const was = before[spec.with] ?? null;
   const left = outcome.moved !== null && !spec.states.includes(outcome.moved.id);

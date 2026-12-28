@@ -58,6 +58,7 @@ describe("the minute cron and the kill switch", () => {
       publishing: null,
       reindex: null,
       recurring: null,
+      keeps: null,
       waitlist: null,
       repeats: null,
       timedMoves: null,

@@ -123,6 +123,9 @@ describe("the screens registry (ADR 0660)", () => {
       "bookings/roomDay",
       "bookings/roomSetup",
       "bookings/settings",
+      // A class with too few people, and who has stopped coming, on Today (stage 173).
+      "bookings/small",
+      "bookings/stopped",
       "bookings/timetable",
       "bookings/today",
       "bookings/todayCover",

@@ -139,7 +139,11 @@ the host's operations and add no rules of their own.
   [`claims`](/reference/behaviours/#claims): a booking holds a place by its state, and the
   database refuses a booking past the places, for every writer. A full class has a waitlist, whose
   places are given, offered to the next person or open to the first yes, as the business or the class
-  type chooses.
+  type chooses. A class also keeps places back: those past what its coaches can take, and those only
+  staff give out until a set time.
+- Before a class the host makes two moves by itself where the business asked for them, at the time
+  people were told and never later: a place nobody checked in to is given away, and a class with too
+  few people is cancelled.
 - A booking declares [`unique`](/reference/behaviours/#unique) (one live booking per Person per
   class) and [`allowance`](/reference/behaviours/#allowance): entering `booked` spends a use of the
   Person's membership or pass, and an in-time cancel gives it back.
@@ -289,8 +293,10 @@ are booked, from the day view. It is placed in no menu: the screen says it leads
 9. **Drop in.** A visitor, or a member with nothing to spend, pays for one class on the web
    (`buy`); a paid drop-in cancelled in time, or by the business, owes the money back, which a
    person approves.
-10. **Take attendance.** From an hour before the class, a coach ticks who came (`day`, `roster`,
-   `markAttended`, `markAll`). After the class, the host makes the bookings still booked no-shows,
+10. **Take attendance.** From when check-in opens (an hour before the class to begin with), a coach
+   ticks who came (`day`, `roster`, `markAttended`, `markAll`), adds a walk-in (`bookFor` with
+   `walkIn`), sorts people into groups (`setGroup`) and lets somebody back in whose place was given
+   away (`letBackIn`). A tick made with no signal is sent later with its own time. After the class, the host makes the bookings still booked no-shows,
    only when someone was ticked. Late cancels and no-shows are listed (`missed`) for the desk, which can
    let someone off with a reason (`letOff`): the fee, the class and the count go back.
 11. **Move or cancel.** Staff move a booking to another class (`move`) in one batch, or cancel a
@@ -431,6 +437,11 @@ Stage 31a's steps 3 to 9, as the code has them:
 - late cancels and no-shows (stage 164): free until so long before or a time the night before, fees, free
   ones a year, a stop on booking ahead after too many, and letting someone off, on the phone, the website,
   a class's list, a person's page and Missed and late (`bookings-misses`). Fees and stops start off;
+- the day of a class (stage 173): when check-in opens and closes, giving away the place of somebody who
+  has not checked in, a class with too few people (cancelled by itself or asked about on Today), places
+  for each coach with a second coach on a class or every week, places kept for staff, classes nobody
+  books, walk-ins, groups for one class, who has stopped coming, and a class list that works with no
+  signal once opened. Most start off in a business already running;
 - house rules, gear and good to know (stage 179): the question on a class's and a one to one's page
   in the app and on the website, on a booking, at the desk and on the class list; House rules in the
   app's Account and as a website block (`bookings-house-rules`); the set-up screen

@@ -307,7 +307,7 @@ export interface ObjectDefinition {
    * registry renames; `person` and `enter` are local names, read only from step 3 on).
    */
   /** Extension objects: a health-note list (stage 44, ADR 0643), local field names. */
-  healthNotes?: { list: string; person: string };
+  healthNotes?: { list: string; person: string; states?: string[] | undefined };
   /** Extension objects of a shipped pack: records that book a Person (stage 146, ADR 2060). */
   personRules?: PersonRulesManifest;
   /** Extension objects: its records are the business's house rules (stage 180, ADR 2400). */
@@ -796,6 +796,21 @@ export interface CapacityDefinition {
       }
     | undefined;
   releaseOnRefund: boolean;
+  /** Places not given out for now: so many for each person giving it, some for staff (ADR 2333). */
+  keeps?: CapacityKeepsDefinition | undefined;
+}
+
+/** The SDK's CapacityKeepsSpec, as declared (an object's own fields have their local names). */
+export interface CapacityKeepsDefinition {
+  each?:
+    | {
+        number: NumberFromDefinition;
+        first: string;
+        also?: { object: string; on: string; in: readonly string[] } | undefined;
+        young?: { under: NumberFromDefinition; number: NumberFromDefinition } | undefined;
+      }
+    | undefined;
+  staff?: { number: NumberFromDefinition; until: WindowBoundDefinition; made: string } | undefined;
 }
 
 /** The stock behaviour as the host enforces it (the SDK's StockSpec, validated), registry names. */
@@ -1148,10 +1163,33 @@ export interface StatesDefinition {
         ifAnyIn?: readonly string[] | undefined;
         /** Only while each of these fields has a value (ADR 0764). */
         ifSet?: readonly string[] | undefined;
+        /** Due so long before `at`, and made no later than `lateBy` minutes after (ADR 2330). */
+        minutesBefore?: NumberFromDefinition | undefined;
+        lateBy?: number | undefined;
+        /** Only a record in its state since before the moment (ADR 2331). */
+        sinceBefore?: boolean | undefined;
+        when?:
+          | readonly {
+              field?: string | undefined;
+              setting?: string | undefined;
+              in: readonly (string | boolean)[];
+            }[]
+          | undefined;
+        unless?: readonly string[] | undefined;
+        ifFewer?:
+          | { object: string; on: string; states: readonly string[]; than: NumberFromDefinition }
+          | undefined;
+        sets?: Readonly<Record<string, string>> | undefined;
         /** Only while what this relation names has one to be had (ADR 2450). */
         ifFree?: { of: string; in?: readonly string[] | undefined } | undefined;
       }[]
     | undefined;
+}
+
+/** A number read from the record's own field, else the extension's setting. */
+export interface NumberFromDefinition {
+  field?: string | undefined;
+  setting?: string | undefined;
 }
 
 /** A number a window is worked out from (the SDK's WindowNumber, ADR 0505). */
@@ -1167,6 +1205,10 @@ export type WindowNumberDefinition =
       held?: string | undefined;
       /** The setting for someone holding nothing that covers it. */
       unheld?: string | undefined;
+      /** Never more than this other number, less so many (the SDK's WindowNumberFrom). */
+      within?:
+        | { field?: string | undefined; setting?: string | undefined; less: number }
+        | undefined;
     };
 
 /** One end of a window (the SDK's WindowBound): field paths, numbers in days and minutes. */
@@ -1178,6 +1220,7 @@ export type WindowBoundDefinition =
       /** The local time of that day, minutes from midnight; empty, the same time (ADR 2130). */
       atMinute?: WindowNumberDefinition | undefined;
       minutesBefore?: WindowNumberDefinition | undefined;
+      minutesAfter?: WindowNumberDefinition | undefined;
       /** Something early in the day has its moment the evening before (ADR 2241). */
       nightBefore?:
         | {
@@ -1500,6 +1543,8 @@ export interface RecurringDefinition {
         copy?: Readonly<Record<string, string>> | undefined;
       }
     | undefined;
+  /** Whoever else goes with each made record, every time (stage 173, ADR 2334). */
+  also?: { object: string; on: string; every: string } | undefined;
   horizonDays: number;
   /** The horizon is never less than the largest value of this object's number field (days). */
   horizonAtLeast?: { object: string; field: string } | undefined;

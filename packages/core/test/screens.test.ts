@@ -113,9 +113,14 @@ const WEEKLY = [
 ];
 // One to ones to cover, and what was asked about a coach (stage 174): whoever runs the one to ones.
 const ONE_TO_ONE_DESK = ["bookings/coachAsks", "bookings/cover", "bookings/todayCover"];
+// On Today (stage 173): who has stopped coming, the desk's; and classes with too few people, whose
+// two answers are for whoever may cancel a class.
+const STOPPED = "bookings/stopped";
 const BOOKINGS = [
   ...CLASSES,
   ...WEEKLY,
+  "bookings/small",
+  STOPPED,
   ASKS,
   ...ONE_TO_ONE_DESK,
   "bookings/classTypeRules",
@@ -315,7 +320,7 @@ describe("screens.mine (ADR 0660)", () => {
     const desk = await account("viewer", "bookings.staffmember", ["bookings:desk"]);
     // The desk grant adds the day of the rooms, where money is taken and bookings are cancelled,
     // who has asked for a place, and the late cancels, where somebody is let off one.
-    expect(await mine(desk)).toEqual([...COACH, ...WEEKLY, ASKS, ...DESK_ONLY].sort());
+    expect(await mine(desk)).toEqual([...COACH, ...WEEKLY, STOPPED, ASKS, ...DESK_ONLY].sort());
     // The grant removed: gone on the next ask.
     await rawSql.run("UPDATE core_user SET granted_permissions = NULL WHERE id = ?", desk.id);
     expect(await mine(desk)).toEqual(COACH);
@@ -426,11 +431,13 @@ describe("screens.mine (ADR 0660)", () => {
       const { screens } = await invoke("screens.mine", {}, context(admin, { actor: "human" }));
       return screens.filter((s) => s.with).map((s) => [`${s.pack}/${s.key}`, s.with]);
     };
-    expect(await given()).toEqual([[ROOM_SETUP, ["memberships"]]]);
+    // The class list shows a person's level where Levels is installed (stage 173).
+    const list = ["bookings/classList", []];
+    expect(await given()).toEqual([list, [ROOM_SETUP, ["memberships"]]]);
     await install("memberships", "disabled");
     try {
       // Listed without it all the same: the screen leaves out what it would show of plans.
-      expect(await given()).toEqual([[ROOM_SETUP, []]]);
+      expect(await given()).toEqual([list, [ROOM_SETUP, []]]);
     } finally {
       await install("memberships");
     }
@@ -448,7 +455,7 @@ describe("screens.mine (ADR 0660)", () => {
     meter.reset();
     const out = (await screensMine.handler({}, ctx as never)) as { screens: { key: string }[] };
     expect(out.screens.map((s) => s.key).sort()).toEqual(
-      [...COACH, ...WEEKLY, ASKS, ...DESK_ONLY].map((ref) => ref.split("/")[1]).sort(),
+      [...COACH, ...WEEKLY, STOPPED, ASKS, ...DESK_ONLY].map((ref) => ref.split("/")[1]).sort(),
     );
     expect(meter.statements).toBe(2);
   });

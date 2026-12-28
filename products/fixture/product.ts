@@ -188,6 +188,8 @@ export const fixture = defineProduct({
     leaves: [
       "bookings.class",
       "bookings.repeat",
+      "bookings.classcoach",
+      "bookings.stopped",
       "bookings.ask",
       "bookings.makeup",
       "bookings/oneToOnes",

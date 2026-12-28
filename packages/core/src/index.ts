@@ -306,6 +306,11 @@ export * from "./operations/assistant.ts";
 export * from "./operations/audit.ts";
 export * from "./operations/automation.ts";
 export * from "./operations/build-usage.ts";
+export {
+  type KeepsDueOptions,
+  type KeepsDueResult,
+  runKeepsDue,
+} from "./operations/capacity-keeps.ts";
 export { runChecklistDue } from "./operations/checklist.ts";
 export * from "./operations/code.ts";
 export * from "./operations/connected-app.ts";

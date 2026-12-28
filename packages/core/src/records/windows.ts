@@ -24,7 +24,7 @@ import type {
   WindowNumberDefinition,
 } from "../fields/types.ts";
 import { locationOfRecord } from "../locations/index.ts";
-import { byLocationFields, recordAt, valuesAt } from "../locations/values.ts";
+import { byLocationFields, largestAt, recordAt, valuesAt } from "../locations/values.ts";
 import type { HandlerContext } from "../operation.ts";
 import { loadGeneralSettings } from "../settings.ts";
 import { localDaysBefore, localParts } from "../time/local.ts";
@@ -246,6 +246,19 @@ export async function windowNumber(
   if (value === undefined) return 0;
   if (typeof value === "number") return value;
   if (typeof value === "string") return asNumber(await reader.read(value));
+  const number = await numberFrom(reader, value, longest);
+  if (number === null || !value.within) return number;
+  // Never past another number, less so many (ADR 2331): 0 when there is no room for it.
+  const { less, ...other } = value.within;
+  const most = await numberFrom(reader, other, longest);
+  return most === null ? number : Math.min(number, Math.max(0, most - less));
+}
+
+async function numberFrom(
+  reader: PathReader,
+  value: Exclude<WindowNumberDefinition, number | string>,
+  longest: (a: number, b: number) => number,
+): Promise<number | null> {
   // A field's value, else the extension's setting (ADR 0505).
   const first = value.first === undefined ? null : await reader.read(value.first);
   const raw = first ?? (value.field === undefined ? null : await reader.read(value.field));
@@ -269,6 +282,50 @@ export async function windowNumber(
     numbers.push(theirs);
   }
   return numbers.reduce((a, b) => longest(a, b));
+}
+
+/** A choice as the record leaves it: its own answer, else the business's (ADR 2330). */
+export async function chosenOf(
+  reader: PathReader,
+  choice: { field?: string | undefined; setting?: string | undefined },
+): Promise<unknown> {
+  const own = choice.field === undefined ? null : await reader.read(choice.field);
+  if (own !== null && own !== undefined && own !== "") return own;
+  return choice.setting === undefined ? null : reader.setting(choice.setting);
+}
+
+/**
+ * The largest a number read from a field or a setting is anywhere: the setting's own value, any
+ * record's, any location's. Null when it is set nowhere, so that a sweep which needs it reads
+ * nothing more.
+ */
+export async function largestOf(
+  db: Kysely<CoreDatabase>,
+  object: ObjectDefinition,
+  number: { field?: string | undefined; setting?: string | undefined },
+): Promise<number | null> {
+  const found: (number | null)[] = [];
+  const ext = object.extension;
+  if (number.setting !== undefined && ext) {
+    found.push(
+      asNumber((await extensionSettingValues(db, ext))[number.setting]),
+      await largestAt(db, ext, number.setting),
+    );
+  }
+  if (number.field !== undefined) {
+    const parts = number.field.split(".");
+    const last = parts.pop() as string;
+    const target = parts.length ? getObject(pathTarget(object, parts.join(".")) ?? "") : object;
+    const name = target && parts.length && ext ? registryFieldName(ext, target.name, last) : last;
+    const column = target?.fields.find((f) => f.name === name)?.column;
+    if (target && column) {
+      const { rows } = await sql<{ most: number | string | null }>`SELECT max(${sql.ref(column)}) AS
+        most FROM ${sql.table(target.source)}`.execute(db);
+      found.push(asNumber(rows[0]?.most), await largestAt(db, target.name, name));
+    }
+  }
+  const numbers = found.filter((n): n is number => n !== null);
+  return numbers.length ? Math.max(...numbers) : null;
 }
 
 /** The days a window opens at, for whoever takes the place and for someone holding a plan. */
@@ -316,7 +373,8 @@ export async function boundFrom(
   const longest = end === "from" ? Math.max : Math.min;
   const days = await windowNumber(reader, b.daysBefore, longest);
   const minutes = await windowNumber(reader, b.minutesBefore, longest);
-  if (days === null || minutes === null) return null;
+  const after = await windowNumber(reader, b.minutesAfter, end === "from" ? Math.min : Math.max);
+  if (days === null || minutes === null || after === null) return null;
   const minuteOfDay = b.atMinute === undefined ? null : await dayTime(reader, b.atMinute);
   if (minuteOfDay === UNREADABLE) return null;
   const later = b.orLater === undefined ? null : await reader.read(b.orLater);
@@ -327,7 +385,7 @@ export async function boundFrom(
   const whole = Math.trunc(days);
   // Half a day is twelve hours: with a clock time of its own, only the whole days count.
   const partOfDay = minuteOfDay === null ? (days - whole) * 1440 : 0;
-  const less = Math.round((minutes + partOfDay) * 60_000);
+  const less = Math.round((minutes - after + partOfDay) * 60_000);
   const night = b.nightBefore ? await nightOf(reader, b.nightBefore) : null;
   if (night === UNREADABLE) return null;
   if (whole === 0 && minuteOfDay === null && !night) return (instant) => orLater(instant - less);

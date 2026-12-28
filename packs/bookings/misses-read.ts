@@ -30,7 +30,7 @@ export const missOut = z
 export type Miss = NonNullable<z.infer<typeof missOut>>;
 
 const OUTCOMES = new Set(["used", "fee", "free", "none", "let_off"]);
-const NO_SHOW = new Set(["no_show", "no_show_excused"]);
+const NO_SHOW = new Set(["no_show", "no_show_excused", "no_show_given"]);
 
 export function missOf(values: Record<string, unknown>): Miss | null {
   const at = text(values.missedAt);

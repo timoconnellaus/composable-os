@@ -93,6 +93,7 @@ The business's timetable: its classes between two times (default: the next 7 day
 | `classes[].asked` | object or null | yes |   | Their ask for a place in it, or their child's; null when there is none to show |
 | `classes[].asked.id` | string | yes |   |   |
 | `classes[].asked.state` | `"asked"`, `"no"` | yes |   | asked: staff have not answered. no: they said no |
+| `classes[].turnUp` | boolean | yes |   | Nobody books it: whoever comes is ticked in when they arrive (stage 173) |
 | `classes[].cancelBy` | string or null | yes |   | Until when a place booked now may be cancelled in time, giving the class back (ISO 8601, as the host works it out); null when not known. Later a cancel is late. |
 | `classes[].state` | `"scheduled"`, `"cancelled"` | yes |   | Cancelled: it is off, and is not booked |
 | `classes[].running` | boolean | yes |   | It has started and not ended: it can no longer be booked |
@@ -200,6 +201,7 @@ One class of the timetable: its name, class type, start and end in its own time 
 | `class.asked` | object or null | yes |   | Their ask for a place in it, or their child's; null when there is none to show |
 | `class.asked.id` | string | yes |   |   |
 | `class.asked.state` | `"asked"`, `"no"` | yes |   | asked: staff have not answered. no: they said no |
+| `class.turnUp` | boolean | yes |   | Nobody books it: whoever comes is ticked in when they arrive (stage 173) |
 | `class.cancelBy` | string or null | yes |   | Until when a place booked now may be cancelled in time, giving the class back (ISO 8601, as the host works it out); null when not known. Later a cancel is late. |
 | `class.state` | `"scheduled"`, `"cancelled"` | yes |   | Cancelled: it is off, and is not booked |
 | `class.running` | boolean | yes |   | It has started and not ended: it can no longer be booked |
@@ -792,6 +794,8 @@ Staff book a person into a class: someone on file (`personId`; look them up with
 | `newPerson.givenName` | string | yes | min length 1, max length 100 |   |
 | `newPerson.familyName` | string |   | max length 100 |   |
 | `newPerson.email` | string (email) |   | max length 320, pattern `^(?:[A-Za-z0-9_'+\-]+\.)*[A-Za-z0-9_'+\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\-]*\.)+[A-Za-z]{2,}$` |   |
+| `newPerson.phone` | string |   | min length 5, max length 40 |   |
+| `walkIn` | boolean |   | default `false` | They are here now: tick them in as well, where the business takes walk-ins |
 | `confirmNew` | boolean |   | default `false` | The possible duplicates were checked: this is someone new |
 | `holderId` | string |   | min length 1, max length 64 |   |
 | `paidAtDesk` | boolean |   | default `false` |   |
@@ -1019,6 +1023,22 @@ Staff's day view: every class on one local date (scheduled, cancelled or done), 
 | `classes[].online.own` | `"in_person"`, `"also"`, `"only"` or null | yes |   | Null: as its class type |
 | `classes[].online.mode` | `"in_person"`, `"also"`, `"only"` | yes |   | What it comes to |
 | `classes[].online.link` | string or null | yes |   | This class's own link; null: its class type's |
+| `classes[].day` | object | yes |   |   |
+| `classes[].day.turnUp` | boolean | yes |   | Nobody books it: people just turn up, and staff tick them in |
+| `classes[].day.limit` | number or null | yes |   | The most it takes now: fewer than its places while its staff members take fewer |
+| `classes[].day.over` | number | yes |   | How many more have a place than it takes now. Nobody loses theirs |
+| `classes[].day.unstaffed` | boolean | yes |   | Places are counted for each staff member and nobody gives it yet: it takes nobody |
+| `classes[].day.forStaff` | number | yes |   | Places only staff can give out now |
+| `classes[].day.also` | array of object | yes |   | Who else gives it, beside its staff member |
+| `classes[].day.also[].id` | string | yes |   | The record that puts them on this class |
+| `classes[].day.also[].staffMemberId` | string or null | yes |   |   |
+| `classes[].day.also[].name` | string or null | yes |   |   |
+| `classes[].day.also[].everyWeek` | boolean | yes |   |   |
+| `classes[].day.short` | object or null | yes |   | While it has fewer people than it needs; null once it has enough, or is kept on |
+| `classes[].day.short.at` | string | yes |   | When it is looked at |
+| `classes[].day.short.needs` | number | yes |   |   |
+| `classes[].day.short.has` | number | yes |   |   |
+| `classes[].day.short.byItself` | boolean | yes |   | True: it is called off then. False: staff are asked |
 | `closed` | object or null | yes |   | The closure the date is in, when the business is closed that day |
 | `closed.id` | string | yes |   | The closure |
 | `closed.reason` | string or null | yes |   |   |
@@ -1111,6 +1131,22 @@ A class's list for staff: the class (as on the day view) and every booking of it
 | `class.online.own` | `"in_person"`, `"also"`, `"only"` or null | yes |   | Null: as its class type |
 | `class.online.mode` | `"in_person"`, `"also"`, `"only"` | yes |   | What it comes to |
 | `class.online.link` | string or null | yes |   | This class's own link; null: its class type's |
+| `class.day` | object | yes |   |   |
+| `class.day.turnUp` | boolean | yes |   | Nobody books it: people just turn up, and staff tick them in |
+| `class.day.limit` | number or null | yes |   | The most it takes now: fewer than its places while its staff members take fewer |
+| `class.day.over` | number | yes |   | How many more have a place than it takes now. Nobody loses theirs |
+| `class.day.unstaffed` | boolean | yes |   | Places are counted for each staff member and nobody gives it yet: it takes nobody |
+| `class.day.forStaff` | number | yes |   | Places only staff can give out now |
+| `class.day.also` | array of object | yes |   | Who else gives it, beside its staff member |
+| `class.day.also[].id` | string | yes |   | The record that puts them on this class |
+| `class.day.also[].staffMemberId` | string or null | yes |   |   |
+| `class.day.also[].name` | string or null | yes |   |   |
+| `class.day.also[].everyWeek` | boolean | yes |   |   |
+| `class.day.short` | object or null | yes |   | While it has fewer people than it needs; null once it has enough, or is kept on |
+| `class.day.short.at` | string | yes |   | When it is looked at |
+| `class.day.short.needs` | number | yes |   |   |
+| `class.day.short.has` | number | yes |   |   |
+| `class.day.short.byItself` | boolean | yes |   | True: it is called off then. False: staff are asked |
 | `needs` | string or null | yes |   | What its class type needs first: "Needs Reformer Intro"; null for nothing |
 | `bookings` | array of object | yes |   |   |
 | `bookings[].id` | string | yes |   |   |
@@ -1163,6 +1199,11 @@ A class's list for staff: the class (as on the day view) and every booking of it
 | `bookings[].gear[].price` | number | yes |   |   |
 | `bookings[].gearDue` | number | yes |   | What the gear comes to, in the currency's major unit |
 | `bookings[].gearPaid` | `"with_booking"`, `"at_desk"` or null | yes |   |   |
+| `bookings[].marks` | object | yes |   | What staff want to know as somebody walks in |
+| `bookings[].marks.firstTime` | boolean | yes |   | They have not been before |
+| `bookings[].marks.birthday` | boolean | yes |   | It is their birthday; never said of a child |
+| `bookings[].marks.owes` | boolean | yes |   | They owe the business money |
+| `bookings[].group` | string or null | yes |   | The group or lane staff put them in, for this class only |
 | `gearLine` | string or null | yes |   | What the class needs handed over: 3 to borrow, 1 to buy. Null: nothing |
 
 ### roster
@@ -1224,6 +1265,22 @@ A class's list for its staff member: the class (as on the day view) and every bo
 | `class.online.own` | `"in_person"`, `"also"`, `"only"` or null | yes |   | Null: as its class type |
 | `class.online.mode` | `"in_person"`, `"also"`, `"only"` | yes |   | What it comes to |
 | `class.online.link` | string or null | yes |   | This class's own link; null: its class type's |
+| `class.day` | object | yes |   |   |
+| `class.day.turnUp` | boolean | yes |   | Nobody books it: people just turn up, and staff tick them in |
+| `class.day.limit` | number or null | yes |   | The most it takes now: fewer than its places while its staff members take fewer |
+| `class.day.over` | number | yes |   | How many more have a place than it takes now. Nobody loses theirs |
+| `class.day.unstaffed` | boolean | yes |   | Places are counted for each staff member and nobody gives it yet: it takes nobody |
+| `class.day.forStaff` | number | yes |   | Places only staff can give out now |
+| `class.day.also` | array of object | yes |   | Who else gives it, beside its staff member |
+| `class.day.also[].id` | string | yes |   | The record that puts them on this class |
+| `class.day.also[].staffMemberId` | string or null | yes |   |   |
+| `class.day.also[].name` | string or null | yes |   |   |
+| `class.day.also[].everyWeek` | boolean | yes |   |   |
+| `class.day.short` | object or null | yes |   | While it has fewer people than it needs; null once it has enough, or is kept on |
+| `class.day.short.at` | string | yes |   | When it is looked at |
+| `class.day.short.needs` | number | yes |   |   |
+| `class.day.short.has` | number | yes |   |   |
+| `class.day.short.byItself` | boolean | yes |   | True: it is called off then. False: staff are asked |
 | `needs` | string or null | yes |   | What its class type needs first: "Needs Reformer Intro"; null for nothing |
 | `bookings` | array of object | yes |   |   |
 | `bookings[].id` | string | yes |   |   |
@@ -1260,7 +1317,15 @@ A class's list for its staff member: the class (as on the day view) and every bo
 | `bookings[].gear[].must` | boolean | yes |   |   |
 | `bookings[].gear[].way` | `"own"`, `"borrow"`, `"buy"`, `"none"` or null | yes |   | Null: they have not said |
 | `bookings[].missing` | boolean | yes |   | They do not have what the class needs now: it ran out, or staff booked them |
+| `bookings[].marks` | object | yes |   | What staff want to know as somebody walks in |
+| `bookings[].marks.firstTime` | boolean | yes |   | They have not been before |
+| `bookings[].marks.birthday` | boolean | yes |   | It is their birthday; never said of a child |
+| `bookings[].marks.owes` | boolean | yes |   | They owe the business money |
+| `bookings[].group` | string or null | yes |   | The group or lane staff put them in, for this class only |
+| `bookings[].goneAt` | string or null | yes |   | Of one whose place was given away because they had not come: when it went |
 | `gearLine` | string or null | yes |   | What the class needs handed over: 3 to borrow, 1 to buy. Null: nothing |
+| `reader` | string or null | yes |   | The account reading it: ticks a device keeps until there is a signal are theirs |
+| `walkIns` | boolean | yes |   | Whether somebody not booked may be added as they walk in |
 
 ### offerPlace
 
@@ -1347,6 +1412,7 @@ Tick a booking on a class's list: they came. From an hour before the class, and 
 | Field | Type | Required | Limits | Description |
 | --- | --- | --- | --- | --- |
 | `bookingId` | string | yes | min length 1, max length 64 |   |
+| `at` | string (date-time) |   | pattern `^(?:(?:\d\d[2468][048]\|\d\d[13579][26]\|\d\d0[48]\|[02468][048]00\|[13579][26]00)-02-29\|\d{4}-(?:(?:0[13578]\|1[02])-(?:0[1-9]\|[12]\d\|3[01])\|(?:0[469]\|11)-(?:0[1-9]\|[12]\d\|30)\|(?:02)-(?:0[1-9]\|1\d\|2[0-8])))T(?:(?:[01]\d\|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z\|([+-](?:[01]\d\|2[0-3]):[0-5]\d)))$` | When they were ticked, on a phone that had no signal then; left out: now |
 
 #### Output
 
@@ -1367,6 +1433,7 @@ Untick a booking ticked by mistake: it is booked again (and, once the class is 3
 | Field | Type | Required | Limits | Description |
 | --- | --- | --- | --- | --- |
 | `bookingId` | string | yes | min length 1, max length 64 |   |
+| `markedAt` | string (date-time) |   | pattern `^(?:(?:\d\d[2468][048]\|\d\d[13579][26]\|\d\d0[48]\|[02468][048]00\|[13579][26]00)-02-29\|\d{4}-(?:(?:0[13578]\|1[02])-(?:0[1-9]\|[12]\d\|3[01])\|(?:0[469]\|11)-(?:0[1-9]\|[12]\d\|30)\|(?:02)-(?:0[1-9]\|1\d\|2[0-8])))T(?:(?:[01]\d\|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z\|([+-](?:[01]\d\|2[0-3]):[0-5]\d)))$` | Undo only the tick made at this moment; one made since is left as it is |
 
 #### Output
 
@@ -1411,6 +1478,202 @@ Tick everyone still booked on a class's list at once (from an hour before the cl
 #### Output
 
 No fields.
+
+### smallClasses
+
+Classes with fewer people booked than they need, that staff are asked about now: the time to decide has come and the class has not started. Say keepClass to run it, or cancelClass to call it off and tell whoever is booked. Read-only.
+
+|  |  |
+| --- | --- |
+| Risk | `read` |
+| Audiences | `staff` |
+| Permission | `bookings:cancelClasses` |
+
+#### Input
+
+No fields.
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `classes` | array of object | yes |   |   |
+| `classes[].id` | string | yes |   |   |
+| `classes[].title` | string or null | yes |   |   |
+| `classes[].startsAt` | string or null | yes |   |   |
+| `classes[].timeZone` | string or null | yes |   |   |
+| `classes[].has` | number | yes |   |   |
+| `classes[].needs` | number | yes |   |   |
+
+### keepClass
+
+Run a class however few are booked: it is not called off for having too few people, and nobody is asked about it again. `keep` false puts it back under the business's rule.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `staff` |
+| Permission | `bookings:cancelClasses` |
+| Approval | a person approves anyone else's call (`personApproves`) |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `classId` | string | yes | min length 1, max length 64 |   |
+| `keep` | boolean |   | default `true` |   |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `result` | `"kept"`, `"as_usual"` | yes |   |   |
+| `classId` | string | yes |   |   |
+
+### classCoachAdd
+
+Put another staff member on a class beside the one who takes it, for this class or (with everyWeek) for every later class of the same weekly class too. Where the business counts places for each staff member, the class takes more people. Refused when they are on something else then; with everyWeek, `skipped` says how many later classes that was.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `staff` |
+| Permission | `bookings:timetable` |
+| Approval | a person approves anyone else's call (`personApproves`) |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `classId` | string | yes | min length 1, max length 64 |   |
+| `staffMemberId` | string | yes | min length 1, max length 64 |   |
+| `everyWeek` | boolean |   | default `false` |   |
+
+#### Output
+
+No fields.
+
+### classCoachRemove
+
+Take a staff member off a class they give beside the one who takes it (also's id on the class), or with everyWeek off every later class of the same weekly class too. Nobody booked loses their place: the class says how many it is over by.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `staff` |
+| Permission | `bookings:timetable` |
+| Approval | a person approves anyone else's call (`personApproves`) |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `id` | string | yes | min length 1, max length 64 |   |
+| `everyWeek` | boolean |   | default `false` |   |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `result` | `"removed"`, `"already"` | yes |   |   |
+| `classes` | number | yes |   | How many classes they are off by this |
+
+### letBackIn
+
+Let in somebody whose place was given away because they had not come by the business's time: they get a place again if there is one, spending the class as any booking does, and are ticked. Refused when the class is full now, or when what they paid for it is already being refunded: add them as a walk-in and take the payment again. It asks everything a booking asks: somebody on hold or suspended, or with something to sign first, is not let in.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `staff` |
+| Permission | `bookings:desk`, `bookings:staffmember` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `bookingId` | string | yes | min length 1, max length 64 |   |
+
+#### Output
+
+No fields.
+
+### setGroup
+
+Put people on a class's list into a group or a lane, for this class only (null: out of any group). Bookings of another class are refused.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `staff` |
+| Permission | `bookings:staffmember` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `classId` | string | yes | min length 1, max length 64 |   |
+| `bookingIds` | array of string | yes | at least 1, at most 100 |   |
+| `group` | string or null | yes |   | Such as "Lane 2" |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `classId` | string | yes |   |   |
+| `group` | string or null | yes |   |   |
+| `changed` | number | yes |   |   |
+
+### stoppedComing
+
+Who has a plan and has not been in for as many days as the business set (Class settings, On the day), longest away first. Each is said until staff mark it dealt with, or they come in. Someone on hold, or already leaving, is left out. Read-only.
+
+|  |  |
+| --- | --- |
+| Risk | `read` |
+| Audiences | `staff` |
+| Permission | `bookings:desk` |
+
+#### Input
+
+No fields.
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `days` | number or null | yes |   | The business's number of days; null: it is off |
+| `people` | array of object | yes |   |   |
+| `people[].personId` | string | yes |   |   |
+| `people[].name` | string | yes |   |   |
+| `people[].days` | number | yes |   | Whole days since they were last in |
+| `people[].since` | string | yes |   | When they last came, or when their plan began |
+| `people[].never` | boolean | yes |   | They have not been in since their plan began |
+| `people[].plan` | string | yes |   |   |
+
+### stoppedDone
+
+Mark somebody who stopped coming as dealt with: Today says nothing more of them until they have been in and stopped again. `since` is the one stoppedComing gave.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `staff` |
+| Permission | `bookings:desk` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `personId` | string | yes | min length 1, max length 64 |   |
+| `since` | string (date-time) | yes | pattern `^(?:(?:\d\d[2468][048]\|\d\d[13579][26]\|\d\d0[48]\|[02468][048]00\|[13579][26]00)-02-29\|\d{4}-(?:(?:0[13578]\|1[02])-(?:0[1-9]\|[12]\d\|3[01])\|(?:0[469]\|11)-(?:0[1-9]\|[12]\d\|30)\|(?:02)-(?:0[1-9]\|1\d\|2[0-8])))T(?:(?:[01]\d\|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z\|([+-](?:[01]\d\|2[0-3]):[0-5]\d)))$` |   |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `result` | `"done"` | yes |   |   |
+| `personId` | string | yes |   |   |
 
 ### move
 
@@ -4474,6 +4737,7 @@ The classes that take one of the signed-in customer's make-ups (or a child's): o
 | `classes[].asked` | object or null | yes |   | Their ask for a place in it, or their child's; null when there is none to show |
 | `classes[].asked.id` | string | yes |   |   |
 | `classes[].asked.state` | `"asked"`, `"no"` | yes |   | asked: staff have not answered. no: they said no |
+| `classes[].turnUp` | boolean | yes |   | Nobody books it: whoever comes is ticked in when they arrive (stage 173) |
 | `classes[].cancelBy` | string or null | yes |   | Until when a place booked now may be cancelled in time, giving the class back (ISO 8601, as the host works it out); null when not known. Later a cancel is late. |
 | `classes[].state` | `"scheduled"`, `"cancelled"` | yes |   | Cancelled: it is off, and is not booked |
 | `classes[].running` | boolean | yes |   | It has started and not ended: it can no longer be booked |
@@ -4872,8 +5136,27 @@ No fields.
 |  |  |
 | --- | --- |
 | Trigger | dateRelative on bookings.class, field startsAt |
-| Steps | `compose` Read who is booked; `send` Email each customer (and their guardians) |
+| Steps | `compose` Read who is booked, and when a place nobody checks in to is given away; `send` Email each customer (and their guardians) |
 | Gatekeepers | `email-send` |
+
+### placeGivenAway
+
+**Place given away.** When somebody has not checked in by the time the business gives places away, tells them and their parents or guardians that theirs has gone, and whether it counts as a no-show. Routine email: Places given away.
+
+|  |  |
+| --- | --- |
+| Trigger | fieldChanged on bookings.booking, field state |
+| Steps | `compose` Check the place is still given away; `send` Email the customer (and their guardians) |
+| Gatekeepers | `email-send` |
+
+### smallClassAsked
+
+**Too few people on a class.** At the time the business looks at how many are booked, when a class has fewer than it needs and staff are asked, tells the admins in the app, so someone calls it off or keeps it. Nothing where such a class is cancelled by itself.
+
+|  |  |
+| --- | --- |
+| Trigger | dateRelative on bookings.class, field startsAt |
+| Steps | `check` Count who is booked; `notify` Tell the admins |
 
 ### dropInOrder
 
@@ -5027,6 +5310,10 @@ The operations its code may call through `ctx.ops`, as its manifest asks for the
 - [`extensionSettings.list`](/reference/operations/extensionsettings/#extensionsettingslist)
 - [`notification.send`](/reference/operations/notification/#notificationsend)
 - [`agreement.listHealthNotes`](/reference/operations/agreement/#agreementlisthealthnotes)
+- [`capacity.kept`](/reference/operations/capacity/#capacitykept)
+- [`state.ahead`](/reference/operations/state/#stateahead)
+- [`person.listMarks`](/reference/operations/person/#personlistmarks)
+- [`visit.stopped`](/reference/operations/visit/#visitstopped)
 - [`care.listMarks`](/reference/operations/care/#carelistmarks)
 - [`person.careOnList`](/reference/operations/person/#personcareonlist)
 - [`person.may`](/reference/operations/person/#personmay)

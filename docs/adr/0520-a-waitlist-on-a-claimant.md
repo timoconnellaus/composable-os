@@ -230,3 +230,9 @@ put them first, and a business may say how many wait
 ([ADR 2252](2252-who-is-next-and-how-many-may-wait.md)). Someone who gets in late may have a set time
 to cancel for free ([ADR 2253](2253-a-place-that-comes-late-can-be-given-back-free.md)). A hold is
 kept for each person being asked when holds nobody took are given back.
+
+## Amended 2026-12-27: a place given away (stage 173, [ADR 2331](2331-check-in-closes-and-a-place-can-go.md))
+
+A place given away minutes before the start goes on by the waitlist's own rule. Past the cut-off it
+is offered to everyone still waiting. Somebody passed over because no place is left for a child of
+their age has the reason `young`.

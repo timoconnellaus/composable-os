@@ -518,3 +518,8 @@ passed on as a moment, never read from the record: nobody stands behind a time t
 A slot may be `{ staff: "<user field>" }`, the name of the account the field holds, or
 `{ setting: "<text setting>" }`, one of the pack's own settings that says `personApproves`. Both are read by
 the host and pass every check the other values do.
+
+## Amended 2026-12-27: up to 30 kinds (stage 173, [ADR 2331](2331-check-in-closes-and-a-place-can-go.md))
+
+A pack may declare up to 30 kinds of routine mail, up from 20. Bookings reached 21 with "Place given
+away". Each kind still waits for a person to connect it in a running business.

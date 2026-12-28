@@ -15,6 +15,7 @@ import { mainLocation } from "../locations/home.ts";
 import type { HandlerContext } from "../operation.ts";
 import { loadOwingHold } from "../owing/hold-settings.ts";
 import { jsonList } from "../records/common.ts";
+import { extensionSettingValues, pathTarget } from "../records/windows.ts";
 import { loadTimezone } from "../settings.ts";
 import type { HostDoor } from "./link.ts";
 import type { ListFacts } from "./list.ts";
@@ -68,7 +69,53 @@ export async function changedSince(ctx: HandlerContext, since: string | null): P
 
 function decidesForAll(name: string): boolean {
   const object = getObject(name);
-  return Boolean(object?.needed) || planSources().some((s) => s.plan.name === name);
+  return (
+    Boolean(object?.needed) ||
+    planSources().some((s) => s.plan.name === name) ||
+    closing().some((c) => c.objects.includes(name))
+  );
+}
+
+/**
+ * What says when checking oneself in closes (ADR 2331): each pack's settings for it, and the kinds
+ * of thing with a number of their own (a class type, which a booking names through its class).
+ */
+function closing(): { ext: string; settings: string[]; objects: string[] }[] {
+  return listObjects().flatMap((object) => {
+    const closes = object.personRules?.came?.closes;
+    if (!closes?.length || !object.extension) return [];
+    const said = JSON.stringify(closes);
+    const named = (pattern: RegExp) => [...said.matchAll(pattern)].map((m) => m[1] as string);
+    const paths = named(/"(\w+(?:\.\w+)+)\.\w+"/g);
+    return [
+      {
+        ext: object.extension,
+        settings: [...new Set(named(/"setting":"(\w+)"/g))].sort(),
+        objects: [...new Set(paths.flatMap((path) => pathTarget(object, path) ?? []))],
+      },
+    ];
+  });
+}
+
+/** The settings that say when checking in closes, and each location's own. */
+async function closingSettings(db: Kysely<CoreDatabase>): Promise<unknown[]> {
+  return Promise.all(
+    closing().map(async ({ ext, settings }) => {
+      const [values, own] = await Promise.all([
+        extensionSettingValues(db, ext),
+        db
+          .selectFrom("core_location_value")
+          .select(["location_id", "field", "value"])
+          .where("owner", "=", ext)
+          .where("record_id", "=", "")
+          .where("field", "in", jsonList(settings))
+          .orderBy("location_id")
+          .orderBy("field")
+          .execute(),
+      ]);
+      return [settings.map((name) => values[name] ?? null), own];
+    }),
+  );
 }
 
 const column = (object: ObjectDefinition, name: string | undefined) =>
@@ -229,5 +276,8 @@ export async function settingMark(
   const { timezone } = await loadTimezone(ctx.db);
   const main = await mainLocation(ctx.db);
   const owing = await loadOwingHold(ctx.db);
-  return sha256Hex(JSON.stringify([places, documents, settings, owing, on, timezone, main]));
+  const closes = await closingSettings(ctx.db);
+  return sha256Hex(
+    JSON.stringify([places, documents, settings, owing, on, timezone, main, closes]),
+  );
 }

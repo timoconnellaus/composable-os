@@ -136,6 +136,7 @@ const judge = async (ctx: HandlerContext, person: string, door: HostDoor, why: H
   (
     await mayComeIn(ctx, person, await placeNow(ctx, door.row.location_id), {
       asked: "code",
+      self: true,
       why,
       ...(door.for ? { door: door.for } : {}),
     })
@@ -1057,6 +1058,7 @@ export const meDoorCode = defineOperation({
     }
     const { reason } = await mayComeIn(ctx, me, await placeNow(ctx, location), {
       asked: "code",
+      self: true,
       why: await hearsOf(ctx, me),
     });
     if (reason) return { code: null, fresh: false, showFor: null, reason: mine(reason) };

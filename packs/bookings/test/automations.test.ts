@@ -51,6 +51,8 @@ function host(
         expect(input).toEqual({ extension: "bookings" });
         return { items: [{ extension: "bookings", values: { promotionMinutes: 120 } }] };
       },
+      // Nothing is given away or looked at before a class (stage 173).
+      "state.ahead": () => ({ items: [] }),
       ...operations,
     },
   });
@@ -97,6 +99,8 @@ describe("the manifest", () => {
       // Stage 165: the bell on a full class, and somebody asked about a place.
       "placeAlert",
       "placeFree",
+      // Stage 173: a place given away, and staff asked about a class with too few people.
+      "placeGivenAway",
       // Stage 157: a place asked for, and staff said no.
       "placeRefused",
       // Stage 174: a regular review is due, and one was booked.
@@ -105,6 +109,7 @@ describe("the manifest", () => {
       // Stage 158: rooms.
       "roomBooked",
       "roomCancelled",
+      "smallClassAsked",
       "waitlistAsked",
       "waitlistPassedOver",
       "weeklyBooking",
@@ -132,6 +137,7 @@ describe("the manifest", () => {
       "placeAlert",
       "placeAnswer",
       "placeAsk",
+      "placeGiven",
       "reminder",
       "roomCancellation",
       "roomConfirmation",
@@ -158,6 +164,7 @@ describe("the manifest", () => {
     // are in the app.
     const inApp = [
       "noAttendanceTaken",
+      "smallClassAsked",
       "coachWordsWaiting",
       "coachAsked",
       "reviewBooked",
@@ -712,6 +719,80 @@ describe("classReminder", () => {
       record: { object: "bookings.class", id: "cls_1" },
     });
     expect(started.routineSends).toEqual([]);
+  });
+});
+
+describe("before a class, by itself (stage 173)", () => {
+  const soon = { ...CLASS, startsAt: new Date(Date.now() + 7_200_000).toISOString() };
+
+  it("the reminder says by when to check in, only where the place would go", async () => {
+    const by = "2026-12-07T05:55:00.000Z";
+    const h = host(
+      {
+        "bookings.class": [CLASS],
+        "bookings.booking": [booking({}), booking({ id: "bkg_2", person: "per_bob" })],
+      },
+      {
+        "state.ahead": (input) => {
+          expect(input).toEqual({ object: "bookings.booking", ids: ["bkg_1", "bkg_2"] });
+          return { items: [{ id: "bkg_1", at: by, needs: null, has: null, byItself: true }] };
+        },
+      },
+    );
+    const run = await h.runAutomation("classReminder", {
+      record: { object: "bookings.class", id: "cls_1" },
+    });
+    expect(run.undeclared).toEqual([]);
+    expect(asked(h)).toEqual([
+      { kind: "reminder", record: "bkg_1", message: "reminder", values: { by, early: true } },
+      { kind: "reminder", record: "bkg_2", message: "reminder" },
+    ]);
+  });
+
+  it.each([
+    ["given_away", false],
+    ["no_show_given", true],
+  ])("tells whoever lost their place, and whether it counts (%s)", async (state, counts) => {
+    const h = host({ "bookings.class": [CLASS], "bookings.booking": [booking({ state })] });
+    const run = await h.runAutomation("placeGivenAway", {
+      record: { object: "bookings.booking", id: "bkg_1" },
+      change: { action: "updated", diff: { state: { before: "booked", after: state } } },
+    });
+    expect(run.undeclared).toEqual([]);
+    expect(asked(h)).toEqual([
+      { kind: "placeGiven", record: "bkg_1", message: "given", values: { counts } },
+    ]);
+  });
+
+  it("tells nobody who was let back in at the desk meanwhile", async () => {
+    const h = host({
+      "bookings.class": [CLASS],
+      "bookings.booking": [booking({ state: "attended" })],
+    });
+    await h.runAutomation("placeGivenAway", {
+      record: { object: "bookings.booking", id: "bkg_1" },
+      change: { action: "updated", diff: { state: { before: "booked", after: "given_away" } } },
+    });
+    expect(asked(h)).toEqual([]);
+  });
+
+  it.each([
+    ["asks the admins about a class with too few people", { has: 1, byItself: false }, true],
+    ["says nothing of one the host cancels itself", { has: 1, byItself: true }, false],
+    ["says nothing once enough are booked", { has: 2, byItself: false }, false],
+  ])("%s", async (_, small, told) => {
+    const h = host(
+      { "bookings.class": [soon] },
+      {
+        "state.ahead": () => ({ items: [{ id: "cls_1", at: soon.startsAt, needs: 2, ...small }] }),
+      },
+    );
+    const run = await h.runAutomation("smallClassAsked", {
+      record: { object: "bookings.class", id: "cls_1" },
+    });
+    expect(run.undeclared).toEqual([]);
+    expect(run.value).toEqual(told ? { notified: true, booked: 1 } : { notified: false });
+    expect(run.notifications).toHaveLength(told ? 1 : 0);
   });
 });
 

@@ -206,6 +206,8 @@ export async function openScreen(page: Page, place: string, label: string): Prom
 
 /** Waits until the screen on the page has loaded its code and its data. */
 export async function waitForScreen(page: Page): Promise<void> {
+  // One, so a Today still on its way out, with a section from each pack, is waited past.
+  await expect(page.locator("[data-screen]")).toHaveCount(1, { timeout: 30_000 });
   await expect(page.locator("[data-screen]")).toBeVisible({ timeout: 30_000 });
   await expect(page.locator('[data-screen] [aria-busy="true"]')).toHaveCount(0, {
     timeout: 30_000,
