@@ -85,7 +85,7 @@ test("an admin invites a person, who signs in once with the emailed code as a vi
   try {
     // The invite.
     const form = page.getByRole("form", { name: "Invite someone" });
-    await form.getByLabel("Email").fill(invitee);
+    await form.getByLabel("Email", { exact: true }).fill(invitee);
     await form.getByRole("radio", { name: /^Viewer/ }).click();
     await form.getByRole("button", { name: "Send invite" }).click();
     const row = page.getByTestId("invite-row").filter({ hasText: invitee });

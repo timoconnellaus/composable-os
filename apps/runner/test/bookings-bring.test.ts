@@ -214,6 +214,7 @@ describe("what a class needs, before it is booked", { timeout: 60_000 }, () => {
           { way: "borrow", price: 3.5, free: false },
           { way: "buy", price: 15, free: false },
         ],
+        gone: [],
         said: null,
         start: "borrow",
         last: false,

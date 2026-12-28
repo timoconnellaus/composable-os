@@ -18,7 +18,7 @@ import { getObject } from "../fields/index.ts";
 import { newId } from "../ids.ts";
 import type { HandlerContext } from "../operation.ts";
 import { grantItem, voidGranted } from "../orders/grants.ts";
-import { type MoveHook, onRecordMove } from "../records/lifecycle.ts";
+import { type MoveHook, onRecordMove } from "../records/move-hooks.ts";
 import { type Deal, type DealBuyer, TAKEN } from "./deal.ts";
 
 /** Queues the deal's use, held, in the calling batch, after the order it names. */

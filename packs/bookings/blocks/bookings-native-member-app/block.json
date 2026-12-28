@@ -41,6 +41,7 @@
       "bookings-native-rooms",
       "community-native-chats",
       "memberships-native-plans",
+      "shop-native-shop",
       "ticketing-native-events"
     ]
   },

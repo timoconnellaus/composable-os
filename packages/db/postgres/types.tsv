@@ -1685,6 +1685,7 @@ core_order	discount	INTEGER	bigint	kysely-number
 core_order	invoice_id	TEXT	text	kysely-text	
 core_order	credited	INTEGER	bigint	kysely-number	
 core_order	location	-	text	judgment	migration 2480 (ADR 2280): no SQLite column
+core_order	sold_at	-	text	judgment	migration 2650 (ADR 2452): no SQLite column
 core_order	for_person_id	-	text	judgment	migration 2430 (stage 163): no SQLite column
 core_order_adjustment	id	TEXT	text	kysely-text	
 core_order_adjustment	order_id	TEXT	text	kysely-text	

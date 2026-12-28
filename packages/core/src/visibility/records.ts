@@ -265,7 +265,7 @@ export interface RecordAccess {
   /** When the caller (or whoever they may ask about) may take a place, and the limits it passes. */
   entries(object: string, ids: readonly string[], options: EntryOptions): Promise<EntryView[]>;
   /** A record's stock: the numbers for staff, what the object's `show` allows otherwise. */
-  stock(object: string, id: string): Promise<StockView>;
+  stock(object: string, id: string, location?: string): Promise<StockView>;
   /**
    * Creates a record that belongs to the caller, or to a live dependant of theirs named by
    * `forPersonId` where the object lets guardians write (ADR 0540). Customers only.
@@ -314,7 +314,7 @@ export function recordAccess(
     capacity: (object, id) => readCapacity(reader, object, id),
     given: (object, id, key, now) => readGiven(reader, object, id, key, now),
     entries: (object, ids, options) => readEntries(reader, object, ids, options),
-    stock: (object, id) => readStock(reader, object, id),
+    stock: (object, id, location) => readStock(reader, object, id, location),
     create: writes?.create ?? none,
     update: writes?.update ?? none,
     delete: writes?.delete ?? none,

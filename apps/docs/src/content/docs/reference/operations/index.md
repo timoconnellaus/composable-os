@@ -78,6 +78,7 @@ Every operation in the core registry, grouped by the first part of its name. Any
 - [`jobChange`](/reference/operations/jobchange/)
 - [`journey`](/reference/operations/journey/)
 - [`judge`](/reference/operations/judge/)
+- [`lend`](/reference/operations/lend/)
 - [`location`](/reference/operations/location/)
 - [`me`](/reference/operations/me/)
 - [`media`](/reference/operations/media/)

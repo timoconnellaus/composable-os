@@ -3271,6 +3271,33 @@ supplier. An item with one version still has one variant. "Product" is not used 
 the platform's word for a composition (ADR 0400) (stage 37, ADR 0689). The Equipment pack's
 **item** is something owned and looked after, not sold (below).
 
+### Counted
+
+Whether the host keeps how many of a thing sold there are. A new variant is not counted: it is in stock
+with no number until staff start with `stock.count` (stage 185, ADR 2451). With several locations each
+has its own count, on a stock place at that location (ADR 2452).
+_Avoid_: tracked, managed (for stock)
+
+### Hire
+
+, **hire number** and **loan** (the Shop)
+
+A **hire** is something people bring back (belts, lockers): how long for and what it costs. A **hire
+number** is one numbered thing of it (Locker 12), or a pile of several alike. A **loan** is one of them with
+somebody, or kept for them: since when, due back, what it cost. The host picks, prices, dates and charges
+it (`lends`, stage 185, ADR 2453). Staff read "Gear and hire" and "What's out".
+_Avoid_: rental, checkout (an order's payment page), booking (for a loan)
+
+### Locker
+
+A numbered hire of kind `locker`: for a visit, or kept by the week or month with the person's payment
+until it is **given up**, when staff are told to clear it (stage 185).
+
+### Tell me when it's back
+
+What somebody asks about a thing sold out: `shop.wanted`, told once when there is one to be had. News,
+not a place kept (stage 185, ADR 2450). A place offered in turn is a **waitlist**.
+
 ### Shipment
 
 What a paid post or collect order gives staff to do, granted by the host when the order is paid:

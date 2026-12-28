@@ -1,0 +1,35 @@
+{
+  "name": "shop-sell",
+  "pack": "shop",
+  "skin": "web",
+  "operations": [
+    "x.shop.shelf",
+    "x.shop.findPeople",
+    "location.list",
+    "order.quote",
+    "order.start",
+    "order.cancel",
+    "order.useCredit",
+    "order.recordPayment",
+    "credit.get"
+  ],
+  "files": ["sell.tsx", "sale.tsx", "LICENSE"],
+  "dependsOn": [
+    "shop-parts",
+    "ui-button",
+    "ui-empty-state",
+    "ui-field",
+    "ui-input",
+    "ui-item",
+    "ui-page-layout",
+    "ui-page-skeleton",
+    "ui-setting-sentence",
+    "ui-side-dock",
+    "ui-toggle-group"
+  ],
+  "packages": {
+    "@composable-os/client": "*",
+    "@composable-os/pack-shop": "*",
+    "lucide-react": "1.67.0"
+  }
+}

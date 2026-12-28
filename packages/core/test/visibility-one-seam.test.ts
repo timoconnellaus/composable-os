@@ -451,6 +451,15 @@ const REMAINING: Record<string, [reads: number, why: Why]> = {
   // A paid order's `sold` movements (stage 37, ADR 0680): the order's own lines, joined to its
   // claims in the statement that writes them, in the host's paid batch.
   "stock/index.ts": [1, WHY.host],
+  // An order's line whose goods staff take back (stage 185, ADR 2451), for the staff write that puts
+  // them on the shelf again.
+  "operations/stock.ts": [1, WHY.write],
+  // Which place at the buyer's location goods come off (stage 185, ADR 2451): the places counts are
+  // kept at, joined to their counts in the host's own statements; a place is never a Person's.
+  "stock/places.ts": [9, WHY.host],
+  // The bookings of a class staff move, whose borrowed things move with it (stage 185, ADR 2454):
+  // ids only, read by the move's own write.
+  "lends/booked.ts": [2, WHY.write],
   // A paid order's stock lines, for the low-stock check of its sale (stage 37 step 2, ADR 0681).
   "stock/sold.ts": [1, WHY.host],
   // The low-stock check (ADR 0681): each touched record's reorder level and title, joined in the
@@ -510,9 +519,9 @@ const REMAINING: Record<string, [reads: number, why: Why]> = {
   "records/links.ts": [10, WHY.part],
   // A publish's guard that its record is still in a state it may be published in (ADR 0810).
   "records/publish.ts": [2, WHY.write],
-  // A write's guard that its record is still in the state its rule read (the same shape as a
-  // publish's guard above).
-  "records/still-in-state.ts": [1, WHY.write],
+  // A write's guards that its record is still in the state its rule read, and still holds the moment
+  // it read (stage 185, ADR 2453): the same shape as a publish's guard above.
+  "records/still-in-state.ts": [2, WHY.write],
   "records/tags.ts": [1, WHY.part],
   // The same class every week (stage 166, ADR 2260): the host's job finds the repeats due, the
   // classes they are for and what is already booked. Listed since stage 165, as `pack-role-today`.

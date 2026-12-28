@@ -424,6 +424,7 @@ A thing people need for a class, a one to one or a room (grip socks, a towel): w
     "borrowPrice": "borrowPrice",
     "start": "start",
     "buy": "buy",
+    "lend": "lend",
     "freeWith": "freeWith"
   },
   "unique": [
@@ -936,12 +937,19 @@ A room one person has for a time: who for, how many, and what paid for it.
       "room"
     ],
     "at": "startsAt",
+    "until": "endsAt",
     "choices": "gear",
     "due": "gearDue",
     "paid": "gearPaid",
     "enter": [
       "pending",
       "booked"
+    ],
+    "leave": [
+      "cancelled",
+      "cancelled_by_us",
+      "moved",
+      "expired"
     ]
   },
   "personRules": {
@@ -2600,12 +2608,21 @@ One person's place in one class.
       "class.room"
     ],
     "at": "class.startsAt",
+    "until": "class.endsAt",
     "choices": "gear",
     "due": "gearDue",
     "paid": "gearPaid",
     "enter": [
       "booked",
       "pending"
+    ],
+    "leave": [
+      "cancelled",
+      "late_cancelled",
+      "excused",
+      "cancelled_by_us",
+      "moved",
+      "expired"
     ],
     "unless": "online"
   }
@@ -3845,12 +3862,21 @@ One booked one-to-one session: a client, a staff member, a service, a start and 
       "room"
     ],
     "at": "startsAt",
+    "until": "endsAt",
     "choices": "gear",
     "due": "gearDue",
     "paid": "gearPaid",
     "enter": [
       "booked",
       "pending"
+    ],
+    "leave": [
+      "cancelled",
+      "late_cancelled",
+      "excused",
+      "cancelled_by_us",
+      "moved",
+      "expired"
     ]
   },
   "calendarEntry": {

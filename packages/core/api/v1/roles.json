@@ -436,6 +436,7 @@
         "x.dailychecks.today",
         "x.knowledge.confirm",
         "x.knowledge.toRead",
+        "x.shop.shelf",
         "x.shop.stockLevels",
         "x.stockkeeping.countMine",
         "x.stockkeeping.myPlaces",
@@ -886,11 +887,35 @@
       ]
     },
     {
+      "permission": "shop:hireSetup",
+      "pack": "shop",
+      "label": "Shop hire: set up what can be hired, how many there are and what it costs.",
+      "restricted": false,
+      "operations": ["x.shop.hires", "x.shop.saveHire"]
+    },
+    {
+      "permission": "shop:lend",
+      "pack": "shop",
+      "label": "Shop hire: lend gear and lockers, take them back, and see who has what and when it is due. To choose who borrows, it finds anybody by name and shows their email address.",
+      "restricted": false,
+      "operations": [
+        "x.shop.findPeople",
+        "x.shop.giveBack",
+        "x.shop.handOut",
+        "x.shop.hireChoices",
+        "x.shop.hires",
+        "x.shop.lendOne",
+        "x.shop.longer",
+        "x.shop.putBackOut",
+        "x.shop.whatsOut"
+      ]
+    },
+    {
       "permission": "shop:read",
       "pack": "shop",
       "label": "Shop stock: see every variant's stock, what is held by orders being paid and what is low.",
       "restricted": false,
-      "operations": ["x.shop.stockLevels"]
+      "operations": ["x.shop.shelf", "x.shop.stockLevels"]
     },
     {
       "permission": "stockkeeping:use",
@@ -1001,6 +1026,12 @@
     "programs": {
       "planUpdates": {
         "label": "Updates for a whole plan",
+        "needs": ["memberships"]
+      }
+    },
+    "shop": {
+      "planPrices": {
+        "label": "Prices for some plans",
         "needs": ["memberships"]
       }
     },
@@ -1129,6 +1160,23 @@
           "native": {
             "block": "programs-native-progress",
             "export": "ProgressScreen"
+          }
+        }
+      }
+    },
+    "shop": {
+      "hooks": "createShopHooks",
+      "sections": {
+        "mine": {
+          "label": "Lockers and hire",
+          "order": 45,
+          "web": {
+            "block": "shop-mine",
+            "export": "MyHires"
+          },
+          "native": {
+            "block": "shop-native-mine",
+            "export": "MyHiresScreen"
           }
         }
       }

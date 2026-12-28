@@ -1261,6 +1261,7 @@
       "borrowPrice": "borrowPrice",
       "buy": "buy",
       "freeWith": "freeWith",
+      "lend": "lend",
       "must": "must",
       "start": "start"
     },
@@ -1603,11 +1604,18 @@
         "pending",
         "booked"
       ],
+      "leave": [
+        "cancelled",
+        "cancelled_by_us",
+        "moved",
+        "expired"
+      ],
       "of": [
         "room"
       ],
       "paid": "gearPaid",
-      "person": "person"
+      "person": "person",
+      "until": "endsAt"
     },
     "calendarEntry": {
       "ends": "endsAt",
@@ -3264,13 +3272,22 @@
         "booked",
         "pending"
       ],
+      "leave": [
+        "cancelled",
+        "late_cancelled",
+        "excused",
+        "cancelled_by_us",
+        "moved",
+        "expired"
+      ],
       "of": [
         "class.classType",
         "class.room"
       ],
       "paid": "gearPaid",
       "person": "person",
-      "unless": "online"
+      "unless": "online",
+      "until": "class.endsAt"
     },
     "calendarEntry": {
       "ends": "class.endsAt",
@@ -6287,12 +6304,21 @@
         "booked",
         "pending"
       ],
+      "leave": [
+        "cancelled",
+        "late_cancelled",
+        "excused",
+        "cancelled_by_us",
+        "moved",
+        "expired"
+      ],
       "of": [
         "service",
         "room"
       ],
       "paid": "gearPaid",
-      "person": "person"
+      "person": "person",
+      "until": "endsAt"
     },
     "byHand": {
       "fields": [
@@ -29922,6 +29948,12 @@
         "required": true,
         "type": "currency"
       },
+      "memberPrice": {
+        "description": "What someone on a plan pays. 0 is free for them. Empty: the same price.",
+        "label": "Price for people on a plan",
+        "min": 0,
+        "type": "currency"
+      },
       "costPrice": {
         "description": "What one cost when it was last received from a supplier.",
         "label": "Cost price",
@@ -29943,8 +29975,9 @@
         "type": "number"
       },
       "reorderAt": {
-        "description": "At or below this many on hand, the stock is low and staff are told once.",
-        "label": "Reorder level",
+        "default": 3,
+        "description": "With this many left, staff are told once. Only while it is counted.",
+        "label": "Tell us at",
         "min": 0,
         "step": 1,
         "type": "number"
@@ -30035,6 +30068,11 @@
         "soldIn": "item.whereSold"
       },
       "maxPerOrder": "maxPerOrder",
+      "mayBeFree": "members",
+      "memberPrice": {
+        "plans": "memberPlans",
+        "price": "memberPrice"
+      },
       "price": "price",
       "tax": {
         "code": "txcd_99999999"
@@ -30064,7 +30102,8 @@
     "stock": {
       "notify": "shop:stock",
       "reorderAt": "reorderAt",
-      "reorderQty": "reorderQty"
+      "reorderQty": "reorderQty",
+      "startsOff": true
     },
     "titleField": "name"
   },
@@ -30418,6 +30457,744 @@
     ],
     "titleField": "name"
   },
+  "shop.hire": {
+    "description": "Something people bring back, such as belts, shoes or lockers: how long it is lent for, and what it costs. Set up on its own screen.",
+    "fields": {
+      "name": {
+        "label": "Name",
+        "required": true,
+        "type": "text"
+      },
+      "description": {
+        "label": "Description",
+        "type": "longText"
+      },
+      "picture": {
+        "label": "Picture",
+        "type": "image"
+      },
+      "kind": {
+        "default": "gear",
+        "description": "A locker is emptied before the next person has it.",
+        "label": "What it is",
+        "options": [
+          {
+            "label": "Gear",
+            "value": "gear"
+          },
+          {
+            "label": "Lockers",
+            "value": "locker"
+          }
+        ],
+        "required": true,
+        "type": "select"
+      },
+      "length": {
+        "description": "How long one is lent for. Empty: until the end of the day.",
+        "label": "For",
+        "max": 365,
+        "min": 1,
+        "step": 1,
+        "type": "number"
+      },
+      "lengthUnit": {
+        "default": "visit",
+        "label": "Counted in",
+        "options": [
+          {
+            "label": "Visits",
+            "value": "visit"
+          },
+          {
+            "label": "Hours",
+            "value": "hours"
+          },
+          {
+            "label": "Days",
+            "value": "days"
+          },
+          {
+            "label": "Weeks",
+            "value": "weeks"
+          }
+        ],
+        "type": "select"
+      },
+      "price": {
+        "description": "What one costs each time. Empty: free, or not lent this way when kept.",
+        "label": "Price",
+        "personApproves": true,
+        "type": "currency"
+      },
+      "weekPrice": {
+        "description": "What keeping one costs each week, until it is given up. Empty: not by the week.",
+        "label": "Price each week",
+        "personApproves": true,
+        "type": "currency"
+      },
+      "monthPrice": {
+        "description": "What keeping one costs each month, until it is given up. Empty: not by the month.",
+        "label": "Price each month",
+        "personApproves": true,
+        "type": "currency"
+      },
+      "open": {
+        "default": false,
+        "label": "People can take one in the app",
+        "personApproves": true,
+        "type": "boolean"
+      },
+      "memberPrice": {
+        "description": "What someone on a plan pays. 0 is free for them. Empty: the same price.",
+        "label": "Price for people on a plan",
+        "min": 0,
+        "type": "currency"
+      },
+      "notBack": {
+        "description": "What staff can charge when it isn't brought back. Nothing is charged by itself. Empty: nothing.",
+        "label": "Not brought back",
+        "min": 0,
+        "personApproves": true,
+        "type": "currency"
+      },
+      "state": {
+        "label": "State",
+        "options": [
+          {
+            "label": "Active",
+            "value": "active"
+          },
+          {
+            "label": "Retired",
+            "value": "retired"
+          }
+        ],
+        "track": "timeline",
+        "type": "select"
+      }
+    },
+    "icon": "undo-2",
+    "indexes": [
+      [
+        "state"
+      ]
+    ],
+    "label": "Thing to hire",
+    "navigation": "none",
+    "plural": "Things to hire",
+    "public": {
+      "read": [
+        "name",
+        "description",
+        "picture",
+        "kind"
+      ],
+      "when": [
+        {
+          "field": "state",
+          "in": [
+            "active"
+          ]
+        }
+      ]
+    },
+    "states": {
+      "field": "state",
+      "initial": "active",
+      "moves": [
+        {
+          "by": [
+            "staff"
+          ],
+          "from": "active",
+          "to": "retired"
+        },
+        {
+          "by": [
+            "staff"
+          ],
+          "from": "retired",
+          "to": "active"
+        }
+      ]
+    },
+    "titleField": "name"
+  },
+  "shop.hireunit": {
+    "description": "One numbered thing to hire (Locker 12), or a pile of several alike.",
+    "fields": {
+      "name": {
+        "label": "Name",
+        "required": true,
+        "type": "text"
+      },
+      "hire": {
+        "label": "Of",
+        "required": true,
+        "to": "shop.hire",
+        "type": "relation"
+      },
+      "size": {
+        "label": "Size",
+        "type": "text"
+      },
+      "location": {
+        "description": "Where it is kept. Empty: anywhere.",
+        "label": "Location",
+        "to": "location",
+        "type": "relation"
+      },
+      "shared": {
+        "description": "Counted, with no numbers on them.",
+        "label": "Several alike",
+        "type": "boolean"
+      },
+      "most": {
+        "label": "How many",
+        "max": 10000,
+        "min": 0,
+        "step": 1,
+        "type": "number"
+      },
+      "order": {
+        "internal": true,
+        "label": "Order",
+        "min": 0,
+        "step": 1,
+        "type": "number"
+      },
+      "state": {
+        "label": "State",
+        "options": [
+          {
+            "label": "Active",
+            "value": "active"
+          },
+          {
+            "label": "Retired",
+            "value": "retired"
+          }
+        ],
+        "track": "timeline",
+        "type": "select"
+      }
+    },
+    "icon": "hash",
+    "indexes": [
+      [
+        "hire",
+        "state"
+      ],
+      [
+        "location"
+      ]
+    ],
+    "label": "Hire number",
+    "navigation": "none",
+    "plural": "Hire numbers",
+    "public": {
+      "read": [
+        "name",
+        "hire",
+        "size"
+      ],
+      "when": [
+        {
+          "field": "state",
+          "in": [
+            "active"
+          ]
+        },
+        {
+          "via": "hire"
+        }
+      ]
+    },
+    "states": {
+      "field": "state",
+      "initial": "active",
+      "moves": [
+        {
+          "by": [
+            "staff"
+          ],
+          "from": "active",
+          "to": "retired"
+        },
+        {
+          "by": [
+            "staff"
+          ],
+          "from": "retired",
+          "to": "active"
+        }
+      ]
+    },
+    "titleField": "name"
+  },
+  "shop.loan": {
+    "customer": {
+      "createOnly": [
+        "hire",
+        "unit",
+        "each"
+      ],
+      "field": "person",
+      "read": [
+        "name",
+        "hire",
+        "unit",
+        "outAt",
+        "due",
+        "each",
+        "price",
+        "paidTo",
+        "state",
+        "backAt",
+        "stopped"
+      ],
+      "write": [
+        "hire",
+        "unit",
+        "each",
+        "state",
+        "stopped"
+      ]
+    },
+    "description": "One thing somebody has, or will have: since when, when it is due back and what it cost.",
+    "fields": {
+      "name": {
+        "label": "Name",
+        "type": "text"
+      },
+      "hire": {
+        "label": "What",
+        "required": true,
+        "to": "shop.hire",
+        "type": "relation"
+      },
+      "unit": {
+        "label": "Which one",
+        "required": true,
+        "to": "shop.hireunit",
+        "type": "relation"
+      },
+      "person": {
+        "label": "Who has it",
+        "required": true,
+        "to": "person",
+        "type": "relation"
+      },
+      "many": {
+        "internal": true,
+        "label": "How many",
+        "readOnly": true,
+        "type": "number"
+      },
+      "outAt": {
+        "label": "Out",
+        "required": true,
+        "type": "datetime"
+      },
+      "due": {
+        "label": "Due back",
+        "required": true,
+        "type": "datetime"
+      },
+      "each": {
+        "default": "once",
+        "description": "Once, or each week or month until it is given up.",
+        "label": "Paid",
+        "options": [
+          {
+            "label": "Once",
+            "value": "once"
+          },
+          {
+            "label": "Each week",
+            "value": "week"
+          },
+          {
+            "label": "Each month",
+            "value": "month"
+          }
+        ],
+        "type": "select"
+      },
+      "price": {
+        "description": "What it costs, worked out by the host.",
+        "label": "Price",
+        "readOnly": true,
+        "type": "currency"
+      },
+      "paidTo": {
+        "description": "A kept one: when the next week or month is charged.",
+        "label": "Paid to",
+        "readOnly": true,
+        "type": "datetime"
+      },
+      "source": {
+        "description": "The booking it was borrowed with.",
+        "label": "Lent with",
+        "readOnly": true,
+        "type": "text"
+      },
+      "given": {
+        "description": "Lent at the desk or with a booking. Empty: they took it themselves.",
+        "label": "Given by staff",
+        "readOnly": true,
+        "type": "boolean"
+      },
+      "pooled": {
+        "label": "One of several",
+        "readOnly": true,
+        "type": "boolean"
+      },
+      "stopped": {
+        "description": "A kept one that is charged no more. It is out until it is brought back.",
+        "label": "Given up",
+        "type": "boolean"
+      },
+      "backAt": {
+        "label": "Given back",
+        "readOnly": true,
+        "type": "datetime"
+      },
+      "charged": {
+        "label": "Charged for not bringing it back",
+        "readOnly": true,
+        "type": "currency"
+      },
+      "toldAt": {
+        "internal": true,
+        "label": "Told it is late",
+        "readOnly": true,
+        "type": "datetime"
+      },
+      "state": {
+        "label": "State",
+        "options": [
+          {
+            "label": "Kept for them",
+            "value": "booked"
+          },
+          {
+            "label": "Out",
+            "value": "out"
+          },
+          {
+            "label": "Late",
+            "value": "late"
+          },
+          {
+            "label": "Given back",
+            "value": "back"
+          },
+          {
+            "label": "Not needed",
+            "value": "cancelled"
+          }
+        ],
+        "track": "timeline",
+        "type": "select"
+      }
+    },
+    "icon": "undo-2",
+    "indexes": [
+      [
+        "state",
+        "due"
+      ],
+      [
+        "person"
+      ],
+      [
+        "hire",
+        "state"
+      ],
+      [
+        "source"
+      ]
+    ],
+    "label": "Hire",
+    "lends": {
+      "charged": "charged",
+      "each": "each",
+      "giveUp": {
+        "atOnce": {
+          "field": "kind",
+          "in": [
+            "locker"
+          ]
+        },
+        "stopped": "stopped"
+      },
+      "given": "given",
+      "notify": "shop:lend",
+      "of": "hire",
+      "paidTo": "paidTo",
+      "person": "person",
+      "pooled": "pooled",
+      "price": "price",
+      "source": "source",
+      "states": {
+        "back": "back",
+        "booked": "booked",
+        "cancelled": "cancelled",
+        "late": "late",
+        "out": "out"
+      },
+      "terms": {
+        "length": "length",
+        "lengthUnit": "lengthUnit",
+        "memberPlans": "memberPlans",
+        "memberPrice": "memberPrice",
+        "monthPrice": "monthPrice",
+        "notBack": "notBack",
+        "open": "open",
+        "price": "price",
+        "weekPrice": "weekPrice"
+      },
+      "unit": {
+        "live": [
+          "active"
+        ],
+        "location": "location",
+        "of": "hire"
+      }
+    },
+    "navigation": "none",
+    "occupies": {
+      "ends": "due",
+      "live": [
+        "booked",
+        "out",
+        "late"
+      ],
+      "people": {
+        "field": "many",
+        "most": "most",
+        "shared": "shared"
+      },
+      "starts": "outAt",
+      "thing": "unit"
+    },
+    "plural": "Hires",
+    "states": {
+      "after": [
+        {
+          "at": "due",
+          "from": "out",
+          "minutesAfter": 60,
+          "to": "late"
+        },
+        {
+          "at": "due",
+          "from": "booked",
+          "to": "cancelled"
+        }
+      ],
+      "field": "state",
+      "initial": "out",
+      "moves": [
+        {
+          "by": [
+            "host"
+          ],
+          "from": "out",
+          "to": "booked"
+        },
+        {
+          "by": [
+            "staff"
+          ],
+          "from": "booked",
+          "to": "out"
+        },
+        {
+          "by": [
+            "staff",
+            "host"
+          ],
+          "final": true,
+          "from": "booked",
+          "to": "cancelled"
+        },
+        {
+          "by": [
+            "staff",
+            "customer"
+          ],
+          "from": [
+            "out",
+            "late"
+          ],
+          "to": "back"
+        },
+        {
+          "by": [
+            "staff"
+          ],
+          "from": "back",
+          "to": "out"
+        },
+        {
+          "by": [
+            "host"
+          ],
+          "from": "out",
+          "to": "late"
+        },
+        {
+          "by": [
+            "staff"
+          ],
+          "from": "late",
+          "to": "out"
+        }
+      ]
+    },
+    "timelineLinks": [
+      "person"
+    ],
+    "titleField": "name",
+    "unique": [
+      {
+        "fields": [
+          "unit"
+        ],
+        "states": [
+          "out",
+          "late"
+        ],
+        "whenEmpty": "pooled"
+      },
+      {
+        "fields": [
+          "hire",
+          "person"
+        ],
+        "states": [
+          "out",
+          "late"
+        ],
+        "whenEmpty": "given"
+      }
+    ]
+  },
+  "shop.wanted": {
+    "customer": {
+      "field": "person",
+      "read": [
+        "variant",
+        "state"
+      ],
+      "write": [
+        "variant",
+        "state"
+      ]
+    },
+    "description": "Somebody who asked to be told when something sold out is back.",
+    "fields": {
+      "name": {
+        "internal": true,
+        "label": "Name",
+        "readOnly": true,
+        "type": "text"
+      },
+      "person": {
+        "label": "Who",
+        "required": true,
+        "to": "person",
+        "type": "relation"
+      },
+      "variant": {
+        "label": "What",
+        "required": true,
+        "to": "shop.variant",
+        "type": "relation"
+      },
+      "state": {
+        "label": "State",
+        "options": [
+          {
+            "label": "Waiting",
+            "value": "waiting"
+          },
+          {
+            "label": "Told",
+            "value": "told"
+          },
+          {
+            "label": "Stopped",
+            "value": "stopped"
+          }
+        ],
+        "type": "select"
+      }
+    },
+    "icon": "bell",
+    "indexes": [
+      [
+        "variant",
+        "state"
+      ],
+      [
+        "person"
+      ]
+    ],
+    "label": "Told when it's back",
+    "navigation": "none",
+    "plural": "Told when it's back",
+    "states": {
+      "after": [
+        {
+          "from": "waiting",
+          "ifFree": {
+            "in": [
+              "active"
+            ],
+            "of": "variant"
+          },
+          "to": "told"
+        }
+      ],
+      "field": "state",
+      "initial": "waiting",
+      "moves": [
+        {
+          "by": [
+            "customer",
+            "staff"
+          ],
+          "final": true,
+          "from": "waiting",
+          "to": "stopped"
+        },
+        {
+          "by": [
+            "host"
+          ],
+          "final": true,
+          "from": "waiting",
+          "to": "told"
+        }
+      ]
+    },
+    "titleField": "name",
+    "unique": [
+      {
+        "fields": [
+          "person",
+          "variant"
+        ],
+        "states": [
+          "waiting"
+        ]
+      }
+    ]
+  },
   "signage.slide": {
     "description": "A poster a screen turns through: HTML for a 1920 by 1080 canvas, shown on its days, for its seconds. Never runs script; pictures from the media library only.",
     "fields": {
@@ -30509,6 +31286,12 @@
         "description": "A place no longer used keeps its history and is left out of new counts.",
         "label": "In use",
         "type": "boolean"
+      },
+      "location": {
+        "description": "What is sold at this location comes off this place. Empty for a van.",
+        "label": "Location",
+        "to": "location",
+        "type": "relation"
       }
     },
     "icon": "warehouse",
@@ -30628,7 +31411,8 @@
     },
     "plural": "Parts",
     "stock": {
-      "places": "stockkeeping.place"
+      "places": "stockkeeping.place",
+      "placesAt": "location"
     },
     "titleField": "name"
   },

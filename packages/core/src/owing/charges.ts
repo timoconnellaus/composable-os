@@ -14,7 +14,7 @@
 // A subscription that ends with something still waiting: the hourly step takes it off the provider
 // and finds the person's next payment again, or makes the order.
 import type { CoreDatabase, CorePendingChargeTable, CrmDb } from "@composable-os/db";
-import type { Kysely, Selectable } from "kysely";
+import { type Kysely, type Selectable, sql } from "kysely";
 import { adminNotice, paperCopyAddress } from "../agreements/copy.ts";
 import { ConflictError, NotFoundError, ValidationError } from "../errors.ts";
 import { newId } from "../ids.ts";
@@ -57,7 +57,10 @@ export interface NewCharge {
   subscriptionId?: string | undefined;
   /** An amount somebody agreed to when they joined may be more than a slip of the finger. */
   agreed?: true | undefined;
-  /** A pause's fee: the payment that starts a paused subscription again takes it (ADR 2222). */
+  /**
+   * May wait for a paused subscription's payments when no other is coming: a pause's fee, taken by
+   * the payment that starts it again (ADR 2222), or a locker kept meanwhile (ADR 2453).
+   */
   whilePaused?: true | undefined;
   /** Owed now, whatever payment is coming. */
   itsOwnOrder?: true | undefined;
@@ -93,11 +96,39 @@ async function comingPayment(
       )
       .$if(leaveOut !== null, (q) => q.where("id", "!=", leaveOut))
       .$if(only !== null, (q) => q.where("id", "=", only))
+      // A paused one's payment is the furthest away.
+      .orderBy(sql`state = 'paused'`)
       .orderBy("cancel_at_period_end")
       .orderBy("current_period_end")
       .orderBy("id")
       .executeTakeFirst()
   );
+}
+
+/** Whether a payment is coming that an amount could go on, or their plan is only on a break. */
+export async function hasPaymentComing(db: Kysely<CoreDatabase>, personId: string) {
+  const found = await db
+    .selectFrom("core_subscription")
+    .select("id")
+    .where("payer_person_id", "=", personId)
+    .where("state", "in", [...COMING, "paused"])
+    .limit(1)
+    .executeTakeFirst();
+  return found !== undefined;
+}
+
+/** Whether a plan `personId` pays for, or has, is paused now. */
+export async function onAPause(db: Kysely<CoreDatabase>, personId: string): Promise<boolean> {
+  const found = await db
+    .selectFrom("core_subscription")
+    .select("id")
+    .where((eb) =>
+      eb.or([eb("payer_person_id", "=", personId), eb("holder_person_id", "=", personId)]),
+    )
+    .where("state", "=", "paused")
+    .limit(1)
+    .executeTakeFirst();
+  return found !== undefined;
 }
 
 /** The order a charge is when no payment is coming: owed from now, paid like any other. */

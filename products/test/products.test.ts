@@ -295,11 +295,15 @@ describe("the check refuses", () => {
     p.menu.places.find((x) => x.key === "team")?.holds.push({ list: "shop.item" });
     p.menu.settings = {
       ...p.menu.settings,
-      shop: { packs: ["shop"], lists: ["shop.delivery", "shop.item"] },
+      shop: {
+        packs: ["shop"],
+        lists: ["shop.delivery", "shop.item"],
+        screens: ["shop/hireSetup"],
+      },
     };
     expect(messages(p)).toEqual([
-      "places.team.holds[11]: list shop.item is held twice: here and at places.shop.holds[1] (U2, one way in)",
-      "settings.shop: list shop.item is held twice: here and at places.shop.holds[1] (U2, one way in)",
+      "places.team.holds[11]: list shop.item is held twice: here and at places.shop.holds[2] (U2, one way in)",
+      "settings.shop: list shop.item is held twice: here and at places.shop.holds[2] (U2, one way in)",
     ]);
   });
 

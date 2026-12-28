@@ -201,7 +201,15 @@ export function capacityBackfill(
   // Stock objects' records each get a counter with nothing on hand (ADR 0680).
   const stocked = state.objects
     .filter((o) => o.extensionId === ext && o.status === "active" && o.definition.stock)
-    .map((o) => backfillStockCounters({ object: o.name, table: ident(o.tableName), now, pg }));
+    .map((o) =>
+      backfillStockCounters({
+        object: o.name,
+        table: ident(o.tableName),
+        now,
+        pg,
+        startsOff: o.definition.stock?.startsOff === true,
+      }),
+    );
   const objects = state.objects.filter(
     (o) => o.extensionId === ext && o.status === "active" && o.definition.capacity,
   );

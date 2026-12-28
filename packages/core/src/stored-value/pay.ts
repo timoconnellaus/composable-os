@@ -15,7 +15,7 @@ import { getObject } from "../fields/index.ts";
 import type { HandlerContext } from "../operation.ts";
 import type { OrderRow } from "../orders/orders.ts";
 import { loadMinCharge } from "../orders/settings.ts";
-import { type MoveHook, onRecordMove } from "../records/lifecycle.ts";
+import { type MoveHook, onRecordMove } from "../records/move-hooks.ts";
 import { isLiveDependant } from "../visibility/guardians.ts";
 import { availableLots, type Draw, drawn, heldFor, hold, release, spend, take } from "./ledger.ts";
 

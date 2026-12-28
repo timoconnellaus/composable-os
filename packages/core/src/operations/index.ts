@@ -87,6 +87,7 @@ import { invoiceOperations } from "./invoice.ts";
 import { invoiceOrderOperations } from "./invoice-orders.ts";
 import { journeyOperations } from "./journey.ts";
 import { judgeOperations } from "./judge.ts";
+import { lendOperations } from "./lends.ts";
 import { locationOperations } from "./location.ts";
 import { locationPriceOperations } from "./location-prices.ts";
 import { locationValueOperations } from "./location-values.ts";
@@ -368,6 +369,7 @@ export const coreOperations = [
   ...outsideOperations,
   ...allowanceOperations,
   ...bringOperations,
+  ...lendOperations,
   ...waitlistOperations,
   ...waitlistOfferOperations,
   ...repeatOperations,

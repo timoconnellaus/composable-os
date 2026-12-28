@@ -704,7 +704,7 @@ const REFUSALS: Refusal[] = [
   {
     rules: ["core_thing_double_booked"],
     refuse: () =>
-      new ConflictError("That room is already taken at that time, so nothing was changed.", {
+      new ConflictError("That is already taken at that time, so nothing was changed.", {
         rule: "room_taken",
       }),
   },
@@ -713,7 +713,7 @@ const REFUSALS: Refusal[] = [
   {
     rules: ["core_thing_full"],
     refuse: () =>
-      new ConflictError("There is no room left for that many then, so nothing was changed.", {
+      new ConflictError("There are not that many left then, so nothing was changed.", {
         rule: "room_full",
       }),
   },

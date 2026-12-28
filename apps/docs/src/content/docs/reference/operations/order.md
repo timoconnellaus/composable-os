@@ -1907,7 +1907,7 @@ Start an order for one or more records that are for sale, as a signed-in custome
 | Risk | `write` |
 | Audiences | `staff`, `customer`, `public` |
 | Also | host-internal (`hostInternal`); not offered to MCP clients (`mcp.expose: false`) |
-| Staff-only input | `anyway`, `leaveOutFees` |
+| Staff-only input | `anyway`, `leaveOutFees`, `personId`, `soldAt` |
 
 ### Input
 
@@ -1927,6 +1927,8 @@ Start an order for one or more records that are for sale, as a signed-in custome
 | `lines[].firstDay` | string |   | pattern `^\d{4}-\d{2}-\d{2}$` | The first day of a pass whose buyer picks it (YYYY-MM-DD): from today, up to as many days ahead as the pass allows. Left out: today |
 | `pay` | `"full"`, `"deposit"` |   | default `"full"` | full: pay the whole price now. deposit: pay the deposit now and the balance by its due date, when every line offers a deposit. |
 | `email` | string |   | max length 320 | The buyer's email address. Required when the caller is not a signed-in customer; a signed-in customer's order uses their account's address and must not pass one. |
+| `personId` | string |   | min length 1, max length 64 | Staff only: who is buying, by id, in place of `email`. Their receipt goes to the address on file, if there is one |
+| `soldAt` | string |   | min length 1, max length 64 | Staff only: the location it is sold at, whose shelf it comes off. Left out, the order's own |
 | `forPersonId` | string |   | min length 1, max length 64 | Who holds what it gives, when not the buyer: a child linked to the signed-in parent buying it, or anyone staff name. The buyer pays |
 | `agreements` | array of object |   | at most 20 | A visitor without an account only: what they agreed to on the way to paying, one entry per document the host says is due (each document's current version, the name they typed, a signature for a document agreed to by drawing, every answer for a health form). A signed-in customer agrees first (me.agreements.accept); staff never agree for anyone. |
 | `agreements[].versionId` | string | yes | min length 1, max length 64 | The version's id (agv_…) the visitor read |
@@ -2315,7 +2317,7 @@ No fields.
 
 ## order.useCredit
 
-At the desk: pay an order still owed money with the credit of the person it is for (for a child's drop-in, the child's first). It pays all it can, up to what is owed; a drop-in that books a place is paid in full or not at all, so record the rest at the same time instead (order.recordPayment with credit). Never for a plan, an invoice or a gift card. A person only, with the permission to record payments. Returns what was used and the order.
+At the desk: pay an order with the credit of the person it is for (for a child's drop-in, the child's first). It pays all it can, up to what is owed; a drop-in that books a place is paid in full or not at all, so record the rest at the same time instead (order.recordPayment with credit). An order that comes to nothing (free with a plan) uses none and is finished by it: paid, and what it sold is given. Never for a plan, an invoice or a gift card. A person only, with the permission to record payments. Returns what was used and the order.
 
 |  |  |
 | --- | --- |

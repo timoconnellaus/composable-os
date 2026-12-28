@@ -897,6 +897,8 @@ export interface NewOrder {
    * for, already checked (`heldBy`). They are its participant too.
    */
   forPersonId?: string | null;
+  /** The location staff sold it at, when not the one it belongs to (ADR 2452). */
+  soldAt?: string | null | undefined;
   /** A visitor's acceptances, carried in the buying call (only `placedAs: "public"`). */
   agreements?: readonly GuestAcceptance[] | undefined;
   /** The age rules a person on the staff let the buyer past (ADR 2041). */
@@ -1233,6 +1235,7 @@ export async function createOrder(ctx: HandlerContext, input: NewOrder): Promise
     invoice_id: invoice?.id ?? null,
     credited: 0,
     location: input.location ?? null,
+    sold_at: input.soldAt ?? null,
     for_person_id: forPersonId,
   };
   // The host creates the order: its first history row is the host's, whoever is buying.

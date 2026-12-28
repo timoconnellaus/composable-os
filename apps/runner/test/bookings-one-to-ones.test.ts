@@ -287,7 +287,9 @@ describe("two members press Book at once (criterion 1)", () => {
     );
     expect(answers.map((x) => x.result).sort()).toEqual(["booked", "refused"]);
     const missed = answers.find((x) => x.result === "refused");
-    expect(missed?.reason).toBe("taken");
+    // Which of the two depends on when the second looked: after the first's booking was in, nobody is
+    // free; before it, the time is taken as the two are written.
+    expect(["nobody_free", "taken"]).toContain(missed?.reason);
     const day = iso(t).slice(0, 10);
     expect(missed?.times?.length).toBeGreaterThan(0);
     expect(missed?.times?.map((s) => s.startsAt)).not.toContain(iso(t));

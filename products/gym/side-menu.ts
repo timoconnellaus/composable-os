@@ -233,6 +233,7 @@ export const sideMenu: SideMenu = {
       icon: "shopping-bag",
       settings: { group: "shop", label: "Shop settings" },
       pages: [
+        { key: "sell", label: "Sell", holds: [{ screen: "shop/sell" }], words: ["sale", "till"] },
         {
           key: "ordersToSend",
           label: "Orders to send",
@@ -243,7 +244,14 @@ export const sideMenu: SideMenu = {
         {
           key: "stock",
           label: "Stock",
-          holds: [{ list: "shop.variant", view: "stock", label: "Stock" }],
+          holds: [{ screen: "shop/count" }, { list: "shop.variant", view: "stock", label: "All" }],
+          words: ["count", "how many"],
+        },
+        {
+          key: "gear",
+          label: "Gear and hire",
+          holds: [{ screen: "shop/gear" }],
+          words: ["lockers", "borrow", "lend"],
         },
         {
           key: "suppliers",
@@ -487,7 +495,7 @@ export const sideMenu: SideMenu = {
       ],
     },
   ],
-  // No line yet for a sale or an equipment fault: no page on the web takes one.
+  // No line yet for an equipment fault: no page on the web takes one.
   add: [
     { key: "member", label: "Member", icon: "user-plus", create: "person" },
     {
@@ -508,6 +516,7 @@ export const sideMenu: SideMenu = {
       icon: "dumbbell",
       opens: { screen: "programs/builder" },
     },
+    { key: "sale", label: "Sale", icon: "shopping-bag", opens: { screen: "shop/sell" } },
     { key: "task", label: "Task", icon: "check", create: "task" },
   ],
   roles: {
@@ -526,7 +535,7 @@ export const sideMenu: SideMenu = {
         "reports",
       ],
       bar: ["today", "inbox", "classes", "members"],
-      add: ["member", "booking", "class", "task"],
+      add: ["member", "booking", "class", "sale", "task"],
     },
     // The front desk: staff who are neither an admin nor a coach. What it leaves out they still
     // find by search, when they may open it.
@@ -536,12 +545,12 @@ export const sideMenu: SideMenu = {
         "inbox",
         "classes",
         { key: "members", pages: ["everyone", "enquiries", "plans"] },
-        { key: "shop", pages: ["ordersToSend", "items", "stock"] },
+        { key: "shop", pages: ["sell", "ordersToSend", "items", "stock", "gear"] },
         "equipment",
         "myShifts",
       ],
       bar: ["today", "classes", "members", "inbox"],
-      add: ["member", "booking", "task"],
+      add: ["member", "booking", "sale", "task"],
     },
     // The front desk's areas, with the roster, refunds and reports. Everybody's time off is in Team;
     // their own they find by search, since one name can't stand for both.
@@ -551,7 +560,7 @@ export const sideMenu: SideMenu = {
         "inbox",
         "classes",
         { key: "members", pages: ["everyone", "enquiries", "plans"] },
-        { key: "shop", pages: ["ordersToSend", "items", "stock"] },
+        { key: "shop", pages: ["sell", "ordersToSend", "items", "stock", "gear"] },
         "money",
         "team",
         "equipment",
@@ -559,7 +568,7 @@ export const sideMenu: SideMenu = {
         { key: "myShifts", pages: ["shifts", "toRead", "myCertificates"] },
       ],
       bar: ["today", "classes", "members", "team", "inbox"],
-      add: ["member", "booking", "class", "task"],
+      add: ["member", "booking", "class", "sale", "task"],
     },
     staffmember: {
       areas: [

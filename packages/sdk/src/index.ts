@@ -54,6 +54,7 @@ export * from "./intake.ts";
 export * from "./journey-signals.ts";
 export * from "./keeps-hours.ts";
 export * from "./layouts.ts";
+export * from "./lends.ts";
 export * from "./limits.ts";
 export * from "./located.ts";
 export * from "./make-ups.ts";

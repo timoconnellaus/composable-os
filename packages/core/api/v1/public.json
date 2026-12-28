@@ -7034,6 +7034,12 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 64
+          },
+          "location": {
+            "description": "What one location has, for a thing kept in places that are at locations: available is then no more than its places hold",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
           }
         },
         "required": ["object", "id"]
@@ -7051,6 +7057,10 @@
             "type": "string",
             "enum": ["in_stock", "low", "sold_out"],
             "description": "`low` only when the object shows a low-stock warning and few are left"
+          },
+          "counted": {
+            "description": "Staff only: false for a thing nobody counts, which is always in stock",
+            "type": "boolean"
           },
           "available": {
             "description": "How many can be bought now. Shown to outsiders only when `show` allows",
@@ -7096,6 +7106,26 @@
               "required": ["place", "onHand"],
               "additionalProperties": false
             }
+          },
+          "here": {
+            "description": "Staff only: what stock.adjust takes to correct it (at the location asked for), and how many are there. Left out when nobody counts it, or it is not kept at that location",
+            "type": "object",
+            "properties": {
+              "object": {
+                "type": "string"
+              },
+              "id": {
+                "type": "string"
+              },
+              "place": {
+                "type": ["string", "null"]
+              },
+              "onHand": {
+                "type": "number"
+              }
+            },
+            "required": ["object", "id", "place", "onHand"],
+            "additionalProperties": false
           },
           "recent": {
             "description": "Staff only: the last five movements, newest first; the rest is stock.movements",
@@ -10758,6 +10788,15 @@
                     "required": ["way", "price", "free"],
                     "additionalProperties": false
                   }
+                },
+                "gone": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": ["own", "borrow", "buy", "none"],
+                    "description": "own (they have some), borrow, buy, or none (go without, only for nice to have)"
+                  },
+                  "description": "Ways usually offered that there are none left for: all lent, or sold out"
                 },
                 "said": {
                   "anyOf": [

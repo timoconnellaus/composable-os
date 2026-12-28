@@ -482,6 +482,13 @@
       }
     },
     {
+      "name": "lend.options",
+      "audiences": ["staff", "customer"],
+      "risk": "read",
+      "hostInternal": true,
+      "toolOnly": true
+    },
+    {
       "name": "location.page",
       "audiences": ["staff", "customer", "public"],
       "risk": "read",
@@ -2504,12 +2511,42 @@
       "pack": "shop"
     },
     {
+      "name": "x.shop.giveUp",
+      "audiences": ["customer"],
+      "risk": "write",
+      "pack": "shop"
+    },
+    {
       "name": "x.shop.itemsOnSale",
       "audiences": ["customer", "public"],
       "risk": "read",
       "perAddress": {
         "tier": "read"
       },
+      "pack": "shop"
+    },
+    {
+      "name": "x.shop.myHires",
+      "audiences": ["customer"],
+      "risk": "read",
+      "pack": "shop"
+    },
+    {
+      "name": "x.shop.takeOne",
+      "audiences": ["customer"],
+      "risk": "write",
+      "pack": "shop"
+    },
+    {
+      "name": "x.shop.tellMe",
+      "audiences": ["customer"],
+      "risk": "write",
+      "pack": "shop"
+    },
+    {
+      "name": "x.shop.wantedMine",
+      "audiences": ["customer"],
+      "risk": "read",
       "pack": "shop"
     },
     {

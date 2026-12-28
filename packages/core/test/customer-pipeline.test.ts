@@ -777,6 +777,8 @@ describe("the closed handler context (ADR 0413)", () => {
       // Stage 35 step 8 (ADR 1640): an invoice read and paid by its link (or its quote's).
       "invoice.checkout",
       "invoice.view",
+      // Stage 185 (ADR 2453): what is free to hire, among records the caller may not read one by one.
+      "lend.options",
       // Stage 168 (ADRs 2283, 2286): a public location's own page, and what the records a caller
       // may read are at a location (a price, an age).
       "location.page",

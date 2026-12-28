@@ -456,10 +456,19 @@ describe("the app's tabs (stage 141)", () => {
     const early = await cos(["add", "bookings-native-member-app"]);
     expect(early.code, early.output).toBe(0);
     expect(early.output).toContain(
-      "product.ts does not list programs, community, content, levels, memberships, ticketing",
+      "product.ts does not list programs, community, content, levels, memberships, shop, ticketing",
     );
     expect(read(TABS)).toContain('["home", "account"]');
-    list("bookings", "memberships", "programs", "content", "levels", "community", "ticketing");
+    list(
+      "bookings",
+      "memberships",
+      "programs",
+      "content",
+      "levels",
+      "community",
+      "ticketing",
+      "shop",
+    );
     const added = await cos(["add", "bookings-native-member-app"]);
     expect(added.code, added.output).toBe(0);
     expect(added.output).toContain(`${TABS} now has the app's tabs`);
@@ -489,7 +498,16 @@ describe("the app's tabs (stage 141)", () => {
 
   it("tabs the client has changed are never written over", async () => {
     await gym();
-    list("bookings", "memberships", "programs", "content", "levels", "community", "ticketing");
+    list(
+      "bookings",
+      "memberships",
+      "programs",
+      "content",
+      "levels",
+      "community",
+      "ticketing",
+      "shop",
+    );
     write(TABS, `${read(TABS)}\n// ours\n`);
     const added = await cos(["add", "bookings-native-member-app"]);
     expect(added.code, added.output).toBe(0);

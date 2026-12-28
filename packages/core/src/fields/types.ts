@@ -17,6 +17,7 @@ import type {
   FirstChoice,
   GearManifest,
   GivesManifest,
+  LendsManifest,
   PersonRulesManifest,
   PlanLeavingSpec,
   PlanPausingSpec,
@@ -280,6 +281,8 @@ export interface ObjectDefinition {
   bring?: BringManifest;
   /** Extension objects: a record that keeps what its person said about the gear, as declared. */
   bringOf?: BringOfManifest;
+  /** Extension objects: a record that lends something brought back (ADR 2453), as declared. */
+  lends?: LendsManifest;
   /** Extension objects: who can have it (stage 170, ADR 2300), local field names. */
   whoCan?: { who: string; away: string; postcodes: string; proofs: string; plans?: string };
   /** Extension objects: a record means its person has been here (ADR 2300), local field names. */
@@ -800,6 +803,10 @@ export interface StockDefinition {
   notify?: string | undefined;
   /** The object whose records are its places (stage 105); undefined: the one default place. */
   places?: string | undefined;
+  /** The places object's field that says which location a place is at (ADR 2452). */
+  placesAt?: string | undefined;
+  /** A new record is not counted until somebody starts (ADR 2451). */
+  startsOff?: boolean | undefined;
 }
 
 /** The stockMoves declaration as the host enforces it (the SDK's StockMovesSpec), registry names. */

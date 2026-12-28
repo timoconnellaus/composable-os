@@ -33,6 +33,7 @@ import {
   isRestrictedField,
   type JoinedManifest,
   type KeepsHoursManifest,
+  type LendsManifest,
   type LimitsManifest,
   type LocatedManifest,
   type NeededManifest,
@@ -145,6 +146,7 @@ export interface ObjectDefinitionJson {
   gear?: GearManifest;
   bring?: BringManifest;
   bringOf?: BringOfManifest;
+  lends?: LendsManifest;
   /** Who can have it, and records that mean someone has been here (stage 170, ADR 2300). */
   whoCan?: WhoCanManifest;
   joined?: JoinedManifest;
@@ -778,15 +780,18 @@ function stockView(object: string): { joins: string[]; columns: string[] } {
     `coalesce(CASE WHEN stk.pool_record_id IS NULL THEN stk.${column} ELSE stkp.${column} END, 0)`;
   const onHand = `(${counted("places")} - ${counted("taken")})`;
   const held = counted("held");
+  // Nobody counts it (ADR 2451): no numbers at all, not none.
+  const off = "stk.record_id IS NOT NULL AND stk.places IS NULL AND stk.pool_record_id IS NULL";
+  const known = (value: string) => `CASE WHEN ${off} THEN NULL ELSE ${value} END`;
   return {
     joins: [
       `LEFT JOIN core_capacity stk ON stk.object_type = ${name} AND stk.record_id = t.id`,
       "LEFT JOIN core_capacity stkp ON stkp.object_type = stk.pool_object_type AND stkp.record_id = stk.pool_record_id",
     ],
     columns: [
-      `${onHand} AS ${STOCK_COLUMNS.onHand}`,
+      `${known(onHand)} AS ${STOCK_COLUMNS.onHand}`,
       `${held} AS ${STOCK_COLUMNS.held}`,
-      `${max}(${onHand} - ${held}, 0) AS ${STOCK_COLUMNS.available}`,
+      `${known(`${max}(${onHand} - ${held}, 0)`)} AS ${STOCK_COLUMNS.available}`,
     ],
   };
 }
@@ -1139,6 +1144,8 @@ function stockDefinition(object: ObjectState, own: FieldState[]): ObjectDefiniti
     ...(declared.lowAt !== undefined ? { lowAt: declared.lowAt } : {}),
     ...(declared.notify ? { notify: declared.notify } : {}),
     ...(declared.places ? { places: declared.places } : {}),
+    ...(declared.placesAt ? { placesAt: declared.placesAt } : {}),
+    ...(declared.startsOff ? { startsOff: true } : {}),
   };
 }
 
@@ -1982,6 +1989,7 @@ export function buildRegistry(state: SchemaState): Map<string, ObjectDefinition>
       ...(object.definition.gear ? { gear: object.definition.gear } : {}),
       ...(object.definition.bring ? { bring: object.definition.bring } : {}),
       ...(object.definition.bringOf ? { bringOf: object.definition.bringOf } : {}),
+      ...(object.definition.lends ? { lends: object.definition.lends } : {}),
       ...(object.definition.whoCan ? { whoCan: object.definition.whoCan } : {}),
       ...(object.definition.joined ? { joined: object.definition.joined } : {}),
       ...(object.definition.needs ? { needs: object.definition.needs } : {}),
