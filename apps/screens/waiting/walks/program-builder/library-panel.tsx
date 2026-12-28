@@ -1,4 +1,5 @@
-// The gym's whole library, beside the workout: search it, narrow it, and press or drag what goes in.
+// The gym's whole library, beside the workout or in a drawer on a phone: search it, narrow it, and
+// press or drag what goes in.
 import { Badge } from "@composable-os/ui/components/badge";
 import { Button } from "@composable-os/ui/components/button";
 import {
@@ -8,6 +9,7 @@ import {
   DropdownMenuTrigger,
 } from "@composable-os/ui/components/dropdown-menu";
 import { Input } from "@composable-os/ui/components/input";
+import { Sheet, SheetContent, SheetTitle } from "@composable-os/ui/components/sheet";
 import { Tabs, TabsList, TabsTrigger } from "@composable-os/ui/components/tabs";
 import { cn } from "@composable-os/ui/lib/utils";
 import {
@@ -38,6 +40,7 @@ import {
 import type { LibraryPlace } from "./library-place.tsx";
 import { type ExerciseType, type ProgramExercise, TYPES } from "./model.ts";
 import { ClinicianMark } from "./notes.tsx";
+import { DOWN, onPhone } from "./phone.ts";
 import { type Saved, wordsIn } from "./saved.ts";
 import { SavedList } from "./saved-list.tsx";
 import { Steps } from "./steps.tsx";
@@ -111,6 +114,13 @@ export function LibraryPanel({
     setAdded((n) => n + 1);
     setSaid({ name });
   };
+  const [phone] = useState(onPhone);
+  const [open, setOpen] = useState(true);
+  /** The drawer slides away first. */
+  const shut = () => {
+    setOpen(false);
+    setTimeout(() => onClose(false), DOWN);
+  };
   const placed = tab === "exercises" ? !!place : savedPlace;
   const kind = tab === "blocks" ? "block" : "workout";
   const foundSaved = saved
@@ -136,46 +146,48 @@ export function LibraryPanel({
     saySo(item.name);
   };
 
-  return (
-    <aside
-      aria-label="Library"
-      data-library=""
-      className="flex w-96 shrink-0 flex-col border-l border-border bg-background phone:fixed phone:inset-0 phone:z-40 phone:w-auto phone:border-0"
-      onKeyDown={(e) => {
-        // A menu in it closes by itself.
-        if (e.key === "Escape" && e.currentTarget.contains(e.target as Node)) onClose(true);
-      }}
-    >
+  const title = tab === "exercises" ? (place?.label ?? "Add exercise") : `Saved ${tab}`;
+  const inside = (
+    <>
       <header className="flex flex-col gap-3 border-b border-border p-4">
-        <div className="flex min-h-9 items-center justify-between">
-          <h2 className="text-lg font-semibold">Library</h2>
-          <Button
-            variant="ghost"
-            size="icon"
-            aria-label="Close the library"
-            title="Close"
-            className="-mr-2 phone:hidden"
-            onClick={() => onClose(false)}
-          >
-            <XIcon aria-hidden />
-          </Button>
-          <Button className="hidden phone:inline-flex" onClick={() => onClose(false)}>
-            Done
-          </Button>
-        </div>
-        <p aria-live="polite" className="hidden text-sm text-muted-foreground phone:block">
-          {placed ? where : null}
-          {added > 0 ? ` · ${added} added` : null}
-        </p>
-        <Tabs value={tab} onValueChange={(v) => onTab(TABS.find((t) => t.id === v)?.id ?? tab)}>
-          <TabsList className="w-full">
-            {TABS.map(({ id, name }) => (
-              <TabsTrigger key={id} value={id}>
-                {name}
-              </TabsTrigger>
-            ))}
-          </TabsList>
-        </Tabs>
+        {phone ? (
+          <div className="flex min-h-9 items-center justify-between gap-3">
+            <div className="min-w-0">
+              <SheetTitle className="truncate text-lg">{title}</SheetTitle>
+              <p aria-live="polite" className="min-h-5 truncate text-sm text-muted-foreground">
+                {[where === title ? "" : where, added > 0 ? `${added} added` : ""]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </p>
+            </div>
+            <Button onClick={shut}>Done</Button>
+          </div>
+        ) : (
+          <>
+            <div className="flex min-h-9 items-center justify-between">
+              <h2 className="text-lg font-semibold">Library</h2>
+              <Button
+                variant="ghost"
+                size="icon"
+                aria-label="Close the library"
+                title="Close"
+                className="-mr-2"
+                onClick={() => onClose(false)}
+              >
+                <XIcon aria-hidden />
+              </Button>
+            </div>
+            <Tabs value={tab} onValueChange={(v) => onTab(TABS.find((t) => t.id === v)?.id ?? tab)}>
+              <TabsList className="w-full">
+                {TABS.map(({ id, name }) => (
+                  <TabsTrigger key={id} value={id}>
+                    {name}
+                  </TabsTrigger>
+                ))}
+              </TabsList>
+            </Tabs>
+          </>
+        )}
         <div className="relative">
           <SearchIcon
             aria-hidden
@@ -191,11 +203,11 @@ export function LibraryPanel({
               setTyped(e.target.value);
               list.current?.scrollTo({ top: 0 });
             }}
-            className="pl-8"
+            className="pl-8 phone:h-11"
           />
         </div>
         {tab === "exercises" ? (
-          <div className="flex flex-wrap gap-1.5">
+          <div className="flex flex-wrap gap-1.5 phone:-mx-4 phone:flex-nowrap phone:overflow-x-auto phone:px-4">
             {FILTERS.map(({ of, name }) => (
               <DropdownMenu key={of}>
                 <DropdownMenuTrigger asChild>
@@ -316,6 +328,32 @@ export function LibraryPanel({
           <span className="truncate">{said.name} added</span>
         </p>
       ) : null}
+    </>
+  );
+  if (phone)
+    return (
+      <Sheet open={open} onOpenChange={(to) => !to && shut()}>
+        <SheetContent
+          side="bottom"
+          data-drawer=""
+          showCloseButton={false}
+          aria-describedby={undefined}
+          className="top-12 gap-0 overflow-hidden rounded-t-2xl border-0"
+        >
+          {inside}
+        </SheetContent>
+      </Sheet>
+    );
+  return (
+    <aside
+      aria-label="Library"
+      className="flex w-96 shrink-0 flex-col border-l border-border bg-background"
+      onKeyDown={(e) => {
+        // A menu in it closes by itself.
+        if (e.key === "Escape" && e.currentTarget.contains(e.target as Node)) onClose(true);
+      }}
+    >
+      {inside}
     </aside>
   );
 }
@@ -347,7 +385,7 @@ function Row({
     <li className="border-b border-border">
       <div
         className={cn(
-          "group/item relative flex items-start gap-3 px-4 py-3 select-none pointer-fine:cursor-grab",
+          "group/item relative flex items-start gap-3 px-4 py-3 phone:py-2 select-none pointer-fine:cursor-grab",
           !disabled && "hover:bg-accent",
         )}
         onPointerDown={(e) => onDrag(e, fromLibrary(item, types[0]))}
@@ -400,7 +438,8 @@ function Row({
               ))}
             </span>
           ) : (
-            <p className="text-sm text-muted-foreground">{TYPES[types[0]].name}</p>
+            // On a phone the list is shorter without it. The card says it once it is in.
+            <p className="text-sm text-muted-foreground phone:hidden">{TYPES[types[0]].name}</p>
           )}
         </div>
         <Button

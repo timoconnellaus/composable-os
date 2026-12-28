@@ -3,6 +3,9 @@
 /** Under md, where pop-ups are drawers. */
 export const onPhone = () => matchMedia("(width < 48rem)").matches;
 
+/** How long a drawer takes to go (phone.css). */
+export const DOWN = 200; // ms
+
 /** A keypad comes up by touch, whatever the width. */
 export const byTouch = () => matchMedia("(pointer: coarse)").matches;
 

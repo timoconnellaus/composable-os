@@ -89,14 +89,9 @@
   [data-drawer][data-state="closed"] {
     animation: drawer-down 200ms cubic-bezier(0.32, 0.72, 0, 1) forwards;
   }
-  /* The drawer it was opened from, grown to the whole screen. */
-  [data-library] {
-    animation: library-grow 250ms cubic-bezier(0.32, 0.72, 0, 1);
-  }
   @media (prefers-reduced-motion: reduce) {
     [data-slot="dialog-content"],
-    [data-drawer],
-    [data-library] {
+    [data-drawer] {
       animation-name: sheet-fade;
     }
     [data-drawer][data-state="closed"] {
@@ -133,10 +128,5 @@ main [data-row] {
 @keyframes drawer-down {
   to {
     transform: translateY(100%);
-  }
-}
-@keyframes library-grow {
-  from {
-    transform: translateY(3rem);
   }
 }
