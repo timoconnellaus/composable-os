@@ -4,7 +4,8 @@ import { Button } from "@composable-os/ui/components/button";
 import { toast } from "@composable-os/ui/components/sonner";
 import { cn } from "@composable-os/ui/lib/utils";
 import { GripVerticalIcon, PlusIcon } from "lucide-react";
-import { type PointerEvent, type ReactNode, useRef, useState } from "react";
+import { type ReactNode, useContext, useRef, useState } from "react";
+import { DragContext } from "./context.ts";
 import {
   CARD,
   type CardAction,
@@ -18,17 +19,17 @@ import {
   TypeMenu,
 } from "./exercise-card.tsx";
 import { useGlide } from "./glide.ts";
-import { LevelParts, PartsSummary, partActions } from "./level-parts.tsx";
+import { LevelParts, partActions } from "./level-parts.tsx";
 import type { ProgramExercise } from "./model.ts";
 import { NameInput } from "./name-input.tsx";
 import { AddNote, ClinicianNotes, CoachNote, leaveToast, NoteIcon } from "./notes.tsx";
-import { Best, LastTime, LevelPick, PastOfLevel, pickOf, useSetCurrent } from "./person.tsx";
+import { Best, LastTime, LevelPick, PastOfLevel, usePick } from "./person.tsx";
+import { withParts } from "./supersets.ts";
+import { HoldLine } from "./tie.tsx";
 
 export function ProgressionCard({
   progression,
   levels,
-  dragged,
-  onLevelDown,
   onTakeOut,
   onChange,
   actions,
@@ -36,9 +37,6 @@ export function ProgressionCard({
 }: {
   progression: ProgramExercise;
   levels: ProgramExercise[];
-  /** The key of what is being dragged, a level or not. */
-  dragged: string | undefined;
-  onLevelDown: (e: PointerEvent<HTMLElement>, key: string) => void;
   /** Out of the progression, to right under it. */
   onTakeOut: (key: string) => void;
   onChange: (next: ProgramExercise) => void;
@@ -46,19 +44,30 @@ export function ProgressionCard({
   place: Place | undefined;
 }) {
   const [open, setOpen] = useState(false);
-  const pick = pickOf(progression);
-  const setCurrent = useSetCurrent(progression.key);
+  const pick = usePick(progression);
+  const { drag, onPointerDown } = useContext(DragContext);
+  const joining = drag?.target?.kind === "join" ? drag.target.to : undefined;
   const [openLevel, setOpenLevel] = useState<string>();
   // What stands by the time an Undo is pressed.
   const latest = useRef({ progression, levels });
   latest.current = { progression, levels };
   const setLevels = (change: (levels: ProgramExercise[]) => ProgramExercise[]) =>
     onChange({ ...latest.current.progression, levels: change(latest.current.levels) });
-  const setLevel = (key: string, change: Partial<ProgramExercise>) =>
-    setLevels((all) => all.map((l) => (l.key === key ? { ...l, ...change } : l)));
+  const setLevel = (key: string, change: (level: ProgramExercise) => ProgramExercise) =>
+    setLevels((all) => all.map((l) => (l.key === key ? change(l) : l)));
+  /** Out of a level's superset, to be the next level. */
+  const split = (key: string, { key: out }: ProgramExercise) =>
+    setLevels((all) =>
+      all.flatMap((l) => {
+        const moving = l.parts?.exercises.find((x) => x.key === out);
+        if (l.key !== key || !l.parts || !moving) return [l];
+        const exercises = l.parts.exercises.filter((x) => x.key !== out);
+        return [withParts(l, { ...l.parts, exercises }), moving];
+      }),
+    );
 
   const list = useRef<HTMLDivElement>(null);
-  useGlide(list, levels.map((l) => l.key).join(), dragged);
+  useGlide(list, levels.map((l) => l.key).join(), drag?.key);
 
   /** The next hardest, starting with the sets of the one above. */
   const add = () =>
@@ -100,17 +109,22 @@ export function ProgressionCard({
                 {pick.parts ? null : " ·"}
               </span>
             ) : null}
-            {pick?.parts ? (
-              <PartsSummary parts={pick.parts} />
-            ) : (
-              <SetSummary exercise={pick ?? progression} />
-            )}
+            {pick?.parts ? null : <SetSummary exercise={pick ?? progression} />}
           </div>
           <LastTime exercise={progression} />
         </div>
-        <CardMenu actions={[...setCurrent(pick, true), ...actions]} />
+        <CardMenu actions={actions} />
         <OpenButton open={open} what="levels" onOpen={setOpen} />
       </header>
+      {pick?.parts && !open ? (
+        <div className="relative px-4 pb-4">
+          <LevelParts
+            level={pick}
+            onLevel={(change) => setLevel(pick.key, change)}
+            onTakeOut={(x) => onTakeOut(x.key)}
+          />
+        </div>
+      ) : null}
       {open ? (
         <div ref={list} className="relative">
           {levels.map((level, i) => (
@@ -121,20 +135,33 @@ export function ProgressionCard({
               onPointerDown={(e) => {
                 // The card it is in would be dragged too.
                 e.stopPropagation();
-                if (level.name) onLevelDown(e, level.key);
+                if (level.name) onPointerDown(e, level.key);
               }}
               className={cn(
                 "relative border-t border-border bg-card transition-opacity duration-150",
-                level.key === dragged && "opacity-40",
+                level.key === drag?.key && "opacity-40",
               )}
             >
+              <HoldLine
+                hold={drag?.held?.over === level.key ? drag.held.hold : undefined}
+                corners=""
+              />
               <LevelRow
                 level={level}
                 number={i + 1}
                 picked={level === pick}
                 open={openLevel === level.key}
                 onOpen={(open) => setOpenLevel(open ? level.key : undefined)}
-                onChange={(change) => setLevel(level.key, change)}
+                onChange={(change) => setLevel(level.key, (l) => ({ ...l, ...change }))}
+                parts={
+                  level.parts || joining === level.key ? (
+                    <LevelParts
+                      level={level}
+                      onLevel={(change) => setLevel(level.key, change)}
+                      onTakeOut={(x) => split(level.key, x)}
+                    />
+                  ) : null
+                }
                 past={
                   <PastOfLevel
                     progression={progression}
@@ -143,11 +170,7 @@ export function ProgressionCard({
                   />
                 }
                 actions={[
-                  ...setCurrent(level),
-                  ...partActions(level, (change) => {
-                    setLevel(level.key, change);
-                    setOpenLevel(level.key);
-                  }),
+                  ...partActions(level, (change) => setLevel(level.key, change)),
                   ...(level.name && !level.parts
                     ? [{ label: "Take out of progression", onSelect: () => onTakeOut(level.key) }]
                     : []),
@@ -190,7 +213,8 @@ function LevelRow({
   number,
   picked,
   past,
-  open,
+  parts,
+  open: opened,
   onOpen,
   onChange,
   actions,
@@ -200,6 +224,8 @@ function LevelRow({
   /** The one the program asks this person for. */
   picked: boolean;
   past: ReactNode;
+  /** Its exercises, when it is more than one. Each of those opens by itself. */
+  parts: ReactNode;
   open: boolean;
   onOpen: (open: boolean) => void;
   onChange: (change: Partial<ProgramExercise>) => void;
@@ -207,6 +233,7 @@ function LevelRow({
 }) {
   const latest = useRef<ProgramExercise>(level);
   latest.current = level;
+  const open = opened && !parts;
   const called = level.name || `level ${number}`;
   return (
     <section aria-label={`Level ${number}${level.name && `, ${level.name}`}`} className="relative">
@@ -239,35 +266,27 @@ function LevelRow({
               onName={(name) => onChange({ name })}
             />
           )}
-          {level.parts ? (
-            open ? null : (
-              <PartsSummary parts={level.parts} />
-            )
-          ) : open ? (
+          {open ? (
             <TypeMenu type={level.type} onType={(type) => onChange({ type })} />
-          ) : (
+          ) : parts ? null : (
             <SetSummary exercise={level} />
           )}
           <span className="flex gap-1 empty:hidden">
-            {!level.parts && (open || level.note) ? (
+            {!parts && (open || level.note) ? (
               <NoteIcon kind="note" exercise={level} onChange={onChange} />
             ) : null}
-            {!level.parts && (open || level.coachNote) ? (
+            {!parts && (open || level.coachNote) ? (
               <NoteIcon kind="coachNote" exercise={level} onChange={onChange} />
             ) : null}
-            {level.parts ? null : <ClinicianNotes exercise={level} />}
+            {parts ? null : <ClinicianNotes exercise={level} />}
           </span>
           {past}
         </div>
-        {actions.length > 0 ? <CardMenu actions={actions} /> : null}
-        <OpenButton open={open} what={`sets of ${called}`} onOpen={onOpen} />
+        {actions.length > 0 ? <CardMenu actions={actions} className={parts ? "mr-6" : ""} /> : null}
+        {parts ? null : <OpenButton open={open} what={`sets of ${called}`} onOpen={onOpen} />}
       </header>
-      {open && level.parts ? (
-        <div className="pr-4 pb-4 pl-17 phone:pl-14">
-          <LevelParts parts={level.parts} latest={latest} onChange={onChange} />
-        </div>
-      ) : null}
-      {open && !level.parts ? (
+      {parts ? <div className="relative pr-4 pb-4 pl-17 phone:pl-4">{parts}</div> : null}
+      {open ? (
         <div className="flex flex-col gap-3 pr-4 pb-4 pl-17 phone:pl-14">
           {level.note && level.coachNote ? null : (
             <div className="-mt-2 -ml-3 flex flex-wrap">

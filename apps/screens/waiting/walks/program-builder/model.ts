@@ -12,6 +12,8 @@ export type ProgramSet = { id: number; type: SetType } & Partial<Record<Field, s
 export interface ProgramExercise {
   /** Its own for good, wherever it is moved and whatever it is called. */
   key: string;
+  /** Which exercise it is, where its key is not that one's: what someone has done goes by it. */
+  exercise?: string;
   name: string;
   type: ExerciseType;
   /** Its two moves, in the order they are done: a squat goes down then up, a pull-up up then down. */
@@ -30,7 +32,7 @@ export interface ProgramExercise {
   /** Of a progression in a program for one person: the key of the level the coach picked. */
   pick?: string;
   /** Of a level that is more than one exercise. Its own sets then don't count. */
-  parts?: Parts | undefined;
+  parts?: Parts;
 }
 
 /** The exercises of a level that is more than one: all done together, or one of them chosen. */
@@ -40,6 +42,9 @@ export interface Parts {
   rest: string;
   exercises: ProgramExercise[];
 }
+
+/** What someone's history of it is kept under. */
+export const pastKey = (x: ProgramExercise) => x.exercise ?? x.key;
 
 /** Across the card, always in this order. */
 const ORDER: Field[] = ["weight", "percent", "reps", "time", "rpe", "tempo", "rest"];
@@ -323,7 +328,7 @@ const PARTS: Parts[] = [
     as: "superset",
     rest: "1:30",
     exercises: [
-      part("Handstand 1", "Chest to wall hold", "time", { time: "0:40" }),
+      part("Chest to wall hold", "Chest to wall hold", "time", { time: "0:40" }),
       part("Handstand shrugs", "Handstand shrugs", "reps", { reps: "10" }),
     ],
   },
@@ -331,12 +336,15 @@ const PARTS: Parts[] = [
     as: "alternatives",
     rest: "",
     exercises: [
-      part("Handstand 2", "Heels to wall hold", "time", { time: "0:30" }),
+      part("Heels to wall hold", "Heels to wall hold", "time", { time: "0:30" }),
       part("Wall walks", "Wall walks", "reps", { reps: "4" }),
     ],
   },
 ];
-handstand.levels = handstand.levels?.map((l, i) => ({ ...l, parts: PARTS[i] }));
+handstand.levels = handstand.levels?.map((l, i) => ({
+  ...l,
+  ...(PARTS[i] ? { parts: PARTS[i] } : {}),
+}));
 export const EXERCISES: ProgramExercise[] = [
   {
     ...example("Back squat", ["Down", "Up"], "60", "8"),

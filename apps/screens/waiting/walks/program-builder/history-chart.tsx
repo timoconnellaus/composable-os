@@ -104,7 +104,7 @@ export function HistoryChart({
           />
           {dots.map((d) => (
             <circle
-              key={d.day}
+              key={`${d.day} ${d.value}`}
               cx={d.x}
               cy={d.y}
               r={d === shown ? 6 : 4}

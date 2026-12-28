@@ -1,4 +1,5 @@
 // The line that says when someone last did an exercise. A press on it shows every time they have.
+import { Button } from "@composable-os/ui/components/button";
 import {
   Popover,
   PopoverContent,
@@ -6,7 +7,8 @@ import {
   PopoverTrigger,
 } from "@composable-os/ui/components/popover";
 import { HistoryIcon } from "lucide-react";
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
+import type { CardAction } from "./exercise-card.tsx";
 import { HistoryChart, type HistoryPoint } from "./history-chart.tsx";
 import { ago, dateOf, shortDate } from "./when.ts";
 
@@ -24,11 +26,14 @@ export interface PastTimes {
   /** Oldest first. */
   times: Time[];
   steps?: string[];
+  /** What can be done about it, under the rest. */
+  actions?: CardAction[];
 }
 
 const LINE = "flex items-start gap-1.5 text-left text-sm text-kind-violet tabular-nums";
 
 export function PastLine({ past, children }: { past?: PastTimes; children: ReactNode }) {
+  const [open, setOpen] = useState(false);
   const line = (
     <>
       <HistoryIcon aria-hidden className="mt-[3px] size-3.5 shrink-0" />
@@ -36,9 +41,9 @@ export function PastLine({ past, children }: { past?: PastTimes; children: React
     </>
   );
   if (!past) return <p className={LINE}>{line}</p>;
-  const { title, summary, caption, times, steps } = past;
+  const { title, summary, caption, times, steps, actions } = past;
   return (
-    <Popover>
+    <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <button
           type="button"
@@ -59,27 +64,45 @@ export function PastLine({ past, children }: { past?: PastTimes; children: React
           <PopoverTitle>{title}</PopoverTitle>
           <p className="text-kind-violet tabular-nums">{summary}</p>
         </div>
-        <HistoryChart caption={caption} points={times} {...(steps ? { steps } : {})} />
-        <ol
-          aria-label="Every time, newest first"
-          className="-mx-1 max-h-56 overflow-y-auto rounded-md px-1 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
-        >
-          {times.toReversed().map((t) => (
-            <li
-              key={t.day}
-              className="flex items-baseline gap-3 border-t border-border py-1.5 tabular-nums first:border-t-0"
+        {times.length > 0 ? (
+          <>
+            <HistoryChart caption={caption} points={times} {...(steps ? { steps } : {})} />
+            <ol
+              aria-label="Every time, newest first"
+              className="-mx-1 max-h-56 overflow-y-auto rounded-md px-1 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
             >
-              <span title={dateOf(t.day)} className="w-14 shrink-0">
-                {shortDate(t.day)}
-              </span>
-              <span className="w-24 shrink-0 text-muted-foreground">{ago(t.day)}</span>
-              <span className="min-w-0">
-                {t.level ? <span className="block font-medium">{t.level}</span> : null}
-                {t.text}
-              </span>
-            </li>
-          ))}
-        </ol>
+              {times.toReversed().map((t) => (
+                <li
+                  key={`${t.day} ${t.level}`}
+                  className="flex items-baseline gap-3 border-t border-border py-1.5 tabular-nums first:border-t-0"
+                >
+                  <span title={dateOf(t.day)} className="w-14 shrink-0">
+                    {shortDate(t.day)}
+                  </span>
+                  <span className="w-24 shrink-0 text-muted-foreground">{ago(t.day)}</span>
+                  <span className="min-w-0">
+                    {t.level ? <span className="block font-medium">{t.level}</span> : null}
+                    {t.text}
+                  </span>
+                </li>
+              ))}
+            </ol>
+          </>
+        ) : null}
+        {actions?.map((a) => (
+          <Button
+            key={a.label}
+            variant="outline"
+            size="sm"
+            className="self-start"
+            onClick={() => {
+              setOpen(false);
+              a.onSelect();
+            }}
+          >
+            {a.label}
+          </Button>
+        ))}
       </PopoverContent>
     </Popover>
   );

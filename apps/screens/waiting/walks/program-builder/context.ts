@@ -1,5 +1,6 @@
 // What every card in a program shares: what the gym weighs in, and who the program is for.
-import { createContext } from "react";
+import { createContext, type PointerEvent } from "react";
+import type { Drag } from "./drag.ts";
 import type { ExerciseType, Field, ProgramExercise, ProgramSet, WeightUnit } from "./model.ts";
 
 export const WeightUnitContext = createContext<WeightUnit>("kg");
@@ -29,6 +30,13 @@ export interface Person {
   /** By a progression's key. */
   currentLevels: Record<string, LevelRef>;
 }
+
+/** What is being dragged, for the lists inside a card. */
+export const DragContext = createContext<{
+  drag?: Drag | undefined;
+  dragged?: ProgramExercise | undefined;
+  onPointerDown: (e: PointerEvent<HTMLElement>, key: string) => void;
+}>({ onPointerDown: () => undefined });
 
 /** Undefined where the program is not for one person. */
 export const PersonContext = createContext<

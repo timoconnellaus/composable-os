@@ -1,14 +1,15 @@
 // The exercises in order. Those done together share one box with a coloured left edge; cards drag to move or join.
 import { cn } from "@composable-os/ui/lib/utils";
 import { type ReactNode, useRef } from "react";
+import { DragContext } from "./context.ts";
 import { useDrag } from "./drag.ts";
 import { Carried, GapLine } from "./drag-parts.tsx";
 import { type CardAction, ExerciseCard, StillCard } from "./exercise-card.tsx";
-import { useGlide, useHoldFill } from "./glide.ts";
+import { useGlide } from "./glide.ts";
 import type { ProgramExercise } from "./model.ts";
 import { ProgressionCard } from "./progression-card.tsx";
 import { find, type Group, join, moveInto, moveOut } from "./supersets.ts";
-import { Edge, Rest, Tie } from "./tie.tsx";
+import { HoldLine, Rest, Tie } from "./tie.tsx";
 
 export function ExerciseList({
   groups,
@@ -106,8 +107,6 @@ export function ExerciseList({
             <ProgressionCard
               progression={x}
               levels={x.levels}
-              dragged={drag?.key}
-              onLevelDown={onPointerDown}
               onTakeOut={(key) => onGroups((all) => moveOut(all, key, g + 1))}
               onChange={setExercise}
               actions={actionsFor(g, x.key)}
@@ -151,7 +150,7 @@ export function ExerciseList({
       aria-label="Exercises"
       className={cn("relative mx-auto max-w-2xl", drag && "pointer-events-none")}
     >
-      {rows}
+      <DragContext value={{ drag, dragged, onPointerDown }}>{rows}</DragContext>
       {gap ? <GapLine list={list} y={gap.y} inside={gap.inside} /> : null}
       {drag && dragged ? (
         <Carried x={drag.x} y={drag.y}>
@@ -159,20 +158,5 @@ export function ExerciseList({
         </Carried>
       ) : null}
     </section>
-  );
-}
-
-/** Fills down the card's left edge while another is held over it. Full, the two join. */
-function HoldLine({ hold, corners }: { hold: number | undefined; corners: string }) {
-  const line = useRef<HTMLSpanElement>(null);
-  useHoldFill(line, hold);
-  return (
-    <Edge corners={corners}>
-      <span
-        ref={line}
-        data-holding={hold === undefined ? undefined : ""}
-        className="absolute inset-y-0 left-0 w-1 origin-top [transform:scaleY(0)] bg-kind-teal"
-      />
-    </Edge>
   );
 }

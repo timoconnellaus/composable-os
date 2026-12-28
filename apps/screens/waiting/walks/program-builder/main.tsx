@@ -69,7 +69,7 @@ const did = (type: "time" | "weight-reps", first: Done, ...others: Done[]): Hist
   return { type, sessions: [session(first), ...others.map(session)] };
 };
 
-// Made up. No Romanian deadlift and no handstand yet.
+// Made up. No Romanian deadlift and no handstand shrugs yet.
 const SAM: Person = {
   name: "Sam",
   history: {
@@ -102,6 +102,12 @@ const SAM: Person = {
       ["2026-08-20", "8 8 8", "45"],
       ["2026-09-10", "10 10 9", "40"],
     ),
+    "Chest to wall hold": did(
+      "time",
+      ["2026-11-24", "0:25 0:20 0:20"],
+      ["2026-12-14", "0:35 0:30 0:25"],
+      ["2026-12-21", "0:35 0:35 0:35"],
+    ),
     "Front lever 1": did(
       "time",
       ["2026-09-14", "0:10 0:10 0:08"],
@@ -122,7 +128,10 @@ const SAM: Person = {
       ["2026-12-21", "0:11 0:11 0:09"],
     ),
   },
-  currentLevels: { "Front lever": { key: "Front lever 3", name: "One leg" } },
+  currentLevels: {
+    "Front lever": { key: "Front lever 3", name: "One leg" },
+    Handstand: { key: "Handstand 1", name: "Chest to wall" },
+  },
 };
 
 function Page() {

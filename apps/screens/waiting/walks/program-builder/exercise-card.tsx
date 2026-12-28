@@ -53,6 +53,7 @@ import {
   TYPES,
   tempoExample,
 } from "./model.ts";
+import { NameInput } from "./name-input.tsx";
 import { AddNote, ClinicianNotes, CoachNote, leaveToast, NoteIcon } from "./notes.tsx";
 import { NumberField } from "./number-field.tsx";
 import { Best, LastTime, useLastTime } from "./person.tsx";
@@ -147,9 +148,12 @@ export function ExerciseCard({
   onChange,
   actions,
   place,
+  titled = true,
 }: {
   exercise: ProgramExercise;
   onChange: (next: ProgramExercise) => void;
+  /** False under a tab that says its name. */
+  titled?: boolean;
   /** The card's menu. */
   actions: CardAction[];
   /** Undefined on its own. */
@@ -160,14 +164,31 @@ export function ExerciseCard({
   latest.current = exercise;
   const onNote = (change: Partial<ProgramExercise>) => onChange({ ...latest.current, ...change });
   return (
-    <article aria-label={exercise.name} className={cn(CARD, place && PLACE[place], "group/card")}>
+    <article
+      aria-label={exercise.name || "New exercise"}
+      className={cn(CARD, place && PLACE[place], "group/card")}
+    >
       <header className="flex min-h-10 cursor-grab items-start gap-3 select-none">
         <Picture />
         <div className="flex min-h-10 min-w-0 flex-1 flex-col">
           {/* As tall as the picture, open or closed, so nothing here moves. */}
           <div className="flex min-h-10 flex-wrap items-center gap-x-2">
-            <h2 className="text-lg leading-7 font-semibold">{exercise.name}</h2>
-            <TypeMenu type={exercise.type} onType={(type) => onChange({ ...exercise, type })} />
+            {exercise.name ? (
+              <h2 className={titled ? "text-lg leading-7 font-semibold" : "sr-only"}>
+                {exercise.name}
+              </h2>
+            ) : (
+              <NameInput
+                label="Name of the exercise"
+                example="Name this exercise"
+                onName={(name) => onNote({ name })}
+              />
+            )}
+            <TypeMenu
+              type={exercise.type}
+              onType={(type) => onChange({ ...exercise, type })}
+              className={titled ? "" : "-ml-3"}
+            />
             <span className="flex gap-1">
               <NoteIcon kind="note" exercise={exercise} onChange={onNote} />
               <NoteIcon kind="coachNote" exercise={exercise} onChange={onNote} />

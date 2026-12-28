@@ -1,5 +1,5 @@
 // Which exercises are done together, and what moving one does. An exercise on its own is a group of one.
-import type { ProgramExercise } from "./model.ts";
+import { type Parts, type ProgramExercise, pastKey } from "./model.ts";
 
 export interface Group {
   id: string;
@@ -8,7 +8,7 @@ export interface Group {
   exercises: ProgramExercise[];
 }
 
-export const FIRST_REST = "1:30";
+const FIRST_REST = "1:30";
 
 const alone = (exercise: ProgramExercise): Group => ({
   id: exercise.key,
@@ -29,16 +29,68 @@ export function superset(exercises: ProgramExercise[], rest?: string): Group {
 export const startWith = (all: (ProgramExercise | Group)[]): Group[] =>
   all.map((x) => ("exercises" in x ? x : alone(x)));
 
-/** An exercise, or a level of a progression. */
+/** What a level is by itself, as the first exercise of a level that has more. */
+export function ownExercise(level: ProgramExercise, key: string): ProgramExercise {
+  const { parts: _, ...own } = level;
+  return { ...own, key, exercise: pastKey(level) };
+}
+
+/** A level with these exercises. When one is left, the level is that one. */
+export function withParts(level: ProgramExercise, parts: Parts): ProgramExercise {
+  const [only, second] = parts.exercises;
+  return only && !second
+    ? { ...only, key: level.key, name: level.name, exercise: pastKey(only) }
+    : { ...level, parts };
+}
+
+const inLevel = (level: ProgramExercise) => level.parts?.exercises ?? [];
+const levelsOf = (groups: Group[]) =>
+  groups.flatMap((g) => g.exercises).flatMap((x) => x.levels ?? []);
+
+/** The superset inside a level that this one is in. */
+export const supersetInLevel = (groups: Group[], key: string) =>
+  levelsOf(groups).find((l) => l.parts?.as === "superset" && inLevel(l).some((x) => x.key === key))
+    ?.parts?.exercises;
+
+/** What it could be joined to inside progressions: a level, or one of a level's superset. */
+export const joinableInLevels = (groups: Group[], key: string) =>
+  find(groups, key)?.levels
+    ? []
+    : levelsOf(groups)
+        .flatMap((l) => {
+          if (!l.parts) return l.key === key ? [] : [l];
+          const own = inLevel(l).some((x) => x.key === key);
+          return own || l.parts.as === "alternatives" ? [] : inLevel(l);
+        })
+        .filter((x) => x.name);
+
+const changeLevels = (
+  groups: Group[],
+  change: (levels: ProgramExercise[]) => ProgramExercise[],
+): Group[] =>
+  groups.map((g) => ({
+    ...g,
+    exercises: g.exercises.map((x) => (x.levels ? { ...x, levels: change(x.levels) } : x)),
+  }));
+
+/** An exercise, a level of a progression, or one of a level's exercises. */
 export const find = (groups: Group[], key: string) =>
   groups
     .flatMap((g) => g.exercises)
-    .flatMap((x) => [x, ...(x.levels ?? [])])
+    .flatMap((x) => [x, ...(x.levels ?? []).flatMap((l) => [l, ...inLevel(l)])])
     .find((x) => x.key === key);
+
+const levelWithout = (level: ProgramExercise, key: string) =>
+  level.parts && inLevel(level).some((x) => x.key === key)
+    ? withParts(level, {
+        ...level.parts,
+        exercises: inLevel(level).filter((x) => x.key !== key),
+      })
+    : level;
 
 /** A progression that loses its last level goes too. */
 const without = (groups: Group[], key: string) =>
-  groups.map((g) => ({
+  changeLevels(groups, (levels) => levels.map((l) => levelWithout(l, key))).map((g) => ({
     ...g,
     exercises: g.exercises
       .filter((x) => x.key !== key)
@@ -48,10 +100,29 @@ const without = (groups: Group[], key: string) =>
 
 const filled = (groups: Group[]) => groups.filter((g) => g.exercises.length > 0);
 
+function joinLevel(level: ProgramExercise, to: string, moving: ProgramExercise): ProgramExercise {
+  if (level.key === to && !level.parts) {
+    const own = ownExercise(level, crypto.randomUUID());
+    const { rest, exercises } = superset([own, moving]);
+    return { ...level, parts: { as: "superset", rest, exercises } };
+  }
+  const at = inLevel(level).findIndex((x) => x.key === to);
+  if (at < 0 || !level.parts) return level;
+  const joining = superset([moving], level.parts.rest).exercises;
+  return {
+    ...level,
+    parts: { ...level.parts, exercises: inLevel(level).toSpliced(at + 1, 0, ...joining) },
+  };
+}
+
 /** Joined to another, or to the superset that one is in, right after or right before it. */
 export function join(groups: Group[], key: string, to: string, side: "after" | "before"): Group[] {
   const moving = find(groups, key);
   if (!moving || key === to) return groups;
+  if (joinableInLevels(groups, key).some((x) => x.key === to))
+    return filled(
+      changeLevels(without(groups, key), (levels) => levels.map((l) => joinLevel(l, to, moving))),
+    );
   return filled(
     without(groups, key).map((g) => {
       const at = g.exercises.findIndex((x) => x.key === to);
@@ -101,12 +172,21 @@ const moved = (all: ProgramExercise[], key: string, before: number) => {
   return all.toSpliced(at, 1).toSpliced(before > at ? before - 1 : before, 0, moving);
 };
 
-/** To another place in its superset or its progression, before the one that stands at `before` now. */
+/** To another place in its superset, its level or its progression, before the one that stands at `before` now. */
 export function moveWithin(groups: Group[], key: string, before: number): Group[] {
   return groups.map((g) => ({
     ...g,
     exercises: moved(g.exercises, key, before).map((x) =>
-      x.levels ? { ...x, levels: moved(x.levels, key, before) } : x,
+      x.levels
+        ? {
+            ...x,
+            levels: moved(x.levels, key, before).map((l) =>
+              l.parts
+                ? { ...l, parts: { ...l.parts, exercises: moved(inLevel(l), key, before) } }
+                : l,
+            ),
+          }
+        : x,
     ),
   }));
 }

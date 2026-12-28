@@ -1,12 +1,13 @@
 // What makes several boxes one superset: the coloured left edge they share, and the rest under them.
 import { cn } from "@composable-os/ui/lib/utils";
-import type { ReactNode } from "react";
+import { type ReactNode, useRef } from "react";
+import { useHoldFill } from "./glide.ts";
 import { FIELDS, fieldProblem, type ProgramExercise, readField } from "./model.ts";
 import { NumberField } from "./number-field.tsx";
 import { unevenText } from "./supersets.ts";
 
 /** The left edge of a box, its corners cut to the box's own. */
-export function Edge({ corners, children }: { corners: string; children: ReactNode }) {
+function Edge({ corners, children }: { corners: string; children: ReactNode }) {
   return (
     <span
       aria-hidden
@@ -27,6 +28,21 @@ export function Tie({ first, foot, faint }: { first: boolean; foot?: boolean; fa
           "absolute inset-y-0 left-0 w-1 bg-kind-teal transition-opacity duration-150",
           faint && "opacity-25",
         )}
+      />
+    </Edge>
+  );
+}
+
+/** Fills down the card's left edge while another is held over it. Full, the two join. */
+export function HoldLine({ hold, corners }: { hold: number | undefined; corners: string }) {
+  const line = useRef<HTMLSpanElement>(null);
+  useHoldFill(line, hold);
+  return (
+    <Edge corners={corners}>
+      <span
+        ref={line}
+        data-holding={hold === undefined ? undefined : ""}
+        className="absolute inset-y-0 left-0 w-1 origin-top [transform:scaleY(0)] bg-kind-teal"
       />
     </Edge>
   );
