@@ -12,6 +12,7 @@ type DoneSet = Partial<Record<Field, string>>;
 /** What someone has done of an exercise, for one exercise type. */
 export interface History {
   type: ExerciseType;
+  /** A day, like 2026-12-21. */
   on: string;
   sets: (DoneSet & Partial<Pick<ProgramSet, "type">>)[];
   best: DoneSet & { on: string };

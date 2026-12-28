@@ -22,6 +22,7 @@ import {
   type WeightUnit,
 } from "./model.ts";
 import { leaveToast } from "./notes.tsx";
+import { ago, dateOf, WhenOnCard } from "./when.tsx";
 
 const NONE = "No history";
 
@@ -34,10 +35,8 @@ function Past({ children }: { children: ReactNode }) {
   );
 }
 
-const joined = (...parts: (string | undefined)[]) => parts.filter((p) => p).join(" · ");
-
-/** "3 × 8 at 57.5 kg, 21 Dec", or "8, 8, 6 at 57.5 kg, 21 Dec" when only the amount changed. */
-function lastText(exercise: ProgramExercise, { type, sets, on }: History, unit: WeightUnit) {
+/** "3 × 8 at 57.5 kg", or "8, 8, 6 at 57.5 kg" when only the amount changed. */
+function lastText(exercise: ProgramExercise, { type, sets }: History, unit: WeightUnit) {
   const done = {
     ...exercise,
     type,
@@ -47,13 +46,19 @@ function lastText(exercise: ProgramExercise, { type, sets, on }: History, unit: 
   const groups = setGroups(done);
   const [first] = done.sets;
   const alike = done.sets.every((s) => s.type === first?.type && s.weight === first.weight);
-  const text =
-    first && groups.length > 1 && alike
-      ? `${sets.map((s) => (type === "time" ? s.time : s.reps)).join(", ")}${
-          type === "weight-reps" ? ` at ${first.weight} ${unit}` : ""
-        }`
-      : groups.map((g) => groupText(done, g, unit)).join(" · ");
-  return `${text}, ${on}`;
+  return first && groups.length > 1 && alike
+    ? `${sets.map((s) => (type === "time" ? s.time : s.reps)).join(", ")}${
+        type === "weight-reps" ? ` at ${first.weight} ${unit}` : ""
+      }`
+    : groups.map((g) => groupText(done, g, unit)).join(" · ");
+}
+
+function Last(props: { exercise: ProgramExercise; history: History; unit: WeightUnit }) {
+  return (
+    <>
+      <WhenOnCard day={props.history.on} />: {lastText(props.exercise, props.history, props.unit)}
+    </>
+  );
 }
 
 /** What they did of it, for the exercise type it has now. `known` is false with no one to ask of. */
@@ -69,7 +74,7 @@ export function LastTime({ exercise }: { exercise: ProgramExercise }) {
   const { known, history } = useHistory(exercise);
   if (exercise.levels) return <CurrentLevel progression={exercise} />;
   if (!known) return null;
-  return <Past>{history ? `Last time: ${lastText(exercise, history, unit)}` : NONE}</Past>;
+  return <Past>{history ? <Last exercise={exercise} history={history} unit={unit} /> : NONE}</Past>;
 }
 
 /** For above the sets of an open card. */
@@ -79,7 +84,14 @@ export function Best({ exercise }: { exercise: ProgramExercise }) {
   if (!known) return null;
   return (
     <Past>
-      {history ? `Best: ${setText(history.best, history.type, unit)}, ${history.best.on}` : NONE}
+      {history ? (
+        <>
+          Best: {setText(history.best, history.type, unit)},{" "}
+          <span title={dateOf(history.best.on)}>{ago(history.best.on).toLowerCase()}</span>
+        </>
+      ) : (
+        NONE
+      )}
     </Past>
   );
 }
@@ -94,14 +106,13 @@ function CurrentLevel({ progression }: { progression: ProgramExercise }) {
   const any = progression.levels?.some((l) => person.history[l.key]);
   return (
     <Past>
-      {current
-        ? joined(
-            `Current level: ${current.name}`,
-            level && history && `Last time: ${lastText(level, history, unit)}`,
-          )
-        : any
-          ? "No current level"
-          : NONE}
+      {current ? `Current level: ${current.name}` : any ? "No current level" : NONE}
+      {level && history ? (
+        <>
+          {" · "}
+          <Last exercise={level} history={history} unit={unit} />
+        </>
+      ) : null}
     </Past>
   );
 }
@@ -120,10 +131,15 @@ export function PastOfLevel({
   const unit = useContext(WeightUnitContext);
   const { history } = useHistory(level);
   if (!person || !level.name) return null;
-  const current =
-    person.currentLevels[progression]?.key === level.key ? "Current level" : undefined;
-  const last = open ? undefined : history ? lastText(level, history, unit) : NONE;
-  return current || last ? <Past>{joined(current, last)}</Past> : null;
+  const current = person.currentLevels[progression]?.key === level.key;
+  if (open && !current) return null;
+  return (
+    <Past>
+      {current ? "Current level" : null}
+      {current && !open ? " · " : null}
+      {open ? null : history ? <Last exercise={level} history={history} unit={unit} /> : NONE}
+    </Past>
+  );
 }
 
 export const pickOf = (progression: ProgramExercise) =>
@@ -169,7 +185,9 @@ export function LevelPick({
                     ) : null}
                   </span>
                   <span className="ml-auto pl-6 text-kind-violet tabular-nums">
-                    {history ? lastText(l, history, unit) : NONE}
+                    {history
+                      ? `${lastText(l, history, unit)}, ${ago(history.on).toLowerCase()}`
+                      : NONE}
                   </span>
                 </DropdownMenuRadioItem>
               );

@@ -57,6 +57,7 @@ import { AddNote, ClinicianNotes, CoachNote, leaveToast, NoteIcon } from "./note
 import { NumberField } from "./number-field.tsx";
 import { Best, LastTime, useHistory } from "./person.tsx";
 import { TempoGuide } from "./tempo-guide.tsx";
+import { ago, dateOf } from "./when.tsx";
 
 /** Tempo reads in the order this exercise is done. */
 const tempoGuide =
@@ -446,9 +447,11 @@ export function SetRows({
               {history ? (
                 <th
                   scope="col"
+                  title={dateOf(history.on)}
                   className={cn(cell, "w-32 font-medium text-kind-violet phone:w-24")}
                 >
-                  Last time
+                  <span className="sr-only">Last time, </span>
+                  {ago(history.on)}
                 </th>
               ) : null}
               {shown.map((f) => (

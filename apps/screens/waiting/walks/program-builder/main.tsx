@@ -76,24 +76,24 @@ const lifts = (
 const SAM: Person = {
   name: "Sam",
   history: {
-    "Back squat": lifts("57.5", ["8", "8", "6"], "21 Dec", {
+    "Back squat": lifts("57.5", ["8", "8", "6"], "2026-12-21", {
       weight: "70",
       reps: "5",
-      on: "2 Nov",
+      on: "2026-11-02",
     }),
-    "Overhead press": lifts("27.5", ["8", "8", "8"], "21 Dec", {
+    "Overhead press": lifts("27.5", ["8", "8", "8"], "2026-12-26", {
       weight: "32.5",
       reps: "5",
-      on: "9 Nov",
+      on: "2026-11-09",
     }),
-    "Seated row": lifts("40", ["10", "10", "9"], "18 Dec", {
+    "Seated row": lifts("40", ["10", "10", "9"], "2026-09-10", {
       weight: "45",
       reps: "8",
-      on: "30 Nov",
+      on: "2026-08-20",
     }),
-    "Front lever 1": times(["0:20", "0:20", "0:20"], "3 Nov", "0:25", "3 Nov"),
-    "Front lever 2": times(["0:12", "0:12", "0:12"], "24 Nov", "0:15", "17 Nov"),
-    "Front lever 3": times(["0:11", "0:11", "0:09"], "21 Dec", "0:12", "14 Dec"),
+    "Front lever 1": times(["0:20", "0:20", "0:20"], "2026-11-03", "0:25", "2026-11-03"),
+    "Front lever 2": times(["0:12", "0:12", "0:12"], "2026-11-24", "0:15", "2026-11-17"),
+    "Front lever 3": times(["0:11", "0:11", "0:09"], "2026-12-21", "0:12", "2026-12-14"),
   },
   currentLevels: { "Front lever": { key: "Front lever 3", name: "One leg" } },
 };
