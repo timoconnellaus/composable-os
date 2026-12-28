@@ -8,9 +8,11 @@ import {
   cloneElement,
   type ReactElement,
   type ReactNode,
+  useCallback,
   useRef,
   useState,
 } from "react";
+import { createPortal, flushSync } from "react-dom";
 import { AddBox } from "./add-box.tsx";
 import { AnyExercise } from "./any-exercise.tsx";
 import { BlockHeading } from "./block-heading.tsx";
@@ -38,10 +40,12 @@ import {
   withWorkout,
 } from "./blocks.ts";
 import { DragContext, type Round, RoundContext } from "./context.ts";
-import { useDrag } from "./drag.ts";
+import { useDrag, withFresh } from "./drag.ts";
 import { Carried, GapLine } from "./drag-parts.tsx";
 import { type CardAction, StillCard } from "./exercise-card.tsx";
 import { useGlide } from "./glide.ts";
+import { LibraryPanel } from "./library-panel.tsx";
+import { type LibraryPlace, PlaceContext } from "./library-place.tsx";
 import type { ProgramExercise } from "./model.ts";
 import { leaveToast } from "./notes.tsx";
 import { ProgressionCard } from "./progression-card.tsx";
@@ -87,6 +91,27 @@ export function WeekList({
       onClose={() => setAdding(undefined)}
     />
   );
+  /** Open once somebody browses, with what they had typed. */
+  const [library, setLibrary] = useState<string>();
+  const [place, setPlace] = useState<{ current: LibraryPlace }>();
+  const firstAdded = useRef<string>(undefined);
+  const onPlace = useCallback((next: { current: LibraryPlace }) => {
+    firstAdded.current = undefined;
+    setPlace((was) => {
+      // Only one place at a time.
+      if (was && was !== next) queueMicrotask(() => was.current.onClose());
+      return next;
+    });
+    return () => setPlace((now) => (now === next ? undefined : now));
+  }, []);
+  const closeLibrary = (toSets: boolean) => {
+    const { onClose, onSets } = place?.current ?? {};
+    flushSync(() => {
+      setLibrary(undefined);
+      onClose?.();
+    });
+    if (toSets && firstAdded.current) onSets?.(firstAdded.current);
+  };
   const list = useRef<HTMLElement>(null);
   const { drag, onPointerDown } = useDrag(
     list,
@@ -95,7 +120,7 @@ export function WeekList({
     (id) => openWorkout(id, true),
   );
   const joining = drag?.target?.kind === "join" ? drag.target.to : undefined;
-  const dragged = drag && find(groups, drag.key);
+  const dragged = drag && (drag.fresh ?? find(groups, drag.key));
   const carried = drag && blocks.find((b) => b.id === drag.key);
   const carriedWorkout = workouts.findIndex((w) => w.id === drag?.key);
 
@@ -239,7 +264,7 @@ export function WeekList({
   // The rest it would have once joined, worked out the way letting go does.
   const joined =
     dragged && joining
-      ? join(groups, dragged.key, joining, "after").find((g) =>
+      ? join(withFresh(week, drag?.fresh).groups, dragged.key, joining, "after").find((g) =>
           g.exercises.some((x) => x.key === joining),
         )
       : undefined;
@@ -472,56 +497,85 @@ export function WeekList({
   });
 
   const gap = drag?.target?.kind === "join" ? undefined : drag?.target?.gap;
+  const inBlock = blocks.find((b) => b.id === adding?.block);
+  const whereText = (label = "") => {
+    if (label !== "Add exercise" || !inBlock) return label;
+    const letter = letterOf(blocks.filter((b) => b.workout === inBlock.workout).indexOf(inBlock));
+    return `Adding to ${letter} ${inBlock.name}`.trim();
+  };
+  const beside = document.getElementById("beside");
   return (
-    <section
-      ref={list}
-      aria-label="Workouts"
-      className={cn(
-        "relative mx-auto grid max-w-2xl grid-cols-[minmax(0,1fr)]",
-        drag && "pointer-events-none",
-      )}
-    >
-      <DragContext value={{ drag, dragged, onPointerDown }}>
-        {panels}
-        {rows.map((row, i) => cloneElement(row, { style: { gridRow: i + 1, gridColumn: 1 } }))}
-        <div
-          data-row="add workout"
-          style={{ gridRow: rows.length + 1 }}
-          className="-ml-5 mt-8 phone:-ml-3"
-        >
-          <Button
-            variant="outline"
-            onClick={() => {
-              const added = newWorkout();
-              onWeek((now) => withWorkout(now, added, now.workouts.length));
-              for (const { id } of added.workouts) openWorkout(id, true);
-            }}
+    <PlaceContext value={{ browsing: library !== undefined, onBrowse: setLibrary, onPlace }}>
+      <section
+        ref={list}
+        aria-label="Workouts"
+        className={cn(
+          "relative mx-auto grid max-w-2xl grid-cols-[minmax(0,1fr)]",
+          drag && "pointer-events-none",
+        )}
+      >
+        <DragContext value={{ drag, dragged, onPointerDown }}>
+          {panels}
+          {rows.map((row, i) => cloneElement(row, { style: { gridRow: i + 1, gridColumn: 1 } }))}
+          <div
+            data-row="add workout"
+            style={{ gridRow: rows.length + 1 }}
+            className="-ml-5 mt-8 phone:-ml-3"
           >
-            <PlusIcon aria-hidden />
-            Add workout
-          </Button>
-        </div>
-      </DragContext>
-      {gap ? <GapLine list={list} y={gap.y} inside={gap.inside} /> : null}
-      {drag && dragged ? (
-        <Carried x={drag.x} y={drag.y} picture={<DumbbellIcon className="size-4" />}>
-          {dragged.name}
-        </Carried>
-      ) : null}
-      {drag && carried ? (
-        <Carried
-          x={drag.x}
-          y={drag.y}
-          picture={letterOf(blocks.filter((b) => b.workout === carried.workout).indexOf(carried))}
-        >
-          {carried.name || "Block"}
-        </Carried>
-      ) : null}
-      {drag && carriedWorkout >= 0 ? (
-        <Carried x={drag.x} y={drag.y} picture={carriedWorkout + 1}>
-          {workouts[carriedWorkout]?.name || "Workout"}
-        </Carried>
-      ) : null}
-    </section>
+            <Button
+              variant="outline"
+              onClick={() => {
+                const added = newWorkout();
+                onWeek((now) => withWorkout(now, added, now.workouts.length));
+                for (const { id } of added.workouts) openWorkout(id, true);
+              }}
+            >
+              <PlusIcon aria-hidden />
+              Add workout
+            </Button>
+          </div>
+        </DragContext>
+        {gap ? <GapLine list={list} y={gap.y} inside={gap.inside} /> : null}
+        {drag && dragged ? (
+          <Carried x={drag.x} y={drag.y} picture={<DumbbellIcon className="size-4" />}>
+            {dragged.name}
+          </Carried>
+        ) : null}
+        {drag && carried ? (
+          <Carried
+            x={drag.x}
+            y={drag.y}
+            picture={letterOf(blocks.filter((b) => b.workout === carried.workout).indexOf(carried))}
+          >
+            {carried.name || "Block"}
+          </Carried>
+        ) : null}
+        {drag && carriedWorkout >= 0 ? (
+          <Carried x={drag.x} y={drag.y} picture={carriedWorkout + 1}>
+            {workouts[carriedWorkout]?.name || "Workout"}
+          </Carried>
+        ) : null}
+      </section>
+      {library !== undefined && beside
+        ? createPortal(
+            <LibraryPanel
+              start={library}
+              place={
+                place && {
+                  ...place.current,
+                  onAdd: (x) => {
+                    firstAdded.current ??= x.key;
+                    place.current.onAdd(x);
+                  },
+                }
+              }
+              where={whereText(place?.current.label)}
+              onDrag={(e, x) => onPointerDown(e, x.key, x)}
+              onClose={closeLibrary}
+            />,
+            beside,
+          )
+        : null}
+    </PlaceContext>
   );
 }

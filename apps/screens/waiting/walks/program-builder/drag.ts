@@ -11,6 +11,7 @@ import {
   moveInto,
   moveOut,
   moveWithin,
+  single,
   supersetInLevel,
 } from "./supersets.ts";
 
@@ -46,6 +47,8 @@ export interface Drag {
   target: Target;
   /** The exercise or closed workout it is held still over, and which hold it is. */
   held: { over: string; hold: number } | undefined;
+  /** One from the library, in no block yet. */
+  fresh?: ProgramExercise | undefined;
 }
 
 const cardOf = (list: HTMLElement, key: string) =>
@@ -196,6 +199,10 @@ function workoutGaps(list: HTMLElement, { workouts }: Week, id: string): Gap[] {
   });
 }
 
+/** With one that is in no block yet, as if it stood after the last. */
+export const withFresh = (week: Week, fresh: ProgramExercise | undefined): Week =>
+  fresh ? { ...week, groups: [...week.groups, single(fresh, "")] } : week;
+
 const nearest = (gaps: Gap[], y: number) =>
   gaps.toSorted((a, b) => Math.abs(a.y - y) - Math.abs(b.y - y))[0];
 
@@ -214,11 +221,11 @@ export function useDrag(
   const stop = useRef<() => void>(undefined);
   useEffect(() => () => stop.current?.(), []);
 
-  const onPointerDown = (e: PointerEvent<HTMLElement>, key: string) => {
+  const onPointerDown = (e: PointerEvent<HTMLElement>, key: string, fresh?: ProgramExercise) => {
     const on = e.target as HTMLElement;
     // A finger scrolls the page; it has the card's menu. A pop-up's own presses reach here too.
     if (e.button !== 0 || e.pointerType === "touch" || !e.currentTarget.contains(on)) return;
-    if (!on.closest("header")) return;
+    if (!fresh && !on.closest("header")) return;
     const control = on.closest("button, input");
     if (control && !control.hasAttribute("data-opens-card")) return;
     stop.current?.();
@@ -238,13 +245,21 @@ export function useDrag(
         key,
         ...at,
         target,
+        fresh,
         held: over && target?.kind !== "join" ? { over, hold } : undefined,
       });
     const look = () => {
       const el = list.current;
       if (!el) return;
-      const { week } = now.current;
+      const week = withFresh(now.current.week, fresh);
       const { groups } = week;
+      // Still over the library.
+      if (fresh && at.x > (el.closest("main")?.getBoundingClientRect().right ?? 0)) {
+        clearTimeout(timer);
+        target = undefined;
+        over = undefined;
+        return;
+      }
       if (week.workouts.some((w) => w.id === key)) {
         const gap = nearest(workoutGaps(el, week, key), at.y);
         target = !gap || gap.stays ? undefined : { kind: "workout", gap };
@@ -316,7 +331,7 @@ export function useDrag(
     const scroll = () => {
       const page = list.current?.closest("main");
       const box = page?.getBoundingClientRect();
-      if (page && box) {
+      if (page && box && at.x < box.right) {
         const by =
           at.y < box.top + SCROLLS_WITHIN ? -8 : at.y > box.bottom - SCROLLS_WITHIN ? 8 : 0;
         const before = page.scrollTop;
@@ -342,7 +357,8 @@ export function useDrag(
     };
     const onUp = (e?: globalThis.PointerEvent) => {
       if (moving) {
-        const { week, onWeek } = now.current;
+        const { onWeek } = now.current;
+        const week = withFresh(now.current.week, fresh);
         const { groups } = week;
         const onGroups = (groups: Group[]) => onWeek({ ...week, groups });
         if (target?.kind === "workout") onWeek(moveWorkout(week, key, target.gap.before));

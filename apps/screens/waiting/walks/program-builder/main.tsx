@@ -175,15 +175,19 @@ function Page() {
         style={{ height: size.height }}
       >
         <ChromeShell chrome={{ ...chrome, width: size.width, height: size.height }}>
-          <main className="min-h-0 flex-1 overflow-auto p-8 phone:p-4">
-            <PersonContext value={{ person, onCurrent }}>
-              <LibraryContext
-                value={{ library, onCreate: (item) => setLibrary((all) => [...all, item]) }}
-              >
-                <Program title="Program for Sam" start={START} gymLabels={LABELS} />
-              </LibraryContext>
-            </PersonContext>
-          </main>
+          <div className="flex min-h-0 flex-1">
+            <main className="min-h-0 min-w-0 flex-1 overflow-auto p-8 phone:p-4">
+              <PersonContext value={{ person, onCurrent }}>
+                <LibraryContext
+                  value={{ library, onCreate: (item) => setLibrary((all) => [...all, item]) }}
+                >
+                  <Program title="Program for Sam" start={START} gymLabels={LABELS} />
+                </LibraryContext>
+              </PersonContext>
+            </main>
+            {/* Where the library opens. */}
+            <div id="beside" className="contents" />
+          </div>
         </ChromeShell>
       </div>
       <Shortcuts />

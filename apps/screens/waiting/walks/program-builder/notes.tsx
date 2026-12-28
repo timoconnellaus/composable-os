@@ -262,3 +262,16 @@ export function CoachNote(props: Omit<NoteProps, "kind">) {
     </div>
   );
 }
+
+/** Beside an exercise that is only listed: a clinician has written about it. */
+export function ClinicianMark({ notes }: { notes: { text: string; by: string }[] }) {
+  return (
+    <span
+      title={notes.map((n) => `${n.text} ${n.by}`).join("\n")}
+      className="grid size-6 shrink-0 place-items-center rounded-full bg-kind-amber/25 text-foreground"
+    >
+      <StethoscopeIcon aria-hidden className="size-3.5" />
+      <span className="sr-only">Clinician note</span>
+    </span>
+  );
+}

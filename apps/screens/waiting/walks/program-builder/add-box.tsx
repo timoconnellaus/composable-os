@@ -3,11 +3,20 @@
 import { Input } from "@composable-os/ui/components/input";
 import { Popover, PopoverAnchor, PopoverContent } from "@composable-os/ui/components/popover";
 import { cn } from "@composable-os/ui/lib/utils";
-import { PlusIcon, SearchIcon, StethoscopeIcon } from "lucide-react";
+import { LibraryIcon, PlusIcon, SearchIcon } from "lucide-react";
 import { type KeyboardEvent, useContext, useEffect, useId, useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import { fromLibrary, isNamed, LibraryContext, type LibraryItem, search } from "./library.ts";
+import {
+  fromLibrary,
+  isNamed,
+  LibraryContext,
+  type LibraryItem,
+  newItem,
+  search,
+} from "./library.ts";
+import { PlaceContext, PlaceMark } from "./library-place.tsx";
 import { type ExerciseType, type ProgramExercise, TYPES } from "./model.ts";
+import { ClinicianMark } from "./notes.tsx";
 import { Steps } from "./steps.tsx";
 
 /** Opens an exercise's card and goes to its first number. */
@@ -18,15 +27,7 @@ export function openCard(key: string) {
   (card?.querySelector<HTMLElement>("input[data-field]") ?? button)?.focus();
 }
 
-export function AddBox({
-  label,
-  newType = "weight-reps",
-  progressions = false,
-  onAdd,
-  onClose,
-  onSets = openCard,
-  className,
-}: {
+interface AddBoxProps {
   label: string;
   /** The type of one that is new to the library. */
   newType?: ExerciseType;
@@ -37,10 +38,38 @@ export function AddBox({
   /** On to the sets of the first one that was added. */
   onSets?: (key: string) => void;
   className?: string;
-}) {
+}
+
+/** While the library is open, only a mark: what is pressed there goes in here. */
+export function AddBox({
+  newType = "weight-reps",
+  progressions = false,
+  onSets = openCard,
+  className,
+  ...props
+}: AddBoxProps) {
+  const { browsing } = useContext(PlaceContext);
+  const place = { ...props, newType, progressions, onSets };
+  return browsing ? (
+    <PlaceMark place={place} className={className} />
+  ) : (
+    <SearchBox {...place} className={className} />
+  );
+}
+
+function SearchBox({
+  label,
+  newType,
+  progressions,
+  onAdd,
+  onClose,
+  onSets,
+  className,
+}: Required<Omit<AddBoxProps, "className">> & { className: string | undefined }) {
   const { library, onCreate } = useContext(LibraryContext);
+  const { onBrowse } = useContext(PlaceContext);
   const [typed, setTyped] = useState("");
-  const [lit, setLit] = useState({ row: 0, type: 0 });
+  const [lit, setLit] = useState({ row: -1, type: 0 });
   const id = useId();
   const first = useRef<string>(undefined);
   const pressing = useRef(false);
@@ -48,13 +77,14 @@ export function AddBox({
   /** The menu it was opened from, still on its way out. */
   const [menu] = useState(() => document.querySelector("[role=menu]"));
 
-  const name = typed.trim().replace(/^./, (c) => c.toUpperCase());
+  const { name } = newItem(typed, newType);
   const found = search(library, typed).filter((x) => progressions || !x.progression);
   const created: LibraryItem | undefined =
     name && !found.some((x) => !x.progression && isNamed(x, name))
-      ? { name, types: [newType], moves: ["Down", "Up"] }
+      ? newItem(typed, newType)
       : undefined;
   const rows = created ? [...found, created] : found;
+  // After the rows, the whole library. With nothing typed it is all there is, and the keys start before it.
   const optionId = (row: number, type: number) => `${id}-${row}-${type}`;
 
   useEffect(() => {
@@ -78,7 +108,7 @@ export function AddBox({
 
   const type = (text: string) => {
     setTyped(text);
-    setLit({ row: 0, type: 0 });
+    setLit({ row: text.trim() ? 0 : -1, type: 0 });
   };
   const add = (item: LibraryItem | undefined, at = 0) => {
     if (!item) return;
@@ -93,7 +123,7 @@ export function AddBox({
     const types = rows[lit.row]?.types.length ?? 0;
     const step = { ArrowDown: 1, ArrowUp: -1 }[e.key];
     const { selectionStart, value } = e.currentTarget;
-    if (e.key === "Enter") add(rows[lit.row], lit.type);
+    if (e.key === "Enter") lit.row === rows.length ? onBrowse(typed) : add(rows[lit.row], lit.type);
     else if (e.key === "Escape") {
       if (typed) type("");
       else {
@@ -103,8 +133,10 @@ export function AddBox({
         // Back to the button that the box took the place of.
         else place?.querySelector<HTMLElement>("[data-adds], button")?.focus();
       }
-    } else if (step && rows.length > 0)
-      setLit({ row: (lit.row + step + rows.length) % rows.length, type: 0 });
+    } else if (step) {
+      const count = rows.length + 1;
+      setLit({ row: (Math.max(lit.row, step < 0 ? 0 : -1) + step + count) % count, type: 0 });
+    }
     // Past the end of what was typed, the arrows go along the types.
     else if (e.key === "ArrowRight" && selectionStart === value.length && lit.type < types - 1)
       setLit({ ...lit, type: lit.type + 1 });
@@ -115,7 +147,7 @@ export function AddBox({
   };
 
   return (
-    <Popover open={rows.length > 0}>
+    <Popover open>
       <PopoverAnchor asChild>
         <div className={cn("relative z-10 w-full max-w-md", className)}>
           <SearchIcon
@@ -128,10 +160,10 @@ export function AddBox({
             data-add-box=""
             role="combobox"
             aria-label={label}
-            aria-expanded={rows.length > 0}
+            aria-expanded
             aria-controls={id}
             aria-autocomplete="list"
-            aria-activedescendant={rows.length > 0 ? optionId(lit.row, lit.type) : undefined}
+            aria-activedescendant={lit.row >= 0 ? optionId(lit.row, lit.type) : undefined}
             autoComplete="off"
             placeholder={label}
             value={typed}
@@ -175,10 +207,30 @@ export function AddBox({
             onPick={(type) => add(item, type)}
           />
         ))}
+        {/* biome-ignore lint/a11y/useKeyWithClickEvents: the keys are the box's */}
+        {/* biome-ignore lint/a11y/useFocusableInteractive: the keys stay in the box */}
+        <div
+          role="option"
+          id={optionId(rows.length, 0)}
+          aria-selected={lit.row === rows.length}
+          className={cn(
+            ROW,
+            "not-first:mt-1 not-first:rounded-t-none not-first:border-t not-first:border-border",
+            lit.row === rows.length && "bg-accent text-accent-foreground",
+          )}
+          onMouseMove={() => lit.row !== rows.length && setLit({ row: rows.length, type: 0 })}
+          onClick={() => onBrowse(typed)}
+        >
+          <LibraryIcon aria-hidden className="size-4 text-muted-foreground" />
+          Browse the library
+        </div>
       </PopoverContent>
     </Popover>
   );
 }
+
+const ROW =
+  "flex min-h-9 shrink-0 cursor-pointer items-center gap-2 rounded-md px-2 pointer-coarse:min-h-11";
 
 function Row({
   item,
@@ -213,7 +265,7 @@ function Row({
             "aria-selected": lit !== undefined,
           })}
       className={cn(
-        "flex min-h-9 shrink-0 cursor-pointer items-center gap-2 rounded-md px-2 pointer-coarse:min-h-11",
+        ROW,
         lit !== undefined && "bg-accent text-accent-foreground",
         isNew &&
           "not-first:mt-1 not-first:border-t not-first:border-border not-first:rounded-t-none",
@@ -223,15 +275,7 @@ function Row({
     >
       {isNew ? <PlusIcon aria-hidden className="size-4 text-muted-foreground" /> : null}
       <span className="min-w-0 truncate font-medium">{isNew ? `Create “${name}”` : name}</span>
-      {clinicianNotes ? (
-        <span
-          title={clinicianNotes.map((n) => `${n.text} ${n.by}`).join("\n")}
-          className="grid size-6 shrink-0 place-items-center rounded-full bg-kind-amber/25 text-foreground"
-        >
-          <StethoscopeIcon aria-hidden className="size-3.5" />
-          <span className="sr-only">Clinician note</span>
-        </span>
-      ) : null}
+      {clinicianNotes ? <ClinicianMark notes={clinicianNotes} /> : null}
       <span className="ml-auto flex shrink-0 items-center gap-1 text-muted-foreground">
         {levels ? (
           <>
