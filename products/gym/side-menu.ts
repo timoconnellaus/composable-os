@@ -587,7 +587,11 @@ export const sideMenu: SideMenu = {
             words: ["closed", "holiday", "close early"],
           },
           { setting: "locations", label: "Locations", words: ["second gym", "branch", "site"] },
-          { setting: "gettingIn", label: "Getting in", words: ["door", "access"] },
+          {
+            setting: "gettingIn",
+            label: "Getting in",
+            words: ["doors", "lock", "access", "card", "fob"],
+          },
           { setting: "routineEmail", label: "Messages we send" },
           { setting: "agreements", label: "Agreements" },
           {

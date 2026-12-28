@@ -453,6 +453,22 @@ export type Operations = {
     output: { items: ({ id: string; kind: string; title: (string) | (null); person: { id: string; name: string; self: boolean }; at: string; sent: boolean; isNew: boolean; files: ({ id: string; name: string; type: ("image/jpeg") | ("image/png") | ("image/webp") | ("application/pdf"); bytes: number; width: (number) | (null); height: (number) | (null); createdAt: string })[] })[] };
   };
   /**
+   * Your own code for the doors, as a signed-in customer who may come in; otherwise the reason why not. Made the first time it is asked for (fresh: the doors know it within a minute). Show it for showFor seconds and ask again. another stops the one you have and makes a new one.
+   */
+  "me.door.code": {
+    kind: "mutation";
+    input: { location?: string; another?: boolean };
+    output: { code: (string) | (null); fresh: boolean; showFor: (number) | (null); reason: ({ code: ("on_hold") | ("paused") | ("no_plan") | ("not_here") | ("closed") | ("plan_hours") | ("bookings_only") | ("staffed_only") | ("needs") | ("birth_date_needed") | ("too_young") | ("with_adult") | ("sign_alone") | ("sign") | ("owing"); words: string; step: ("message") | ("pay") | ("sign") | ("birth_date") | ("book") | ("plans") | ("wait") | ("health"); from: (string) | (null); documentIds: string[] }) | (null) };
+  };
+  /**
+   * Open a door you, a signed-in customer, are at. Judged as you press: result is open, no (with the reason, as me.getIn gives it) or far (move closer to the door). at is where the phone is: used for this one answer and kept nowhere. An entry is a visit.
+   */
+  "me.door.open": {
+    kind: "mutation";
+    input: { door: string; at: { lat: number; lng: number; accuracy: number } };
+    output: { result: ("open") | ("no") | ("far"); reason: ({ code: ("on_hold") | ("paused") | ("no_plan") | ("not_here") | ("closed") | ("plan_hours") | ("bookings_only") | ("staffed_only") | ("needs") | ("birth_date_needed") | ("too_young") | ("with_adult") | ("sign_alone") | ("sign") | ("owing"); words: string; step: ("message") | ("pay") | ("sign") | ("birth_date") | ("book") | ("plans") | ("wait") | ("health"); from: (string) | (null); documentIds: string[] }) | (null) };
+  };
+  /**
    * Ask to change the address you sign in with, as a signed-in customer who signed in within the last 15 minutes (else sign_in_again). A code is emailed to the new address; enter it with me.email.confirm within 15 minutes. Nothing changes until then. Asking again replaces the earlier request. The answer is the same whatever the address: whether it can be used is said only when the code is entered.
    */
   "me.email.change": {
@@ -565,12 +581,12 @@ export type Operations = {
     output: { id: string; displayName: string; givenName: (string) | (null); familyName: (string) | (null); primaryEmail: (string) | (null); primaryPhone: (string) | (null); signInEmail: string; signInEmailVerified: boolean };
   };
   /**
-   * Whether you, a signed-in customer, may come in right now, and if not the first reason and what to do about it. way says how you get in: code (one door code, from me.getIn.code), tablet (hold your own check-in code up to the tablet) or null (staff let you in: show no button). button says whether to show Get in at all. help is what to know when nobody is on. Never the code. Read-only.
+   * Whether you, a signed-in customer, may come in right now, and if not the first reason and what to do about it. way says how you get in: door (doors that open by themselves, from me.door.open, or with a code of your own, me.door.code), code (one door code, from me.getIn.code), tablet (hold your own check-in code up to the tablet) or null (staff let you in: show no button). button says whether to show Get in at all. help is what to know when nobody is on. Never the code. Read-only.
    */
   "me.getIn": {
     kind: "query";
     input: { location?: string };
-    output: { location: { id: string; name: string; timezone: string }; way: (("code") | ("tablet")) | (null); button: boolean; comeIn: boolean; reason: ({ code: ("on_hold") | ("paused") | ("no_plan") | ("not_here") | ("closed") | ("plan_hours") | ("bookings_only") | ("staffed_only") | ("needs") | ("birth_date_needed") | ("too_young") | ("with_adult") | ("sign_alone") | ("sign") | ("owing"); words: string; step: ("message") | ("pay") | ("sign") | ("birth_date") | ("book") | ("plans") | ("wait") | ("health"); from: (string) | (null); documentIds: string[] }) | (null); at: string; open: (boolean) | (null); nobodyOn: boolean; staffFrom: (string) | (null); help: ({ emergency: (string) | (null); phone: (string) | (null); defibrillator: (string) | (null); firstAid: (string) | (null); address: (string) | (null) }) | (null) };
+    output: { location: { id: string; name: string; timezone: string }; way: (("door") | ("code") | ("tablet")) | (null); doors: { id: string; name: string }[]; ownCode: boolean; stopped: { label: string; at: string }[]; button: boolean; comeIn: boolean; reason: ({ code: ("on_hold") | ("paused") | ("no_plan") | ("not_here") | ("closed") | ("plan_hours") | ("bookings_only") | ("staffed_only") | ("needs") | ("birth_date_needed") | ("too_young") | ("with_adult") | ("sign_alone") | ("sign") | ("owing"); words: string; step: ("message") | ("pay") | ("sign") | ("birth_date") | ("book") | ("plans") | ("wait") | ("health"); from: (string) | (null); documentIds: string[] }) | (null); at: string; open: (boolean) | (null); nobodyOn: boolean; staffFrom: (string) | (null); help: ({ emergency: (string) | (null); phone: (string) | (null); defibrillator: (string) | (null); firstAid: (string) | (null); address: (string) | (null) }) | (null) };
   };
   /**
    * The door code, as a signed-in customer who may come in right now; otherwise the first reason why not. Judged afresh on every call: show the code only for showFor seconds, ask again, and hide it if the answer changes. Each showing is recorded, and counts as coming in. warning is said the first time: what bringing someone in leads to.
@@ -1384,6 +1400,8 @@ export const operations = {
   "me.deleteAccount": { kind: "mutation", invalidates: ["me.agreements.asked","me.agreements.due","me.agreements.get","me.agreements.list","me.agreements.pdf","me.attention","me.birthDate.get","me.birthday.get","me.calendar","me.calendarFeed.status","me.care.view","me.contact.choices","me.documents.get","me.documents.list","me.family","me.family.statement","me.family.tooOldOptions","me.family.view","me.get","me.getIn","me.health","me.health.letterForm","me.location.get","me.may","me.phone.alerts","me.portal","me.postcode.get","me.proof.list","me.sessions.list","me.warnings","my.get","my.given","my.list"] },
   "me.documents.get": { kind: "query", invalidates: [] },
   "me.documents.list": { kind: "query", invalidates: [] },
+  "me.door.code": { kind: "mutation", invalidates: ["me.agreements.asked","me.agreements.due","me.agreements.get","me.agreements.list","me.agreements.pdf","me.attention","me.birthDate.get","me.birthday.get","me.calendar","me.calendarFeed.status","me.care.view","me.contact.choices","me.documents.get","me.documents.list","me.family","me.family.statement","me.family.tooOldOptions","me.family.view","me.get","me.getIn","me.health","me.health.letterForm","me.location.get","me.may","me.phone.alerts","me.portal","me.postcode.get","me.proof.list","me.sessions.list","me.warnings","my.get","my.given","my.list"] },
+  "me.door.open": { kind: "mutation", invalidates: ["me.agreements.asked","me.agreements.due","me.agreements.get","me.agreements.list","me.agreements.pdf","me.attention","me.birthDate.get","me.birthday.get","me.calendar","me.calendarFeed.status","me.care.view","me.contact.choices","me.documents.get","me.documents.list","me.family","me.family.statement","me.family.tooOldOptions","me.family.view","me.get","me.getIn","me.health","me.health.letterForm","me.location.get","me.may","me.phone.alerts","me.portal","me.postcode.get","me.proof.list","me.sessions.list","me.warnings","my.get","my.given","my.list"] },
   "me.email.change": { kind: "mutation", invalidates: ["me.agreements.asked","me.agreements.due","me.agreements.get","me.agreements.list","me.agreements.pdf","me.attention","me.birthDate.get","me.birthday.get","me.calendar","me.calendarFeed.status","me.care.view","me.contact.choices","me.documents.get","me.documents.list","me.family","me.family.statement","me.family.tooOldOptions","me.family.view","me.get","me.getIn","me.health","me.health.letterForm","me.location.get","me.may","me.phone.alerts","me.portal","me.postcode.get","me.proof.list","me.sessions.list","me.warnings","my.get","my.given","my.list"] },
   "me.email.confirm": { kind: "mutation", invalidates: ["me.agreements.asked","me.agreements.due","me.agreements.get","me.agreements.list","me.agreements.pdf","me.attention","me.birthDate.get","me.birthday.get","me.calendar","me.calendarFeed.status","me.care.view","me.contact.choices","me.documents.get","me.documents.list","me.family","me.family.statement","me.family.tooOldOptions","me.family.view","me.get","me.getIn","me.health","me.health.letterForm","me.location.get","me.may","me.phone.alerts","me.portal","me.postcode.get","me.proof.list","me.sessions.list","me.warnings","my.get","my.given","my.list"] },
   "me.family": { kind: "query", invalidates: [] },

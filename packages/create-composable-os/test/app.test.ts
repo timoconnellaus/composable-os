@@ -305,6 +305,20 @@ describe("the app's identity from product.ts (criteria 1 and 10)", () => {
       extra: { alerts: true },
       android: { googleServicesFile: expect.stringMatching(/google-services\.json$/) },
     });
+    // Where the phone is, only for an app that opens doors (stage 190): the others give up what
+    // Android would ask for.
+    expect(live).toMatchObject({
+      extra: { doors: false },
+      android: { blockedPermissions: expect.arrayContaining([expect.stringMatching(/LOCATION/)]) },
+    });
+    write("product.ts", before.replace('purchases: "none"', 'purchases: "none", doors: true'));
+    const opening = await appConfig({ COS_ENV: "live", COS_APP_BUILD: "9" });
+    write("product.ts", before);
+    expect(opening).toMatchObject({
+      extra: { doors: true },
+      ios: { infoPlist: { NSLocationWhenInUseUsageDescription: expect.stringContaining("door") } },
+    });
+    expect(opening.android).not.toHaveProperty("blockedPermissions");
     await expect(appConfig({ COS_ENV: "" })).rejects.toThrow(/name the app's environment/);
     // No host address is written in the app's own files: only product.ts holds it.
     const files: string[] = [];

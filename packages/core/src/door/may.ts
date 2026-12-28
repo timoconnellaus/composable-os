@@ -27,7 +27,14 @@ import { NotFoundError } from "../errors.ts";
 import { homeOf, mainLocation } from "../locations/home.ts";
 import { refusalFor } from "../needs/enforce.ts";
 import { askedItems, needFacts } from "../needs/facts.ts";
-import { type HoursState, openOn, staffedOn, stateAt, type Weekly } from "../opening/hours.ts";
+import {
+  type HoursModel,
+  type HoursState,
+  openOn,
+  staffedOn,
+  stateAt,
+  type Weekly,
+} from "../opening/hours.ts";
 import { hoursOf, type Place } from "../opening/load.ts";
 import type { HandlerContext } from "../operation.ts";
 import { loadOwingHold } from "../owing/hold-settings.ts";
@@ -36,6 +43,7 @@ import { type Hears, heldWordsNow, personMay } from "../person-stops/may.ts";
 import { inProductWords } from "../product.ts";
 import { viewColumnOf } from "../records/columns.ts";
 import { jsonList } from "../records/common.ts";
+import { pausesPlanned } from "../subscriptions/pauses-planned.ts";
 import { localParts } from "../time/local.ts";
 import { orgReader, visibleSource } from "../visibility/index.ts";
 import { type BookedNow, bookedBetween } from "./booked.ts";
@@ -106,43 +114,59 @@ export interface PlaceNow {
   staffed: HoursState;
 }
 
-/** A location with how people get in there, and whether it is open and staffed at `now`. */
-export async function placeNow(ctx: HandlerContext, location: string): Promise<PlaceNow> {
+/** A location with how people get in there and its hours: what `placeAt` answers from. */
+export interface PlaceFacts {
+  place: Place;
+  door: DoorSettings;
+  plans: Map<string, DoorPlan>;
+  model: HoursModel;
+}
+
+export async function placeFacts(ctx: HandlerContext, location: string): Promise<PlaceFacts> {
   const place = await ctx.db
     .selectFrom("core_location")
     .select(["id", "name", "timezone", "address"])
     .where("id", "=", location)
     .executeTakeFirst();
   if (!place) throw new NotFoundError("location", location);
-  const at = Date.parse(ctx.now);
   const [door, plans, hours] = await Promise.all([
     loadDoor(ctx.db, place.id),
     loadDoorPlans(ctx.db, place.id),
-    hoursOf(ctx, place, at),
+    hoursOf(ctx, place, Date.parse(ctx.now)),
   ]);
-  return {
-    place,
-    door,
-    plans,
-    open: stateAt(hours.model, at, openOn),
-    staffed: stateAt(hours.model, at, staffedOn),
-  };
+  return { place, door, plans, model: hours.model };
 }
+
+/** Whether it is open and staffed at a moment: now, or one soon after its facts were read. */
+export const placeAt = ({ model, ...facts }: PlaceFacts, now: string): PlaceNow => ({
+  ...facts,
+  open: stateAt(model, Date.parse(now), openOn),
+  staffed: stateAt(model, Date.parse(now), staffedOn),
+});
+
+/** A location with how people get in there, and whether it is open and staffed at `now`. */
+export const placeNow = async (ctx: HandlerContext, location: string): Promise<PlaceNow> =>
+  placeAt(await placeFacts(ctx, location), ctx.now);
 
 /** Whether nobody is on, as far as the code is concerned: not said is nobody. */
 export const nobodyOn = (here: PlaceNow, asked: "code" | "desk") =>
   asked === "code" ? here.staffed.now !== true : here.staffed.now === false;
+
+/** A plan or pass someone holds, and which one it is (`planKey`). */
+export interface HeldPlan extends DoorPlan {
+  key: string | null;
+}
 
 /**
  * What a person holds now that could open the door, and whether something of theirs is paused. A
  * pass with none left opens nothing by itself: its last class is a booking, which does. One that
  * does not work at this location (stage 168, ADR 2281) never opens it.
  */
-async function holdingsOf(
+export async function holdingsOf(
   ctx: HandlerContext,
   personId: string,
-  here: PlaceNow,
-): Promise<{ holdings: DoorPlan[]; paused: boolean; notStarted: boolean }> {
+  here: Pick<PlaceNow, "place" | "plans">,
+): Promise<{ holdings: HeldPlan[]; paused: boolean; notStarted: boolean }> {
   const sources = planSources();
   if (!sources.length) return { holdings: [], paused: false, notStarted: false };
   const rows = await ctx.db
@@ -181,48 +205,64 @@ async function holdingsOf(
       !(row.per === "total" && row.uses !== null && Number(row.used ?? 0) >= Number(row.uses))
     );
   });
-  const [home, main] = live.length
+  // A pause planned ahead starts on its minute, whenever the payment provider says that it has.
+  const away = await pausesPlanned(ctx.db, live);
+  const held = live.filter((row) => {
+    const pause = away.get(`${row.object_type}:${row.record_id}`);
+    return !pause || ctx.now < pause.from || ctx.now >= pause.until;
+  });
+  const [home, main] = held.length
     ? await Promise.all([homeOf(ctx.db, personId), mainLocation(ctx.db)])
     : [null, null];
   const places = { home, main };
-  const holdings: DoorPlan[] = [];
+  const holdings: HeldPlan[] = [];
   for (const source of sources) {
-    const ids = live.filter((r) => r.object_type === source.held.name).map((r) => r.record_id);
+    const ids = held.filter((r) => r.object_type === source.held.name).map((r) => r.record_id);
     const field = source.held.fields.find((f) => f.name === source.field);
     const column = field ? viewColumnOf(field) : null;
     if (!ids.length || !column) continue;
     const { worksAt } = source.held;
-    const works = source.held.fields.flatMap((f) => {
+    const fields = source.held.fields.flatMap((f) => {
       const at = f.name === worksAt?.field || f.name === worksAt?.locations;
       const own = at ? viewColumnOf(f) : null;
       return own ? [{ name: f.name, column: own }] : [];
     });
     // biome-ignore lint/suspicious/noExplicitAny: extension views are not in the typed schema.
-    const held = (await (ctx.db as Kysely<any>)
+    const records = (await (ctx.db as Kysely<any>)
       .selectFrom(visibleSource(orgReader(ctx.db), source.held))
-      .select([`${column} as plan`, ...works.map((f) => f.column)])
+      .select([`${column} as plan`, ...fields.map((f) => f.column)])
       .where("id", "in", jsonList(ids))
       .execute()) as ({ plan: string | null } & Record<string, unknown>)[];
-    for (const row of held) {
+    for (const row of records) {
       const set = row.plan ? here.plans.get(planKey(source.plan.name, row.plan)) : undefined;
       const plan = set ?? usualPlan(source.recurring);
-      const where = Object.fromEntries(works.map((f) => [f.name, row[f.column]]));
-      holdings.push(
-        worksThere(source.held, where, here.place.id, places) ? plan : { ...plan, getsIn: "never" },
-      );
+      const where = Object.fromEntries(fields.map((f) => [f.name, row[f.column]]));
+      const works = worksThere(source.held, where, here.place.id, places);
+      const key = row.plan ? planKey(source.plan.name, row.plan) : null;
+      holdings.push({ ...plan, key, getsIn: works ? plan.getsIn : "never" });
     }
   }
   const paused = holdings.length
     ? undefined
-    : await ctx.db
+    : held.length < live.length ||
+      (await ctx.db
         .selectFrom("core_subscription")
         .select("id")
         .where("holder_person_id", "=", personId)
         .where("state", "=", "paused")
-        .executeTakeFirst();
+        .executeTakeFirst());
   const notStarted = holdings.length === 0 && (await waitsForStaff(ctx, personId));
   return { holdings, paused: Boolean(paused), notStarted };
 }
+
+/**
+ * One door that is for fewer people than its location (ADR 2501): some plans, whoever is booked
+ * into the room it leads to, or people staff added, whose own plan is then not asked about.
+ */
+export type DoorFor =
+  | { who: "plans"; plans: ReadonlySet<string> }
+  | { who: "booked"; room: { object: string; id: string } }
+  | { who: "people"; people: ReadonlySet<string> };
 
 export interface MayComeIn {
   /** Null: they may come in now. */
@@ -254,15 +294,20 @@ export async function mayComeIn(
   ctx: HandlerContext,
   personId: string,
   here: PlaceNow,
-  options: { asked: "code" | "desk"; why: Hears; past?: readonly DoorReasonCode[] },
+  options: {
+    asked: "code" | "desk";
+    why: Hears;
+    past?: readonly DoorReasonCode[];
+    door?: DoorFor;
+    /** What they have booked from before now until a day after it at the least, read already. */
+    booked?: readonly BookedNow[];
+  },
 ): Promise<MayComeIn> {
-  const upcoming = await bookedBetween(
-    ctx,
-    personId,
-    ctx.now,
-    later(ctx.now, NEXT_BOOKING_MS),
-    here.place.id,
-  );
+  const ahead = later(ctx.now, NEXT_BOOKING_MS);
+  const upcoming =
+    options.booked?.filter(
+      (b) => b.location === here.place.id && b.endsAt > ctx.now && b.startsAt < ahead,
+    ) ?? (await bookedBetween(ctx, personId, ctx.now, ahead, here.place.id));
   const opens = later(ctx.now, here.door.opensBefore * 60_000);
   const booked = upcoming.filter((b) => b.startsAt <= opens);
   const passed: DoorReasonCode[] = [];
@@ -280,7 +325,7 @@ async function* reasonsFor(
   ctx: HandlerContext,
   personId: string,
   here: PlaceNow,
-  options: { asked: "code" | "desk"; why: Hears },
+  options: { asked: "code" | "desk"; why: Hears; door?: DoorFor },
   upcoming: readonly BookedNow[],
   booked: readonly BookedNow[],
 ): AsyncGenerator<DoorReason> {
@@ -308,8 +353,31 @@ async function* reasonsFor(
   const alone = nobodyOn(here, options.asked);
   const staffFrom = here.staffed.now ? null : here.staffed.changesAt;
   const staffLine = staffFrom ? ` Staff are here ${from(staffFrom)}.` : "";
-  // What they are booked into lets them in by itself, a little before it starts until it ends.
-  if (!booked.some((b) => !b.unpaid)) {
+  const { door } = options;
+  if (door?.who === "people") {
+    if (!door.people.has(personId)) {
+      yield says("not_here", "message", "This door is not for you. Message the {term:business}.");
+    }
+    yield* closedReason();
+    yield* needsReason();
+  } else if (door?.who === "booked") {
+    const { room } = door;
+    const into = (b: BookedNow) => b.thing?.object === room.object && b.thing.id === room.id;
+    const now = booked.filter(into);
+    if (!now.some((b) => !b.unpaid)) {
+      const toPay = now[0];
+      const next = upcoming.find((b) => into(b) && !b.unpaid);
+      const at = next ? later(next.startsAt, -here.door.opensBefore * 60_000) : null;
+      yield toPay
+        ? says("owing", "message", `Pay for ${toPay.title} at the desk to get in.`)
+        : at
+          ? says("bookings_only", "wait", `This door opens for you ${from(at)}.`, { from: at })
+          : says("bookings_only", "book", "This door is for people who have booked. Book first.");
+    }
+  } else if (door) {
+    yield* planReasons();
+    yield* needsReason();
+  } else if (!booked.some((b) => !b.unpaid)) {
     const toPay = booked[0];
     let onPlan = true;
     for await (const reason of planReasons()) {
@@ -412,11 +480,21 @@ async function* reasonsFor(
       : says("needs", refusal.from.length ? "book" : "message", refusal.message);
   }
 
+  function* closedReason(): Generator<DoorReason> {
+    if (here.open.now !== false) return;
+    const at = here.open.changesAt;
+    yield says("closed", "wait", at ? `We open ${from(at)}.` : "We are closed.", { from: at });
+  }
+
   /** What their plans and passes, and the hours it is open, say. */
   async function* planReasons(): AsyncGenerator<DoorReason> {
-    const { holdings, paused, notStarted } = await holdingsOf(ctx, personId, here);
+    const { holdings: all, paused, notStarted } = await holdingsOf(ctx, personId, here);
+    const plans = door?.who === "plans" ? door.plans : null;
+    const holdings = plans ? all.filter((plan) => plan.key && plans.has(plan.key)) : all;
     const usable = holdings.filter((plan) => plan.getsIn !== "never");
-    if (!holdings.length) {
+    if (!holdings.length && all.length) {
+      yield says("not_here", "message", "Your plan does not open this door.");
+    } else if (!holdings.length) {
       yield paused
         ? says("paused", "message", "Your plan is paused. Message the {term:business}.")
         : notStarted
@@ -425,10 +503,7 @@ async function* reasonsFor(
     } else if (!usable.length) {
       yield says("not_here", "message", `Your plan does not open ${here.place.name}.`);
     }
-    if (here.open.now === false) {
-      const at = here.open.changesAt;
-      yield says("closed", "wait", at ? `We open ${from(at)}.` : "We are closed.", { from: at });
-    }
+    yield* closedReason();
     const stops = usable.map(planStop);
     if (stops.includes(null)) return;
     // Several plans, none of which gets in now: the one that will first.

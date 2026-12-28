@@ -59,6 +59,7 @@ import { deviceSessionOperations } from "./device-session.ts";
 import { discountOperations } from "./discount.ts";
 import { documentLinkOperations } from "./document-link.ts";
 import { doorOperations } from "./door.ts";
+import { linkedDoorOperations } from "./doors.ts";
 import { duplicateOperations } from "./duplicate.ts";
 import { eraseRequestOperations } from "./erase-request.ts";
 import { erasureOperations } from "./erasure.ts";
@@ -313,6 +314,7 @@ export const coreOperations = [
   ...meHealthOperations,
   ...proofOperations,
   ...doorOperations,
+  ...linkedDoorOperations,
   ...noteOperations,
   ...partyOperations,
   ...noteKindOperations,

@@ -28,6 +28,8 @@ export interface BookedNow {
   marked: boolean;
   /** Whether checking in now may tick it: the move's own window is open. */
   opens: boolean;
+  /** The room, or another thing, it takes while it is on (`occupies`). */
+  thing: { object: string; id: string } | null;
   /** There is money to pay for it and it has not been paid: it does not open the door by itself. */
   unpaid: boolean;
   /** The adult who comes with them (`agesOf.adult`), who checks in first; null: nobody named. */
@@ -103,6 +105,8 @@ export async function bookedBetween(
     };
     const starts = time(rules.at);
     const ends = time(rules.came.ends);
+    const takes = times?.occupies;
+    const thing = takes && times ? columnOf(times, takes.thing) : null;
     if (!person || !state || !times || !starts || !ends || (via && !link)) continue;
     // biome-ignore lint/suspicious/noExplicitAny: extension views are not in the typed schema.
     const db = ctx.db as Kysely<any>;
@@ -112,6 +116,7 @@ export async function bookedBetween(
     const rows = (await query
       .selectAll("t")
       .select([`${on}.${starts} as came_starts`, `${on}.${ends} as came_ends`])
+      .$if(thing !== null, (q) => q.select(`${on}.${thing} as came_thing`))
       .where(`t.${person}`, "=", personId)
       .where(`t.${state}`, "in", [...states, rules.came.state])
       .where(`${on}.${ends}`, ">", from)
@@ -138,6 +143,10 @@ export async function bookedBetween(
         came,
         marked: came && (!rules.came.at || Boolean(values[rules.came.at])),
         opens: !came && (await mayTick(ctx, object, values)),
+        thing:
+          takes && row.came_thing
+            ? { object: takes.thingObject, id: String(row.came_thing) }
+            : null,
         unpaid: unpaidBy(rules.came.paid, values),
         adult: adultOf(object, values),
         asksAdult: object.agesOf?.adult !== undefined,

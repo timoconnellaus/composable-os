@@ -170,6 +170,8 @@ describe("default closed (criterion 1)", () => {
       // Stage 56 step 5 (ADR 1730): what the business shared with the caller, by the seam's rule.
       "me.documents.get",
       "me.documents.list",
+      "me.door.code",
+      "me.door.open",
       // Stage 48 (ADR 0712): changing their own sign-in address.
       "me.email.change",
       "me.email.confirm",
@@ -798,6 +800,8 @@ describe("the closed handler context (ADR 0413)", () => {
       // Stage 56 step 5 (ADR 1730): what the business shared with the caller, by the seam's rule.
       "me.documents.get",
       "me.documents.list",
+      "me.door.code",
+      "me.door.open",
       // Stage 48 (ADR 0712): the account's address change, its sessions and the Person's emails.
       "me.email.change",
       "me.email.confirm",

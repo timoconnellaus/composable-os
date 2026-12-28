@@ -943,6 +943,71 @@ No fields.
 | `items[].files[].height` | integer or null | yes |   |   |
 | `items[].files[].createdAt` | string | yes |   |   |
 
+## me.door.code
+
+Your own code for the doors, as a signed-in customer who may come in; otherwise the reason why not. Made the first time it is asked for (fresh: the doors know it within a minute). Show it for showFor seconds and ask again. another stops the one you have and makes a new one.
+
+|  |  |
+| --- | --- |
+| Permission | `records:read` |
+| Risk | `write` |
+| Audiences | `customer` |
+| Also | host-internal (`hostInternal`); not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `location` | string |   | min length 1, max length 64 |   |
+| `another` | boolean |   | default `false` |   |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `code` | string or null | yes |   |   |
+| `fresh` | boolean | yes |   |   |
+| `showFor` | number or null | yes |   |   |
+| `reason` | object or null | yes |   |   |
+| `reason.code` | `"on_hold"`, `"paused"`, `"no_plan"`, `"not_here"`, `"closed"`, `"plan_hours"`, `"bookings_only"`, `"staffed_only"`, `"needs"`, `"birth_date_needed"`, `"too_young"`, `"with_adult"`, `"sign_alone"`, `"sign"`, `"owing"` | yes |   |   |
+| `reason.words` | string | yes |   |   |
+| `reason.step` | `"message"`, `"pay"`, `"sign"`, `"birth_date"`, `"book"`, `"plans"`, `"wait"`, `"health"` | yes |   |   |
+| `reason.from` | string or null | yes |   |   |
+| `reason.documentIds` | array of string | yes |   |   |
+
+## me.door.open
+
+Open a door you, a signed-in customer, are at. Judged as you press: result is open, no (with the reason, as me.getIn gives it) or far (move closer to the door). at is where the phone is: used for this one answer and kept nowhere. An entry is a visit.
+
+|  |  |
+| --- | --- |
+| Permission | `records:read` |
+| Risk | `write` |
+| Audiences | `customer` |
+| Also | host-internal (`hostInternal`); not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `door` | string | yes | min length 1, max length 64 | The door (drl_…) |
+| `at` | object | yes |   |   |
+| `at.lat` | number | yes | ≥ -90, ≤ 90 |   |
+| `at.lng` | number | yes | ≥ -180, ≤ 180 |   |
+| `at.accuracy` | number | yes | ≥ 0, ≤ 100000 | Metres, as the phone says |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `result` | `"open"`, `"no"`, `"far"` | yes |   |   |
+| `reason` | object or null | yes |   |   |
+| `reason.code` | `"on_hold"`, `"paused"`, `"no_plan"`, `"not_here"`, `"closed"`, `"plan_hours"`, `"bookings_only"`, `"staffed_only"`, `"needs"`, `"birth_date_needed"`, `"too_young"`, `"with_adult"`, `"sign_alone"`, `"sign"`, `"owing"` | yes |   |   |
+| `reason.words` | string | yes |   |   |
+| `reason.step` | `"message"`, `"pay"`, `"sign"`, `"birth_date"`, `"book"`, `"plans"`, `"wait"`, `"health"` | yes |   |   |
+| `reason.from` | string or null | yes |   |   |
+| `reason.documentIds` | array of string | yes |   |   |
+
 ## me.email.change
 
 Ask to change the address you sign in with, as a signed-in customer who signed in within the last 15 minutes (else sign_in_again). A code is emailed to the new address; enter it with me.email.confirm within 15 minutes. Nothing changes until then. Asking again replaces the earlier request. The answer is the same whatever the address: whether it can be used is said only when the code is entered.
@@ -1375,7 +1440,7 @@ No fields.
 
 ## me.getIn
 
-Whether you, a signed-in customer, may come in right now, and if not the first reason and what to do about it. way says how you get in: code (one door code, from me.getIn.code), tablet (hold your own check-in code up to the tablet) or null (staff let you in: show no button). button says whether to show Get in at all. help is what to know when nobody is on. Never the code. Read-only.
+Whether you, a signed-in customer, may come in right now, and if not the first reason and what to do about it. way says how you get in: door (doors that open by themselves, from me.door.open, or with a code of your own, me.door.code), code (one door code, from me.getIn.code), tablet (hold your own check-in code up to the tablet) or null (staff let you in: show no button). button says whether to show Get in at all. help is what to know when nobody is on. Never the code. Read-only.
 
 |  |  |
 | --- | --- |
@@ -1398,7 +1463,14 @@ Whether you, a signed-in customer, may come in right now, and if not the first r
 | `location.id` | string | yes |   |   |
 | `location.name` | string | yes |   |   |
 | `location.timezone` | string | yes |   |   |
-| `way` | `"code"`, `"tablet"` or null | yes |   |   |
+| `way` | `"door"`, `"code"`, `"tablet"` or null | yes |   |   |
+| `doors` | array of object | yes |   | The doors you can open from the app now, when you are at them |
+| `doors[].id` | string | yes |   |   |
+| `doors[].name` | string | yes |   |   |
+| `ownCode` | boolean | yes |   | You can have a code of your own (me.door.code) |
+| `stopped` | array of object | yes |   | Your cards that were stopped lately, by the end of their number |
+| `stopped[].label` | string | yes |   |   |
+| `stopped[].at` | string | yes |   |   |
 | `button` | boolean | yes |   |   |
 | `comeIn` | boolean | yes |   |   |
 | `reason` | object or null | yes |   |   |

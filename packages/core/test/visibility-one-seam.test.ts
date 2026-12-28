@@ -308,6 +308,10 @@ const REMAINING: Record<string, [reads: number, why: Why]> = {
   "dashboards/overview.ts": [12, WHY.sql],
   // Which order was a membership's first payment, as one of its orders is refunded (ADR 2302).
   "discounts/uses.ts": [1, WHY.host],
+  // Whose way in may have changed: ids only, of people gone and bookings in the Trash too (ADR 2501).
+  "door/changed.ts": [3, WHY.host],
+  // Whether someone is in the Trash, who then opens no door (ADR 2501).
+  "door/list.ts": [1, WHY.host],
   // The Person's row locked, so two signs of one arrival are taken in turn (ADR 2290).
   "door/visits.ts": [1, WHY.write],
   "duplicates/check.ts": [5, WHY.write],

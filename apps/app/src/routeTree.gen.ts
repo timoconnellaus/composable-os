@@ -113,6 +113,8 @@ import { Route as AppSettingsAgreementsAcceptancesRouteImport } from './routes/_
 import { Route as AppSettingsAgreementsHealthRouteImport } from './routes/_app/settings/agreements.health'
 import { Route as AppSettingsAgreementsKeptRouteImport } from './routes/_app/settings/agreements.kept'
 import { Route as AppSettingsBusinessPlaceRouteImport } from './routes/_app/settings/business.$place'
+import { Route as AppSettingsDoorsIndexRouteImport } from './routes/_app/settings/doors.index'
+import { Route as AppSettingsDoorsIdRouteImport } from './routes/_app/settings/doors.$id'
 import { Route as AppSettingsLocationsIndexRouteImport } from './routes/_app/settings/locations.index'
 import { Route as AppSettingsLocationsNewRouteImport } from './routes/_app/settings/locations.new'
 import { Route as AppSettingsOpeningHoursIndexRouteImport } from './routes/_app/settings/opening-hours.index'
@@ -659,6 +661,16 @@ const AppSettingsBusinessPlaceRoute =
     path: '/settings/business/$place',
     getParentRoute: () => AppRoute,
   } as any)
+const AppSettingsDoorsIndexRoute = AppSettingsDoorsIndexRouteImport.update({
+  id: '/settings/doors/',
+  path: '/settings/doors/',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppSettingsDoorsIdRoute = AppSettingsDoorsIdRouteImport.update({
+  id: '/settings/doors/$id',
+  path: '/settings/doors/$id',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppSettingsLocationsIndexRoute =
   AppSettingsLocationsIndexRouteImport.update({
     id: '/settings/locations/',
@@ -829,6 +841,7 @@ export interface FileRoutesByFullPath {
   '/settings/agreements/health': typeof AppSettingsAgreementsHealthRoute
   '/settings/agreements/kept': typeof AppSettingsAgreementsKeptRoute
   '/settings/business/$place': typeof AppSettingsBusinessPlaceRoute
+  '/settings/doors/$id': typeof AppSettingsDoorsIdRoute
   '/settings/locations/new': typeof AppSettingsLocationsNewRoute
   '/settings/opening-hours/$date': typeof AppSettingsOpeningHoursDateRoute
   '/x/$object/$id': typeof AppXObjectIdRoute
@@ -837,6 +850,7 @@ export interface FileRoutesByFullPath {
   '/api/build/chat/stop': typeof ApiBuildChatStopRoute
   '/api/build/chat/stream': typeof ApiBuildChatStreamRoute
   '/settings/agreements/': typeof AppSettingsAgreementsIndexRoute
+  '/settings/doors/': typeof AppSettingsDoorsIndexRoute
   '/settings/locations/': typeof AppSettingsLocationsIndexRoute
   '/settings/opening-hours/': typeof AppSettingsOpeningHoursIndexRoute
   '/x/$object/': typeof AppXObjectIndexRoute
@@ -946,6 +960,7 @@ export interface FileRoutesByTo {
   '/settings/agreements/health': typeof AppSettingsAgreementsHealthRoute
   '/settings/agreements/kept': typeof AppSettingsAgreementsKeptRoute
   '/settings/business/$place': typeof AppSettingsBusinessPlaceRoute
+  '/settings/doors/$id': typeof AppSettingsDoorsIdRoute
   '/settings/locations/new': typeof AppSettingsLocationsNewRoute
   '/settings/opening-hours/$date': typeof AppSettingsOpeningHoursDateRoute
   '/x/$object/$id': typeof AppXObjectIdRoute
@@ -954,6 +969,7 @@ export interface FileRoutesByTo {
   '/api/build/chat/stop': typeof ApiBuildChatStopRoute
   '/api/build/chat/stream': typeof ApiBuildChatStreamRoute
   '/settings/agreements': typeof AppSettingsAgreementsIndexRoute
+  '/settings/doors': typeof AppSettingsDoorsIndexRoute
   '/settings/locations': typeof AppSettingsLocationsIndexRoute
   '/settings/opening-hours': typeof AppSettingsOpeningHoursIndexRoute
   '/x/$object': typeof AppXObjectIndexRoute
@@ -1065,6 +1081,7 @@ export interface FileRoutesById {
   '/_app/settings/agreements/health': typeof AppSettingsAgreementsHealthRoute
   '/_app/settings/agreements/kept': typeof AppSettingsAgreementsKeptRoute
   '/_app/settings/business/$place': typeof AppSettingsBusinessPlaceRoute
+  '/_app/settings/doors/$id': typeof AppSettingsDoorsIdRoute
   '/_app/settings/locations/new': typeof AppSettingsLocationsNewRoute
   '/_app/settings/opening-hours/$date': typeof AppSettingsOpeningHoursDateRoute
   '/_app/x/$object/$id': typeof AppXObjectIdRoute
@@ -1073,6 +1090,7 @@ export interface FileRoutesById {
   '/api/build/chat/stop': typeof ApiBuildChatStopRoute
   '/api/build/chat/stream': typeof ApiBuildChatStreamRoute
   '/_app/settings/agreements/': typeof AppSettingsAgreementsIndexRoute
+  '/_app/settings/doors/': typeof AppSettingsDoorsIndexRoute
   '/_app/settings/locations/': typeof AppSettingsLocationsIndexRoute
   '/_app/settings/opening-hours/': typeof AppSettingsOpeningHoursIndexRoute
   '/_app/x/$object/': typeof AppXObjectIndexRoute
@@ -1184,6 +1202,7 @@ export interface FileRouteTypes {
     | '/settings/agreements/health'
     | '/settings/agreements/kept'
     | '/settings/business/$place'
+    | '/settings/doors/$id'
     | '/settings/locations/new'
     | '/settings/opening-hours/$date'
     | '/x/$object/$id'
@@ -1192,6 +1211,7 @@ export interface FileRouteTypes {
     | '/api/build/chat/stop'
     | '/api/build/chat/stream'
     | '/settings/agreements/'
+    | '/settings/doors/'
     | '/settings/locations/'
     | '/settings/opening-hours/'
     | '/x/$object/'
@@ -1301,6 +1321,7 @@ export interface FileRouteTypes {
     | '/settings/agreements/health'
     | '/settings/agreements/kept'
     | '/settings/business/$place'
+    | '/settings/doors/$id'
     | '/settings/locations/new'
     | '/settings/opening-hours/$date'
     | '/x/$object/$id'
@@ -1309,6 +1330,7 @@ export interface FileRouteTypes {
     | '/api/build/chat/stop'
     | '/api/build/chat/stream'
     | '/settings/agreements'
+    | '/settings/doors'
     | '/settings/locations'
     | '/settings/opening-hours'
     | '/x/$object'
@@ -1419,6 +1441,7 @@ export interface FileRouteTypes {
     | '/_app/settings/agreements/health'
     | '/_app/settings/agreements/kept'
     | '/_app/settings/business/$place'
+    | '/_app/settings/doors/$id'
     | '/_app/settings/locations/new'
     | '/_app/settings/opening-hours/$date'
     | '/_app/x/$object/$id'
@@ -1427,6 +1450,7 @@ export interface FileRouteTypes {
     | '/api/build/chat/stop'
     | '/api/build/chat/stream'
     | '/_app/settings/agreements/'
+    | '/_app/settings/doors/'
     | '/_app/settings/locations/'
     | '/_app/settings/opening-hours/'
     | '/_app/x/$object/'
@@ -2189,6 +2213,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppSettingsBusinessPlaceRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/settings/doors/': {
+      id: '/_app/settings/doors/'
+      path: '/settings/doors'
+      fullPath: '/settings/doors/'
+      preLoaderRoute: typeof AppSettingsDoorsIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/settings/doors/$id': {
+      id: '/_app/settings/doors/$id'
+      path: '/settings/doors/$id'
+      fullPath: '/settings/doors/$id'
+      preLoaderRoute: typeof AppSettingsDoorsIdRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/settings/locations/': {
       id: '/_app/settings/locations/'
       path: '/settings/locations'
@@ -2358,10 +2396,12 @@ interface AppRouteChildren {
   AppSettingsAgreementsHealthRoute: typeof AppSettingsAgreementsHealthRoute
   AppSettingsAgreementsKeptRoute: typeof AppSettingsAgreementsKeptRoute
   AppSettingsBusinessPlaceRoute: typeof AppSettingsBusinessPlaceRoute
+  AppSettingsDoorsIdRoute: typeof AppSettingsDoorsIdRoute
   AppSettingsLocationsNewRoute: typeof AppSettingsLocationsNewRoute
   AppSettingsOpeningHoursDateRoute: typeof AppSettingsOpeningHoursDateRoute
   AppXObjectIdRoute: typeof AppXObjectIdRoute
   AppSettingsAgreementsIndexRoute: typeof AppSettingsAgreementsIndexRoute
+  AppSettingsDoorsIndexRoute: typeof AppSettingsDoorsIndexRoute
   AppSettingsLocationsIndexRoute: typeof AppSettingsLocationsIndexRoute
   AppSettingsOpeningHoursIndexRoute: typeof AppSettingsOpeningHoursIndexRoute
   AppXObjectIndexRoute: typeof AppXObjectIndexRoute
@@ -2451,10 +2491,12 @@ const AppRouteChildren: AppRouteChildren = {
   AppSettingsAgreementsHealthRoute: AppSettingsAgreementsHealthRoute,
   AppSettingsAgreementsKeptRoute: AppSettingsAgreementsKeptRoute,
   AppSettingsBusinessPlaceRoute: AppSettingsBusinessPlaceRoute,
+  AppSettingsDoorsIdRoute: AppSettingsDoorsIdRoute,
   AppSettingsLocationsNewRoute: AppSettingsLocationsNewRoute,
   AppSettingsOpeningHoursDateRoute: AppSettingsOpeningHoursDateRoute,
   AppXObjectIdRoute: AppXObjectIdRoute,
   AppSettingsAgreementsIndexRoute: AppSettingsAgreementsIndexRoute,
+  AppSettingsDoorsIndexRoute: AppSettingsDoorsIndexRoute,
   AppSettingsLocationsIndexRoute: AppSettingsLocationsIndexRoute,
   AppSettingsOpeningHoursIndexRoute: AppSettingsOpeningHoursIndexRoute,
   AppXObjectIndexRoute: AppXObjectIndexRoute,

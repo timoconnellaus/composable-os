@@ -54,6 +54,7 @@ import { chatOutbox } from "./chats.ts";
 import { keptAs } from "./kept.ts";
 import { lastLocation } from "./last-location.ts";
 import { paySheet } from "./pay-sheet.ts";
+import { where } from "./where.ts";
 
 export type TabKey = MemberTab;
 
@@ -185,6 +186,7 @@ export function useTabs(app: AppParts): readonly [AppTab<TabKey>, ...AppTab<TabK
           openUrl: (url) => void Linking.openURL(url),
         },
         door: hooks.door,
+        ...(where ? { where } : {}),
         pay: hooks.pay,
         // What else they can join or buy, under their account.
         rows: [

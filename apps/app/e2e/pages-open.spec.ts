@@ -82,6 +82,7 @@ async function pagesOf(page: Page): Promise<string[]> {
   const type = await made(page, "bookings.classtype", { name: unique("Opens ") });
   return [
     ...routes,
+    "/settings/doors",
     `/people/${person.id}`,
     `/people/${person.id}/hold`,
     `/people/${person.id}/warning`,
@@ -220,6 +221,7 @@ test("a link pressed while its hover still asks opens as its skeleton", async ({
   for (const href of [
     `/x/bookings.classtype/${type.id}`,
     "/x/bookings.classtype",
+    "/settings/doors",
     `/people/${person.id}`,
   ]) {
     await page.evaluate(async (to) => {

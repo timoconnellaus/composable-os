@@ -438,8 +438,17 @@ words are the gym's to write.
 lists the last three hours. A coach's account does not have it. A check-in tablet is a device enrolled
 for Check-in in Settings → Devices; it says "Welcome" and a first name, or "Please see the desk".
 Whatever counts how often a member comes reads visits, never class ticks. Members are never told how
-busy it is. The demo gym has a code, an off-peak plan and members checked in (`demo/door.ts`). No real
-door opens: a linked door, fobs and guests are later pieces.
+busy it is. The demo gym has a code, an off-peak plan and members checked in (`demo/door.ts`). Guests are a
+later piece.
+**Linked doors** (stage 190, ADRs 2500 to 2504) are the third way in on Getting in, once a lock company is
+connected. Only a made-up company exists: no real lock has been tried. Settings → Getting in → Doors turns
+each door on, after someone ticks that people can always get out, and says who it is for. Members press "Open
+the door" near it, or use a card, a fob or a code of their own. A card is given and stopped under Getting in
+on their page (the first free, the next $25). Staff open a door from Who's in now. More than one person for
+one entry is on Today; it warns nobody. A new reason to stop a member goes in `mayComeIn`, and every door has
+it within a minute: health holds, suspensions, pauses and waivers that ran out are in it. A young child's
+card opens a door only once the adult with them is in. An AI can't open a door. The phone app needs `mobile.app.doors` in `product.ts`; the Gym
+product doesn't set it yet, because a new store build and a real lock come first.
 
 ## Theme
 
