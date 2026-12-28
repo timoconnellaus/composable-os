@@ -24,16 +24,19 @@ import { createAdmin, db, host, newCustomer, run, unique } from "./helpers.ts";
 import { fastEngines, waitWithJobs } from "./jobs.ts";
 import { packFiles } from "./pack-files.ts";
 
-const files = packFiles("ticketing");
+const PACKS = ["ticketing", "community"];
 const shippedHost: ExtensionHost = {
   ...host,
-  shipped: async () => [...(await host.shipped()), { id: "ticketing", version: "0.1.0" }],
+  shipped: async () => [
+    ...(await host.shipped()).filter((one) => !PACKS.includes(one.id)),
+    ...PACKS.map((id) => ({ id, version: "0.1.0" })),
+  ],
   commitShipped: (id) =>
-    id === "ticketing"
+    PACKS.includes(id)
       ? host.commit({
           id,
-          files,
-          message: "Shipped ticketing 0.1.0",
+          files: packFiles(id),
+          message: `Shipped ${id} 0.1.0`,
           author: { name: "Composable OS", email: "release@composableos.dev" },
         })
       : host.commitShipped(id),
@@ -330,4 +333,56 @@ describe("the gym's side", () => {
     ]);
     expect((await list()).people).toEqual([]);
   });
+});
+
+describe("an event's group chat", () => {
+  it("is whoever has a ticket, and a child's parent once they give their own up", async () => {
+    await run("extension.install", { id: "community", shipped: true }, staff());
+    await refreshSchemaRegistry(db.query);
+    const priya = { ...(await customer("priya")), events: jobsEventSink(jobScopeOf(env)) };
+    const parent = (priya.principal as CustomerPrincipal).personId;
+    const { id: leo } = await run<{ id: string }>("person.create", { givenName: "Leo" }, staff());
+    await run(
+      "person.birthDate.set",
+      { personId: leo, birthDate: `${new Date().getUTCFullYear() - 9}-01-01` },
+      staff(),
+    );
+    await run("person.link.add", { guardianId: parent, dependantId: leo }, staff());
+    const { event, type } = await onSale({ price: 0 });
+    const group = await create("community.group", { name: "Fun day", people: "rule", event });
+    const members = async () =>
+      (
+        await run<{ items: { values: Record<string, unknown> }[] }>(
+          "record.list",
+          { object: "community.member", filter: { field: "group", op: "eq", value: group } },
+          staff(),
+        )
+      ).items.map(({ values }) => [values.person, values.state, values.forChild ?? null]);
+    // A change to a record starts what follows it up to half a minute later.
+    const becomes = (rows: unknown[]) =>
+      waitWithJobs(async () => expect(await members()).toEqual(rows), { timeout: 45_000 });
+    const ticket = async (order: { id: string }) =>
+      (
+        await run<{ people: { record: { id: string } }[] }>(
+          "order.people",
+          { orderId: order.id },
+          priya,
+        )
+      ).people[0]?.record.id as string;
+    const giveUp = async (id: string) => {
+      const { gives, amount } = await run<{ gives: string; amount: number }>(
+        "order.pullOutQuote",
+        { object: TICKET, id },
+        priya,
+      );
+      await run("order.pullOut", { object: TICKET, id, expect: { gives, amount } }, priya);
+    };
+
+    // Hers, then her son's on another order. She gives hers up and is there for him alone.
+    const hers = await ticket(await book(priya, type, [{}]));
+    await becomes([[parent, "in", null]]);
+    await book(priya, type, [{ personId: leo }]);
+    await giveUp(hers);
+    await becomes([[parent, "in", [leo]]]);
+  }, 120_000);
 });

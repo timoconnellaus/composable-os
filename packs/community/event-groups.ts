@@ -6,7 +6,7 @@ import { defineAutomation, type ExtensionContext } from "@composable-os/sdk";
 import { addAll, FILL, is } from "./automations.ts";
 import { GROUP, type HostRecord, MEMBER, type Page } from "./names.ts";
 import { joinsFor } from "./people.ts";
-import { childrenOf, text } from "./tools.ts";
+import { childrenOf, codeOf, text } from "./tools.ts";
 
 const TICKET = "ticketing.ticket";
 const EVENT = "ticketing.event";
@@ -17,28 +17,66 @@ const eventGroups = (event: string) => ({
   and: [is("people", "rule"), is("state", "active"), is("event", event)],
 });
 
-/** Who still holds a ticket to the event among those on the same order: a buyer and their children. */
-async function stillGoing(ctx: ExtensionContext, event: string, order: string | null) {
-  if (!order) return [];
-  const { items } = await ctx.ops.call<Page>("record.list", {
-    object: TICKET,
-    filter: {
-      and: [is("event", event), is("order", order), { field: "state", op: "in", value: GOING }],
-    },
-    limit: 100,
-  });
-  return items.flatMap((one) => text(one.values.holder) ?? []);
+/** The holders of the tickets still good for the event, whatever order each is on: `only` of these. */
+async function stillGoing(
+  ctx: ExtensionContext,
+  event: string,
+  only?: readonly string[],
+): Promise<string[]> {
+  const holders = new Set<string>();
+  let cursor: string | null = null;
+  do {
+    const page: Page = await ctx.ops.call("record.list", {
+      object: TICKET,
+      filter: {
+        and: [
+          is("event", event),
+          { field: "state", op: "in", value: GOING },
+          ...(only ? [{ field: "holder", op: "in", value: only }] : []),
+        ],
+      },
+      sort: { field: "createdAt", direction: "asc" },
+      limit: 100,
+      ...(cursor ? { cursor } : {}),
+    });
+    for (const one of page.items) {
+      const holder = text(one.values.holder);
+      if (holder) holders.add(holder);
+    }
+    cursor = page.nextCursor;
+  } while (cursor);
+  return [...holders];
 }
 
-/** Takes the holder of a ticket given up out of the event's group, unless they are there for more. */
+/** The children still going whose parent this is, over everybody's tickets to the event. */
+async function childrenGoing(
+  ctx: ExtensionContext,
+  event: string,
+  parent: string,
+): Promise<string[]> {
+  const going = await stillGoing(ctx, event);
+  const children: string[] = [];
+  for (let i = 0; i < going.length; i += 50) {
+    for (const one of await joinsFor(ctx, going.slice(i, i + 50))) {
+      if (one.child && one.join.includes(parent)) children.push(one.person);
+    }
+  }
+  return children;
+}
+
+/**
+ * Takes the holder of a ticket given up out of the event's group. Whoever holds a ticket of their own
+ * stays, and so does a parent while a child of theirs is going.
+ */
 async function takeOutOf(
   ctx: ExtensionContext,
   group: string,
+  event: string,
   gone: string,
-  going: readonly string[],
 ): Promise<number> {
-  const [who, ...others] = await joinsFor(ctx, [gone, ...going.filter((one) => one !== gone)]);
-  if (!who || going.includes(gone)) return 0;
+  // Nobody is answered for someone in the Trash: then there is nobody to take out.
+  const who = (await joinsFor(ctx, [gone])).find((one) => one.person === gone);
+  if (!who) return 0;
   let out = 0;
   for (const person of who.join) {
     const { items } = await ctx.ops.call<Page>("record.list", {
@@ -51,15 +89,24 @@ async function takeOutOf(
     const before = childrenOf(place);
     // There for themselves, a child's ticket given up changes nothing.
     if (who.child && !before) continue;
-    const children = who.child
-      ? (before ?? []).filter((child) => child !== gone)
-      : others.filter((one) => one.child && one.join.includes(person)).map((one) => one.person);
+    const going = await stillGoing(ctx, event, [person, ...(before ?? [])]);
+    const own = going.includes(person);
+    if (own && !before) continue;
+    const children = own
+      ? []
+      : before
+        ? before.filter((child) => going.includes(child))
+        : await childrenGoing(ctx, event, person);
+    const stays = own || children.length > 0;
     await ctx.ops.call("record.update", {
       object: MEMBER,
       id: place.id,
-      values: children.length ? { forChild: children } : { state: "gone", forChild: null },
+      values: {
+        ...(stays ? {} : { state: "gone" }),
+        forChild: children.length ? children : null,
+      },
     });
-    if (!children.length) out += 1;
+    if (!stays) out += 1;
   }
   return out;
 }
@@ -98,10 +145,9 @@ export const eventGoing = defineAutomation({
       let added = 0;
       let out = 0;
       if (!items.length) return { added, out };
-      const going = GOING.includes(state) ? null : await stillGoing(ctx, at, text(data.order));
       for (const group of items) {
-        if (going) out += await takeOutOf(ctx, group.id, holder, going);
-        else added += await addAll(ctx, group.id, [holder]);
+        if (GOING.includes(state)) added += await addAll(ctx, group.id, [holder]);
+        else out += await takeOutOf(ctx, group.id, at, holder);
       }
       return { added, out };
     });
@@ -150,6 +196,20 @@ export const fillEventGroup = defineAutomation({
   },
 });
 
+/** The most groups closed in one night; the rest go the next. */
+const CLOSED = 100;
+
+/** When an event is over; null when it can't be read (it is in the Trash). */
+async function overAt(ctx: ExtensionContext, id: string): Promise<string | null> {
+  try {
+    const { values } = await ctx.ops.call<HostRecord>("record.get", { object: EVENT, id });
+    return text(values.endsAt) ?? text(values.startsAt);
+  } catch (error) {
+    if (codeOf(error) === "not_found") return null;
+    throw error;
+  }
+}
+
 export const closeEventGroups = defineAutomation({
   label: "Close an event's group once it is over",
   description:
@@ -160,22 +220,32 @@ export const closeEventGroups = defineAutomation({
       name: "close",
       label: "Close the groups of events that are over",
       reads: [GROUP, EVENT],
-      writes: [{ object: GROUP, action: "update", count: 100 }],
+      writes: [{ object: GROUP, action: "update", count: CLOSED }],
     },
   ],
   async run(_event, step, ctx) {
     return step.do("close", async () => {
-      const { items } = await ctx.ops.call<Page>("record.list", {
-        object: GROUP,
-        filter: { and: [is("state", "active"), { field: "event", op: "is_not_null" }] },
-        limit: 100,
-      });
+      // All of them first: closing one while paging would move the pages.
+      const groups: { id: string; event: string }[] = [];
+      let cursor: string | null = null;
+      do {
+        const page: Page = await ctx.ops.call("record.list", {
+          object: GROUP,
+          filter: { and: [is("state", "active"), { field: "event", op: "is_not_null" }] },
+          sort: { field: "createdAt", direction: "asc" },
+          limit: 100,
+          ...(cursor ? { cursor } : {}),
+        });
+        for (const group of page.items) {
+          const event = text(group.values.event);
+          if (event) groups.push({ id: group.id, event });
+        }
+        cursor = page.nextCursor;
+      } while (cursor);
       let closed = 0;
-      for (const group of items) {
-        const event = text(group.values.event);
-        if (!event) continue;
-        const found = await ctx.ops.call<HostRecord>("record.get", { object: EVENT, id: event });
-        const over = text(found.values.endsAt) ?? text(found.values.startsAt);
+      for (const group of groups) {
+        if (closed === CLOSED) break;
+        const over = await overAt(ctx, group.event);
         if (!over || Date.parse(over) > Date.now()) continue;
         await ctx.ops.call("record.update", {
           object: GROUP,
