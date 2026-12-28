@@ -4,8 +4,7 @@
 // with `x.memberships.savePlan`; what may be sold, and what a member is charged, is the host's.
 //
 // Joining fees (stage 160), cancelling (stage 161), ages (stage 144), who can have it (stage 170) and
-// what somebody needs first (stage 157) have a section here. Pausing adds its own between the prices
-// and the "+" links.
+// what somebody needs first (stage 157) have a section here, and pausing (stage 162).
 //
 // Drawn from the mock-up .kim/mockups/gym/plan-prices/gym.html, "New plan".
 import {
@@ -28,7 +27,6 @@ import {
   withPrice,
 } from "@composable-os/pack-memberships/client";
 import { t } from "@composable-os/pack-memberships/messages";
-import { PlusIcon } from "lucide-react";
 import { type ReactNode, useId, useRef, useState } from "react";
 import { Button } from "../ui-button/button.tsx";
 import { Field, FieldError, FieldLabel } from "../ui-field/field.tsx";
@@ -46,9 +44,10 @@ import { cn } from "../ui-utils/utils.ts";
 import { WhoPick } from "../ui-who-pick/who-pick.tsx";
 import { Cancelling } from "./cancelling.tsx";
 import { JoiningFees } from "./joining-fees.tsx";
+import { Pausing } from "./pausing.tsx";
 import { PlanPreview } from "./plan-preview.tsx";
 import { PriceRow, type WhoChoices } from "./price-row.tsx";
-import { Chips, type Choice, Sentence } from "./sentence.tsx";
+import { AddLink, Chips, type Choice, Sentence } from "./sentence.tsx";
 
 type Hooks = Pick<
   MembershipsHooks,
@@ -56,21 +55,12 @@ type Hooks = Pick<
 >;
 
 /** A part of the plan, with a line over it. Its heading is left out for the "+" links. */
-function Section({ title, children }: { title?: string; children: ReactNode }) {
+export function Section({ title, children }: { title?: string; children: ReactNode }) {
   return (
     <section className="flex flex-col items-start gap-3 border-t border-border pt-5 first:border-t-0 first:pt-0">
       {title ? <h2 className="text-base font-semibold">{title}</h2> : null}
       {children}
     </section>
-  );
-}
-
-function AddLink({ children, onClick }: { children: ReactNode; onClick: () => void }) {
-  return (
-    <Button type="button" variant="ghost" className="-ml-3 max-sm:h-11" onClick={onClick}>
-      <PlusIcon />
-      {children}
-    </Button>
   );
 }
 
@@ -124,8 +114,46 @@ const usesChoices = (form: PlanForm): Choice[] => {
   ];
 };
 
+/** Where a plan or a pass works, for a business with more than one location (ADR 2281). */
+export function WorksAt({
+  locations,
+  value,
+  problem,
+  onChange,
+}: {
+  locations: readonly { id: string; name: string }[];
+  value: Pick<PlanForm, "worksAt" | "locations">;
+  problem?: string | undefined;
+  onChange: (change: Partial<Pick<PlanForm, "worksAt" | "locations">>) => void;
+}) {
+  if (locations.length < 2) return null;
+  return (
+    <>
+      <Sentence
+        before={t("gym.memberships.plans.worksAt")}
+        choices={[
+          { value: "every", label: t("gym.memberships.plans.worksAtEvery") },
+          { value: "home", label: t("gym.memberships.plans.worksAtHome") },
+          { value: "chosen", label: t("gym.memberships.plans.worksAtChosen") },
+        ]}
+        value={value.worksAt}
+        onPick={(worksAt) => onChange({ worksAt: worksAt as PlanForm["worksAt"] })}
+      />
+      {value.worksAt === "chosen" ? (
+        <Chips
+          label={t("gym.memberships.plans.locations")}
+          choices={locations.map((l) => ({ value: l.id, label: l.name }))}
+          value={value.locations}
+          onChange={(chosen) => onChange({ locations: chosen })}
+        />
+      ) : null}
+      {problem ? <FieldError>{problem}</FieldError> : null}
+    </>
+  );
+}
+
 /** Names of an object's records, to choose from. */
-function useChoices(memberships: Hooks, of: PlanChoiceOf): Choice[] {
+export function useChoices(memberships: Pick<Hooks, "usePlanChoices">, of: PlanChoiceOf): Choice[] {
   const { data } = memberships.usePlanChoices(of);
   return (data?.items ?? []).map((r) => ({
     value: r.id,
@@ -194,9 +222,12 @@ function TooOldChoice({
 }
 
 type Extra =
+  | "session"
+  | "makeUps"
   | "who"
   | "ages"
   | "needs"
+  | "pausing"
   | "trial"
   | "payDay"
   | "description"
@@ -210,6 +241,7 @@ export function PlanEditor({
   plans = [],
   currency,
   leaving,
+  pauseReasons = [],
   locations = [],
   backHref,
   proofsHref,
@@ -225,6 +257,8 @@ export function PlanEditor({
   currency: string | null;
   /** Whether notice and leaving fees are switched on, and the cooling-off days, from the settings. */
   leaving: { on: boolean; coolingOffDays: number };
+  /** The special reasons somebody can be paused for, by name. */
+  pauseReasons?: readonly string[];
   /** The business's locations; empty while it has one, and then nothing here names them. */
   locations?: { id: string; name: string }[];
   backHref?: string | undefined;
@@ -262,8 +296,13 @@ export function PlanEditor({
   const open = (extra: Extra) => setOpened((was) => new Set([...was, extra]));
   const shows: Record<Extra, boolean> = {
     who: opened.has("who") || form.who.whoCan.length > 0,
+    // Two uses of one count (stage 182): a one to one may take two of the classes.
+    session:
+      form.sessions && form.uses !== "" && (opened.has("session") || form.sessionUses !== ""),
+    makeUps: form.classes && (opened.has("makeUps") || !form.makeUps),
     ages: opened.has("ages") || form.agesFrom !== "" || form.agesTo !== "",
     needs: opened.has("needs") || form.needs !== null,
+    pausing: opened.has("pausing") || form.pausing !== null,
     trial: opened.has("trial") || form.trialDays !== "",
     payDay: opened.has("payDay") || form.payDay !== null,
     description: opened.has("description") || form.summary !== "" || form.description !== "",
@@ -457,29 +496,54 @@ export function PlanEditor({
                 />
               </>
             ) : null}
-            {locations.length > 1 ? (
-              <>
-                <Sentence
-                  before={t("gym.memberships.plans.worksAt")}
-                  choices={[
-                    { value: "every", label: t("gym.memberships.plans.worksAtEvery") },
-                    { value: "home", label: t("gym.memberships.plans.worksAtHome") },
-                    { value: "chosen", label: t("gym.memberships.plans.worksAtChosen") },
-                  ]}
-                  value={form.worksAt}
-                  onPick={(value) => set({ worksAt: value as PlanForm["worksAt"] })}
-                />
-                {form.worksAt === "chosen" ? (
-                  <Chips
-                    label={t("gym.memberships.plans.locations")}
-                    choices={locations.map((l) => ({ value: l.id, label: l.name }))}
-                    value={form.locations}
-                    onChange={(value) => set({ locations: value })}
-                  />
-                ) : null}
-                {problems?.locations ? <FieldError>{problems.locations}</FieldError> : null}
-              </>
+            <WorksAt
+              locations={locations}
+              value={form}
+              problem={problems?.locations}
+              onChange={set}
+            />
+            {shows.session ? (
+              <Sentence
+                before={t("gym.memberships.passes.sessionTakes")}
+                after={t("gym.memberships.passes.sessionTakesAfter")}
+                choices={[...new Set([1, 2, 3, 4, 5, Number(form.sessionUses) || 1])]
+                  .sort((a, b) => a - b)
+                  .map((n) => ({ value: String(n), label: String(n) }))}
+                value={form.sessionUses || "1"}
+                onPick={(value) => {
+                  open("session");
+                  set({ sessionUses: value === "1" ? "" : value });
+                }}
+              />
             ) : null}
+            {shows.makeUps ? (
+              <SettingSentence
+                control="switch"
+                before={t("gym.memberships.passes.makeUps")}
+                hasAfter={false}
+                hasSays
+                says={t("gym.memberships.passes.makeUpsSays")}
+                switchProps={{
+                  checked: form.makeUps,
+                  onCheckedChange: (makeUps) => {
+                    open("makeUps");
+                    set({ makeUps });
+                  },
+                }}
+              />
+            ) : null}
+            <div className="flex flex-wrap gap-x-4 empty:hidden">
+              {!form.sessions || !form.uses || shows.session ? null : (
+                <AddLink onClick={() => open("session")}>
+                  {t("gym.memberships.passes.sessionTakesAdd")}
+                </AddLink>
+              )}
+              {!form.classes || shows.makeUps ? null : (
+                <AddLink onClick={() => open("makeUps")}>
+                  {t("gym.memberships.passes.makeUpsAdd")}
+                </AddLink>
+              )}
+            </div>
           </Section>
 
           <Section title={t("gym.memberships.plans.price")}>
@@ -593,6 +657,21 @@ export function PlanEditor({
                 }}
                 {...who}
                 problem={problems?.who ?? null}
+              />
+            </Section>
+          ) : null}
+
+          {shows.pausing ? (
+            <Section title={t("gym.memberships.plans.pausing")}>
+              <Pausing
+                form={form}
+                currency={currency}
+                reasons={pauseReasons}
+                problems={problems}
+                onChange={(change) => {
+                  open("pausing");
+                  set(change);
+                }}
               />
             </Section>
           ) : null}
@@ -811,6 +890,11 @@ export function PlanEditor({
               )}
               {shows.needs || !needsLists.length ? null : (
                 <AddLink onClick={() => open("needs")}>{t("gym.memberships.plans.needs")}</AddLink>
+              )}
+              {shows.pausing ? null : (
+                <AddLink onClick={() => open("pausing")}>
+                  {t("gym.memberships.plans.pausing")}
+                </AddLink>
               )}
               {shows.payDay ? null : (
                 <AddLink onClick={() => open("payDay")}>

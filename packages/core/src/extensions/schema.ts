@@ -34,6 +34,7 @@ import {
   isRestrictedField,
   type JoinedManifest,
   type KeepsHoursManifest,
+  type LendsManifest,
   type LimitsManifest,
   type LocatedManifest,
   type NeededManifest,
@@ -147,6 +148,7 @@ export interface ObjectDefinitionJson {
   gear?: GearManifest;
   bring?: BringManifest;
   bringOf?: BringOfManifest;
+  lends?: LendsManifest;
   /** Who can have it, and records that mean someone has been here (stage 170, ADR 2300). */
   whoCan?: WhoCanManifest;
   joined?: JoinedManifest;
@@ -159,6 +161,8 @@ export interface ObjectDefinitionJson {
   healthNotes?: { list: string; person: string };
   /** Records that book a Person (stage 146, ADR 2060), as declared. */
   personRules?: PersonRulesManifest;
+  /** Its records are the business's house rules (stage 180, ADR 2400), as declared. */
+  houseRules?: true;
   states?: StatesManifest;
   /** The journey signals declared on it (stage 53, ADR 0802), resolved. */
   signals?: ObjectSignal[];
@@ -780,15 +784,18 @@ function stockView(object: string): { joins: string[]; columns: string[] } {
     `coalesce(CASE WHEN stk.pool_record_id IS NULL THEN stk.${column} ELSE stkp.${column} END, 0)`;
   const onHand = `(${counted("places")} - ${counted("taken")})`;
   const held = counted("held");
+  // Nobody counts it (ADR 2451): no numbers at all, not none.
+  const off = "stk.record_id IS NOT NULL AND stk.places IS NULL AND stk.pool_record_id IS NULL";
+  const known = (value: string) => `CASE WHEN ${off} THEN NULL ELSE ${value} END`;
   return {
     joins: [
       `LEFT JOIN core_capacity stk ON stk.object_type = ${name} AND stk.record_id = t.id`,
       "LEFT JOIN core_capacity stkp ON stkp.object_type = stk.pool_object_type AND stkp.record_id = stk.pool_record_id",
     ],
     columns: [
-      `${onHand} AS ${STOCK_COLUMNS.onHand}`,
+      `${known(onHand)} AS ${STOCK_COLUMNS.onHand}`,
       `${held} AS ${STOCK_COLUMNS.held}`,
-      `${max}(${onHand} - ${held}, 0) AS ${STOCK_COLUMNS.available}`,
+      `${known(`${max}(${onHand} - ${held}, 0)`)} AS ${STOCK_COLUMNS.available}`,
     ],
   };
 }
@@ -1059,6 +1066,7 @@ function allowanceDefinition(object: ObjectState): ObjectDefinition["allowance"]
         object: qualify(s.object),
         when: (s.when ?? []).map((c) => ({ ...c })),
         ...(s.apart ? { apart: { ...s.apart } } : {}),
+        ...(s.takes ? { takes: s.takes } : {}),
       })),
       ...(h.from ? { from: h.from } : {}),
       ...(h.until ? { until: h.until } : {}),
@@ -1066,6 +1074,8 @@ function allowanceDefinition(object: ObjectState): ObjectDefinition["allowance"]
       ...(h.zone ? { zone: h.zone } : {}),
       emptyIsUnlimited: h.emptyIsUnlimited === true,
       ...(h.windows ? { windows: { ...h.windows } } : {}),
+      ...(h.starts ? { starts: { ...h.starts } } : {}),
+      ...(h.within ? { within: h.within } : {}),
     };
   }
   const sp = declared.spends;
@@ -1084,6 +1094,18 @@ function allowanceDefinition(object: ObjectState): ObjectDefinition["allowance"]
     ...(sp.units ? { units: { field: sp.units.field, from: [...sp.units.from] } } : {}),
     ...(sp.owed ? { owed: { ...sp.owed } } : {}),
     ...(sp.released ? { released: sp.released } : {}),
+    came: [...(sp.came ?? [])],
+    ...(sp.makeUp
+      ? {
+          makeUp: {
+            ...sp.makeUp,
+            object: qualify(sp.makeUp.object),
+            ...(sp.makeUp.terms
+              ? { terms: { ...sp.makeUp.terms, object: qualify(sp.makeUp.terms.object) } }
+              : {}),
+          },
+        }
+      : {}),
   };
 }
 
@@ -1126,6 +1148,8 @@ function stockDefinition(object: ObjectState, own: FieldState[]): ObjectDefiniti
     ...(declared.lowAt !== undefined ? { lowAt: declared.lowAt } : {}),
     ...(declared.notify ? { notify: declared.notify } : {}),
     ...(declared.places ? { places: declared.places } : {}),
+    ...(declared.placesAt ? { placesAt: declared.placesAt } : {}),
+    ...(declared.startsOff ? { startsOff: true } : {}),
   };
 }
 
@@ -1278,6 +1302,14 @@ function staffedDefinition(
                     closedBy: {
                       ...declared.open.closedBy,
                       object: `${object.extensionId}.${declared.open.closedBy.object}`,
+                    },
+                  }
+                : {}),
+              ...(declared.open.held
+                ? {
+                    held: {
+                      ...declared.open.held,
+                      object: `${object.extensionId}.${declared.open.held.object}`,
                     },
                   }
                 : {}),
@@ -1527,6 +1559,7 @@ function sellableDefinition(object: ObjectState, own: FieldState[]): ObjectDefin
   if (!declared) return undefined;
   const nameOf = (local: string) => own.find((f) => f.localName === local)?.name ?? local;
   const opt = (local: string | undefined) => (local === undefined ? undefined : nameOf(local));
+  const pathOf = (path: string) => (path.includes(".") ? path : nameOf(path));
   const priceField = own.find((f) => f.localName === declared.price);
   const currency = declared.currency ?? priceField?.definition.currency;
   const { amount, balanceDue } = declared.deposit ?? {};
@@ -1540,9 +1573,33 @@ function sellableDefinition(object: ObjectState, own: FieldState[]): ObjectDefin
           saleWindow: {
             from: opt(declared.saleWindow.from),
             until: opt(declared.saleWindow.until),
+            membersFrom: opt(declared.saleWindow.membersFrom),
           },
         }
       : {}),
+    // What the seller decides beside the price (stage 183). A path stays as declared; a field of the
+    // object is named here.
+    ...(declared.memberPrice
+      ? {
+          memberPrice: {
+            price: pathOf(declared.memberPrice.price),
+            ...(declared.memberPrice.plans ? { plans: pathOf(declared.memberPrice.plans) } : {}),
+          },
+        }
+      : {}),
+    ...(declared.mayBeFree ? { mayBeFree: declared.mayBeFree } : {}),
+    ...(declared.payWhatYouLike
+      ? {
+          payWhatYouLike: {
+            on: nameOf(declared.payWhatYouLike.on),
+            least: opt(declared.payWhatYouLike.least),
+            suggested: opt(declared.payWhatYouLike.suggested),
+            cause: declared.payWhatYouLike.cause,
+          },
+        }
+      : {}),
+    ...(declared.people ? { people: { ...declared.people, of: opt(declared.people.of) } } : {}),
+    ...(declared.pullOut ? { pullOut: { ...declared.pullOut } } : {}),
     ...(declared.maxPerOrder ? { maxPerOrder: nameOf(declared.maxPerOrder) } : {}),
     ...(amount && balanceDue
       ? { deposit: { amount: nameOf(amount), balanceDue: nameOf(balanceDue) } }
@@ -1654,6 +1711,23 @@ function sellableDefinition(object: ObjectState, own: FieldState[]): ObjectDefin
                 }
               : {}),
             ...(declared.recurring.leaving ? { leaving: declared.recurring.leaving } : {}),
+            ...(declared.recurring.pausing
+              ? {
+                  pausing: {
+                    plan: { ...declared.recurring.pausing.plan },
+                    ...(declared.recurring.pausing.reasons
+                      ? {
+                          reasons: {
+                            ...declared.recurring.pausing.reasons,
+                            object: declared.recurring.pausing.reasons.object.includes(".")
+                              ? declared.recurring.pausing.reasons.object
+                              : `${object.extensionId}.${declared.recurring.pausing.reasons.object}`,
+                          },
+                        }
+                      : {}),
+                  },
+                }
+              : {}),
             ...(declared.recurring.payDay ? { payDay: { ...declared.recurring.payDay } } : {}),
             ...(declared.recurring.tooOld ? { tooOld: { ...declared.recurring.tooOld } } : {}),
             ...(declared.recurring.grants
@@ -1927,6 +2001,7 @@ export function buildRegistry(state: SchemaState): Map<string, ObjectDefinition>
       ...(object.definition.gear ? { gear: object.definition.gear } : {}),
       ...(object.definition.bring ? { bring: object.definition.bring } : {}),
       ...(object.definition.bringOf ? { bringOf: object.definition.bringOf } : {}),
+      ...(object.definition.lends ? { lends: object.definition.lends } : {}),
       ...(object.definition.whoCan ? { whoCan: object.definition.whoCan } : {}),
       ...(object.definition.joined ? { joined: object.definition.joined } : {}),
       ...(object.definition.counted ? { counted: object.definition.counted } : {}),
@@ -1935,6 +2010,7 @@ export function buildRegistry(state: SchemaState): Map<string, ObjectDefinition>
       ...(object.definition.needed ? { needed: object.definition.needed } : {}),
       ...(object.definition.healthNotes ? { healthNotes: object.definition.healthNotes } : {}),
       ...(object.definition.personRules ? { personRules: object.definition.personRules } : {}),
+      ...(object.definition.houseRules ? { houseRules: object.definition.houseRules } : {}),
       ...(restricted.length ? { restricted } : {}),
       ...(object.definition.states ? { states: object.definition.states } : {}),
       ...(object.definition.signals?.length ? { signals: object.definition.signals } : {}),

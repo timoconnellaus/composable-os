@@ -16,7 +16,7 @@ Drawn with dummy data.
 | Pack | [bookings](/packs/bookings/screens/) |
 | Add it | `cos add bookings-desk` |
 | Files | `desk.tsx`, `LICENSE` |
-| Depends on | [bookings-one-to-one-parts](/reference/blocks/bookings-one-to-one-parts/), [ui-button](/reference/blocks/ui-button/), [ui-checkbox](/reference/blocks/ui-checkbox/), [ui-field](/reference/blocks/ui-field/), [ui-input](/reference/blocks/ui-input/), [ui-let-past](/reference/blocks/ui-let-past/), [ui-page-skeleton](/reference/blocks/ui-page-skeleton/), [ui-radio-group](/reference/blocks/ui-radio-group/), [ui-select](/reference/blocks/ui-select/) |
+| Depends on | [bookings-parts](/reference/blocks/bookings-parts/), [bookings-one-to-one-parts](/reference/blocks/bookings-one-to-one-parts/), [ui-button](/reference/blocks/ui-button/), [ui-checkbox](/reference/blocks/ui-checkbox/), [ui-field](/reference/blocks/ui-field/), [ui-input](/reference/blocks/ui-input/), [ui-let-past](/reference/blocks/ui-let-past/), [ui-page-skeleton](/reference/blocks/ui-page-skeleton/), [ui-radio-group](/reference/blocks/ui-radio-group/), [ui-select](/reference/blocks/ui-select/) |
 | Packages | `@composable-os/client`, `@composable-os/pack-bookings` |
 
 ## Operations it calls

@@ -1,0 +1,29 @@
+{
+  "name": "shop-hire-setup",
+  "pack": "shop",
+  "skin": "web",
+  "operations": ["x.shop.hires", "x.shop.saveHire", "record.update", "location.list"],
+  "files": ["setup.tsx", "sheet.tsx", "draft.ts", "LICENSE"],
+  "dependsOn": [
+    "shop-parts",
+    "ui-button",
+    "ui-empty-state",
+    "ui-field",
+    "ui-input",
+    "ui-item",
+    "ui-item-sheet",
+    "ui-page-layout",
+    "ui-page-skeleton",
+    "ui-picker",
+    "ui-select",
+    "ui-setting-sentence",
+    "ui-side-dock",
+    "ui-textarea",
+    "ui-toggle-group"
+  ],
+  "packages": {
+    "@composable-os/client": "*",
+    "@composable-os/pack-shop": "*",
+    "lucide-react": "1.67.0"
+  }
+}

@@ -6,7 +6,8 @@
 // - tellChat: alerts on the phone that something new was said in a chat; the host picks who.
 // - clearOld: deletes what was said longer ago than the business keeps it, where it asked for that.
 // - addBooked, fillGroup (in the part that needs Bookings): a group for a class type is the
-//   people who book it, or for a child their parents. Someone who left it is never put back.
+//   people who book it, or for a child their parents. Someone who left it is never put back. An
+//   event's group is in event-groups.ts.
 import { defineAutomation, type ExtensionContext } from "@composable-os/sdk";
 import {
   CHAT_MARK,
@@ -28,7 +29,7 @@ const BOOKED = ["booked", "attended"];
 /** The most people one filling of a group adds: a group made for a busy class type. */
 export const FILL = 500;
 
-const is = (field: string, value: unknown) => ({ field, op: "eq", value });
+export const is = (field: string, value: unknown) => ({ field, op: "eq", value });
 
 export const tellOfReport = defineAutomation({
   label: "Tell of something reported",
@@ -319,7 +320,8 @@ export const clearOld = defineAutomation({
 
 /**
  * Puts a person in a group once: whoever is in it, or left it, is left as they are. A parent
- * already there for one child is there for the other who books as well.
+ * already there for one child is there for the other who books as well. Whoever stopped going to an
+ * event is back in its group when they go after all.
  */
 export async function add(
   ctx: ExtensionContext,
@@ -335,7 +337,10 @@ export async function add(
   const before = items[0];
   if (before) {
     if (child && before.values.state === "in") await alsoFor(ctx, before, [child]);
-    return false;
+    if (before.values.state !== "gone") return false;
+    const values = { state: "in", forChild: child ? [child] : null };
+    await ctx.ops.call("record.update", { object: MEMBER, id: before.id, values });
+    return true;
   }
   try {
     await ctx.ops.call("record.create", {
@@ -347,6 +352,23 @@ export async function add(
     if (codeOf(error) === "conflict") return false;
     throw error;
   }
+}
+
+/** Puts people in a group, and for a child their parents. How many were added. */
+export async function addAll(
+  ctx: ExtensionContext,
+  group: string,
+  people: readonly string[],
+): Promise<number> {
+  let added = 0;
+  for (let i = 0; i < people.length; i += 50) {
+    for (const joins of await joinsFor(ctx, people.slice(i, i + 50))) {
+      for (const one of joins.join) {
+        if (await add(ctx, group, one, joins.child ? joins.person : null)) added++;
+      }
+    }
+  }
+  return added;
 }
 
 const classGroups = (classType: string) => ({
@@ -383,14 +405,8 @@ export const addBooked = defineAutomation({
         limit: 10,
       });
       if (!items.length) return { added: 0 };
-      const [joins] = await joinsFor(ctx, [person]);
-      if (!joins) return { added: 0 };
       let added = 0;
-      for (const group of items) {
-        for (const one of joins.join) {
-          if (await add(ctx, group.id, one, joins.child ? person : null)) added++;
-        }
-      }
+      for (const group of items) added += await addAll(ctx, group.id, [person]);
       return { added };
     });
   },
@@ -437,16 +453,7 @@ export const fillGroup = defineAutomation({
         cursor = found.nextCursor;
         if (!cursor) break;
       }
-      let added = 0;
-      const everyone = [...people];
-      for (let i = 0; i < everyone.length; i += 50) {
-        for (const joins of await joinsFor(ctx, everyone.slice(i, i + 50))) {
-          for (const one of joins.join) {
-            if (await add(ctx, group, one, joins.child ? joins.person : null)) added++;
-          }
-        }
-      }
-      return { added };
+      return { added: await addAll(ctx, group, [...people]) };
     });
   },
 });

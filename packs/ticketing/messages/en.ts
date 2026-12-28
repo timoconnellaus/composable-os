@@ -1,0 +1,133 @@
+// The Ticketing pack's words (stage 183): each word key its screens for an event show, with its
+// words. A value in braces is filled in from what t() is given; a term is in the product's own words
+// (ADR 1400), so a gym reads "members" where the platform says "customers".
+import { packWords } from "@composable-os/sdk/messages";
+
+export const WORDS: Record<string, string> = {
+  // What it costs, and when it can be booked
+  "event.addGuest": "Add a guest",
+  "event.amount": "What you'd like to pay",
+  "event.amountEach": "What you'd like to pay for each",
+  "event.atLeast": "At least {price}.",
+  "event.book": "Book {count}",
+  "event.bookPrice": "Book {count} · {price}",
+  "event.email": "Your email",
+  "event.emailMissing": "Add your email",
+  "event.free": "Free",
+  "event.freeForMembers": "Free for {term:customers}",
+  "event.freeForSome": "Free on some plans",
+  "event.gift": "Give something to {cause}",
+  "event.giftHint": "It's on top, and shown on its own line.",
+  "event.giftNotAmount": "Give an amount, like 10, or leave it empty.",
+  "event.goodToKnow": "Good to know",
+  "event.guestEmail": "Guest {n}'s email",
+  "event.guestEmailExtra": "Add their email",
+  "event.guestFirstName": "Guest {n}'s first name",
+  "event.guestLastName": "Guest {n}'s last name",
+  "event.guestNote":
+    "Each guest gets their own link to read and sign. With an email we send it. Without one, you send it.",
+  "event.guests": "A guest",
+  "event.least": "The least is {price}.",
+  "event.me": "Me",
+  "event.memberPrice": "{price} for {term:customers}",
+  "event.memberPriceSome": "{price} on some plans",
+  "event.message": "Message us",
+  "event.moreThan": "For more than {count}, message us.",
+  "event.moreThanGuests": "You can bring up to {count}. For more, message us.",
+  "event.nameGuests": "Add each guest's first and last name.",
+  "event.nobody": "Choose who's coming.",
+  "event.noGuests": "This one is for {term:customers} and their children.",
+  "event.opens": "You can book from {when}.",
+  "event.over": "Booking has closed.",
+  "event.payWhat": "Pay what you like",
+  "event.remove": "Remove",
+  "event.removeGuest": "Remove guest {n}",
+  "event.signInPrice": "On a plan here? Sign in to get your price.",
+  "event.signIn": "Sign in",
+  "event.soldOut": "It's full.",
+  "event.tellMe": "Tell me when there's a place",
+  "event.tellMeOpen": "Tell me when I can book",
+  "event.tellMeOff": "Don't tell me",
+  "event.tellMeOn": "We'll tell you when you can have a place. We don't keep one for you.",
+  "event.which": "Which ticket?",
+  "event.who": "Who's coming?",
+
+  // Once it is booked
+  "event.going": "You're going",
+  "event.inCalendar": "It's in your calendar.",
+  "event.isGoing": "Going",
+  "event.linkAgain": "Send it again",
+  "event.linkEmailed": "We emailed them a link to sign",
+  "event.linkSend": "Send their link",
+  "event.linkSigned": "Signed",
+  "event.linkText": "Here's your link for {name}. Please read and sign before you come: {url}",
+  "event.linkToSend": "They still need their link to sign",
+  "event.more": "Bring someone else",
+
+  // Giving a place up
+  "event.cantMakeIt": "Can't make it",
+  "event.friend": "Your place can go to a friend. Message us.",
+  "event.ifYouCant": "If you can't come",
+  "event.keep": "Keep my place",
+  "event.keepAll": "Keep our places",
+  "event.pullOut": "Pull out",
+  "event.pullOutTitle": "Who can't come?",
+  "event.stepAfter": "After that",
+  "event.stepCredit": "{term:business} credit",
+  "event.stepCreditPart": "{part}% as {term:business} credit",
+  "event.stepMoney": "Your money back",
+  "event.stepMoneyPart": "{part}% of your money back",
+  "event.stepNothing": "Nothing back",
+  "event.stepUntil": "Until {when}",
+  "event.youdGetCredit": "It's {before} before, so you'd get {price} of {term:business} credit.",
+  "event.youdGetFree": "It was free, so there's nothing to give back.",
+  "event.youdGetMoney": "It's {before} before, so you'd get {price} back.",
+  "event.youdGetNothing": "It's {before} before, so you'd get nothing back.",
+  "event.pulledOut": "You've pulled out.",
+  "event.pulledOutCredit": "You've pulled out. {price} of {term:business} credit is yours now.",
+  "event.pulledOutMoney": "You've pulled out. We'll send {price} back the way you paid.",
+  "event.pullOutDeposit": "This isn't paid in full yet. Message us to pull out.",
+  "event.pullOutStaff": "Message us to pull out.",
+  "event.pullOutStarted": "It has started, so it's too late to pull out.",
+  "event.pullOutProblem": "We couldn't do that just now. Try again.",
+  "event.partly": "Some places were given up. Look at who's still coming.",
+
+  // For staff: who is coming, ticked in, told something, or told it's off
+  "staff.callOff": "Call it off",
+  "staff.callOffLine":
+    "Everyone going is told why, and their tickets stop working. What they paid goes back to them, once somebody says yes to the refunds.",
+  "staff.callOffTitle": "Call off {name}?",
+  "staff.calledOff": "It's off, and everyone going is being told.",
+  "staff.cameAt": "Came at {time}",
+  "staff.count": "{in} of {all} here",
+  "staff.empty": "Nobody has a ticket yet.",
+  "staff.keepOn": "Keep it on",
+  "staff.lastTold": "Last told {when}: {message}",
+  "staff.message": "Message everyone",
+  "staff.messageLine": "One short line. The event's name and time go with it.",
+  "staff.messageMissing": "Write your message",
+  "staff.messageSend": "Send",
+  "staff.messageSent": "Sent to everyone going.",
+  "staff.messageWhat": "Your message",
+  "staff.more": "This shows the first {count} people.",
+  "staff.noAnswer": "That didn't save. Try again.",
+  "staff.toSign": "Still to sign",
+  "staff.waiting":
+    "{count, plural, one {# person has} other {# people have}} asked to be told when there's a place.",
+  "staff.who": "Who's coming",
+  "staff.why": "Why it's off",
+  "staff.whyMissing": "Say why it's off",
+
+  // Shared
+  "event.agreeAndBook": "Agree and book",
+  "event.notLoaded": "We couldn't load this.",
+  "event.notOn": "This event isn't on sale now.",
+  "event.problem": "We couldn't book that. Try again.",
+  "event.tryAgain": "Try again",
+};
+
+/**
+ * The words for a key, with each {name} filled from the values given and each {term:...} in the
+ * product's own words (ADR 1400).
+ */
+export const t = packWords(WORDS);

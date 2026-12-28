@@ -42,6 +42,7 @@ export const sideMenu: SideMenu = {
             { screen: "bookings/timetable", label: "Calendar" },
             { screen: "bookings/classList" },
             { screen: "bookings/desk", label: "Book someone in" },
+            { screen: "bookings/cover" },
           ],
           words: ["calendar"],
         },

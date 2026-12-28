@@ -109,3 +109,8 @@ leaves it out, as with any base section.
 ## Amended 2026-12-25 (stage 155, [ADR 2154](2154-what-the-business-owes-in-credit.md))
 The base sections gain `credit`, listed only for a customer who has had credit (or whose child has),
 or while there are gift cards that could be added. An app built before it does not draw it.
+
+## Amended 2026-12-26 (stage 178, [ADR 2382](2382-photos-are-two-questions-of-their-own.md))
+
+The base sections gain `care` (order 75, "Photos and emergencies"), listed only while the business
+asks about photos or an emergency contact. An app built before it does not draw it.

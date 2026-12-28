@@ -12,9 +12,9 @@ Screens a shipped pack declares are built into the admin and shown to whoever co
 
 | Screen | Label | Block | Suggested place | Opens | On a record |
 | --- | --- | --- | --- | --- | --- |
-| `holdings` | What they hold | [memberships-staff-holdings](/reference/blocks/memberships-staff-holdings/) (`PersonMemberships`) |   | [holdings](/packs/memberships/tools/#holdings), [givePass](/packs/memberships/tools/#givepass) | `person`, tab `overview` |
+| `holdings` | What they hold | [memberships-staff-holdings](/reference/blocks/memberships-staff-holdings/) (`PersonMemberships`) |   | [holdings](/packs/memberships/tools/#holdings), [givePass](/packs/memberships/tools/#givepass), [movePass](/packs/memberships/tools/#movepass) | `person`, tab `overview` |
 | `queue` | To sort | [memberships-queue](/reference/blocks/memberships-queue/) (`MembershipsQueue`) | `people`, 20 | [holdings](/packs/memberships/tools/#holdings) |   |
-| `plans` | Plans and passes | [memberships-plan-editor](/reference/blocks/memberships-plan-editor/) (`PlansAndPasses`) | `people`, 30 | [staffPlans](/packs/memberships/tools/#staffplans), [savePlan](/packs/memberships/tools/#saveplan) |   |
+| `plans` | Plans and passes | [memberships-plan-editor](/reference/blocks/memberships-plan-editor/) (`PlansAndPasses`) | `people`, 30 | [staffPlans](/packs/memberships/tools/#staffplans), [savePlan](/packs/memberships/tools/#saveplan), [savePassType](/packs/memberships/tools/#savepasstype) |   |
 | `passTypeNeeds` | Who can have it | [memberships-plan-editor](/reference/blocks/memberships-plan-editor/) (`PassTypeNeeds`) |   |  writes `memberships.passtype` | `memberships.passtype`, tab `overview` |
 
 ## Blocks
@@ -25,7 +25,7 @@ Each drawn with dummy data.
 
 Web. A member's memberships and passes on the gym's site (stage 32b), and their section of My account (stage 48): what each allows, when it stops or expires, and what is left this week, this month or in all, from the host's count (`x.memberships.mine`, `allowance.get`); a child's the gym linked to them too (decision 8: a parent sees a child's memberships and passes), each under the child's name; and their membership subscriptions, through My account's one subscriptions part (`web-account-subscriptions`): cancel it on its own screen, which says the last day and what is still to pay first (cancel-membership.tsx, stage 161), keep it going, confirm a payment that waits on them, and here a change of plan (the host decides: an upgrade now, its prorated charge on the card, or a downgrade from the next period). [The block](/reference/blocks/memberships-mine/).
 
-<img class="cos-screen" src="/screens/memberships-mine.png" alt="memberships-mine, drawn with dummy data" width="720" height="868" loading="lazy" decoding="async" />
+<img class="cos-screen" src="/screens/memberships-mine.png" alt="memberships-mine, drawn with dummy data" width="720" height="948" loading="lazy" decoding="async" />
 
 ### memberships-native-mine
 
@@ -43,13 +43,13 @@ Native. The membership plans in the gym's app (stage 151): the plans on sale und
 
 Web. Buying a pass on a gym's site (stage 32b): the pass types on sale (class packs, drop-ins, an intro offer) with the host's price, what each gives and how long it is valid, and a button that starts the order and opens the payment provider's page. [The block](/reference/blocks/memberships-passes/).
 
-<img class="cos-screen" src="/screens/memberships-passes.png" alt="memberships-passes, drawn with dummy data" width="720" height="819" loading="lazy" decoding="async" />
+<img class="cos-screen" src="/screens/memberships-passes.png" alt="memberships-passes, drawn with dummy data" width="720" height="1201" loading="lazy" decoding="async" />
 
 ### memberships-plan-editor
 
 Web. Plans and passes (stage 151): every membership plan with its price and how many hold it, and the passes under them. [The block](/reference/blocks/memberships-plan-editor/).
 
-<img class="cos-screen" src="/screens/memberships-plan-editor.png" alt="memberships-plan-editor, drawn with dummy data" width="1280" height="1935" loading="lazy" decoding="async" />
+<img class="cos-screen" src="/screens/memberships-plan-editor.png" alt="memberships-plan-editor, drawn with dummy data" width="1280" height="2396" loading="lazy" decoding="async" />
 
 ### memberships-plans
 
@@ -61,10 +61,10 @@ Web. Joining a gym on its site (stage 32b, plan prices stage 151): the membershi
 
 Web. The memberships that need someone, for the staff who look after them: failed payments, first payments not made, memberships set to end and paused ones. [The block](/reference/blocks/memberships-queue/).
 
-<img class="cos-screen" src="/screens/memberships-queue.png" alt="memberships-queue, drawn with dummy data" width="1024" height="817" loading="lazy" decoding="async" />
+<img class="cos-screen" src="/screens/memberships-queue.png" alt="memberships-queue, drawn with dummy data" width="1024" height="927" loading="lazy" decoding="async" />
 
 ### memberships-staff-holdings
 
-Web. For staff (stage 32b): one person's memberships and passes, with what each allows and what is left, as the host counts it; giving a pass by hand or voiding one given by hand, with a reason; and pausing their membership for a set time or ending a pause (stage 32b, decision 10: the host holds the plan's shortest and longest pause and asks the provider; the membership shows paused once the provider confirms). [The block](/reference/blocks/memberships-staff-holdings/).
+Web. For staff (stage 32b): one person's memberships and passes, with what each allows and what is left, as the host counts it; giving a pass by hand or voiding one given by hand, with a reason; and pausing their membership for a set time or ending a pause (stages 32b and 162: the host holds the plan's rules and asks the provider; the membership shows paused once the provider confirms). [The block](/reference/blocks/memberships-staff-holdings/).
 
-<img class="cos-screen" src="/screens/memberships-staff-holdings.png" alt="memberships-staff-holdings, drawn with dummy data" width="720" height="1224" loading="lazy" decoding="async" />
+<img class="cos-screen" src="/screens/memberships-staff-holdings.png" alt="memberships-staff-holdings, drawn with dummy data" width="720" height="1430" loading="lazy" decoding="async" />

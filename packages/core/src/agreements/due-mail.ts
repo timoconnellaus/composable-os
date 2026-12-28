@@ -19,6 +19,7 @@ import { type HostMailSettled, tryHostMail } from "./host-mail.ts";
 export type MailQueueTable =
   | "core_person_stop_mail"
   | "core_owing_mail"
+  | "core_warning_mail"
   | "core_health_mail"
   | "core_subscription_mail";
 

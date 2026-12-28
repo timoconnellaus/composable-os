@@ -10,6 +10,10 @@
 //
 //   on hand = places - taken          available = on hand - held
 //
+// A record nobody counts (ADR 2451) has no `places` and no counter it draws on: it is never sold
+// out, its sales write no movement, and its ledger's sum stays 0. The first movement, or
+// `stock.count`, starts its count.
+//
 // A movement other than a sale is three statements, with no read before them: the counter made if
 // it is missing (a record made before its object had stock), its places moved by the signed
 // quantity, then the ledger row. Taking places below what is held and sold is refused by
@@ -33,6 +37,7 @@ import { setStockLookup, ValidationError } from "../errors.ts";
 import { getObject } from "../fields/index.ts";
 import { newId } from "../ids.ts";
 import { countedJoin } from "./counted-as.ts";
+import { soldFromAt } from "./places.ts";
 
 setStockLookup((object) => Boolean(getObject(object)?.stock));
 
@@ -95,7 +100,7 @@ export function movementStatements(
       // before the conflict made it an update.
       stockCounterInsert(input.object, input.record, now),
       CompiledQuery.raw(
-        "UPDATE core_capacity SET places = coalesce(places, 0) + ?, updated_at = ? WHERE object_type = ? AND record_id = ?",
+        "UPDATE core_capacity SET places = coalesce(places, taken) + ?, updated_at = ? WHERE object_type = ? AND record_id = ?",
         [input.quantity, now, input.object, input.record],
       ),
       CompiledQuery.raw(
@@ -130,10 +135,10 @@ export const SOLD_STATEMENTS = 2;
  *
  * A held claim on a stock record writes one row named after it (stm_ + its ULID), at the one
  * default place. A claim on a record counted as another (ADR 1930) is written on that one: off the
- * place its sales come off first, then off those with most left once every line of the order has
+ * place its sales come off first (one at the order's location, ADR 2452), then off those with most left once every line of the order has
  * had its own, a row for each place it takes. The first statement locks those counters, which every movement of the record moves first, so what the
  * places hold cannot change between the read here and the rows. The records sold are locked before
- * what they are counted as, as a claim locks them.
+ * what they are counted as, as a claim locks them. A sale of a thing nobody counts writes no row.
  */
 export function soldStatements(
   db: Kysely<CoreDatabase>,
@@ -145,7 +150,7 @@ export function soldStatements(
   if (!stocked.length) return [];
   const held = sql`c.for_type = 'order' AND c.for_id = ${orderId} AND c.state = 'held' AND c.object_type IN ${jsonList(stocked)}`;
   return [
-    sql`SELECT 1 FROM core_capacity k WHERE (k.object_type, k.record_id) IN (SELECT c.object_type, c.record_id FROM core_capacity_claim c WHERE ${held} AND c.pool_record_id IS NOT NULL UNION SELECT c.pool_object_type, c.pool_record_id FROM core_capacity_claim c WHERE ${held} AND c.pool_record_id IS NOT NULL) ORDER BY k.sold_from IS NULL, k.object_type, k.record_id FOR UPDATE`.compile(
+    sql`SELECT 1 FROM core_capacity k WHERE (k.object_type, k.record_id) IN (SELECT c.object_type, c.record_id FROM core_capacity_claim c WHERE ${held} UNION SELECT c.pool_object_type, c.pool_record_id FROM core_capacity_claim c WHERE ${held} AND c.pool_record_id IS NOT NULL) ORDER BY k.sold_from IS NULL, k.object_type, k.record_id FOR UPDATE`.compile(
       db,
     ),
     // `due`: what each claim takes. `own`: what of it comes off the place its sales come off first,
@@ -154,13 +159,13 @@ export function soldStatements(
     // order they give it; the last has no end, and is all a record with its own count has. A claim's
     // rest takes from a place where the two overlap.
     sql`WITH due AS (
-      SELECT c.id, l.id AS line, c.quantity, s.sold_from,
+      SELECT c.id, l.id AS line, c.quantity, ${soldFromAt(orderId)} AS sold_from,
         coalesce(c.pool_object_type, c.object_type) AS object_type,
         coalesce(c.pool_record_id, c.record_id) AS record_id
       FROM core_capacity_claim c
       JOIN core_order_line l ON l.order_id = c.for_id AND l.object_type = c.object_type AND l.record_id = c.record_id
       JOIN core_capacity s ON s.object_type = c.object_type AND s.record_id = c.record_id
-      WHERE ${held}
+      WHERE ${held} AND (s.places IS NOT NULL OR s.pool_record_id IS NOT NULL)
     ), levels AS (
       SELECT v.object_type, v.record_id, v.place, v.on_hand FROM core_stock_level v
       WHERE v.on_hand > 0 AND (v.object_type, v.record_id) IN (SELECT d.object_type, d.record_id FROM due d WHERE d.sold_from IS NOT NULL)
@@ -204,10 +209,18 @@ export function soldStatements(
   ];
 }
 
-/** The statement that gives a new record of a stock object its counter, with nothing on hand. */
-export function stockCounterInsert(object: string, record: string, now: string): CompiledQuery {
+/**
+ * The statement that gives a new record of a stock object its counter, with nothing on hand, or
+ * not counted yet (`stock.startsOff`, ADR 2451).
+ */
+export function stockCounterInsert(
+  object: string,
+  record: string,
+  now: string,
+  startsOff = false,
+): CompiledQuery {
   return CompiledQuery.raw(
-    "INSERT INTO core_capacity (object_type, record_id, places, updated_at) VALUES (?, ?, 0, ?) ON CONFLICT (object_type, record_id) DO NOTHING",
+    `INSERT INTO core_capacity (object_type, record_id, places, updated_at) VALUES (?, ?, ${startsOff ? "NULL" : "0"}, ?) ON CONFLICT (object_type, record_id) DO NOTHING`,
     [object, record, now],
   );
 }
@@ -232,6 +245,8 @@ export function backfillStockCounters(input: {
   object: string;
   table: string;
   now: string;
+  /** The object's records start uncounted (`stock.startsOff`). */
+  startsOff?: boolean;
   /** The handle the statement runs on: on Postgres the time is cast (an INSERT … SELECT's bound value is text there). */
   db?: CrmDb | Kysely<CoreDatabase>;
   /** Or, where the caller has no handle (the reconciler's plan), whether it is Postgres. */
@@ -239,7 +254,7 @@ export function backfillStockCounters(input: {
 }): CompiledQuery {
   const at = "CAST(? AS timestamptz)";
   return CompiledQuery.raw(
-    `INSERT INTO core_capacity (object_type, record_id, places, updated_at) SELECT CAST(? AS text), t.id, 0, ${at} FROM ${input.table} t WHERE true ON CONFLICT (object_type, record_id) DO NOTHING`,
+    `INSERT INTO core_capacity (object_type, record_id, places, updated_at) SELECT CAST(? AS text), t.id, ${input.startsOff ? "CAST(NULL AS integer)" : "0"}, ${at} FROM ${input.table} t WHERE true ON CONFLICT (object_type, record_id) DO NOTHING`,
     [input.object, input.now],
   );
 }
@@ -267,11 +282,16 @@ export async function readStockLevels(
   return rows.map((row) => ({ place: row.place, onHand: Number(row.on_hand) }));
 }
 
+/** What a thing nobody counts has available: more than any order asks for. */
+const UNCOUNTED = Number.MAX_SAFE_INTEGER;
+
 /** A record's numbers, read from its counter: on hand, held and available. */
 export interface StockNumbers {
   onHand: number;
   held: number;
   available: number;
+  /** Nobody counts it (ADR 2451): it always has one, and the numbers mean nothing. */
+  uncounted?: boolean;
 }
 
 /** A record's numbers, and the counter they are on: two records counted as one have the same. */
@@ -293,10 +313,11 @@ export async function readStockNumbersOf(
         r: string;
         counter: string;
         places: unknown;
+        tied: boolean;
         held: unknown;
         taken: unknown;
       }>`
-        SELECT own.object_type AS o, own.record_id AS r, c.object_type || ' ' || c.record_id AS counter, c.places, c.held, c.taken
+        SELECT own.object_type AS o, own.record_id AS r, c.object_type || ' ' || c.record_id AS counter, c.places, own.pool_record_id IS NOT NULL AS tied, c.held, c.taken
         FROM core_capacity own ${sql.raw(countedJoin("own", "c"))}
         WHERE (own.object_type, own.record_id) IN (${sql.join(
           records.map((record) => sql`(${record.object}, ${record.id})`),
@@ -307,6 +328,9 @@ export async function readStockNumbersOf(
     const onHand = Number(row?.places ?? 0) - Number(row?.taken ?? 0);
     const held = Number(row?.held ?? 0);
     const counter = row?.counter ?? `${object} ${id}`;
+    if (row && row.places === null && !row.tied) {
+      return { onHand: 0, held, available: UNCOUNTED, counter, uncounted: true };
+    }
     return { onHand, held, available: Math.max(onHand - held, 0), counter };
   };
 }
@@ -317,5 +341,6 @@ export async function readStockNumbers(
   record: string,
 ): Promise<StockNumbers> {
   const numbers = (await readStockNumbersOf(db, [{ object, id: record }]))(object, record);
-  return { onHand: numbers.onHand, held: numbers.held, available: numbers.available };
+  const { counter: _, ...rest } = numbers;
+  return rest;
 }

@@ -203,6 +203,8 @@ describe("the generic writes are for tools only", () => {
     expect(listed.map((op) => op.name)).toEqual([
       // Stage 42 (ADR 0478): which records the caller holds access to, for a pack's tool.
       "access.check",
+      // Stage 182 (ADR 2422): what cancelling a booking gives in its place, and what it gave.
+      "allowance.makeUp",
       // Stage 152 (ADR 2122): what the caller holds that could pay, for a pack's booking tool.
       "allowance.options",
       // Stage 179 (ADR 2390): what a record asks people to bring, from a pack's tool.
@@ -221,13 +223,20 @@ describe("the generic writes are for tools only", () => {
       // Stage 29 step 2 (ADR 0720): the public-write door, a pack's form opened and answered.
       "intake.open",
       "intake.submit",
+      // Stage 185 (ADR 2453): what is free to hire and what it costs the caller, from a pack's tool.
+      "lend.options",
       // What a cancel costs, and a member's own count (stage 164): a pack's tool says them.
       "misses.mine",
       "misses.preview",
+      // What cancelling a one to one would cost, before it is booked (stage 174).
+      "misses.terms",
       "my.create",
       // Stage 41 (ADR 0414, amended): a customer's own record to the Trash, where its object says.
       "my.delete",
       "my.update",
+      // Stage 183 (ADR 2430): whether somebody is on a plan now, for a pack's tool that works a
+      // member price out itself.
+      "order.onPlan",
       // Stage 31a step 8 (ADR 0560): a drop-in booking made with its order, from a pack's tool.
       "order.startHeld",
       "public.get",

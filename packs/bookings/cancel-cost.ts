@@ -26,6 +26,8 @@ export interface CancelCost {
   why: "waitlist" | "taken" | "changed" | "rebooked" | null;
   givesBack: boolean;
   free: { allowed: number; used: number; year: string } | null;
+  /** `fee` is several bookings' together. */
+  together?: boolean;
   tooMany: { most: number; days: number; stopDays: number; count: number } | null;
 }
 
@@ -44,6 +46,19 @@ export const cancelCostOut = z.object({
 
 export const costOfCancel = (ctx: Ctx, id: string): Promise<CancelCost> =>
   ctx.ops.call<CancelCost>("misses.preview", { object: BOOKING, id });
+
+/** What costs more than what, for what is said of several cancelled together. */
+const WORST = ["fee", "used", "refused", "free_one", "nothing_counted", "free"] as const;
+
+/** What several cancelled together cost: the words of what costs most, and every fee in one amount. */
+export function costOfAll(costs: readonly CancelCost[]): CancelCost | null {
+  const [most] = [...costs].sort((a, b) => WORST.indexOf(a.cost) - WORST.indexOf(b.cost));
+  if (!most) return null;
+  const charged = costs.filter((one) => one.cost === "fee" && one.fee);
+  if (!charged.length) return most;
+  const fee = charged.reduce((sum, one) => sum + (one.fee ?? 0), 0);
+  return { ...most, fee, together: charged.length > 1 };
+}
 
 /** The same, or null where the host has none to give (the class has started, or it is not there). */
 export async function costIfAny(ctx: Ctx, id: string): Promise<CancelCost | null> {
@@ -72,9 +87,15 @@ export function howLongBefore(startsAt: string | null, now: number): string | nu
 
 /** A child's name where a parent cancels for them, else null: "you". */
 type For = string | null;
+/** Said in place of the class being used or coming back: a make-up, or what becomes of one (ADR 2422). */
+type Instead = string | null;
+
+/** Whether a late cancel is given back once the class starts: a free one, or not their doing. */
+export const comesBack = (cost: CancelCost | null): boolean =>
+  cost?.cost === "free_one" || (cost?.cost === "nothing_counted" && cost.givesBack);
 
 /** "This is your free one for 2027, so there's nothing to pay. The next one is $10.00." */
-function freeWords(cost: CancelCost, child: For): string {
+function freeWords(cost: CancelCost, child: For, instead: Instead): string {
   const { free } = cost;
   const next = money(cost.feeAfterFree, cost.currency);
   const last = !free || free.allowed - free.used === 1;
@@ -83,6 +104,7 @@ function freeWords(cost: CancelCost, child: For): string {
     !free || free.allowed === 1
       ? `This is ${whose} free one${free ? ` for ${free.year}` : ""}`
       : `This is one of ${whose} ${free.allowed} free ones for ${free.year}`;
+  if (!next && instead) return `${which}.`;
   if (!next) return `${which}, so ${child ? `${child} gets` : "you get"} the class back.`;
   return `${which}, so there's nothing to pay.${last ? ` The next one is ${next}.` : ""}`;
 }
@@ -109,18 +131,30 @@ export function lateWords(
   startsAt: string | null,
   now: number,
   child: For = null,
+  instead: Instead = null,
 ): string {
   const before = howLongBefore(startsAt, now);
   const fee = money(cost.fee, cost.currency);
   const stop = stopWords(cost, child);
   if (cost.cost === "nothing_counted" && cost.why) {
-    return `${NOT_COUNTED[cost.why](child)}, so cancelling costs nothing.`;
+    return sentences(`${NOT_COUNTED[cost.why](child)}, so cancelling costs nothing.`, instead);
   }
-  if (cost.cost === "free_one") return sentences(before, freeWords(cost, child), stop);
+  if (cost.cost === "free_one") {
+    return sentences(before, freeWords(cost, child, instead), instead, stop);
+  }
   if (cost.cost === "fee" && fee) {
+    if (cost.together) {
+      const all = `The fees come to ${fee} in all${instead ? "." : ", and it uses every class."}`;
+      return sentences(before, all, instead, stop);
+    }
     // Whoever pays for a child's plan pays it, which may be their other parent.
     const charged = child ? `There's a fee of ${fee}` : `You'll be charged ${fee}`;
-    return sentences(before, `${charged}, and it uses the class.`, stop);
+    return sentences(
+      before,
+      `${charged}${instead ? "." : ", and it uses the class."}`,
+      instead,
+      stop,
+    );
   }
   if (cost.paidEach) {
     return sentences(
@@ -131,27 +165,35 @@ export function lateWords(
       stop,
     );
   }
-  return sentences(before, "It still uses the class.", stop);
+  return sentences(before, instead ?? "It still uses the class.", stop);
 }
 
 /** What a late cancel came to, once it is done. */
-export function lateDone(cost: CancelCost, child: For = null): string {
+export function lateDone(cost: CancelCost, child: For = null, instead: Instead = null): string {
   const fee = money(cost.fee, cost.currency);
-  if (cost.cost === "nothing_counted") return "Cancelled. It cost nothing.";
-  if (cost.cost === "free_one") return "Cancelled. Free one used.";
+  if (cost.cost === "nothing_counted") return sentences("Cancelled. It cost nothing.", instead);
+  if (cost.cost === "free_one") return sentences("Cancelled. Free one used.", instead);
   if (cost.cost === "fee" && fee) {
-    return child ? `Cancelled. The fee is ${fee}.` : `Cancelled. You'll be charged ${fee}.`;
+    const charged = cost.together
+      ? `The fees come to ${fee} in all.`
+      : child
+        ? `The fee is ${fee}.`
+        : `You'll be charged ${fee}.`;
+    return sentences("Cancelled.", charged, instead);
   }
   if (cost.paidEach) {
     return cost.credit
       ? `Cancelled. ${cost.credit}% of what you paid comes back as credit.`
       : "Cancelled. What you paid is kept.";
   }
-  return "Cancelled. It used one class.";
+  return sentences("Cancelled.", instead ?? "It used one class.");
 }
 
-/** What a late cancel costs, as the desk is told before it cancels for them. */
-export function staffLateWords(cost: CancelCost, zone: string | null): string {
+/**
+ * What a late cancel costs, as the desk is told before it cancels for them. `gets`: they get a make-up
+ * class for it, so the class doesn't come back as well.
+ */
+export function staffLateWords(cost: CancelCost, zone: string | null, gets = false): string {
   const fee = money(cost.fee, cost.currency);
   const ended =
     cost.freeUntil &&
@@ -162,9 +204,13 @@ export function staffLateWords(cost: CancelCost, zone: string | null): string {
       : cost.cost === "free_one"
         ? "It's one of their free ones, so it costs them nothing."
         : cost.cost === "fee" && fee
-          ? `It uses the class and charges them ${fee}.`
+          ? gets
+            ? `It charges them ${fee}.`
+            : `It uses the class and charges them ${fee}.`
           : cost.paidEach
             ? "What they paid is kept."
-            : "It uses the class.";
-  return sentences(ended, costs);
+            : gets
+              ? null
+              : "It uses the class.";
+  return sentences(ended, costs, gets ? "They get a make-up class." : null);
 }

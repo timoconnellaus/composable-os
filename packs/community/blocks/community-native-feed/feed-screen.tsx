@@ -186,9 +186,11 @@ export interface CommunityFeedProps {
 /** The feed as the part of a tab that scrolls it: a gym's Home. */
 export function communityPart({
   openNews,
+  cards,
   ...feed
-}: Omit<CommunityFeedProps, "above" | "from" | "title" | "openNews"> & {
+}: Omit<CommunityFeedProps, "above" | "from" | "title" | "openNews" | "cards"> & {
   openNews?: (slug: string, context: TabPartContext) => void;
+  cards?: readonly { key: string; draw: (context: TabPartContext) => ReactElement }[];
 }): TabPart {
   return {
     key: "community.feed",
@@ -199,6 +201,7 @@ export function communityPart({
         above={above}
         from={context.from}
         openNews={openNews ? (slug) => openNews(slug, context) : undefined}
+        cards={cards?.map(({ key, draw }) => ({ key, draw: () => draw(context) }))}
       />
     ),
   };

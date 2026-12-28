@@ -104,14 +104,19 @@ describe("the screens registry (ADR 0660)", () => {
       "bookings/classList",
       "bookings/classTypeRules",
       "bookings/classWeekly",
+      // What was asked about a coach, and those booked with one who is away (stage 174).
+      "bookings/coachAsks",
       // The words on a coach's page, checked, and a coach's own page (stage 186).
       "bookings/coachWords",
+      "bookings/cover",
       "bookings/desk",
       "bookings/myPage",
       // A coach's own one to ones, and what there is to book (stage 152).
       "bookings/oneToOnes",
       "bookings/oneToOneSetup",
+      "bookings/personMakeUps",
       // What someone was charged for or let off, and what is left to sort (stage 164).
+      "bookings/personCoach",
       "bookings/personMisses",
       "bookings/personWeekly",
       // Rooms members book: the desk's day and their set-up (stage 158).
@@ -120,6 +125,8 @@ describe("the screens registry (ADR 0660)", () => {
       "bookings/settings",
       "bookings/timetable",
       "bookings/today",
+      "bookings/todayCover",
+      "bookings/todayReviews",
       "bookings/toSort",
       "community/challenges",
       "community/chats",
@@ -186,11 +193,16 @@ describe("the screens registry (ADR 0660)", () => {
       "rostering/roster",
       "rostering/settings",
       "rostering/timeOff",
+      "shop/count",
+      "shop/gear",
+      "shop/hireSetup",
+      "shop/sell",
       "signage/control",
       "signage/slides",
       "stockkeeping/stock",
       "stockkeeping/stocktakes",
       "stockkeeping/transfers",
+      "ticketing/whoIsComing",
     ]);
     for (const screen of screens) {
       expect(screen.file).toContain(join("packs", screen.pack, "blocks", screen.block));

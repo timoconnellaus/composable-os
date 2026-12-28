@@ -14,6 +14,7 @@
 // `deletePreviewWords`), and `sensitive`, which makes the host's `sign_in_again` its own outcome
 // so a block signs the customer in again in place and carries on (ADR 0715).
 import { say } from "@composable-os/sdk/messages";
+import { CARE_HOOKS_CALL, type CareOperations, careHooks } from "./care.ts";
 import type { QueryName } from "./client.ts";
 import {
   eachWords,
@@ -217,6 +218,7 @@ export interface AccountPortal {
  */
 export const ATTENTION_KINDS = [
   "agree",
+  "agree_soon",
   "card_failing",
   "to_pay",
   "confirm_payment",
@@ -322,121 +324,122 @@ export interface DeleteDone {
 }
 
 /** The operations this entry calls, as the generated client types them. */
-export type AccountOperations = FamilyOperations & {
-  "me.portal": { kind: "query"; input: Record<string, never>; output: AccountPortal };
-  "me.attention": { kind: "query"; input: Record<string, never>; output: AccountAttention };
-  "owing.get": {
-    kind: "query";
-    input: Record<string, never>;
-    output: { next: NextPayment[] };
-  };
-  "me.email.change": {
-    kind: "mutation";
-    input: { email: string };
-    output: { newEmail: string; expiresAt: string };
-  };
-  "me.email.confirm": {
-    kind: "mutation";
-    input: { code: string };
-    output: { signInEmail: string; sessionsEnded: number };
-  };
-  "me.deleteAccount": {
-    kind: "mutation";
-    input: { confirm?: boolean; expect?: string };
-    output: DeletePreview | DeleteDone;
-  };
-  "me.get": { kind: "query"; input: Record<string, never>; output: AccountMe };
-  "me.update": {
-    kind: "mutation";
-    input: AccountDetailsInput;
-    output: Omit<AccountMe, "signInEmail" | "signInEmailVerified">;
-  };
-  "me.birthday.get": {
-    kind: "query";
-    input: Record<string, never>;
-    output: { birthday: AccountBirthday | null };
-  };
-  "me.birthday.set": {
-    kind: "mutation";
-    input: { birthday: AccountBirthday | null };
-    output: { birthday: AccountBirthday | null };
-  };
-  "me.birthDate.get": {
-    kind: "query";
-    input: { personId?: string | undefined };
-    output: AccountBirthDate;
-  };
-  "me.birthDate.set": {
-    kind: "mutation";
-    input: { birthDate: string; personId?: string | undefined };
-    output: AccountBirthDate;
-  };
-  "me.sessions.list": {
-    kind: "query";
-    input: Record<string, never>;
-    output: { items: AccountSession[] };
-  };
-  "me.sessions.revoke": {
-    kind: "mutation";
-    input: { id: string };
-    output: { id: string; revoked: true };
-  };
-  "me.family": { kind: "query"; input: Record<string, never>; output: AccountFamily };
-  "my.list": {
-    kind: "query";
-    input: {
-      object: string;
-      filter?: { field: string; op: string; value?: unknown };
-      sort?: { field: string; direction?: "asc" | "desc" };
-      cursor?: string;
-      limit?: number;
+export type AccountOperations = FamilyOperations &
+  CareOperations & {
+    "me.portal": { kind: "query"; input: Record<string, never>; output: AccountPortal };
+    "me.attention": { kind: "query"; input: Record<string, never>; output: AccountAttention };
+    "owing.get": {
+      kind: "query";
+      input: Record<string, never>;
+      output: { next: NextPayment[] };
     };
-    output: { items: MyRecord[]; nextCursor: string | null; currency?: string | null };
-  };
-  "subscription.list": {
-    kind: "query";
-    input: { limit?: number; cursor?: string };
-    output: { items: AccountSubscription[]; nextCursor: string | null };
-  };
-  "subscription.cancel": {
-    kind: "mutation";
-    input: { id: string; reason?: string };
-    output: { id: string; asked: "sent" | "pending" | "unknown"; requested: true };
-  };
-  "subscription.resume": {
-    kind: "mutation";
-    input: { id: string };
-    output: { id: string; asked: "sent" | "pending" | "unknown"; requested: true };
-  };
-  // Paying the customer's own order on the provider's page: the web's Orders only (ADR 0714).
-  "order.checkout": {
-    kind: "mutation";
-    input: { id: string; returnUrl: string };
-    output: {
-      url: string;
-      amount: number;
-      currency: string;
-      kind: "full" | "deposit" | "balance" | "part";
-      expiresAt: string | null;
+    "me.email.change": {
+      kind: "mutation";
+      input: { email: string };
+      output: { newEmail: string; expiresAt: string };
+    };
+    "me.email.confirm": {
+      kind: "mutation";
+      input: { code: string };
+      output: { signInEmail: string; sessionsEnded: number };
+    };
+    "me.deleteAccount": {
+      kind: "mutation";
+      input: { confirm?: boolean; expect?: string };
+      output: DeletePreview | DeleteDone;
+    };
+    "me.get": { kind: "query"; input: Record<string, never>; output: AccountMe };
+    "me.update": {
+      kind: "mutation";
+      input: AccountDetailsInput;
+      output: Omit<AccountMe, "signInEmail" | "signInEmailVerified">;
+    };
+    "me.birthday.get": {
+      kind: "query";
+      input: Record<string, never>;
+      output: { birthday: AccountBirthday | null };
+    };
+    "me.birthday.set": {
+      kind: "mutation";
+      input: { birthday: AccountBirthday | null };
+      output: { birthday: AccountBirthday | null };
+    };
+    "me.birthDate.get": {
+      kind: "query";
+      input: { personId?: string | undefined };
+      output: AccountBirthDate;
+    };
+    "me.birthDate.set": {
+      kind: "mutation";
+      input: { birthDate: string; personId?: string | undefined };
+      output: AccountBirthDate;
+    };
+    "me.sessions.list": {
+      kind: "query";
+      input: Record<string, never>;
+      output: { items: AccountSession[] };
+    };
+    "me.sessions.revoke": {
+      kind: "mutation";
+      input: { id: string };
+      output: { id: string; revoked: true };
+    };
+    "me.family": { kind: "query"; input: Record<string, never>; output: AccountFamily };
+    "my.list": {
+      kind: "query";
+      input: {
+        object: string;
+        filter?: { field: string; op: string; value?: unknown };
+        sort?: { field: string; direction?: "asc" | "desc" };
+        cursor?: string;
+        limit?: number;
+      };
+      output: { items: MyRecord[]; nextCursor: string | null; currency?: string | null };
+    };
+    "subscription.list": {
+      kind: "query";
+      input: { limit?: number; cursor?: string };
+      output: { items: AccountSubscription[]; nextCursor: string | null };
+    };
+    "subscription.cancel": {
+      kind: "mutation";
+      input: { id: string; reason?: string };
+      output: { id: string; asked: "sent" | "pending" | "unknown"; requested: true };
+    };
+    "subscription.resume": {
+      kind: "mutation";
+      input: { id: string };
+      output: { id: string; asked: "sent" | "pending" | "unknown"; requested: true };
+    };
+    // Paying the customer's own order on the provider's page: the web's Orders only (ADR 0714).
+    "order.checkout": {
+      kind: "mutation";
+      input: { id: string; returnUrl: string };
+      output: {
+        url: string;
+        amount: number;
+        currency: string;
+        kind: "full" | "deposit" | "balance" | "part";
+        expiresAt: string | null;
+      };
+    };
+    // A read at the host; opening the provider's page is an action here, as in Courses' hooks.
+    "subscription.portal": {
+      kind: "mutation";
+      input: { returnUrl: string };
+      output: { url: string };
+    };
+    "me.contact.choices": {
+      kind: "query";
+      input: Record<string, never>;
+      output: { people: ContactPerson[] };
+    };
+    "me.contact.setChoices": {
+      kind: "mutation";
+      input: ContactChoicesInput;
+      output: { changed: number };
     };
   };
-  // A read at the host; opening the provider's page is an action here, as in Courses' hooks.
-  "subscription.portal": {
-    kind: "mutation";
-    input: { returnUrl: string };
-    output: { url: string };
-  };
-  "me.contact.choices": {
-    kind: "query";
-    input: Record<string, never>;
-    output: { people: ContactPerson[] };
-  };
-  "me.contact.setChoices": {
-    kind: "mutation";
-    input: ContactChoicesInput;
-    output: { changed: number };
-  };
-};
 
 // --- Contact preferences (stage 30, ADR 0675) ------------------------------------------------------
 
@@ -575,7 +578,11 @@ export const BASE_SECTIONS = [
   { key: "orders", label: "Orders", order: 60 },
   // In the product's words from the host ("Gym credit"); shown only once the host lists it.
   { key: "credit", label: "Credit", order: 65 },
+  // Only for someone who was given one, or whose child was.
+  { key: "warnings", label: "Warnings", order: 67 },
   { key: "agreements", label: "Agreements", order: 70 },
+  // Where the business asks about photos or whom to call; the host words it.
+  { key: "care", label: "Photos and emergencies", order: 75 },
   { key: "family", label: "Family", order: 80 },
   { key: "payment", label: "Payment method", order: 85 },
   { key: "details", label: "Your details", order: 90 },
@@ -587,10 +594,10 @@ export const BASE_SECTIONS = [
 
 /**
  * The base sections not every customer has: nothing shows one before the host lists it
- * (`me.portal`). Credit is for someone who has some, or where there are gift cards; the calendar's
- * two are for a business whose packs have things to book.
+ * (`me.portal`). Credit is for someone who has some, or where there are gift cards; warnings for
+ * someone who was given one; the calendar's two are for a business whose packs have things to book.
  */
-const WHEN_LISTED = ["payment", "credit", "calendar", "calendarLink"];
+const WHEN_LISTED = ["payment", "credit", "warnings", "calendar", "calendarLink", "care"];
 
 export type BaseSectionKey = (typeof BASE_SECTIONS)[number]["key"];
 
@@ -1409,6 +1416,8 @@ export function attentionWords(
         "Read it and agree before the next booking.",
         "Read and agree",
       );
+    case "agree_soon":
+      return words(`${title} runs out on ${day}`, "Sign it now, before then.", "Sign it now");
     case "card_failing":
       if (money) {
         return words(
@@ -1532,6 +1541,7 @@ export function attentionTarget(
   const sub = subscriptions.find((s) => s.id === item.record.id);
   switch (item.kind) {
     case "agree":
+    case "agree_soon":
       return section("agreements");
     case "card_failing":
       return section("payment");
@@ -1581,6 +1591,7 @@ export const ACCOUNT_HOOKS_CALL = /* @__PURE__ */ (() =>
     useRevokeSession: ["me.sessions.revoke"],
     useFamily: ["me.family"],
     ...FAMILY_HOOKS_CALL,
+    ...CARE_HOOKS_CALL,
     useOrders: ["my.list"],
     useSubscriptions: ["subscription.list"],
     useCancelSubscription: ["subscription.cancel"],
@@ -1681,6 +1692,7 @@ function allAccountHooks(react: AccountReact, api: AccountClient) {
       return useQuery(api.query("me.family", {}));
     },
     ...familyHooks(react, api),
+    ...careHooks(react, api),
     /** One page of their orders with lines, newest first: pass a page's `nextCursor` for the next. */
     useOrders(cursor?: string) {
       // Keyed under my.list, so a mutation that makes my.list stale refreshes it too.

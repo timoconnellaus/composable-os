@@ -9,6 +9,7 @@
 //   too_old     to who pays: a birthday too old for the plan, what happens and at what price
 //   turning_18  to each parent and the child: the parent's access ends that day
 //   turned_18   the same, on the day
+//   guest       to somebody a buyer booked a place for: their own link (stage 183, ADR 2433)
 import { formatDay } from "@composable-os/sdk/display";
 import { emailChannel } from "../agreements/ask.ts";
 import {
@@ -24,15 +25,17 @@ import {
   SWEEP,
 } from "../agreements/copy.ts";
 import { type HostMailSettled, tryHostMail } from "../agreements/host-mail.ts";
+import { waiverUrl } from "../agreements/waiver-mail.ts";
 import { newId } from "../ids.ts";
 import type { HandlerContext } from "../operation.ts";
 import { sendHostEmail } from "../orders/gateway.ts";
+import { bookedWords, placeTitle } from "../orders/guest-words.ts";
 import { formatMoney } from "../orders/orders.ts";
 import { everyWords } from "../subscriptions/changes.ts";
 import { mailName } from "./names.ts";
 
 type Db = CopyDeps["db"];
-type What = "sign" | "signed" | "added" | "too_old" | "turning_18" | "turned_18";
+type What = "sign" | "signed" | "added" | "too_old" | "turning_18" | "turned_18" | "guest";
 
 const mailKey = (id: string) => `family:${id}`;
 
@@ -130,6 +133,7 @@ async function message(
   now: string,
   origin: () => Promise<string | null>,
 ): Promise<{ subject: string; text: string } | "wait" | null> {
+  if (mail.what === "guest") return guestMessage(db, mail, now, origin);
   const [business, name] = await Promise.all([businessName(db), firstNameOf(db, mail.child_id)]);
   const child = mailName(name, "Your child");
   if (mail.what === "sign") {
@@ -230,6 +234,40 @@ async function message(
     text: toChild
       ? `You are 18, so ${parent} can no longer see or book your classes at ${business.name}. To let them, sign in with this address and open Family.`
       : `${child} is 18, so you can no longer see or book their classes at ${business.name}. They can let you back in from their own account.\n\nPayments you make for them carry on until you change them.`,
+  };
+}
+
+/** To a guest: who booked them in, for what, and their link. */
+async function guestMessage(
+  db: Db,
+  mail: Mail,
+  now: string,
+  origin: () => Promise<string | null>,
+): Promise<{ subject: string; text: string } | "wait" | null> {
+  const place = await db
+    .selectFrom("core_order_person")
+    .selectAll()
+    .where("id", "=", mail.subject_id)
+    .executeTakeFirst();
+  if (place?.state !== "going" || !mail.token || (place.token_until ?? "") <= now) return null;
+  const at = await origin();
+  if (!at) return "wait";
+  const { business, booker } = await bookedWords(db, place);
+  const title = mailName(oneLine((await placeTitle(db, place)) ?? "", 100), "");
+  const who = mailName(oneLine(booker ?? "", 80), "Someone");
+  return {
+    subject: oneLine(`You have a place at ${title || business.name}`, 150),
+    text: [
+      `Hi ${mailName(oneLine(place.name ?? "", 80), "there")},`,
+      "",
+      `${who} booked you a place at ${title ? `${title}, at ${business.name}` : business.name}.`,
+      "",
+      "See your place, and read and sign anything we need from you before you come:",
+      "",
+      waiverUrl(at, place.id, mail.token),
+      "",
+      "The link is yours alone, so don't pass it on. If you don't know who booked this, ignore this email.",
+    ].join("\n"),
   };
 }
 

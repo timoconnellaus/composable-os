@@ -33,6 +33,7 @@ export const ENV_NAME_SOURCES = {
  */
 export const GATEKEEPER_ONLY_VARS: ReadonlySet<string> = new Set([
   "BASE_URL",
+  "DOORS_PROVIDER",
   "PAYMENTS_FAKE_PROVIDER",
   "PUSH_PROVIDER",
   "TEXT_PROVIDER",

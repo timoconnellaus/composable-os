@@ -33,6 +33,7 @@ import {
   viewerTimeZone,
 } from "@composable-os/client";
 import type { z } from "@composable-os/sdk";
+import type { setAdult, withAdult } from "../adults.ts";
 import type { answerPlace, askPlace, placeAsks, takeBackAsk } from "../ask-tools.ts";
 import type {
   bringRemove,
@@ -53,6 +54,13 @@ import type {
   myCoachPage,
   myCoachPageSave,
 } from "../coach-pages.ts";
+import type {
+  makeUpClasses,
+  makeUpGive,
+  makeUps,
+  makeUpsFor,
+  makeUpTakeOff,
+} from "../make-up-tools.ts";
 import { t } from "../messages/en.ts";
 import type { letOff, missed, myMisses } from "../misses.ts";
 import type {
@@ -65,13 +73,34 @@ import type {
   oneToOneTimes,
 } from "../one-to-ones.ts";
 import type {
+  answerCoachAsk,
+  askAboutCoach,
+  coachAsks,
+  myCoach,
+  personCoach,
+  personCoachSave,
+  takeBackCoachAsk,
+} from "../one-to-ones-asks.ts";
+import type {
   coachBookNext,
   coachMark,
   coachOneToOne,
   coachOneToOnes,
   coachTimes,
 } from "../one-to-ones-coach.ts";
+import type { coverBookings, coverNeeded, coverSave } from "../one-to-ones-cover.ts";
+import type { coachReviews } from "../one-to-ones-reviews.ts";
 import type { oneToOnePaid, oneToOneSave, oneToOneSetup } from "../one-to-ones-setup.ts";
+import type {
+  coachHoldWeekly,
+  coachStopWeekly,
+  coachWeeklyTimes,
+  myWeeklyTimes,
+  stopWeeklyTime,
+  weeklyTimeStop,
+  weeklyTimesFor,
+} from "../one-to-ones-weekly.ts";
+import type { payWith } from "../pay-with.ts";
 import type {
   bookDates,
   change,
@@ -113,6 +142,7 @@ import type {
   cancel,
   cancelClass,
   cancelFor,
+  careOf,
   classAdd,
   classGet,
   classList,
@@ -149,6 +179,8 @@ import type { BringOf } from "./bring.ts";
 import type { ExtensionSettings, SettingChanges, ValueAt, ValuesOf } from "./settings.ts";
 
 export * from "./bring.ts";
+export * from "./care.ts";
+export * from "./make-ups.ts";
 export * from "./needs.ts";
 export * from "./settings.ts";
 
@@ -176,6 +208,13 @@ export type BookingsOperations = SigningOperations & {
   };
   "x.bookings.book": { kind: "mutation" } & Io<typeof book>;
   "x.bookings.cancel": { kind: "mutation" } & Io<typeof cancel>;
+  // Make-up classes (stage 182).
+  "x.bookings.makeUps": { kind: "query" } & Io<typeof makeUps>;
+  "x.bookings.payWith": { kind: "query" } & Io<typeof payWith>;
+  "x.bookings.makeUpClasses": { kind: "query" } & Io<typeof makeUpClasses>;
+  "x.bookings.makeUpsFor": { kind: "query" } & Io<typeof makeUpsFor>;
+  "x.bookings.makeUpGive": { kind: "mutation" } & Io<typeof makeUpGive>;
+  "x.bookings.makeUpTakeOff": { kind: "mutation" } & Io<typeof makeUpTakeOff>;
   // Read again each time it is asked for: the link is given only while it is open (stage 154).
   "x.bookings.going": { kind: "query" } & Io<typeof going>;
   "x.bookings.joinLink": { kind: "query" } & Io<typeof joinLink>;
@@ -221,6 +260,7 @@ export type BookingsOperations = SigningOperations & {
     output: { url: string };
   };
   "x.bookings.roster": { kind: "query" } & Io<typeof roster>;
+  "x.bookings.careOf": { kind: "query" } & Io<typeof careOf>;
   "x.bookings.markAttended": { kind: "mutation" } & Io<typeof markAttended>;
   "x.bookings.undoAttended": { kind: "mutation" } & Io<typeof undoAttended>;
   "x.bookings.markNoShow": { kind: "mutation" } & Io<typeof markNoShow>;
@@ -347,6 +387,9 @@ export type BookingsOperations = SigningOperations & {
   };
   "me.pin.set": { kind: "mutation"; input: { pin: string }; output: { set: true } };
   // A class every week, and changing to another time (stage 166): a member's own, and the desk's.
+  // Which adult comes with a child, and changing it (stage 167).
+  "x.bookings.withAdult": { kind: "query" } & Io<typeof withAdult>;
+  "x.bookings.setAdult": { kind: "mutation" } & Io<typeof setAdult>;
   "x.bookings.repeats": { kind: "query" } & Io<typeof repeats>;
   "x.bookings.repeatFor": { kind: "query" } & Io<typeof repeatFor>;
   "x.bookings.repeatSet": { kind: "mutation" } & Io<typeof repeatSet>;
@@ -375,6 +418,25 @@ export type BookingsOperations = SigningOperations & {
   "x.bookings.oneToOneSetup": { kind: "query" } & Io<typeof oneToOneSetup>;
   "x.bookings.oneToOneSave": { kind: "mutation" } & Io<typeof oneToOneSave>;
   "x.bookings.oneToOnePaid": { kind: "mutation" } & Io<typeof oneToOnePaid>;
+  // The same time every week, stand-ins, whose coach is whose and regular reviews (stage 174).
+  "x.bookings.myWeeklyTimes": { kind: "query" } & Io<typeof myWeeklyTimes>;
+  "x.bookings.stopWeeklyTime": { kind: "mutation" } & Io<typeof stopWeeklyTime>;
+  "x.bookings.coachWeeklyTimes": { kind: "query" } & Io<typeof coachWeeklyTimes>;
+  "x.bookings.coachHoldWeekly": { kind: "mutation" } & Io<typeof coachHoldWeekly>;
+  "x.bookings.coachStopWeekly": { kind: "mutation" } & Io<typeof coachStopWeekly>;
+  "x.bookings.weeklyTimesFor": { kind: "query" } & Io<typeof weeklyTimesFor>;
+  "x.bookings.weeklyTimeStop": { kind: "mutation" } & Io<typeof weeklyTimeStop>;
+  "x.bookings.coverNeeded": { kind: "query" } & Io<typeof coverNeeded>;
+  "x.bookings.coverBookings": { kind: "query" } & Io<typeof coverBookings>;
+  "x.bookings.coverSave": { kind: "mutation" } & Io<typeof coverSave>;
+  "x.bookings.myCoach": { kind: "query" } & Io<typeof myCoach>;
+  "x.bookings.askAboutCoach": { kind: "mutation" } & Io<typeof askAboutCoach>;
+  "x.bookings.takeBackCoachAsk": { kind: "mutation" } & Io<typeof takeBackCoachAsk>;
+  "x.bookings.coachAsks": { kind: "query" } & Io<typeof coachAsks>;
+  "x.bookings.answerCoachAsk": { kind: "mutation" } & Io<typeof answerCoachAsk>;
+  "x.bookings.personCoach": { kind: "query" } & Io<typeof personCoach>;
+  "x.bookings.personCoachSave": { kind: "mutation" } & Io<typeof personCoachSave>;
+  "x.bookings.coachReviews": { kind: "query" } & Io<typeof coachReviews>;
   // A page about each coach (stage 186): what members read, a coach's own words, the gym's yes.
   "x.bookings.coaches": { kind: "query" } & Io<typeof coaches>;
   "x.bookings.coachPage": { kind: "query" } & Io<typeof coachPage>;
@@ -484,10 +546,12 @@ export {
   streamHex,
   streamInk,
 } from "../streams.ts";
+export * from "./adults.ts";
 export * from "./coach-pages.ts";
 export * from "./finder.ts";
 export * from "./misses.ts";
 export * from "./one-to-ones.ts";
+export * from "./one-to-ones-extras.ts";
 export * from "./repeats.ts";
 export * from "./rooms.ts";
 export * from "./timetable.ts";
@@ -907,6 +971,7 @@ export const BOOKINGS_HOOKS_CALL = {
   // Paying for one class (a drop-in): a purchase, so web only (native blocks are noPurchase).
   useBuy: ["x.bookings.buy", "order.checkout"],
   useRoster: ["x.bookings.roster"],
+  useCareOf: ["x.bookings.careOf"],
   useMarkAttended: ["x.bookings.markAttended"],
   useUndoAttended: ["x.bookings.undoAttended"],
   useMarkNoShow: ["x.bookings.markNoShow"],
@@ -945,6 +1010,8 @@ export const BOOKINGS_HOOKS_CALL = {
   useAges: ["person.ages"],
   useMyCode: ["me.code"],
   useSetPin: ["me.pin.set"],
+  useWithAdult: ["x.bookings.withAdult"],
+  useSetAdult: ["x.bookings.setAdult"],
   useRepeats: ["x.bookings.repeats"],
   useRepeatFor: ["x.bookings.repeatFor"],
   useRepeatSet: ["x.bookings.repeatSet"],
@@ -971,6 +1038,24 @@ export const BOOKINGS_HOOKS_CALL = {
   useCoachBookNext: ["x.bookings.coachBookNext"],
   useOneToOneSetup: ["x.bookings.oneToOneSetup"],
   useOneToOneSave: ["x.bookings.oneToOneSave"],
+  useMyWeeklyTimes: ["x.bookings.myWeeklyTimes"],
+  useStopWeeklyTime: ["x.bookings.stopWeeklyTime"],
+  useCoachWeeklyTimes: ["x.bookings.coachWeeklyTimes"],
+  useCoachHoldWeekly: ["x.bookings.coachHoldWeekly"],
+  useCoachStopWeekly: ["x.bookings.coachStopWeekly"],
+  useWeeklyTimesFor: ["x.bookings.weeklyTimesFor"],
+  useWeeklyTimeStop: ["x.bookings.weeklyTimeStop"],
+  useCoverNeeded: ["x.bookings.coverNeeded"],
+  useCoverBookings: ["x.bookings.coverBookings"],
+  useCoverSave: ["x.bookings.coverSave"],
+  useMyCoach: ["x.bookings.myCoach"],
+  useAskAboutCoach: ["x.bookings.askAboutCoach"],
+  useTakeBackCoachAsk: ["x.bookings.takeBackCoachAsk"],
+  useCoachAsks: ["x.bookings.coachAsks"],
+  useAnswerCoachAsk: ["x.bookings.answerCoachAsk"],
+  usePersonCoach: ["x.bookings.personCoach"],
+  usePersonCoachSave: ["x.bookings.personCoachSave"],
+  useCoachReviews: ["x.bookings.coachReviews"],
   useCoachList: ["x.bookings.coaches"],
   useCoachPage: ["x.bookings.coachPage"],
   useMyCoachPage: ["x.bookings.myCoachPage"],
@@ -1005,6 +1090,14 @@ export const BOOKINGS_HOOKS_CALL = {
   useRoomSave: ["x.bookings.roomSave"],
   useRoomHours: ["openingHours.get"],
   useRoomHoursSave: ["openingHours.set"],
+  useClassTypes: ["record.list"],
+  useTerms: ["record.list"],
+  usePayWith: ["x.bookings.payWith"],
+  useMakeUps: ["x.bookings.makeUps"],
+  useMakeUpClasses: ["x.bookings.makeUpClasses"],
+  useMakeUpsFor: ["x.bookings.makeUpsFor"],
+  useMakeUpGive: ["x.bookings.makeUpGive"],
+  useMakeUpTakeOff: ["x.bookings.makeUpTakeOff"],
 } as const;
 
 /**
@@ -1187,6 +1280,18 @@ function allBookingsHooks(
     useRoster(input: In<"x.bookings.roster">) {
       return useQuery(api.query("x.bookings.roster", input));
     },
+    /**
+     * Whom to call for one person on a class, and a child's care details. A press, not a query: the
+     * host records every read, so nothing reads it again by itself, and `reset` forgets it.
+     */
+    useCareOf() {
+      return useMutation({
+        mutationKey: ["x.bookings.careOf"],
+        mutationFn: (input: In<"x.bookings.careOf">) =>
+          api.query("x.bookings.careOf", input).queryFn(),
+        gcTime: 0,
+      });
+    },
     /** A coach or staff: tick a name; the host says if someone ticked it first, and who. */
     useMarkAttended() {
       return useMutation(api.mutation("x.bookings.markAttended"));
@@ -1279,6 +1384,57 @@ function allBookingsHooks(
         }),
       );
     },
+    /** Staff: every class type, by name. */
+    useClassTypes() {
+      return useQuery(
+        api.query("record.list", {
+          object: "bookings.classtype",
+          sort: { field: "name", direction: "asc" },
+          limit: 200,
+        }),
+      );
+    },
+    /** Staff: the terms not over on a day, soonest first. */
+    useTerms(today: string) {
+      return useQuery(
+        api.query("record.list", {
+          object: "bookings.term",
+          filter: { field: "until", op: "gte", value: today },
+          sort: { field: "from", direction: "asc" },
+          limit: 20,
+        }),
+      );
+    },
+    /** The make-up classes the member and their children still have to use. */
+    useMakeUps() {
+      return useQuery(api.query("x.bookings.makeUps", {}));
+    },
+    /** What pays for a class, for them to change; not read until it is given (null). */
+    usePayWith(input: In<"x.bookings.payWith"> | null) {
+      return useQuery({
+        ...api.query("x.bookings.payWith", input ?? { classId: "none" }),
+        enabled: input !== null,
+      });
+    },
+    /** The classes that take one of their make-ups; not read until it is given (null). */
+    useMakeUpClasses(input: In<"x.bookings.makeUpClasses"> | null) {
+      return useQuery({
+        ...api.query("x.bookings.makeUpClasses", input ?? { makeUpId: "none" }),
+        enabled: input !== null,
+      });
+    },
+    /** Staff: one person's make-ups still to use, and the class types one can be given for. */
+    useMakeUpsFor(personId: string) {
+      return useQuery(api.query("x.bookings.makeUpsFor", { personId }));
+    },
+    /** Staff: give a person a make-up by hand, with the reason. */
+    useMakeUpGive() {
+      return useMutation(api.mutation("x.bookings.makeUpGive"));
+    },
+    /** Staff: take a make-up off a person, with the reason. */
+    useMakeUpTakeOff() {
+      return useMutation(api.mutation("x.bookings.makeUpTakeOff"));
+    },
     /** Staff: one class type, for the rules it has of its own. */
     useClassType(id: string) {
       return useQuery(api.query("record.get", { object: "bookings.classtype", id }));
@@ -1370,6 +1526,17 @@ function allBookingsHooks(
     /** Chooses the member's 4-digit PIN for the tablet at the door; the host refuses a common one. */
     useSetPin() {
       return useMutation({ ...api.mutation("me.pin.set"), gcTime: 0 });
+    },
+    /** Whether somebody needs an adult with them in a class, and who can come (null: not asked). */
+    useWithAdult(input: In<"x.bookings.withAdult"> | null) {
+      return useQuery({
+        ...api.query("x.bookings.withAdult", input ?? { classId: "none" }),
+        enabled: input !== null,
+      });
+    },
+    /** Changes which adult comes with a child on a booking made already. */
+    useSetAdult() {
+      return useMutation(api.mutation("x.bookings.setAdult"));
     },
     /** What the member, and the children they act for, have booked every week, with its weeks. */
     useRepeats(input: In<"x.bookings.repeats"> = {}) {
@@ -1494,6 +1661,86 @@ function allBookingsHooks(
     /** A person on the staff: saves a one to one, or makes a new one. */
     useOneToOneSave() {
       return useMutation(api.mutation("x.bookings.oneToOneSave"));
+    },
+    /** The times kept every week for the member and their children. */
+    useMyWeeklyTimes() {
+      return useQuery(api.query("x.bookings.myWeeklyTimes", {}));
+    },
+    /** Stops one of them. What is booked stays booked. */
+    useStopWeeklyTime() {
+      return useMutation(api.mutation("x.bookings.stopWeeklyTime"));
+    },
+    /** A coach: the times they keep every week, and for whom. */
+    useCoachWeeklyTimes() {
+      return useQuery(api.query("x.bookings.coachWeeklyTimes", {}));
+    },
+    /** A coach: keeps a client the same time every week. */
+    useCoachHoldWeekly() {
+      return useMutation(api.mutation("x.bookings.coachHoldWeekly"));
+    },
+    /** A coach: stops one of their own. */
+    useCoachStopWeekly() {
+      return useMutation(api.mutation("x.bookings.coachStopWeekly"));
+    },
+    /** Staff: the times kept every week for a client, or by a coach. */
+    useWeeklyTimesFor(input: In<"x.bookings.weeklyTimesFor">) {
+      return useQuery(api.query("x.bookings.weeklyTimesFor", input));
+    },
+    /** Staff: stops any of them. */
+    useWeeklyTimeStop() {
+      return useMutation(api.mutation("x.bookings.weeklyTimeStop"));
+    },
+    /** Staff: who is away while people are booked with them. */
+    useCoverNeeded() {
+      return useQuery(api.query("x.bookings.coverNeeded", {}));
+    },
+    /** Staff: what is booked with somebody between two days, and who is free for each (null: not yet). */
+    useCoverBookings(input: In<"x.bookings.coverBookings"> | null) {
+      return useQuery({
+        ...api.query(
+          "x.bookings.coverBookings",
+          input ?? { staffMemberId: "none", from: "", to: "" },
+        ),
+        enabled: input !== null,
+        // Read afresh each time: who is free changes with every booking.
+        gcTime: 0,
+      });
+    },
+    /** Staff: hands bookings over, or asks their people to pick another time. */
+    useCoverSave() {
+      return useMutation(api.mutation("x.bookings.coverSave"));
+    },
+    /** Who the coach of the member and of each child is, what they asked, and their next reviews. */
+    useMyCoach() {
+      return useQuery(api.query("x.bookings.myCoach", {}));
+    },
+    /** Asks for a different coach, or for one of their own. */
+    useAskAboutCoach() {
+      return useMutation(api.mutation("x.bookings.askAboutCoach"));
+    },
+    /** Takes back what they asked, before it is answered. */
+    useTakeBackCoachAsk() {
+      return useMutation(api.mutation("x.bookings.takeBackCoachAsk"));
+    },
+    /** Staff: what people asked about their coach, still to answer. */
+    useCoachAsks() {
+      return useQuery(api.query("x.bookings.coachAsks", {}));
+    },
+    /** Staff: yes or no to one of those. */
+    useAnswerCoachAsk() {
+      return useMutation(api.mutation("x.bookings.answerCoachAsk"));
+    },
+    /** Staff: who somebody's coach is, and who could be. */
+    usePersonCoach(input: In<"x.bookings.personCoach">) {
+      return useQuery(api.query("x.bookings.personCoach", input));
+    },
+    /** Staff: says who somebody's coach is. */
+    usePersonCoachSave() {
+      return useMutation(api.mutation("x.bookings.personCoachSave"));
+    },
+    /** A coach: who is due a regular review with them. */
+    useCoachReviews() {
+      return useQuery(api.query("x.bookings.coachReviews", {}));
     },
     /** The coaches with a page members can open; none when the business shows no such pages. */
     useCoachList() {

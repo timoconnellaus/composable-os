@@ -1,6 +1,6 @@
 // My account (stage 48), for the mobile app's Account tab: the signed-in customer's own area, a
 // list of sections, each opening on its own screen. The base sections come with it: Orders, credit,
-// Agreements, Family, Payment method (only for someone who pays a subscription), Your details,
+// warnings (only for someone given one), Agreements, Photos and emergencies (where the business asks), Family, Payment method (only for someone who pays a subscription), Your details,
 // Contact preferences (stage 30), Phone calendar (the link a calendar app follows) and Sign-in and
 // devices. The packs' sections are passed in `sections`, each the pack's own screen,
 // and take their place by `order` (a pack's come first).
@@ -33,15 +33,18 @@ import {
   type AccountSignIn,
   type AgreementsHooks,
   type CalendarHooks,
+  type CareHooks,
   type CreditHooks,
   type FamilyHooks,
   healthPeople,
   healthStatus,
   portalSections,
+  type WarningsHooks,
 } from "@composable-os/client";
 import { type ComponentType, createElement, type ReactNode, useMemo, useState } from "react";
 import { Linking, SafeAreaView, StyleSheet, Text, View } from "react-native";
 import { NeedsAttention } from "../native-account-attention/attention.tsx";
+import { YourCare } from "../native-account-care/care.tsx";
 import { type AlertsOff, ContactPreferences } from "../native-account-contact/contact.tsx";
 import { YourCredit } from "../native-account-credit/credit.tsx";
 import { DeleteAccount } from "../native-account-delete/delete.tsx";
@@ -56,6 +59,7 @@ import {
 } from "../native-account-family/family.tsx";
 import { YourOrders } from "../native-account-orders/orders.tsx";
 import { PaymentMethod } from "../native-account-payment/payment.tsx";
+import { YourWarnings } from "../native-account-warnings/warnings.tsx";
 import { Button } from "../native-base/button.tsx";
 import { ItemRow } from "../native-base/item-row.tsx";
 import { List } from "../native-base/list.tsx";
@@ -140,13 +144,14 @@ type Hooks = Pick<
   | "useConfirmEmail"
   | "useDeleteAccount"
 > &
-  Partial<FamilyHooks & Pick<AccountHooks, "useOwing">>;
+  Partial<FamilyHooks & CareHooks & Pick<AccountHooks, "useOwing">>;
 
 export function AccountScreen({
   title = "My account",
   account,
   agreements,
   credit,
+  warnings,
   calendarLink,
   health,
   onBook,
@@ -170,6 +175,8 @@ export function AccountScreen({
     Partial<Pick<AgreementsHooks, "useAsked" | "useAsk" | "useAskBusiness">>;
   /** The credit hooks (`createCreditHooks`). Without them the credit section is not shown. */
   credit?: Pick<CreditHooks, "useCredit" | "useAddGiftCard">;
+  /** The warning hooks (`createWarningsHooks`). Without them the section is not shown. */
+  warnings?: WarningsHooks;
   /**
    * The link the phone's own calendar app follows (`createCalendarHooks`), and the host's address it
    * starts with. Left out, the account has no Phone calendar. The calendar itself is a tab or a
@@ -218,6 +225,7 @@ export function AccountScreen({
   alerts?: AlertsOff | undefined;
 }) {
   const me = account.useMe();
+  const { useCare, useUpdateCare } = account;
   const portal = account.usePortal();
   const asked = healthPeople(health?.health.useHealth().data);
   const family = useFamilyOf(account);
@@ -256,6 +264,10 @@ export function AccountScreen({
     ...(calendarLink ? { calendarLink: () => <CalendarLink {...calendarLink} /> } : {}),
     orders: () => <YourOrders account={account} openUrl={openUrl} onManage={manage} />,
     ...(credit ? { credit: () => <YourCredit credit={credit} /> } : {}),
+    ...(useCare && useUpdateCare
+      ? { care: () => <YourCare account={{ useCare, useUpdateCare }} /> }
+      : {}),
+    ...(warnings ? { warnings: () => <YourWarnings warnings={warnings} /> } : {}),
     payment: () => <PaymentMethod account={account} onManage={manage} />,
     details: () => <YourDetails account={account} signIn={signIn} />,
     contact: () => <ContactPreferences account={account} alerts={alerts} />,

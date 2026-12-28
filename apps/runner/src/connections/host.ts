@@ -865,7 +865,8 @@ export class ConnectionHost {
       | "invoices"
       | "push"
       | "staff-push"
-      | "gift-cards";
+      | "gift-cards"
+      | "doors";
     origin?: string;
   }): Promise<IntegrationCallResult> {
     const meta = await this.#meta();
@@ -922,6 +923,21 @@ export class ConnectionHost {
         throw new Error("Refused: the approval policy does not let an alert go on its own");
       }
       caller = { kind: "system", purpose: input.purpose, user: SYSTEM_USER };
+    } else if (input.purpose === "doors") {
+      // The business's own doors (ADR 2500): core decided who may come in, and a person pressed
+      // whatever opens one. The deploy-time floor still has its say: denied, no door opens.
+      if (meta.vendor !== "doors") throw new Error("A door goes through the doors connection");
+      const gate = evaluateGate(
+        {
+          actor: "human",
+          risk: "outbound",
+          outbound: { autoApprovable: false, enabled: false, routine: true },
+        },
+        await loadApprovalPolicy(this.#db.query),
+        parseFloor(this.#env.APPROVAL_FLOOR),
+      );
+      if (gate.decision === "deny") throw new Error("Refused: the approval policy denies it");
+      caller = { kind: "system", purpose: "doors", user: SYSTEM_USER };
     } else if (input.purpose === "orders") {
       caller = {
         kind: "system",

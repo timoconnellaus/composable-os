@@ -55,3 +55,7 @@ write in it alone.
   reaches whoever has the app shut. The hooks can move to it with no change to a screen.
 - **Deleting the record.** Replies to it would point at nothing, and people would not know why the
   talk jumps.
+
+**Amended 2026-12-27** (stage 183): a group can be for an event. Whoever holds a ticket is in it (a child's
+parents, never the child), a ticket given up takes them out, and it closes the night after the event. This
+is a part of the pack that needs Ticketing.

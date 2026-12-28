@@ -12,6 +12,7 @@
   ],
   "dependsOn": [
     "bookings-native-check-in",
+    "bookings-native-make-ups",
     "bookings-native-parts",
     "bookings-native-timetable",
     "native-account",
@@ -40,7 +41,9 @@
       "bookings-native-coaches",
       "bookings-native-rooms",
       "community-native-chats",
-      "memberships-native-plans"
+      "memberships-native-plans",
+      "shop-native-shop",
+      "ticketing-native-events"
     ]
   },
   "noPurchase": true

@@ -117,7 +117,10 @@ function debtFrom({ personId: _p, holderId: _h, subscriptionId: _s, ...debt }: D
 }
 
 const chargeOut = z.object({
-  id: z.string(),
+  id: z
+    .string()
+    .nullable()
+    .describe("Null: a pause's fee, worked out on the day they are back (subscription.pausing)"),
   title: z.string(),
   amount: z.number().describe("In minor units"),
 });

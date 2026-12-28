@@ -39,6 +39,7 @@ import { Route as InvoiceIdRouteImport } from './routes/invoice.$id'
 import { Route as OrderIdRouteImport } from './routes/order.$id'
 import { Route as QuoteIdRouteImport } from './routes/quote.$id'
 import { Route as SignIdRouteImport } from './routes/sign.$id'
+import { Route as WaiverIdRouteImport } from './routes/waiver.$id'
 import { Route as AppAssistantCardsRouteImport } from './routes/_app/assistant_.cards'
 import { Route as AppAutomationsIndexRouteImport } from './routes/_app/automations/index'
 import { Route as AppAutomationsIdRouteImport } from './routes/_app/automations/$id'
@@ -92,6 +93,8 @@ import { Route as AppSettingsSupportAccessRouteImport } from './routes/_app/sett
 import { Route as AppSettingsUpdatesRouteImport } from './routes/_app/settings/updates'
 import { Route as AppSettingsUsersRouteImport } from './routes/_app/settings/users'
 import { Route as AppSettingsVoiceRouteImport } from './routes/_app/settings/voice'
+import { Route as AppSettingsWaiversRouteImport } from './routes/_app/settings/waivers'
+import { Route as AppSettingsWarningsRouteImport } from './routes/_app/settings/warnings'
 import { Route as AppSubscriptionsIndexRouteImport } from './routes/_app/subscriptions/index'
 import { Route as AppSubscriptionsIdRouteImport } from './routes/_app/subscriptions/$id'
 import { Route as ApiAssistantThreadRouteImport } from './routes/api/assistant/thread'
@@ -99,8 +102,10 @@ import { Route as ApiAssistantTurnRouteImport } from './routes/api/assistant/tur
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
 import { Route as ApiBuildChatRouteImport } from './routes/api/build/chat'
 import { Route as ApiBuildTurnRouteImport } from './routes/api/build/turn'
+import { Route as AppPeopleIdAccidentRouteImport } from './routes/_app/people/$id_.accident'
 import { Route as AppPeopleIdHoldRouteImport } from './routes/_app/people/$id_.hold'
 import { Route as AppPeopleIdHurtRouteImport } from './routes/_app/people/$id_.hurt'
+import { Route as AppPeopleIdWarningRouteImport } from './routes/_app/people/$id_.warning'
 import { Route as AppSPackScreenRouteImport } from './routes/_app/s.$pack.$screen'
 import { Route as AppSettingsAgreementsIndexRouteImport } from './routes/_app/settings/agreements.index'
 import { Route as AppSettingsAgreementsIdRouteImport } from './routes/_app/settings/agreements.$id'
@@ -108,6 +113,8 @@ import { Route as AppSettingsAgreementsAcceptancesRouteImport } from './routes/_
 import { Route as AppSettingsAgreementsHealthRouteImport } from './routes/_app/settings/agreements.health'
 import { Route as AppSettingsAgreementsKeptRouteImport } from './routes/_app/settings/agreements.kept'
 import { Route as AppSettingsBusinessPlaceRouteImport } from './routes/_app/settings/business.$place'
+import { Route as AppSettingsDoorsIndexRouteImport } from './routes/_app/settings/doors.index'
+import { Route as AppSettingsDoorsIdRouteImport } from './routes/_app/settings/doors.$id'
 import { Route as AppSettingsLocationsIndexRouteImport } from './routes/_app/settings/locations.index'
 import { Route as AppSettingsLocationsNewRouteImport } from './routes/_app/settings/locations.new'
 import { Route as AppSettingsOpeningHoursIndexRouteImport } from './routes/_app/settings/opening-hours.index'
@@ -268,6 +275,11 @@ const QuoteIdRoute = QuoteIdRouteImport.update({
 const SignIdRoute = SignIdRouteImport.update({
   id: '/sign/$id',
   path: '/sign/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const WaiverIdRoute = WaiverIdRouteImport.update({
+  id: '/waiver/$id',
+  path: '/waiver/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AppAssistantCardsRoute = AppAssistantCardsRouteImport.update({
@@ -544,6 +556,16 @@ const AppSettingsVoiceRoute = AppSettingsVoiceRouteImport.update({
   path: '/settings/voice',
   getParentRoute: () => AppRoute,
 } as any)
+const AppSettingsWaiversRoute = AppSettingsWaiversRouteImport.update({
+  id: '/settings/waivers',
+  path: '/settings/waivers',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppSettingsWarningsRoute = AppSettingsWarningsRouteImport.update({
+  id: '/settings/warnings',
+  path: '/settings/warnings',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppSubscriptionsIndexRoute = AppSubscriptionsIndexRouteImport.update({
   id: '/subscriptions/',
   path: '/subscriptions/',
@@ -579,6 +601,11 @@ const ApiBuildTurnRoute = ApiBuildTurnRouteImport.update({
   path: '/api/build/turn',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AppPeopleIdAccidentRoute = AppPeopleIdAccidentRouteImport.update({
+  id: '/people/$id_/accident',
+  path: '/people/$id/accident',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppPeopleIdHoldRoute = AppPeopleIdHoldRouteImport.update({
   id: '/people/$id_/hold',
   path: '/people/$id/hold',
@@ -587,6 +614,11 @@ const AppPeopleIdHoldRoute = AppPeopleIdHoldRouteImport.update({
 const AppPeopleIdHurtRoute = AppPeopleIdHurtRouteImport.update({
   id: '/people/$id_/hurt',
   path: '/people/$id/hurt',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppPeopleIdWarningRoute = AppPeopleIdWarningRouteImport.update({
+  id: '/people/$id_/warning',
+  path: '/people/$id/warning',
   getParentRoute: () => AppRoute,
 } as any)
 const AppSPackScreenRoute = AppSPackScreenRouteImport.update({
@@ -629,6 +661,16 @@ const AppSettingsBusinessPlaceRoute =
     path: '/settings/business/$place',
     getParentRoute: () => AppRoute,
   } as any)
+const AppSettingsDoorsIndexRoute = AppSettingsDoorsIndexRouteImport.update({
+  id: '/settings/doors/',
+  path: '/settings/doors/',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppSettingsDoorsIdRoute = AppSettingsDoorsIdRouteImport.update({
+  id: '/settings/doors/$id',
+  path: '/settings/doors/$id',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppSettingsLocationsIndexRoute =
   AppSettingsLocationsIndexRouteImport.update({
     id: '/settings/locations/',
@@ -726,6 +768,7 @@ export interface FileRoutesByFullPath {
   '/order/$id': typeof OrderIdRoute
   '/quote/$id': typeof QuoteIdRoute
   '/sign/$id': typeof SignIdRoute
+  '/waiver/$id': typeof WaiverIdRoute
   '/assistant/cards': typeof AppAssistantCardsRoute
   '/automations/$id': typeof AppAutomationsIdRoute
   '/dashboards/$id': typeof AppDashboardsIdRoute
@@ -772,6 +815,8 @@ export interface FileRoutesByFullPath {
   '/settings/updates': typeof AppSettingsUpdatesRoute
   '/settings/users': typeof AppSettingsUsersRoute
   '/settings/voice': typeof AppSettingsVoiceRoute
+  '/settings/waivers': typeof AppSettingsWaiversRoute
+  '/settings/warnings': typeof AppSettingsWarningsRoute
   '/subscriptions/$id': typeof AppSubscriptionsIdRoute
   '/api/assistant/thread': typeof ApiAssistantThreadRouteWithChildren
   '/api/assistant/turn': typeof ApiAssistantTurnRoute
@@ -786,14 +831,17 @@ export interface FileRoutesByFullPath {
   '/people/': typeof AppPeopleIndexRoute
   '/settings/': typeof AppSettingsIndexRoute
   '/subscriptions/': typeof AppSubscriptionsIndexRoute
+  '/people/$id/accident': typeof AppPeopleIdAccidentRoute
   '/people/$id/hold': typeof AppPeopleIdHoldRoute
   '/people/$id/hurt': typeof AppPeopleIdHurtRoute
+  '/people/$id/warning': typeof AppPeopleIdWarningRoute
   '/s/$pack/$screen': typeof AppSPackScreenRoute
   '/settings/agreements/$id': typeof AppSettingsAgreementsIdRoute
   '/settings/agreements/acceptances': typeof AppSettingsAgreementsAcceptancesRoute
   '/settings/agreements/health': typeof AppSettingsAgreementsHealthRoute
   '/settings/agreements/kept': typeof AppSettingsAgreementsKeptRoute
   '/settings/business/$place': typeof AppSettingsBusinessPlaceRoute
+  '/settings/doors/$id': typeof AppSettingsDoorsIdRoute
   '/settings/locations/new': typeof AppSettingsLocationsNewRoute
   '/settings/opening-hours/$date': typeof AppSettingsOpeningHoursDateRoute
   '/x/$object/$id': typeof AppXObjectIdRoute
@@ -802,6 +850,7 @@ export interface FileRoutesByFullPath {
   '/api/build/chat/stop': typeof ApiBuildChatStopRoute
   '/api/build/chat/stream': typeof ApiBuildChatStreamRoute
   '/settings/agreements/': typeof AppSettingsAgreementsIndexRoute
+  '/settings/doors/': typeof AppSettingsDoorsIndexRoute
   '/settings/locations/': typeof AppSettingsLocationsIndexRoute
   '/settings/opening-hours/': typeof AppSettingsOpeningHoursIndexRoute
   '/x/$object/': typeof AppXObjectIndexRoute
@@ -837,6 +886,7 @@ export interface FileRoutesByTo {
   '/order/$id': typeof OrderIdRoute
   '/quote/$id': typeof QuoteIdRoute
   '/sign/$id': typeof SignIdRoute
+  '/waiver/$id': typeof WaiverIdRoute
   '/': typeof AppIndexRoute
   '/assistant/cards': typeof AppAssistantCardsRoute
   '/automations/$id': typeof AppAutomationsIdRoute
@@ -884,6 +934,8 @@ export interface FileRoutesByTo {
   '/settings/updates': typeof AppSettingsUpdatesRoute
   '/settings/users': typeof AppSettingsUsersRoute
   '/settings/voice': typeof AppSettingsVoiceRoute
+  '/settings/waivers': typeof AppSettingsWaiversRoute
+  '/settings/warnings': typeof AppSettingsWarningsRoute
   '/subscriptions/$id': typeof AppSubscriptionsIdRoute
   '/api/assistant/thread': typeof ApiAssistantThreadRouteWithChildren
   '/api/assistant/turn': typeof ApiAssistantTurnRoute
@@ -898,14 +950,17 @@ export interface FileRoutesByTo {
   '/people': typeof AppPeopleIndexRoute
   '/settings': typeof AppSettingsIndexRoute
   '/subscriptions': typeof AppSubscriptionsIndexRoute
+  '/people/$id/accident': typeof AppPeopleIdAccidentRoute
   '/people/$id/hold': typeof AppPeopleIdHoldRoute
   '/people/$id/hurt': typeof AppPeopleIdHurtRoute
+  '/people/$id/warning': typeof AppPeopleIdWarningRoute
   '/s/$pack/$screen': typeof AppSPackScreenRoute
   '/settings/agreements/$id': typeof AppSettingsAgreementsIdRoute
   '/settings/agreements/acceptances': typeof AppSettingsAgreementsAcceptancesRoute
   '/settings/agreements/health': typeof AppSettingsAgreementsHealthRoute
   '/settings/agreements/kept': typeof AppSettingsAgreementsKeptRoute
   '/settings/business/$place': typeof AppSettingsBusinessPlaceRoute
+  '/settings/doors/$id': typeof AppSettingsDoorsIdRoute
   '/settings/locations/new': typeof AppSettingsLocationsNewRoute
   '/settings/opening-hours/$date': typeof AppSettingsOpeningHoursDateRoute
   '/x/$object/$id': typeof AppXObjectIdRoute
@@ -914,6 +969,7 @@ export interface FileRoutesByTo {
   '/api/build/chat/stop': typeof ApiBuildChatStopRoute
   '/api/build/chat/stream': typeof ApiBuildChatStreamRoute
   '/settings/agreements': typeof AppSettingsAgreementsIndexRoute
+  '/settings/doors': typeof AppSettingsDoorsIndexRoute
   '/settings/locations': typeof AppSettingsLocationsIndexRoute
   '/settings/opening-hours': typeof AppSettingsOpeningHoursIndexRoute
   '/x/$object': typeof AppXObjectIndexRoute
@@ -951,6 +1007,7 @@ export interface FileRoutesById {
   '/order/$id': typeof OrderIdRoute
   '/quote/$id': typeof QuoteIdRoute
   '/sign/$id': typeof SignIdRoute
+  '/waiver/$id': typeof WaiverIdRoute
   '/_app/': typeof AppIndexRoute
   '/_app/assistant_/cards': typeof AppAssistantCardsRoute
   '/_app/automations/$id': typeof AppAutomationsIdRoute
@@ -998,6 +1055,8 @@ export interface FileRoutesById {
   '/_app/settings/updates': typeof AppSettingsUpdatesRoute
   '/_app/settings/users': typeof AppSettingsUsersRoute
   '/_app/settings/voice': typeof AppSettingsVoiceRoute
+  '/_app/settings/waivers': typeof AppSettingsWaiversRoute
+  '/_app/settings/warnings': typeof AppSettingsWarningsRoute
   '/_app/subscriptions/$id': typeof AppSubscriptionsIdRoute
   '/api/assistant/thread': typeof ApiAssistantThreadRouteWithChildren
   '/api/assistant/turn': typeof ApiAssistantTurnRoute
@@ -1012,14 +1071,17 @@ export interface FileRoutesById {
   '/_app/people/': typeof AppPeopleIndexRoute
   '/_app/settings/': typeof AppSettingsIndexRoute
   '/_app/subscriptions/': typeof AppSubscriptionsIndexRoute
+  '/_app/people/$id_/accident': typeof AppPeopleIdAccidentRoute
   '/_app/people/$id_/hold': typeof AppPeopleIdHoldRoute
   '/_app/people/$id_/hurt': typeof AppPeopleIdHurtRoute
+  '/_app/people/$id_/warning': typeof AppPeopleIdWarningRoute
   '/_app/s/$pack/$screen': typeof AppSPackScreenRoute
   '/_app/settings/agreements/$id': typeof AppSettingsAgreementsIdRoute
   '/_app/settings/agreements/acceptances': typeof AppSettingsAgreementsAcceptancesRoute
   '/_app/settings/agreements/health': typeof AppSettingsAgreementsHealthRoute
   '/_app/settings/agreements/kept': typeof AppSettingsAgreementsKeptRoute
   '/_app/settings/business/$place': typeof AppSettingsBusinessPlaceRoute
+  '/_app/settings/doors/$id': typeof AppSettingsDoorsIdRoute
   '/_app/settings/locations/new': typeof AppSettingsLocationsNewRoute
   '/_app/settings/opening-hours/$date': typeof AppSettingsOpeningHoursDateRoute
   '/_app/x/$object/$id': typeof AppXObjectIdRoute
@@ -1028,6 +1090,7 @@ export interface FileRoutesById {
   '/api/build/chat/stop': typeof ApiBuildChatStopRoute
   '/api/build/chat/stream': typeof ApiBuildChatStreamRoute
   '/_app/settings/agreements/': typeof AppSettingsAgreementsIndexRoute
+  '/_app/settings/doors/': typeof AppSettingsDoorsIndexRoute
   '/_app/settings/locations/': typeof AppSettingsLocationsIndexRoute
   '/_app/settings/opening-hours/': typeof AppSettingsOpeningHoursIndexRoute
   '/_app/x/$object/': typeof AppXObjectIndexRoute
@@ -1066,6 +1129,7 @@ export interface FileRouteTypes {
     | '/order/$id'
     | '/quote/$id'
     | '/sign/$id'
+    | '/waiver/$id'
     | '/assistant/cards'
     | '/automations/$id'
     | '/dashboards/$id'
@@ -1112,6 +1176,8 @@ export interface FileRouteTypes {
     | '/settings/updates'
     | '/settings/users'
     | '/settings/voice'
+    | '/settings/waivers'
+    | '/settings/warnings'
     | '/subscriptions/$id'
     | '/api/assistant/thread'
     | '/api/assistant/turn'
@@ -1126,14 +1192,17 @@ export interface FileRouteTypes {
     | '/people/'
     | '/settings/'
     | '/subscriptions/'
+    | '/people/$id/accident'
     | '/people/$id/hold'
     | '/people/$id/hurt'
+    | '/people/$id/warning'
     | '/s/$pack/$screen'
     | '/settings/agreements/$id'
     | '/settings/agreements/acceptances'
     | '/settings/agreements/health'
     | '/settings/agreements/kept'
     | '/settings/business/$place'
+    | '/settings/doors/$id'
     | '/settings/locations/new'
     | '/settings/opening-hours/$date'
     | '/x/$object/$id'
@@ -1142,6 +1211,7 @@ export interface FileRouteTypes {
     | '/api/build/chat/stop'
     | '/api/build/chat/stream'
     | '/settings/agreements/'
+    | '/settings/doors/'
     | '/settings/locations/'
     | '/settings/opening-hours/'
     | '/x/$object/'
@@ -1177,6 +1247,7 @@ export interface FileRouteTypes {
     | '/order/$id'
     | '/quote/$id'
     | '/sign/$id'
+    | '/waiver/$id'
     | '/'
     | '/assistant/cards'
     | '/automations/$id'
@@ -1224,6 +1295,8 @@ export interface FileRouteTypes {
     | '/settings/updates'
     | '/settings/users'
     | '/settings/voice'
+    | '/settings/waivers'
+    | '/settings/warnings'
     | '/subscriptions/$id'
     | '/api/assistant/thread'
     | '/api/assistant/turn'
@@ -1238,14 +1311,17 @@ export interface FileRouteTypes {
     | '/people'
     | '/settings'
     | '/subscriptions'
+    | '/people/$id/accident'
     | '/people/$id/hold'
     | '/people/$id/hurt'
+    | '/people/$id/warning'
     | '/s/$pack/$screen'
     | '/settings/agreements/$id'
     | '/settings/agreements/acceptances'
     | '/settings/agreements/health'
     | '/settings/agreements/kept'
     | '/settings/business/$place'
+    | '/settings/doors/$id'
     | '/settings/locations/new'
     | '/settings/opening-hours/$date'
     | '/x/$object/$id'
@@ -1254,6 +1330,7 @@ export interface FileRouteTypes {
     | '/api/build/chat/stop'
     | '/api/build/chat/stream'
     | '/settings/agreements'
+    | '/settings/doors'
     | '/settings/locations'
     | '/settings/opening-hours'
     | '/x/$object'
@@ -1290,6 +1367,7 @@ export interface FileRouteTypes {
     | '/order/$id'
     | '/quote/$id'
     | '/sign/$id'
+    | '/waiver/$id'
     | '/_app/'
     | '/_app/assistant_/cards'
     | '/_app/automations/$id'
@@ -1337,6 +1415,8 @@ export interface FileRouteTypes {
     | '/_app/settings/updates'
     | '/_app/settings/users'
     | '/_app/settings/voice'
+    | '/_app/settings/waivers'
+    | '/_app/settings/warnings'
     | '/_app/subscriptions/$id'
     | '/api/assistant/thread'
     | '/api/assistant/turn'
@@ -1351,14 +1431,17 @@ export interface FileRouteTypes {
     | '/_app/people/'
     | '/_app/settings/'
     | '/_app/subscriptions/'
+    | '/_app/people/$id_/accident'
     | '/_app/people/$id_/hold'
     | '/_app/people/$id_/hurt'
+    | '/_app/people/$id_/warning'
     | '/_app/s/$pack/$screen'
     | '/_app/settings/agreements/$id'
     | '/_app/settings/agreements/acceptances'
     | '/_app/settings/agreements/health'
     | '/_app/settings/agreements/kept'
     | '/_app/settings/business/$place'
+    | '/_app/settings/doors/$id'
     | '/_app/settings/locations/new'
     | '/_app/settings/opening-hours/$date'
     | '/_app/x/$object/$id'
@@ -1367,6 +1450,7 @@ export interface FileRouteTypes {
     | '/api/build/chat/stop'
     | '/api/build/chat/stream'
     | '/_app/settings/agreements/'
+    | '/_app/settings/doors/'
     | '/_app/settings/locations/'
     | '/_app/settings/opening-hours/'
     | '/_app/x/$object/'
@@ -1391,6 +1475,7 @@ export interface RootRouteChildren {
   OrderIdRoute: typeof OrderIdRoute
   QuoteIdRoute: typeof QuoteIdRoute
   SignIdRoute: typeof SignIdRoute
+  WaiverIdRoute: typeof WaiverIdRoute
   ApiAssistantThreadRoute: typeof ApiAssistantThreadRouteWithChildren
   ApiAssistantTurnRoute: typeof ApiAssistantTurnRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
@@ -1608,6 +1693,13 @@ declare module '@tanstack/react-router' {
       path: '/sign/$id'
       fullPath: '/sign/$id'
       preLoaderRoute: typeof SignIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/waiver/$id': {
+      id: '/waiver/$id'
+      path: '/waiver/$id'
+      fullPath: '/waiver/$id'
+      preLoaderRoute: typeof WaiverIdRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_app/assistant_/cards': {
@@ -1981,6 +2073,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppSettingsVoiceRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/settings/waivers': {
+      id: '/_app/settings/waivers'
+      path: '/settings/waivers'
+      fullPath: '/settings/waivers'
+      preLoaderRoute: typeof AppSettingsWaiversRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/settings/warnings': {
+      id: '/_app/settings/warnings'
+      path: '/settings/warnings'
+      fullPath: '/settings/warnings'
+      preLoaderRoute: typeof AppSettingsWarningsRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/subscriptions/': {
       id: '/_app/subscriptions/'
       path: '/subscriptions'
@@ -2030,6 +2136,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiBuildTurnRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_app/people/$id_/accident': {
+      id: '/_app/people/$id_/accident'
+      path: '/people/$id/accident'
+      fullPath: '/people/$id/accident'
+      preLoaderRoute: typeof AppPeopleIdAccidentRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/people/$id_/hold': {
       id: '/_app/people/$id_/hold'
       path: '/people/$id/hold'
@@ -2042,6 +2155,13 @@ declare module '@tanstack/react-router' {
       path: '/people/$id/hurt'
       fullPath: '/people/$id/hurt'
       preLoaderRoute: typeof AppPeopleIdHurtRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/people/$id_/warning': {
+      id: '/_app/people/$id_/warning'
+      path: '/people/$id/warning'
+      fullPath: '/people/$id/warning'
+      preLoaderRoute: typeof AppPeopleIdWarningRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/s/$pack/$screen': {
@@ -2091,6 +2211,20 @@ declare module '@tanstack/react-router' {
       path: '/settings/business/$place'
       fullPath: '/settings/business/$place'
       preLoaderRoute: typeof AppSettingsBusinessPlaceRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/settings/doors/': {
+      id: '/_app/settings/doors/'
+      path: '/settings/doors'
+      fullPath: '/settings/doors/'
+      preLoaderRoute: typeof AppSettingsDoorsIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/settings/doors/$id': {
+      id: '/_app/settings/doors/$id'
+      path: '/settings/doors/$id'
+      fullPath: '/settings/doors/$id'
+      preLoaderRoute: typeof AppSettingsDoorsIdRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/settings/locations/': {
@@ -2241,6 +2375,8 @@ interface AppRouteChildren {
   AppSettingsUpdatesRoute: typeof AppSettingsUpdatesRoute
   AppSettingsUsersRoute: typeof AppSettingsUsersRoute
   AppSettingsVoiceRoute: typeof AppSettingsVoiceRoute
+  AppSettingsWaiversRoute: typeof AppSettingsWaiversRoute
+  AppSettingsWarningsRoute: typeof AppSettingsWarningsRoute
   AppSubscriptionsIdRoute: typeof AppSubscriptionsIdRoute
   AppAutomationsIndexRoute: typeof AppAutomationsIndexRoute
   AppDashboardsIndexRoute: typeof AppDashboardsIndexRoute
@@ -2250,18 +2386,22 @@ interface AppRouteChildren {
   AppPeopleIndexRoute: typeof AppPeopleIndexRoute
   AppSettingsIndexRoute: typeof AppSettingsIndexRoute
   AppSubscriptionsIndexRoute: typeof AppSubscriptionsIndexRoute
+  AppPeopleIdAccidentRoute: typeof AppPeopleIdAccidentRoute
   AppPeopleIdHoldRoute: typeof AppPeopleIdHoldRoute
   AppPeopleIdHurtRoute: typeof AppPeopleIdHurtRoute
+  AppPeopleIdWarningRoute: typeof AppPeopleIdWarningRoute
   AppSPackScreenRoute: typeof AppSPackScreenRoute
   AppSettingsAgreementsIdRoute: typeof AppSettingsAgreementsIdRoute
   AppSettingsAgreementsAcceptancesRoute: typeof AppSettingsAgreementsAcceptancesRoute
   AppSettingsAgreementsHealthRoute: typeof AppSettingsAgreementsHealthRoute
   AppSettingsAgreementsKeptRoute: typeof AppSettingsAgreementsKeptRoute
   AppSettingsBusinessPlaceRoute: typeof AppSettingsBusinessPlaceRoute
+  AppSettingsDoorsIdRoute: typeof AppSettingsDoorsIdRoute
   AppSettingsLocationsNewRoute: typeof AppSettingsLocationsNewRoute
   AppSettingsOpeningHoursDateRoute: typeof AppSettingsOpeningHoursDateRoute
   AppXObjectIdRoute: typeof AppXObjectIdRoute
   AppSettingsAgreementsIndexRoute: typeof AppSettingsAgreementsIndexRoute
+  AppSettingsDoorsIndexRoute: typeof AppSettingsDoorsIndexRoute
   AppSettingsLocationsIndexRoute: typeof AppSettingsLocationsIndexRoute
   AppSettingsOpeningHoursIndexRoute: typeof AppSettingsOpeningHoursIndexRoute
   AppXObjectIndexRoute: typeof AppXObjectIndexRoute
@@ -2330,6 +2470,8 @@ const AppRouteChildren: AppRouteChildren = {
   AppSettingsUpdatesRoute: AppSettingsUpdatesRoute,
   AppSettingsUsersRoute: AppSettingsUsersRoute,
   AppSettingsVoiceRoute: AppSettingsVoiceRoute,
+  AppSettingsWaiversRoute: AppSettingsWaiversRoute,
+  AppSettingsWarningsRoute: AppSettingsWarningsRoute,
   AppSubscriptionsIdRoute: AppSubscriptionsIdRoute,
   AppAutomationsIndexRoute: AppAutomationsIndexRoute,
   AppDashboardsIndexRoute: AppDashboardsIndexRoute,
@@ -2339,18 +2481,22 @@ const AppRouteChildren: AppRouteChildren = {
   AppPeopleIndexRoute: AppPeopleIndexRoute,
   AppSettingsIndexRoute: AppSettingsIndexRoute,
   AppSubscriptionsIndexRoute: AppSubscriptionsIndexRoute,
+  AppPeopleIdAccidentRoute: AppPeopleIdAccidentRoute,
   AppPeopleIdHoldRoute: AppPeopleIdHoldRoute,
   AppPeopleIdHurtRoute: AppPeopleIdHurtRoute,
+  AppPeopleIdWarningRoute: AppPeopleIdWarningRoute,
   AppSPackScreenRoute: AppSPackScreenRoute,
   AppSettingsAgreementsIdRoute: AppSettingsAgreementsIdRoute,
   AppSettingsAgreementsAcceptancesRoute: AppSettingsAgreementsAcceptancesRoute,
   AppSettingsAgreementsHealthRoute: AppSettingsAgreementsHealthRoute,
   AppSettingsAgreementsKeptRoute: AppSettingsAgreementsKeptRoute,
   AppSettingsBusinessPlaceRoute: AppSettingsBusinessPlaceRoute,
+  AppSettingsDoorsIdRoute: AppSettingsDoorsIdRoute,
   AppSettingsLocationsNewRoute: AppSettingsLocationsNewRoute,
   AppSettingsOpeningHoursDateRoute: AppSettingsOpeningHoursDateRoute,
   AppXObjectIdRoute: AppXObjectIdRoute,
   AppSettingsAgreementsIndexRoute: AppSettingsAgreementsIndexRoute,
+  AppSettingsDoorsIndexRoute: AppSettingsDoorsIndexRoute,
   AppSettingsLocationsIndexRoute: AppSettingsLocationsIndexRoute,
   AppSettingsOpeningHoursIndexRoute: AppSettingsOpeningHoursIndexRoute,
   AppXObjectIndexRoute: AppXObjectIndexRoute,
@@ -2404,6 +2550,7 @@ const rootRouteChildren: RootRouteChildren = {
   OrderIdRoute: OrderIdRoute,
   QuoteIdRoute: QuoteIdRoute,
   SignIdRoute: SignIdRoute,
+  WaiverIdRoute: WaiverIdRoute,
   ApiAssistantThreadRoute: ApiAssistantThreadRouteWithChildren,
   ApiAssistantTurnRoute: ApiAssistantTurnRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,

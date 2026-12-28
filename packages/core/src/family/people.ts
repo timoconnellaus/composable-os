@@ -34,6 +34,22 @@ export function queueMergeFamily(ctx: HandlerContext, survivorId: string, merged
       .updateTable("core_age_step")
       .set({ person_id: survivorId })
       .where("person_id", "=", mergedId),
+    // A guest with no address has the link their buyer was given. Now that they are one with somebody
+    // else, that link would open what the other one owes: it ends, and no more are made (ADR 2433).
+    db
+      .updateTable("core_order_person")
+      .set({ link_ended: true, token_hash: null, token_until: null })
+      .where("person_id", "in", [survivorId, mergedId])
+      .where("kind", "=", "guest")
+      .where("email", "is", null),
+    db
+      .updateTable("core_order_person")
+      .set({ person_id: survivorId })
+      .where("person_id", "=", mergedId),
+    db
+      .updateTable("core_order_person")
+      .set({ booked_by: survivorId })
+      .where("booked_by", "=", mergedId),
     db
       .updateTable("core_family_mail")
       .set({ child_id: survivorId })
@@ -83,6 +99,16 @@ export function queueEraseFamily(
     sql`UPDATE core_guardian_signing SET signer_name = 'Erased', signer_email = NULL,
         state = CASE WHEN state = 'waiting' THEN 'cancelled' ELSE state END, token_hash = NULL
       WHERE lower(signer_email) IN ${theirs}`.compile(db),
+    // A place on somebody's order stays counted, and stops saying whose it was (ADR 2433).
+    db
+      .updateTable("core_order_person")
+      .set({ person_id: null, name: null, email: null, token_hash: null, token_until: null })
+      .where((eb) =>
+        eb.or([eb("person_id", "in", erased), eb(sql<string>`lower(email)`, "in", theirs)]),
+      ),
+    sql`UPDATE core_order_person SET booked_by = 'erased:' || order_id
+      WHERE booked_by IN ${erased}
+        OR (booked_by LIKE 'email:%' AND lower(substr(booked_by, 7)) IN ${theirs})`.compile(db),
     db.updateTable("core_order").set({ for_person_id: null }).where("for_person_id", "in", erased),
   );
 }

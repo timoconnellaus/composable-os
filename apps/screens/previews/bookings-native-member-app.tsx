@@ -36,6 +36,7 @@ import { houseRules, reformerNeeds } from "./data/bring.ts";
 import { challenges } from "./data/challenges.ts";
 import { blocked, feed, groups } from "./data/community.ts";
 import { pictureUrl } from "./data/content.ts";
+import { makeUps } from "./data/make-ups.ts";
 import { newsAnswers } from "./data/news.ts";
 import { hoursNow } from "./data/opening-hours.ts";
 import { ownBank, ownTraining } from "./data/own-workouts.ts";
@@ -67,6 +68,7 @@ const bookings = createBookingsHooks(
     "x.bookings.timetable": week,
     "me.family": justMe,
     "x.bookings.mine": myWeek,
+    "x.bookings.makeUps": makeUps,
   }),
 );
 

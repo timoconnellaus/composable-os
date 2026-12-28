@@ -27,6 +27,8 @@ import { createLevelsHooks } from "@composable-os/pack-levels/client";
 import { createMembershipsHooks } from "@composable-os/pack-memberships/client";
 import { t } from "@composable-os/pack-memberships/messages";
 import { createProgramsHooks } from "@composable-os/pack-programs/client";
+import { createShopHooks, memoryStorage } from "@composable-os/pack-shop/client";
+import { createTicketingHooks } from "@composable-os/pack-ticketing/client";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 import { Linking } from "react-native";
@@ -50,11 +52,16 @@ import { letterFormOpener } from "./blocks/native-health/letter-form.ts";
 import { photoDevice, savePhoto } from "./blocks/native-photos/device.ts";
 import { openFile } from "./blocks/native-photos/open-file.ts";
 import { TrainingTab } from "./blocks/programs-native-training/training-tab.tsx";
+import { useShopRow } from "./blocks/shop-native-shop/shop-screen.tsx";
+import { eventOpener } from "./blocks/ticketing-native-events/calendar-opener.tsx";
+import { useEventCard } from "./blocks/ticketing-native-events/events-part.tsx";
 import { addToPhone } from "./calendar.ts";
 import { chatOutbox } from "./chats.ts";
 import { keptAs } from "./kept.ts";
 import { lastLocation } from "./last-location.ts";
+import { messageUs } from "./message-us.ts";
 import { paySheet } from "./pay-sheet.ts";
+import { where } from "./where.ts";
 
 export type TabKey = MemberTab;
 
@@ -66,6 +73,9 @@ const ACCOUNT = "Account";
 
 /** The React functions the packs' hooks are made with: at module level, so they are made once. */
 const react = { useQuery, useMutation, useState, useEffect };
+
+/** The shop's basket, kept while the app is open. */
+const basket = memoryStorage();
 
 export function useTabs(app: AppParts): readonly [AppTab<TabKey>, ...AppTab<TabKey>[]] {
   const { session, hostUrl, mediaUrl } = app;
@@ -87,6 +97,8 @@ export function useTabs(app: AppParts): readonly [AppTab<TabKey>, ...AppTab<TabK
       levels: createLevelsHooks(react, session.api),
       memberships: createMembershipsHooks(react, session.api),
       programs: createProgramsHooks(react, session.api),
+      shop: createShopHooks(react, session.api, () => basket),
+      ticketing: createTicketingHooks(react, session.api),
       hours: createOpeningHoursHooks(react, session.api),
       locations: createLocationHooks(react, session.api),
       door: createDoorHooks(react, session.api),
@@ -126,6 +138,24 @@ export function useTabs(app: AppParts): readonly [AppTab<TabKey>, ...AppTab<TabK
     mediaUrl,
     pay: hooks.pay,
   });
+  // Under Account: things to buy and collect, lockers and hire, once the business has any.
+  const shop = useShopRow({
+    shop: hooks.shop,
+    pay: hooks.pay,
+    mediaUrl,
+    onWebsite: () => void Linking.openURL(app.websiteUrl),
+  });
+  // An event: a card on Home among the posts, and its page from there and from the calendar.
+  const events = useMemo(
+    () => ({
+      ticketing: hooks.ticketing,
+      pay: hooks.pay,
+      agreements: account.agreements,
+      onMessage: () => void messageUs(session.api, app.websiteUrl),
+    }),
+    [hooks, session, account.agreements, app.websiteUrl],
+  );
+  const eventCard = useEventCard(events);
   // The picture or PDF kept with a body scan, and the photo in an update their coach asked for:
   // private, a PDF opened with the phone's share sheet.
   const files = useMemo(() => ({ ...hooks.photos, onOpenFile: openFile }), [hooks]);
@@ -152,8 +182,9 @@ export function useTabs(app: AppParts): readonly [AppTab<TabKey>, ...AppTab<TabK
             community: hooks.community,
             photos: hooks.photos,
             mediaUrl,
-            // A challenge that is on, with one press to join (stage 184).
+            // The next event, then a challenge that is on, under the newest post.
             cards: [
+              ...eventCard,
               challengesCard({
                 community: hooks.community,
                 pay: hooks.pay,
@@ -180,6 +211,7 @@ export function useTabs(app: AppParts): readonly [AppTab<TabKey>, ...AppTab<TabK
           openers: {
             ...oneToOneOpener(hooks.bookings, hooks.pay),
             ...roomOpener(hooks.bookings, hooks.pay),
+            ...eventOpener(events),
           },
           addToPhone,
           pay: hooks.pay,
@@ -198,6 +230,7 @@ export function useTabs(app: AppParts): readonly [AppTab<TabKey>, ...AppTab<TabK
           openUrl: (url) => void Linking.openURL(url),
         },
         door: hooks.door,
+        ...(where ? { where } : {}),
         pay: hooks.pay,
         // What else they can join or buy, under their account.
         rows: [
@@ -216,6 +249,7 @@ export function useTabs(app: AppParts): readonly [AppTab<TabKey>, ...AppTab<TabK
               />
             ),
           },
+          ...(shop ? [shop] : []),
         ],
         // The shell signs this phone out once the account is deleted.
         onDeleted: () => {},
@@ -230,8 +264,11 @@ export function useTabs(app: AppParts): readonly [AppTab<TabKey>, ...AppTab<TabK
       coaches,
       oneToOnes,
       rooms,
-      seen,
       chats,
+      events,
+      eventCard,
+      shop,
+      seen,
     ],
   );
 }

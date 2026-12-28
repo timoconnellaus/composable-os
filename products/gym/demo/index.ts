@@ -22,14 +22,17 @@ import {
   waitingSteps,
   websiteSteps,
 } from "./business.ts";
+import { careSteps } from "./care.ts";
 import { communitySteps } from "./community.ts";
 import { doorSteps } from "./door.ts";
 import { familySteps } from "./family.ts";
 import { healthSteps } from "./health.ts";
+import { hireSteps, loanSteps } from "./hire.ts";
 import { levelSteps } from "./levels.ts";
-import { holdSteps, memberSteps, members } from "./members.ts";
+import { holdSteps, memberSteps, members, warningSteps } from "./members.ts";
 import { needSteps } from "./needs.ts";
 import { offerSteps } from "./offers.ts";
+import { passSteps } from "./passes.ts";
 import { paymentSteps } from "./payments.ts";
 import { roomSteps } from "./rooms.ts";
 import { calledOff, plannedClasses, thisWeekSteps, timetableSteps } from "./timetable.ts";
@@ -56,6 +59,8 @@ function steps(o: DemoOptions): DemoStep[] {
     ...courseSteps(o, people),
     ...eventSteps(o),
     ...shopSteps(o),
+    ...hireSteps(o),
+    ...loanSteps(people),
     ...teamSteps(o, r),
     ...equipmentSteps(o),
     ...websiteSteps(o),
@@ -65,14 +70,17 @@ function steps(o: DemoOptions): DemoStep[] {
     ...appointmentSteps(o, r, people),
     ...bringSteps(classes, attendance),
     ...familySteps(o, classes),
+    ...careSteps(o, people),
     ...roomSteps(o, random(o.seed + 2), people),
     ...levelSteps(o),
     ...healthSteps(),
     ...needSteps(o, people),
     ...duplicateSteps(o),
     ...waitingSteps(),
-    ...paymentSteps(random(o.seed + 1), people),
+    ...paymentSteps(o, random(o.seed + 1), people),
+    ...warningSteps(o, people),
     ...offerSteps(o),
+    ...passSteps(o),
   ];
 }
 
@@ -82,12 +90,13 @@ export const gym: DemoDataset = {
   summary:
     "About 180 members with memberships and passes, a weekly timetable with eight weeks of " +
     "classes and attendance and two weeks booked ahead, a parent with two children, children " +
-    "working through their belts, a class that needs Barbell Basics first and one that is asked " +
-    "for, programs and test results, courses, an event, a shop, " +
-    "the team's roster, equipment, procedures, a form and tasks, and offers with a price for " +
-    "students, a challenge half way through; and memberships, orders and " +
+    "working through their belts, what members said about photos and whom to call, a class that needs Barbell Basics first and one that is asked " +
+    "for, programs and test results, courses, an event, a shop, gear and lockers to hire, " +
+    "the team's roster, equipment, procedures, a form and tasks, offers with a price for " +
+    "students, day passes, a challenge half way through; and memberships, orders and " +
     "tickets paid through a pretend payment provider when no real one is connected.",
   gaps: [
+    "There is no waiver: the words are yours to write, in Settings, Waivers and photos.",
     "The Inbox is empty: it fills from email the business receives.",
     "Community shows the gym's own posts: members' posts are off until you turn them on, and only a member can write one.",
     "Nobody has a body scan or a goal: scans are off until you turn them on, and both are private to a member and their own coach, who are the only ones who can add one.",
@@ -113,6 +122,21 @@ export const gym: DemoDataset = {
     ],
     // Stopped first, so that nothing more is booked while the demo is cleared.
     "bookings.repeat": [{ field: "state", from: ["active", "asking"], to: "ended" }],
+    // Given back first, so that nothing on hire is left with somebody who is cleared.
+    "shop.loan": [
+      { field: "state", from: ["out", "late"], to: "back" },
+      { field: "state", from: ["booked"], to: "cancelled" },
+    ],
+    "bookings.makeup": [
+      {
+        field: "state",
+        from: ["ready"],
+        call: {
+          op: "x.bookings.makeUpTakeOff",
+          input: { makeUpId: "$id", reason: "Demo data cleared" },
+        },
+      },
+    ],
     "bookings.appointment": [{ field: "state", from: ["booked"], to: "cancel" }],
     "memberships.pass": [
       {

@@ -32,7 +32,7 @@ export const mePortal = defineOperation({
   name: "me.portal",
   description:
     "The sections of your account, as a signed-in customer, in the order they show: your " +
-    "orders, agreements, family, payment method (only when you pay a subscription), details " +
+    "orders, agreements, photos and emergencies (where the business asks), family, payment method (only when you pay a subscription), details " +
     "and where you are signed in, and each installed pack's section (bookings, memberships and " +
     "passes, courses, tickets, training) when you, or a child linked to you, have something " +
     "there. `paysSubscription` says whether you pay a subscription. Read-only.",

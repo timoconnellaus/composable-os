@@ -99,6 +99,7 @@ import {
   activityStatements,
   announcedTopics,
   isDealTaken,
+  isLimitPassed,
   markedChange,
   operationObject,
   timelineActivity,
@@ -1220,6 +1221,8 @@ async function invokeOnce<O extends AnyOperation>(
       // An automatic discount's last use taken a moment before (ADR 0693): priced again once,
       // the order then goes through without it. Nothing of this attempt was written.
       if (isDealTaken(error) && !ctx.db.unit && attempt < 1) throw new AssignmentRetry();
+      // A limit someone passed a moment before (ADR 2131): read again once, the refusal says which.
+      if (isLimitPassed(error) && !ctx.db.unit && attempt < 1) throw new AssignmentRetry();
       // A race the database decided: the operation may read again and say what happened.
       if (op.explainFailure) {
         const explained = await op

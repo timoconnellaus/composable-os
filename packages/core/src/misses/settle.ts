@@ -1,8 +1,8 @@
 // Settling a late cancel or a no-show, and taking it back (stage 164, ADRs 2240 and 2242).
 //
 // A late cancel is settled when what was booked starts, because only then is it known whether
-// someone else took the place; a no-show half an hour after it ends, when the list has been put
-// right. One that can never count (enforce.ts says why) is settled on the next minute. Each is
+// someone else took the place, or, of something booked by one person alone, on the next minute; a
+// no-show half an hour after it ends, when the list has been put right. One that can never count (enforce.ts says why) is settled on the next minute. Each is
 // settled once: the fee's occasion is the miss, and the batch fails if it was settled meanwhile.
 //
 // Letting someone off undoes all of it, before the fee was paid or after: the amount comes off
@@ -13,12 +13,14 @@ import type { CoreDatabase } from "@composable-os/db";
 import type { MissOutcome, MissReason } from "@composable-os/sdk";
 import { type Kysely, sql } from "kysely";
 import { firstNameOf } from "../agreements/copy.ts";
+import { makeUpOf } from "../allowance/make-ups.ts";
 import { rowValues } from "../allowance/records.ts";
 import { ConflictError, NotFoundError } from "../errors.ts";
 import type { ObjectDefinition } from "../fields/types.ts";
 import { newId } from "../ids.ts";
 import type { HandlerContext } from "../operation.ts";
 import { loadRecord, updateRecord } from "../operations/record.ts";
+import { oweRefund } from "../orders/moves.ts";
 import { toMinorUnits } from "../orders/settings.ts";
 import { addPendingCharge } from "../owing/charges.ts";
 import { queueStopMail, startMessage, stopRecipients } from "../person-stops/mail.ts";
@@ -45,8 +47,10 @@ import {
   creditGiven,
   kindOf,
   major,
+  mayBeFree,
   numberOf,
   readBooked,
+  refundsTo,
   textOf,
 } from "./rule.ts";
 import { liftStop, liveStop, occasionOf, undoFee } from "./undo.ts";
@@ -163,7 +167,7 @@ export async function settleMiss(
   // What they were told when they cancelled, whatever the business has changed since.
   const fee = currency ? toMinorUnits(numberOf(values.missFee), currency) : null;
   const free =
-    personId && booked.charged
+    personId && mayBeFree(booked, kind)
       ? await freeOnes(ctx, object, rule, settings, {
           personId,
           at: missedAt,
@@ -190,10 +194,25 @@ export async function settleMiss(
       rule: "cancel_rule",
       occasion: occasionOf(object, id, missedAt),
     });
-    await save({ missOutcome: outcome, missCredit: null }, false);
+    // It cost part of the price in place of the visit: the visit goes back.
+    await save({ missOutcome: outcome, missCredit: null }, values.missBack === true);
   } else {
     const credit = currency ? toMinorUnits(numberOf(values.missCredit), currency) : null;
-    if (credit && currency && personId) {
+    const order = refundsTo(object, booked);
+    if (credit && order) {
+      oweRefund(
+        ctx,
+        order,
+        object,
+        id,
+        state as string,
+        `Part of ${booked.title}, cancelled late`,
+        {
+          paymentRef: null,
+          amount: credit,
+        },
+      );
+    } else if (credit && currency && personId) {
       issue(ctx, {
         storedValueId: await ensureCredit(ctx, personId, currency),
         amount: credit,
@@ -204,7 +223,8 @@ export async function settleMiss(
     }
     await save({ missOutcome: outcome, missFee: null }, false);
   }
-  if (personId) await stopIfTooMany(ctx, object, id, booked, personId);
+  if (personId && !(kind === "late" && booked.withChild))
+    await stopIfTooMany(ctx, object, id, booked, personId);
   return { id, outcome };
 }
 
@@ -338,6 +358,8 @@ export async function letOffMiss(
   }
   const back = kind === "late" ? rule.back.late : (rule.back.missed as string);
   const visit = !part && (state === rule.late || state === rule.missed);
+  // A make-up was given for it: they keep that, and the visit is not back as well (ADR 2422).
+  const instead = visit && (await makeUpOf(ctx, object, id)) !== null;
   await updateRecord(
     ctx,
     object,
@@ -354,5 +376,5 @@ export async function letOffMiss(
     },
     { by: "host", ...(visit ? { from: state as string } : {}) },
   );
-  return { id, fee: charged ? numberOf(values.missFee) : null, visit, lifted };
+  return { id, fee: charged ? numberOf(values.missFee) : null, visit: visit && !instead, lifted };
 }

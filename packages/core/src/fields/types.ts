@@ -6,6 +6,8 @@
 // stage-3 extension fields must be generated from validated identifiers.
 import type {
   AcknowledgeNotices,
+  AgesManifest,
+  AgesOfManifest,
   ArchetypeMark,
   BringManifest,
   BringOfManifest,
@@ -15,8 +17,11 @@ import type {
   FirstChoice,
   GearManifest,
   GivesManifest,
+  LendsManifest,
   PersonRulesManifest,
   PlanLeavingSpec,
+  PlanPausingSpec,
+  StaffedHeldSpec,
   WorksAtManifest,
 } from "@composable-os/sdk";
 
@@ -269,22 +274,16 @@ export interface ObjectDefinition {
   /** Extension objects: records that are discounts, priced by the host (stage 34, ADR 0693). */
   discount?: DiscountDefinition;
   /** Extension objects: who it is for by age (stage 144, ADR 2041), local field names. */
-  ages?: { from: string; to: string; in: string };
+  ages?: AgesManifest;
   /** Extension objects: what a record is checked against by age (ADR 2041), as declared. */
-  agesOf?: {
-    person: string;
-    of: string;
-    on?: string;
-    zone?: string;
-    enter: readonly string[];
-    who?: boolean;
-    anyway?: string;
-  };
+  agesOf?: AgesOfManifest;
   /** Extension objects: a thing people need, and what a record asks for (stage 179, ADR 2390). */
   gear?: GearManifest;
   bring?: BringManifest;
   /** Extension objects: a record that keeps what its person said about the gear, as declared. */
   bringOf?: BringOfManifest;
+  /** Extension objects: a record that lends something brought back (ADR 2453), as declared. */
+  lends?: LendsManifest;
   /** Extension objects: who can have it (stage 170, ADR 2300), local field names. */
   whoCan?: { who: string; away: string; postcodes: string; proofs: string; plans?: string };
   /** Extension objects: a record means its person has been here (ADR 2300), local field names. */
@@ -311,6 +310,8 @@ export interface ObjectDefinition {
   healthNotes?: { list: string; person: string };
   /** Extension objects of a shipped pack: records that book a Person (stage 146, ADR 2060). */
   personRules?: PersonRulesManifest;
+  /** Extension objects: its records are the business's house rules (stage 180, ADR 2400). */
+  houseRules?: true;
   /**
    * Extension objects: restricted fields (stage 54 step 2, ADR 0811). Never in `fields`: their
    * values are kept in core_restricted_value, in no view, list, filter, search or export. The
@@ -714,6 +715,8 @@ export type AllowanceDefinition =
         readonly when: readonly AllowanceConditionDefinition[];
         /** Counted on its own, against this number of the holder's (ADR 2182). */
         readonly apart?: { readonly uses: string; readonly per: "week" | "month" } | undefined;
+        /** How many uses one takes, a number of the holder's (ADR 2421). */
+        readonly takes?: string | undefined;
       }[];
       readonly from?: string | undefined;
       readonly until?: string | undefined;
@@ -724,6 +727,10 @@ export type AllowanceDefinition =
       readonly emptyIsUnlimited: boolean;
       /** Numbers it gives a window of what it pays for: a name and a path (ADR 2130). */
       readonly windows?: Readonly<Record<string, string>> | undefined;
+      /** When its days begin, and how many there are (ADR 2420). */
+      readonly starts?: { readonly on: string; readonly days: string } | undefined;
+      /** Pays only for what starts within this many hours, a number of its own (ADR 2424). */
+      readonly within?: string | undefined;
     }
   | {
       readonly kind: "spender";
@@ -755,9 +762,15 @@ export type AllowanceDefinition =
       /** How many uses it spends, kept on it when it is made (ADR 2120). Left out: one. */
       readonly units?: { readonly field: string; readonly from: readonly string[] } | undefined;
       /** Paid for when they come, where `when` allows it: spends nothing (ADR 2120). */
-      readonly owed?: { readonly field: string; readonly when: string } | undefined;
+      readonly owed?:
+        | { readonly field: string; readonly when: string | readonly string[] }
+        | undefined;
       /** The return state the host moves it into when its holder is cooled off (ADR 0647). */
       readonly released?: string | undefined;
+      /** States that mean its Person came (ADR 2420). */
+      readonly came: readonly string[];
+      /** What saying in time that they can't come gives (ADR 2422), with registry object names. */
+      readonly makeUp?: import("@composable-os/sdk").MakeUpSpec | undefined;
     };
 
 /** The capacity behaviour as the host enforces it (the SDK's CapacitySpec, validated). */
@@ -797,6 +810,10 @@ export interface StockDefinition {
   notify?: string | undefined;
   /** The object whose records are its places (stage 105); undefined: the one default place. */
   places?: string | undefined;
+  /** The places object's field that says which location a place is at (ADR 2452). */
+  placesAt?: string | undefined;
+  /** A new record is not counted until somebody starts (ADR 2451). */
+  startsOff?: boolean | undefined;
 }
 
 /** The stockMoves declaration as the host enforces it (the SDK's StockMovesSpec), registry names. */
@@ -827,7 +844,14 @@ export interface SellableDefinition {
   /** What the price is in, when declared or the price field says; else the deployment's. */
   currency?: string | undefined;
   /** Date or datetime fields: on sale from `from` and until `until`. Either may be left out. */
-  saleWindow?: { from?: string | undefined; until?: string | undefined } | undefined;
+  saleWindow?:
+    | {
+        from?: string | undefined;
+        until?: string | undefined;
+        /** When people on a plan may buy, ahead of `from` (ADR 2433). */
+        membersFrom?: string | undefined;
+      }
+    | undefined;
   /** A number field: the most of one record one order may hold. */
   maxPerOrder?: string | undefined;
   /** The deposit for one and the date the balance is due; offered when both have a value. */
@@ -854,6 +878,8 @@ export interface SellableDefinition {
         joiningFees?: JoiningFeesDefinition | undefined;
         /** What leaving takes (ADR 2210): the settings and the plan's own fields. */
         leaving?: PlanLeavingSpec | undefined;
+        /** What pausing takes (ADR 2220): the plan's own fields, and `reasons.object` as above. */
+        pausing?: PlanPausingSpec | undefined;
         /** One payment day for everybody (ADR 2112): the settings and the plan's own fields. */
         payDay?:
           | { settings: PayDayFieldsDefinition; plan?: PayDayFieldsDefinition | undefined }
@@ -877,6 +903,38 @@ export interface SellableDefinition {
     earned: "at_sale" | "over_period" | "per_use" | "at_date";
     at?: string | undefined;
   };
+  /** What members pay (ADR 2430): the SDK's MemberPriceSpec. Paths, for an object with `moves`. */
+  memberPrice?: { price: string; plans?: string | undefined } | undefined;
+  /** One may cost nothing (ADR 2431): any of them, or only at the member price. */
+  mayBeFree?: true | "members" | undefined;
+  /** The buyer says what they pay (ADR 2432); `cause` is a path as declared. */
+  payWhatYouLike?:
+    | {
+        on: string;
+        least?: string | undefined;
+        suggested?: string | undefined;
+        cause?: string | undefined;
+      }
+    | undefined;
+  /** Who each one is for (ADR 2433): `of` a relation field, the limits paths as declared. */
+  people?:
+    | {
+        of?: string | undefined;
+        each?: string | undefined;
+        family?: string | undefined;
+        others?: string | undefined;
+      }
+    | undefined;
+  /** What giving one up gives back (ADR 2434): paths as declared. */
+  pullOut?:
+    | {
+        at: string;
+        moneyDays: string;
+        moneyPart?: string | undefined;
+        creditHours: string;
+        creditPart?: string | undefined;
+      }
+    | undefined;
   /** Goods (ADR 0682): `soldIn` a path to a select of online, in_person, both, as declared. */
   goods?: { soldIn?: string | undefined } | undefined;
   /** A delivery option (ADR 0682): its kind, free over, countries and active fields. */
@@ -908,6 +966,8 @@ export interface PlanPricesDefinition {
   contract?: string | undefined;
   stops?: string | undefined;
   leaveAmount?: string | undefined;
+  /** This price's own pausing (ADR 2220). */
+  pause?: { rule: string; max: string; most: string; amount: string } | undefined;
 }
 
 /** Where a plan's joining fees are (ADR 2200): the SDK's JoiningFeesSpec, `object` as above. */
@@ -997,7 +1057,15 @@ export interface GrantDefinition {
   void: string;
   /** The granted object's from and until fields the host writes, and its days (ADR 0511). */
   valid?:
-    | { from?: string | undefined; until?: string | undefined; days?: string | undefined }
+    | {
+        from?: string | undefined;
+        until?: string | undefined;
+        days?: string | undefined;
+        /** When its days begin, how long it can wait to, and how far ahead a first day (ADR 2420). */
+        starts?: string | undefined;
+        startWithin?: string | undefined;
+        firstDay?: string | undefined;
+      }
     | undefined;
 }
 
@@ -1051,6 +1119,8 @@ export interface StatesDefinition {
         closed?: string | readonly string[] | undefined;
         /** Fields every create gives a value, emptied later only by erase (ADR 0764). */
         requires?: readonly string[] | undefined;
+        /** At least one of these is given while a flag of what it is for is true (ADR 2342). */
+        requiresOne?: { when: string; fields: readonly string[] } | undefined;
       }
     | undefined;
   /** Moves asked for by name, resolved by the host (ADR 0503). */
@@ -1073,11 +1143,13 @@ export interface StatesDefinition {
     | readonly {
         from: string | readonly string[];
         to: string;
-        at: string;
+        at?: string | undefined;
         minutesAfter?: number | undefined;
         ifAnyIn?: readonly string[] | undefined;
         /** Only while each of these fields has a value (ADR 0764). */
         ifSet?: readonly string[] | undefined;
+        /** Only while what this relation names has one to be had (ADR 2450). */
+        ifFree?: { of: string; in?: readonly string[] | undefined } | undefined;
       }[]
     | undefined;
 }
@@ -1087,6 +1159,8 @@ export type WindowNumberDefinition =
   | number
   | string
   | {
+      /** Read before `field`: while it has a value, that is the number. */
+      first?: string | undefined;
       field?: string | undefined;
       setting?: string | undefined;
       /** A number the Person's holders give (`allowance.holds.windows`, ADR 2130). */
@@ -1250,6 +1324,8 @@ export interface StaffedOpenDefinition {
   rooms?: { field: string } | undefined;
   client?: string | undefined;
   closedBy?: { object: string; from: string; until: string; at?: string | undefined } | undefined;
+  /** The SDK's StaffedHeldSpec (ADR 2341), `object` a registry name. */
+  held?: StaffedHeldSpec | undefined;
   customer?: true | undefined;
 }
 
@@ -1303,6 +1379,9 @@ export interface CalendarEntryDefinition {
   live: readonly string[];
   zone?: string | undefined;
   who?: string | undefined;
+  /** Who comes with them, the adult with a child, and that person (stage 167). */
+  with?: string | undefined;
+  withPerson?: string | undefined;
   /** What each state is called in the customer's own list (ADR 2020). */
   says?: Readonly<Record<string, CalendarWord>> | undefined;
 }

@@ -26,6 +26,16 @@ const anyDay = {
   locations: [],
   locationNames: null,
 };
+/** A pass that starts when it is bought, for classes: what every one was before stage 182. */
+const usualPass = {
+  covers: [],
+  sessionUses: null,
+  starts: "bought" as const,
+  startWithinMonths: null,
+  firstDayAhead: null,
+};
+/** Held already, its days begun. */
+const begun = { covers: [], sessionUses: null, days: null, waits: null, startBy: null };
 
 export const plans: Out<"x.memberships.plans"> = {
   currency: "GBP",
@@ -246,6 +256,8 @@ const staffPlan = (
   covers: ["classes"],
   uses: null,
   per: "week",
+  sessionUses: null,
+  makeUps: true,
   classTypes: [],
   services: [],
   includesOnline: false,
@@ -271,6 +283,7 @@ const staffPlan = (
   leaveAmount: null,
   leaveShare: null,
   leaveReasons: [],
+  pausing: null,
   needs: null,
   ...more,
 });
@@ -288,6 +301,7 @@ const staffPrice = (
   contract: false,
   stops: false,
   leaveAmount: null,
+  pausing: { rule: "same", max: null, most: null, feeAmount: null },
   nextId: null,
   shown: true,
   saleFrom: null,
@@ -302,6 +316,7 @@ const staffPrice = (
 export const staffPlans: Out<"x.memberships.staffPlans"> = {
   currency: "AUD",
   leaving: { on: true, coolingOffDays: 10 },
+  pauseReasons: ["Illness or injury"],
   locations: [],
   plans: [
     staffPlan("plan_full", "Full Gym", {
@@ -310,6 +325,24 @@ export const staffPlans: Out<"x.memberships.staffPlans"> = {
       leaveEarly: "amount",
       leaveAmount: 200,
       leaveReasons: ["Injury or illness", "Moving away"],
+      pausing: {
+        who: "members",
+        unit: "weeks",
+        min: 1,
+        max: 8,
+        step: null,
+        mostIn: "year",
+        most: 8,
+        times: null,
+        notice: 0,
+        fee: "week",
+        feeAmount: 5,
+        feeShare: null,
+        starts: "any",
+        firstUnit: null,
+        first: null,
+        adds: true,
+      },
       fees: [
         { id: "fee_join", name: "Joining fee", amount: 75, at: [], priceId: "pr_full", kept: true },
         { id: "fee_key", name: "Key", amount: 20, at: [], priceId: null, kept: false },
@@ -375,6 +408,7 @@ export const passTypes: Out<"x.memberships.passTypes"> = {
       onePerPerson: true,
       ...forAnyone,
       ...anyDay,
+      ...usualPass,
     },
     {
       id: "pt_dropin",
@@ -390,6 +424,7 @@ export const passTypes: Out<"x.memberships.passTypes"> = {
       onePerPerson: false,
       ...forAnyone,
       ...anyDay,
+      ...usualPass,
     },
     {
       id: "pt_ten",
@@ -405,6 +440,24 @@ export const passTypes: Out<"x.memberships.passTypes"> = {
       onePerPerson: false,
       ...forAnyone,
       ...anyDay,
+      ...usualPass,
+    },
+    {
+      id: "pt_three",
+      title: "3-day pass",
+      summary: "For a visit",
+      description: null,
+      price: 45,
+      uses: null,
+      ages: null,
+      fits: true,
+      validDays: 3,
+      onePerPerson: false,
+      ...forAnyone,
+      ...anyDay,
+      needs: null,
+      ...usualPass,
+      firstDayAhead: 30,
     },
   ],
 };
@@ -427,6 +480,7 @@ const membership: Holding = {
     left: 2,
   },
   ...anyDay,
+  ...begun,
 };
 
 const tenPack: Holding = {
@@ -447,6 +501,7 @@ const tenPack: Holding = {
     left: 4,
   },
   ...anyDay,
+  ...begun,
 };
 
 const introWeek: Holding = {
@@ -461,6 +516,7 @@ const introWeek: Holding = {
   live: false,
   period: null,
   ...anyDay,
+  ...begun,
 };
 
 const guestPass: Holding = {
@@ -481,6 +537,7 @@ const guestPass: Holding = {
     left: 1,
   },
   ...anyDay,
+  ...begun,
 };
 
 export const mine: Out<"x.memberships.mine"> = { holdings: [membership, tenPack] };

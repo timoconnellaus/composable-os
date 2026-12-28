@@ -267,13 +267,14 @@ execFileSync("node", [join(root, "apps/runner/scripts/bundle.mjs")], { stdio: "i
   const courses = packFiles("courses");
   // And Bookings (stage 31a), which requires no other pack, the same way, for its e2e spec. Until the
   // Memberships pack is connected (step 4), local dev's Bookings also lets the e2e spec's fixture
-  // holder (`bkfixture.pass`) pay; the shipped pack names only the Memberships pack's holders.
+  // holder (`bkfixture.pass`) pay; the shipped pack names only the Memberships pack's
+  // holders and its own make-ups.
   const bookings = Object.fromEntries(
     Object.entries(packFiles("bookings")).map(([file, source]) => [
       file,
       source.replace(
-        'paidBy: ["memberships.membership", "memberships.pass"]',
-        'paidBy: ["memberships.membership", "memberships.pass", "bkfixture.pass"]',
+        'paidBy: ["memberships.membership", "memberships.pass", "bookings.makeup"]',
+        'paidBy: ["memberships.membership", "memberships.pass", "bookings.makeup", "bkfixture.pass"]',
       ),
     ]),
   );

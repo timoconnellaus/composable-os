@@ -162,6 +162,21 @@ An app made before this copies `src/alerts.ts`, `src/phone.ts` and their use in 
 `src/link.ts` and `src/account.tsx` from the template, adds `expo-notifications`, and needs a new build.
 What a business sends, and when, is in Settings, Messages.
 
+## Opening a door from the app
+
+Where a business has linked doors, Get in has "Open the door"
+([ADR 2503](../adr/2503-a-person-opens-a-door-never-an-ai.md)). The host opens it only for a phone that is
+at the door, so the app has to ask where the phone is. The template does when `product.ts` has
+`mobile.app.doors: true`:
+
+- `src/where.ts` (`expo-location`) asks at the press, never before, and sends the place with that one call.
+  `memberTabs` and `GetInScreen` take it as `where`.
+- Without `where`, Get in offers the person's own code, and says to use a card or fob when there is none.
+- An app without `mobile.app.doors` gives up Android's location permissions.
+
+An app made before this copies `src/where.ts` and its use in `src/tabs.tsx`, adds `expo-location` and the
+lines about it in `app.config.ts`, and needs a new build.
+
 ## Photos a member sends
 
 The `native-photos` block picks or takes a photo and sends it. Parts of other blocks take it as `photos`:

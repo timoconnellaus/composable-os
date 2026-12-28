@@ -15,7 +15,7 @@ Drawn with dummy data.
 | Skin | native |
 | Pack | [bookings](/packs/bookings/screens/) |
 | Add it | `cos add bookings-native-one-to-ones` |
-| Files | `one-to-ones-part.tsx`, `book-one-to-one.tsx`, `my-one-to-one.tsx`, `choices.tsx`, `calendar-opener.tsx`, `page.tsx`, `LICENSE` |
+| Files | `one-to-ones-part.tsx`, `book-one-to-one.tsx`, `my-one-to-one.tsx`, `choices.tsx`, `for-two.tsx`, `coaching.tsx`, `calendar-opener.tsx`, `page.tsx`, `LICENSE` |
 | Depends on | [bookings-native-parts](/reference/blocks/bookings-native-parts/), [native-agree](/reference/blocks/native-agree/), [native-base](/reference/blocks/native-base/), [native-birth-date](/reference/blocks/native-birth-date/), [native-family](/reference/blocks/native-family/), [native-calendar](/reference/blocks/native-calendar/), [native-pay](/reference/blocks/native-pay/) |
 | Packages | `@composable-os/client`, `@composable-os/pack-bookings` |
 
@@ -37,6 +37,12 @@ Through its hooks; the host decides what each caller may do.
 - [`x.bookings.myOneToOnes`](/packs/bookings/tools/#myonetoones)
 - [`x.bookings.cancelOneToOne`](/packs/bookings/tools/#cancelonetoone)
 - [`x.bookings.moveOneToOne`](/packs/bookings/tools/#moveonetoone)
+- [`x.bookings.coaches`](/packs/bookings/tools/#coaches)
+- [`x.bookings.myCoach`](/packs/bookings/tools/#mycoach)
+- [`x.bookings.askAboutCoach`](/packs/bookings/tools/#askaboutcoach)
+- [`x.bookings.takeBackCoachAsk`](/packs/bookings/tools/#takebackcoachask)
+- [`x.bookings.myWeeklyTimes`](/packs/bookings/tools/#myweeklytimes)
+- [`x.bookings.stopWeeklyTime`](/packs/bookings/tools/#stopweeklytime)
 - [`me.agreements.due`](/reference/operations/me/#meagreementsdue)
 - [`me.agreements.accept`](/reference/operations/me/#meagreementsaccept)
 - [`me.agreements.asked`](/reference/operations/me/#meagreementsasked)

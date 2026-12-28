@@ -115,10 +115,11 @@ One version of an item that is bought and counted (large, black), with its price
 | `sku` | `text` | SKU |   |   |   |
 | `barcode` | `text` | Barcode |   |   |   |
 | `price` | `currency` | Price | yes | a person's to change | Including tax. An AI's change of it waits for a person. |
+| `memberPrice` | `currency` | Price for people on a plan |   | min 0 | What someone on a plan pays. 0 is free for them. Empty: the same price. |
 | `costPrice` | `currency` | Cost price |   | read-only | What one cost when it was last received from a supplier. |
 | `maxPerOrder` | `number` | Most per order |   | min 1 | The most one order may hold. Empty: 10. |
 | `weight` | `number` | Weight (grams) |   | min 0 | Overrides the item's weight. |
-| `reorderAt` | `number` | Reorder level |   | min 0 | At or below this many on hand, the stock is low and staff are told once. |
+| `reorderAt` | `number` | Tell us at |   | default `3`; min 0 | With this many left, staff are told once. Only while it is counted. |
 | `reorderQty` | `number` | Reorder quantity |   | min 1 | How many to order when it is low. |
 | `supplier` | `relation` | Usual supplier |   | to `organisation` |   |
 | `state` | `select` | State |   | one of `active`, `retired` |   |
@@ -170,6 +171,11 @@ One version of an item that is bought and counted (large, black), with its price
     "goods": {
       "soldIn": "item.whereSold"
     },
+    "memberPrice": {
+      "price": "memberPrice",
+      "plans": "memberPlans"
+    },
+    "mayBeFree": "members",
     "tax": {
       "code": "txcd_99999999"
     },
@@ -182,6 +188,7 @@ One version of an item that is bought and counted (large, black), with its price
     }
   },
   "stock": {
+    "startsOff": true,
     "reorderAt": "reorderAt",
     "reorderQty": "reorderQty",
     "notify": "shop:stock"
@@ -423,6 +430,498 @@ What a paid order to post or collect gives staff to do: pack it, then send it or
       "collectedAt"
     ],
     "write": []
+  }
+}
+```
+
+</details>
+
+## Thing to hire (`shop.hire`)
+
+Something people bring back, such as belts, shoes or lockers: how long it is lent for, and what it costs. Set up on its own screen.
+
+|  |  |
+| --- | --- |
+| Plural | Things to hire |
+| Title field | `name` |
+| Listed in | no menu: reached by links and search |
+| Behaviours | [`states`](/reference/behaviours/#states), [`public`](/reference/behaviours/#public) |
+| Indexes | `state` |
+
+### Fields
+
+| Field | Type | Label | Required | Details | Description |
+| --- | --- | --- | --- | --- | --- |
+| `name` | `text` | Name | yes |   |   |
+| `description` | `longText` | Description |   |   |   |
+| `picture` | `image` | Picture |   |   |   |
+| `kind` | `select` | What it is | yes | one of `gear`, `locker`; default `"gear"` | A locker is emptied before the next person has it. |
+| `length` | `number` | For |   | min 1; max 365 | How long one is lent for. Empty: until the end of the day. |
+| `lengthUnit` | `select` | Counted in |   | one of `visit`, `hours`, `days`, `weeks`; default `"visit"` |   |
+| `price` | `currency` | Price |   | a person's to change | What one costs each time. Empty: free, or not lent this way when kept. |
+| `weekPrice` | `currency` | Price each week |   | a person's to change | What keeping one costs each week, until it is given up. Empty: not by the week. |
+| `monthPrice` | `currency` | Price each month |   | a person's to change | What keeping one costs each month, until it is given up. Empty: not by the month. |
+| `open` | `boolean` | People can take one in the app |   | default `false`; a person's to change |   |
+| `memberPrice` | `currency` | Price for people on a plan |   | min 0 | What someone on a plan pays. 0 is free for them. Empty: the same price. |
+| `notBack` | `currency` | Not brought back |   | min 0; a person's to change | What staff can charge when it isn't brought back. Nothing is charged by itself. Empty: nothing. |
+| `state` | `select` | State |   | one of `active`, `retired` |   |
+
+### Behaviour declarations
+
+<details>
+<summary>The declarations as the manifest gives them</summary>
+
+```json
+{
+  "states": {
+    "field": "state",
+    "initial": "active",
+    "moves": [
+      {
+        "from": "active",
+        "to": "retired",
+        "by": [
+          "staff"
+        ]
+      },
+      {
+        "from": "retired",
+        "to": "active",
+        "by": [
+          "staff"
+        ]
+      }
+    ]
+  },
+  "public": {
+    "read": [
+      "name",
+      "description",
+      "picture",
+      "kind"
+    ],
+    "when": [
+      {
+        "field": "state",
+        "in": [
+          "active"
+        ]
+      }
+    ]
+  }
+}
+```
+
+</details>
+
+## Hire number (`shop.hireunit`)
+
+One numbered thing to hire (Locker 12), or a pile of several alike.
+
+|  |  |
+| --- | --- |
+| Plural | Hire numbers |
+| Title field | `name` |
+| Listed in | no menu: reached by links and search |
+| Behaviours | [`states`](/reference/behaviours/#states), [`public`](/reference/behaviours/#public) |
+| Indexes | `hire, state`; `location` |
+
+### Fields
+
+| Field | Type | Label | Required | Details | Description |
+| --- | --- | --- | --- | --- | --- |
+| `name` | `text` | Name | yes |   |   |
+| `hire` | `relation` | Of | yes | to `shop.hire` |   |
+| `size` | `text` | Size |   |   |   |
+| `location` | `relation` | Location |   | to `location` | Where it is kept. Empty: anywhere. |
+| `shared` | `boolean` | Several alike |   |   | Counted, with no numbers on them. |
+| `most` | `number` | How many |   | min 0; max 10000 |   |
+| `order` | `number` | Order |   | min 0 |   |
+| `state` | `select` | State |   | one of `active`, `retired` |   |
+
+### Relations
+
+- `hire` → `shop.hire`
+- `location` → `location`
+
+### Behaviour declarations
+
+<details>
+<summary>The declarations as the manifest gives them</summary>
+
+```json
+{
+  "states": {
+    "field": "state",
+    "initial": "active",
+    "moves": [
+      {
+        "from": "active",
+        "to": "retired",
+        "by": [
+          "staff"
+        ]
+      },
+      {
+        "from": "retired",
+        "to": "active",
+        "by": [
+          "staff"
+        ]
+      }
+    ]
+  },
+  "public": {
+    "read": [
+      "name",
+      "hire",
+      "size"
+    ],
+    "when": [
+      {
+        "field": "state",
+        "in": [
+          "active"
+        ]
+      },
+      {
+        "via": "hire"
+      }
+    ]
+  }
+}
+```
+
+</details>
+
+## Hire (`shop.loan`)
+
+One thing somebody has, or will have: since when, when it is due back and what it cost.
+
+|  |  |
+| --- | --- |
+| Plural | Hires |
+| Title field | `name` |
+| Listed in | no menu: reached by links and search |
+| Behaviours | [`states`](/reference/behaviours/#states), [`occupies`](/reference/behaviours/#occupies), [`lends`](/reference/behaviours/#lends), [`unique`](/reference/behaviours/#unique), [`customer`](/reference/behaviours/#customer) |
+| Indexes | `state, due`; `person`; `hire, state`; `source` |
+
+### Fields
+
+| Field | Type | Label | Required | Details | Description |
+| --- | --- | --- | --- | --- | --- |
+| `name` | `text` | Name |   |   |   |
+| `hire` | `relation` | What | yes | to `shop.hire` |   |
+| `unit` | `relation` | Which one | yes | to `shop.hireunit` |   |
+| `person` | `relation` | Who has it | yes | to `person` |   |
+| `many` | `number` | How many |   | read-only |   |
+| `outAt` | `datetime` | Out | yes |   |   |
+| `due` | `datetime` | Due back | yes |   |   |
+| `each` | `select` | Paid |   | one of `once`, `week`, `month`; default `"once"` | Once, or each week or month until it is given up. |
+| `price` | `currency` | Price |   | read-only | What it costs, worked out by the host. |
+| `paidTo` | `datetime` | Paid to |   | read-only | A kept one: when the next week or month is charged. |
+| `source` | `text` | Lent with |   | read-only | The booking it was borrowed with. |
+| `given` | `boolean` | Given by staff |   | read-only | Lent at the desk or with a booking. Empty: they took it themselves. |
+| `pooled` | `boolean` | One of several |   | read-only |   |
+| `stopped` | `boolean` | Given up |   |   | A kept one that is charged no more. It is out until it is brought back. |
+| `backAt` | `datetime` | Given back |   | read-only |   |
+| `charged` | `currency` | Charged for not bringing it back |   | read-only |   |
+| `toldAt` | `datetime` | Told it is late |   | read-only |   |
+| `state` | `select` | State |   | one of `booked`, `out`, `late`, `back`, `cancelled` |   |
+
+### Relations
+
+- `hire` → `shop.hire`
+- `unit` → `shop.hireunit`
+- `person` → `person`
+
+### Behaviour declarations
+
+<details>
+<summary>The declarations as the manifest gives them</summary>
+
+```json
+{
+  "states": {
+    "field": "state",
+    "initial": "out",
+    "moves": [
+      {
+        "from": "out",
+        "to": "booked",
+        "by": [
+          "host"
+        ]
+      },
+      {
+        "from": "booked",
+        "to": "out",
+        "by": [
+          "staff"
+        ]
+      },
+      {
+        "from": "booked",
+        "to": "cancelled",
+        "by": [
+          "staff",
+          "host"
+        ],
+        "final": true
+      },
+      {
+        "from": [
+          "out",
+          "late"
+        ],
+        "to": "back",
+        "by": [
+          "staff",
+          "customer"
+        ]
+      },
+      {
+        "from": "back",
+        "to": "out",
+        "by": [
+          "staff"
+        ]
+      },
+      {
+        "from": "out",
+        "to": "late",
+        "by": [
+          "host"
+        ]
+      },
+      {
+        "from": "late",
+        "to": "out",
+        "by": [
+          "staff"
+        ]
+      }
+    ],
+    "after": [
+      {
+        "from": "out",
+        "to": "late",
+        "at": "due",
+        "minutesAfter": 60
+      },
+      {
+        "from": "booked",
+        "to": "cancelled",
+        "at": "due"
+      }
+    ]
+  },
+  "occupies": {
+    "thing": "unit",
+    "starts": "outAt",
+    "ends": "due",
+    "live": [
+      "booked",
+      "out",
+      "late"
+    ],
+    "people": {
+      "field": "many",
+      "most": "most",
+      "shared": "shared"
+    }
+  },
+  "lends": {
+    "of": "hire",
+    "person": "person",
+    "each": "each",
+    "price": "price",
+    "paidTo": "paidTo",
+    "source": "source",
+    "given": "given",
+    "pooled": "pooled",
+    "charged": "charged",
+    "terms": {
+      "length": "length",
+      "lengthUnit": "lengthUnit",
+      "price": "price",
+      "weekPrice": "weekPrice",
+      "monthPrice": "monthPrice",
+      "open": "open",
+      "memberPrice": "memberPrice",
+      "memberPlans": "memberPlans",
+      "notBack": "notBack"
+    },
+    "unit": {
+      "of": "hire",
+      "live": [
+        "active"
+      ],
+      "location": "location"
+    },
+    "giveUp": {
+      "stopped": "stopped",
+      "atOnce": {
+        "field": "kind",
+        "in": [
+          "locker"
+        ]
+      }
+    },
+    "notify": "shop:lend",
+    "states": {
+      "booked": "booked",
+      "out": "out",
+      "late": "late",
+      "back": "back",
+      "cancelled": "cancelled"
+    }
+  },
+  "unique": [
+    {
+      "fields": [
+        "unit"
+      ],
+      "states": [
+        "out",
+        "late"
+      ],
+      "whenEmpty": "pooled"
+    },
+    {
+      "fields": [
+        "hire",
+        "person"
+      ],
+      "states": [
+        "out",
+        "late"
+      ],
+      "whenEmpty": "given"
+    }
+  ],
+  "customer": {
+    "field": "person",
+    "read": [
+      "name",
+      "hire",
+      "unit",
+      "outAt",
+      "due",
+      "each",
+      "price",
+      "paidTo",
+      "state",
+      "backAt",
+      "stopped"
+    ],
+    "write": [
+      "hire",
+      "unit",
+      "each",
+      "state",
+      "stopped"
+    ],
+    "createOnly": [
+      "hire",
+      "unit",
+      "each"
+    ]
+  }
+}
+```
+
+</details>
+
+## Told when it's back (`shop.wanted`)
+
+Somebody who asked to be told when something sold out is back.
+
+|  |  |
+| --- | --- |
+| Plural | Told when it's back |
+| Title field | `name` |
+| Listed in | no menu: reached by links and search |
+| Behaviours | [`states`](/reference/behaviours/#states), [`unique`](/reference/behaviours/#unique), [`customer`](/reference/behaviours/#customer) |
+| Indexes | `variant, state`; `person` |
+
+### Fields
+
+| Field | Type | Label | Required | Details | Description |
+| --- | --- | --- | --- | --- | --- |
+| `name` | `text` | Name |   | read-only |   |
+| `person` | `relation` | Who | yes | to `person` |   |
+| `variant` | `relation` | What | yes | to `shop.variant` |   |
+| `state` | `select` | State |   | one of `waiting`, `told`, `stopped` |   |
+
+### Relations
+
+- `person` → `person`
+- `variant` → `shop.variant`
+
+### Behaviour declarations
+
+<details>
+<summary>The declarations as the manifest gives them</summary>
+
+```json
+{
+  "states": {
+    "field": "state",
+    "initial": "waiting",
+    "moves": [
+      {
+        "from": "waiting",
+        "to": "stopped",
+        "by": [
+          "customer",
+          "staff"
+        ],
+        "final": true
+      },
+      {
+        "from": "waiting",
+        "to": "told",
+        "by": [
+          "host"
+        ],
+        "final": true
+      }
+    ],
+    "after": [
+      {
+        "from": "waiting",
+        "to": "told",
+        "ifFree": {
+          "of": "variant",
+          "in": [
+            "active"
+          ]
+        }
+      }
+    ]
+  },
+  "unique": [
+    {
+      "fields": [
+        "person",
+        "variant"
+      ],
+      "states": [
+        "waiting"
+      ]
+    }
+  ],
+  "customer": {
+    "field": "person",
+    "read": [
+      "variant",
+      "state"
+    ],
+    "write": [
+      "variant",
+      "state"
+    ]
   }
 }
 ```

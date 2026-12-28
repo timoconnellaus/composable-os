@@ -69,3 +69,10 @@ field to.
 A number may also name what the person holds (`held`) and a setting for people holding nothing
 (`unheld`). Without `held`, the field still comes before the setting. With it, the longest window of
 the field's number and the holders' wins.
+
+## Amended 2026-12-27 (stage 174, ADR 2340)
+
+A number of days or minutes may name a field read `first`. While it has a value, that is the number;
+otherwise the field, then the setting, as before. A formula reads the record's usual values, not its
+location's own (ADR 2280), so a rule that sometimes stands in place of a field says so with `first`
+and leaves the field itself to be read at the location.

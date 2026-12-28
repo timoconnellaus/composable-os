@@ -2,17 +2,25 @@
 // host says they may come in, or the first reason why not with the step that fixes it, and what to
 // know when nobody is on. Agreed drawing: .kim/mockups/gym/getting-in/index.html, screens 2 to 5.
 //
+// Doors that open by themselves (stage 190, ADR 2503) are opened here too: one press asks the phone
+// where it is, and the host opens the door for somebody who is at it and may come in. Where the
+// phone was is never kept. Drawn from the same parts; no drawing of its own.
+//
 // The code is never kept. The host is asked again every 20 seconds and whenever the app comes back
 // to the front, and a code goes from the screen when the answer changes, when it has been up for as
 // long as the host allows without a fresh answer (no signal), and when the app is put away.
 import {
   type AgreementsHooks,
+  type AskWhere,
   type DoorHelp,
   type DoorHooks,
   type DoorReason,
   type DoorStep,
+  doorErrorWords,
+  formatDay,
   type GetIn,
   type OpeningHoursHooks,
+  type OwnDoorCode,
   staffedLine,
   thingHoursLine,
 } from "@composable-os/client";
@@ -56,6 +64,8 @@ export interface GetInScreenProps {
   hours?: OpeningHoursHooks;
   /** Their own code to hold up, where a tablet lets them in. */
   ownCode?: (onBack: () => void) => ReactNode;
+  /** Asks the phone where it is. Without it no door is opened from here, only by card or code. */
+  where?: AskWhere;
   /** The app's own way to pay, to book and to see plans. */
   steps?: Partial<Record<"pay" | "book" | "plans", () => void>>;
 }
@@ -65,7 +75,8 @@ export function GetInScreen(props: GetInScreenProps) {
   const location = props.location ?? undefined;
   const asked = door.useGetIn(location);
   const { data, refetch } = asked;
-  const shown = useDoorCode(door, data?.way === "code", location);
+  const { mutateAsync: doorCode } = door.useDoorCode();
+  const shown = useShownCode(doorCode, data?.way === "code", location);
   // A document or a date of birth, over this screen.
   const [fixing, setFixing] = useState<"sign" | "birth_date" | null>(null);
   const again = useCallback(() => {
@@ -125,7 +136,12 @@ export function GetInScreen(props: GetInScreenProps) {
       ) : (
         <>
           {shown.answer?.code ? (
-            <Code place={data.location.name} code={shown.answer.code} warning={shown.warning} />
+            <Code
+              label={`${data.location.name}, door code`}
+              said="Door code"
+              code={shown.answer.code}
+              warning={shown.warning}
+            />
           ) : (
             <>
               <PlaceNow now={data} />
@@ -138,6 +154,8 @@ export function GetInScreen(props: GetInScreenProps) {
                 />
               ) : shown.failed ? (
                 <NotLoaded onAgain={again} />
+              ) : data.way === "door" ? (
+                <LinkedDoors now={data} {...props} again={again} />
               ) : data.way === "code" ? (
                 <ActivityIndicator color={theme.color.muted} accessibilityLabel="Loading" />
               ) : (
@@ -153,9 +171,20 @@ export function GetInScreen(props: GetInScreenProps) {
   );
 }
 
-/** Asks for the code while `on`, and holds it no longer than the host allows. */
-function useDoorCode(door: DoorHooks, on: boolean, location: string | undefined) {
-  const { mutateAsync } = door.useDoorCode();
+/** A code as the host shows one: for so many seconds, or the reason why not. */
+interface ShownCode {
+  code: string | null;
+  showFor: number | null;
+  warning?: string | null;
+  reason: DoorReason | null;
+}
+
+/** Asks for a code while `on`, and holds it no longer than the host allows. */
+function useShownCode(
+  mutateAsync: (input: { location?: string }) => Promise<ShownCode>,
+  on: boolean,
+  location: string | undefined,
+) {
   const call = useRef(mutateAsync);
   call.current = mutateAsync;
   const [answer, setAnswer] = useState<{ code: string | null; reason: DoorReason | null } | null>(
@@ -211,16 +240,26 @@ function useDoorCode(door: DoorHooks, on: boolean, location: string | undefined)
 }
 
 /** The code, in figures to read from a step away. */
-function Code({ place, code, warning }: { place: string; code: string; warning: string | null }) {
+function Code({
+  label,
+  said,
+  code,
+  warning,
+}: {
+  label: string;
+  said: string;
+  code: string;
+  warning: string | null;
+}) {
   return (
     <>
       <View
         style={[styles.card, styles.code]}
         accessible
         accessibilityLiveRegion="polite"
-        accessibilityLabel={`Door code ${[...code].map(spoken).join(" ")}. Don't pass it on.`}
+        accessibilityLabel={`${said} ${[...code].map(spoken).join(" ")}. Don't pass it on.`}
       >
-        <Text style={styles.quiet}>{`${place}, door code`}</Text>
+        <Text style={styles.quiet}>{label}</Text>
         <Text style={styles.figures} adjustsFontSizeToFit numberOfLines={1}>
           {code}
         </Text>
@@ -236,6 +275,172 @@ function Code({ place, code, warning }: { place: string; code: string; warning: 
 }
 
 const spoken = (key: string) => (key === "#" ? "hash" : key === "*" ? "star" : key);
+
+/** How long the screen says a door is open. */
+const SAID_OPEN_MS = 6_000;
+
+const TURN_ON = "Let this app see where you are, in your phone's settings, then try again.";
+const NOT_SURE = "Your phone can't tell where you are yet. Wait a moment and try again.";
+
+/** Each door they can open here, a code of their own, and a card that was stopped. */
+function LinkedDoors({
+  now,
+  door,
+  where,
+  location,
+  again,
+}: {
+  now: GetIn;
+  door: DoorHooks;
+  where?: AskWhere;
+  location?: string | null;
+  again: () => void;
+}) {
+  const { mutateAsync: open } = door.useOpenDoor();
+  // The door being opened, and the one that just did.
+  const [busy, setBusy] = useState<string | null>(null);
+  const [opened, setOpened] = useState<string | null>(null);
+  const [problem, setProblem] = useState<{ title: string; words: string; turnOn?: boolean } | null>(
+    null,
+  );
+  useEffect(() => {
+    if (!opened) return;
+    const timer = setTimeout(() => setOpened(null), SAID_OPEN_MS);
+    return () => clearTimeout(timer);
+  }, [opened]);
+  const doors = where ? now.doors : [];
+
+  async function press(id: string) {
+    if (busy || !where) return;
+    setBusy(id);
+    setProblem(null);
+    setOpened(null);
+    try {
+      const at = await where();
+      if (at === "refused") {
+        return setProblem({ title: "We can't tell if you're here", words: TURN_ON, turnOn: true });
+      }
+      if (!at) return setProblem({ title: "We can't tell if you're here", words: NOT_SURE });
+      const { result, reason } = await open({ door: id, at });
+      if (result === "open") setOpened(id);
+      else if (result === "far") {
+        setProblem({ title: "Move closer to the door", words: "Then press the button again." });
+      } else {
+        if (reason) setProblem({ title: NOT_YET, words: reason.words });
+        // The reason, with the step that puts it right, takes this part's place.
+        again();
+      }
+    } catch (error) {
+      setProblem({ title: "The door didn't open", words: doorErrorWords(error) });
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  return (
+    <>
+      {opened ? (
+        <View style={[styles.card, styles.code]} accessible accessibilityLiveRegion="polite">
+          <Text style={styles.big}>Door open</Text>
+          <Text style={styles.quiet}>{doors.find((d) => d.id === opened)?.name ?? ""}</Text>
+        </View>
+      ) : null}
+      {problem ? (
+        <View style={styles.warning} accessibilityRole="alert">
+          <Text style={styles.title}>{problem.title}</Text>
+          <Text style={styles.words}>{problem.words}</Text>
+        </View>
+      ) : null}
+      {problem?.turnOn ? (
+        <Button quiet label="Open settings" onPress={() => void Linking.openSettings()} />
+      ) : null}
+      {doors.map(({ id, name }, i) => (
+        <Button
+          key={id}
+          size="large"
+          quiet={i > 0}
+          label={doors.length === 1 ? "Open the door" : `Open ${name}`}
+          busy={busy === id}
+          onPress={() => void press(id)}
+        />
+      ))}
+      {now.ownCode ? <OwnCode door={door} location={location ?? undefined} /> : null}
+      {!doors.length && !now.ownCode ? (
+        <EmptyState title="Use your card or fob" line="Hold it up to the reader at the door." />
+      ) : null}
+      {now.stopped.length ? (
+        <List>
+          {now.stopped.map((card) => (
+            <Row
+              key={`${card.label} ${card.at}`}
+              title={`Card ${card.label} stopped`}
+              detail={`${formatDay(card.at, { zone: now.location.timezone })}. Ask staff if you need another.`}
+            />
+          ))}
+        </List>
+      ) : null}
+    </>
+  );
+}
+
+/** A code of their own for the keypad, shown when they ask and never left on the screen. */
+function OwnCode({ door, location }: { door: DoorHooks; location: string | undefined }) {
+  const { mutateAsync } = door.useOwnDoorCode();
+  const [on, setOn] = useState(false);
+  const [fresh, setFresh] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  // A new one is asked for once, by the next call.
+  const another = useRef(false);
+  const get = async (input: { location?: string }): Promise<OwnDoorCode> => {
+    const ask = another.current ? { ...input, another: true } : input;
+    another.current = false;
+    try {
+      const said = await mutateAsync(ask);
+      setFresh(said.fresh);
+      setProblem(null);
+      return said;
+    } catch (error) {
+      setProblem(doorErrorWords(error));
+      throw error;
+    }
+  };
+  const shown = useShownCode(get, on, location);
+  const reason = shown.answer?.reason;
+  return (
+    <>
+      {shown.answer?.code ? (
+        <>
+          <Code
+            label="Your own code"
+            said="Your own code"
+            code={shown.answer.code}
+            warning={fresh ? "It's new, so the doors may need a minute to know it." : null}
+          />
+          <Button
+            quiet
+            label="Get a new code"
+            onPress={() => {
+              another.current = true;
+              shown.ask();
+            }}
+          />
+        </>
+      ) : (
+        <Button
+          quiet
+          label="Show my code"
+          busy={on && !shown.failed && !reason}
+          onPress={() => (on ? shown.ask() : setOn(true))}
+        />
+      )}
+      {reason || problem ? (
+        <View style={styles.warning} accessibilityRole="alert">
+          <Text style={styles.words}>{reason?.words ?? problem}</Text>
+        </View>
+      ) : null}
+    </>
+  );
+}
 
 /** Whether the place is open, and when someone is next on. */
 function PlaceNow({ now }: { now: GetIn }) {
@@ -253,6 +458,8 @@ function PlaceNow({ now }: { now: GetIn }) {
   );
 }
 
+const NOT_YET = "The door won't open yet";
+
 /** Why the door won't open, and the one step that puts it right. */
 function Reason({
   reason,
@@ -264,7 +471,7 @@ function Reason({
   return (
     <>
       <View style={styles.warning} accessibilityRole="alert">
-        <Text style={styles.title}>The door won't open yet</Text>
+        <Text style={styles.title}>{NOT_YET}</Text>
         <Text style={styles.words}>{reason.words}</Text>
       </View>
       {action ? <Button size="large" {...action} /> : null}

@@ -103,15 +103,18 @@ export async function heldTerms(
   cache.holders.set(key, holders);
   const { held, places } = await holders;
   if (!held.length) return [];
+  const now = ctx.now ?? new Date().toISOString();
   const read =
     cache.spenders.get(after) ??
-    readSpender({ db: ctx.db, now: ctx.now ?? new Date().toISOString() }, object, def, after, {
+    readSpender({ db: ctx.db, now }, object, def, after, {
       needAt: false,
       overrides: cache.related,
     });
   cache.spenders.set(after, read);
   const { values, at } = await read;
   return held
-    .filter((h) => cannotPay(h.candidate, object, { ...after, ...values }, at, places) === null)
+    .filter(
+      (h) => cannotPay(h.candidate, object, { ...after, ...values }, at, now, places) === null,
+    )
     .map((h) => h.windows[term] ?? null);
 }

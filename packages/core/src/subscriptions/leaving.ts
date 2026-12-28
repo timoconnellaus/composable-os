@@ -26,6 +26,7 @@ import { addPendingCharge, removePendingCharge } from "../owing/charges.ts";
 import { attachProof } from "../photos/store.ts";
 import { loadGeneralSettings } from "../settings.ts";
 import { localParts, parseLocalDate } from "../time/local.ts";
+import { paymentsStopped } from "../warnings/standing.ts";
 import { type CallOutcome, callOutcomeOf, isOpen, openChange, pauseToEnd } from "./changes.ts";
 import {
   bookingsPaidBy,
@@ -50,6 +51,7 @@ import {
   storedLeaveTerms,
   totalOf,
 } from "./leaving-terms.ts";
+import { endPause, feeToday } from "./pausing.ts";
 import { askToEndOrKeep } from "./subscriptions.ts";
 import { addPeriods } from "./terms.ts";
 
@@ -101,7 +103,7 @@ export interface LeavingPicture {
 }
 
 /** Where a subscription stands for leaving: when its next payment is and what follows. */
-interface Standing {
+export interface Standing {
   schedule: Schedule;
   /** Taken at once: the period a paused one starts again with, less what was left of the last. */
   now: ComingPayment | null;
@@ -121,7 +123,7 @@ export async function openLeaving(db: Db, subscriptionId: string): Promise<Leavi
 }
 
 /** What was left of the period a pause began in, which the provider takes off the next payment. */
-async function pauseCredit(db: Db, row: SubscriptionRow): Promise<number> {
+export async function pauseCredit(db: Db, row: SubscriptionRow): Promise<number> {
   const pause = await db
     .selectFrom("core_subscription_change")
     .select("applied_at")
@@ -146,7 +148,7 @@ async function pauseCredit(db: Db, row: SubscriptionRow): Promise<number> {
   return Math.min(row.amount, Math.round((row.amount * left) / whole));
 }
 
-async function standingOf(db: Db, row: SubscriptionRow, now: string): Promise<Standing> {
+export async function standingOf(db: Db, row: SubscriptionRow, now: string): Promise<Standing> {
   const price = { amount: row.amount, interval: row.interval, count: row.interval_count };
   const { open } = await openChange(db, row.id, now);
   // A cheaper plan asked for starts at the next payment; the price agreed at joining on its day.
@@ -229,9 +231,19 @@ async function paymentsSince(
   return made.size;
 }
 
-const zoneOf = async (db: Db) => (await loadGeneralSettings(db)).timezone || "UTC";
+/**
+ * Whether its payments are kept stopped by a suspension (stage 180, ADR 2400): paused, or about to
+ * be. Leaving then never starts them again, so it ends at once and no notice is paid for.
+ */
+async function stoppedNow(db: Db, row: SubscriptionRow, now: string): Promise<boolean> {
+  const holder = row.holder_person_id;
+  if (!holder || !(await paymentsStopped(db, [holder], now)).has(holder)) return false;
+  return row.state === "paused" || (await openChange(db, row.id, now)).open?.kind === "pause";
+}
 
-async function waitingCharges(db: Db, subscriptionId: string, leaveOut: string | null) {
+export const zoneOf = async (db: Db) => (await loadGeneralSettings(db)).timezone || "UTC";
+
+export async function waitingCharges(db: Db, subscriptionId: string, leaveOut: string | null) {
   const rows = await db
     .selectFrom("core_pending_charge")
     .select(["id", "title", "amount"])
@@ -243,7 +255,7 @@ async function waitingCharges(db: Db, subscriptionId: string, leaveOut: string |
     .execute();
   return rows
     .filter((c) => c.id !== leaveOut)
-    .map((c) => ({ title: c.title, amount: Number(c.amount) }));
+    .map((c) => ({ id: c.id, title: c.title, amount: Number(c.amount) }));
 }
 
 /** What leaving takes, for somebody who gives notice at `given`. */
@@ -252,12 +264,15 @@ async function pictureOf(
   row: SubscriptionRow,
   now: string,
   given: string,
-): Promise<{ picture: LeavingPicture; standing: Standing; zone: string }> {
+): Promise<{ picture: LeavingPicture; standing: Standing; stopped: boolean; zone: string }> {
   const zone = await zoneOf(db);
   const terms = storedLeaveTerms(row.leave_terms);
   const standing = await standingOf(db, row, now);
   const { schedule, before } = standing;
-  const charges = await waitingCharges(db, row.id, null);
+  const charges: { title: string; amount: number }[] = await waitingCharges(db, row.id, null);
+  // Leaving ends the pause today, and what it cost by then goes with the first payment.
+  const pauseFee = row.state === "paused" ? await feeToday(db, row, now, zone) : 0;
+  if (pauseFee > 0) charges.push({ title: "Pause", amount: pauseFee });
   const contract =
     row.committed_until && at(row.committed_until) > at(now) ? row.committed_until : null;
   const option = (how: LeavingOption["how"], endsAt: string): LeavingOption => {
@@ -280,6 +295,7 @@ async function pictureOf(
     };
   };
   const paused = row.state === "paused";
+  const stopped = await stoppedNow(db, row, now);
   const open = await openLeaving(db, row.id);
   const last = open?.ends_at ?? row.cancel_at;
   const taken =
@@ -287,7 +303,7 @@ async function pictureOf(
       ? await paymentsSince(db, row, standing, given)
       : 0;
   const after =
-    row.state === "unpaid" || (paused && !terms?.notice)
+    row.state === "unpaid" || stopped || (paused && !terms?.notice)
       ? now
       : before
         ? schedule.end
@@ -296,7 +312,7 @@ async function pictureOf(
   const [first] = options;
   // Waiting for the contract to end costs nothing more than its payments: offered when leaving now
   // costs something, or is staff's to agree to.
-  if (contract && first && (first.fee > 0 || first.needsStaff)) {
+  if (contract && !stopped && first && (first.fee > 0 || first.needsStaff)) {
     options.push(option("contract", onPaymentDay(schedule, contract, zone)));
   }
   return {
@@ -318,6 +334,7 @@ async function pictureOf(
       endsPause: paused,
     },
     standing,
+    stopped,
     zone,
   };
 }
@@ -349,7 +366,7 @@ export function stayingCosts(row: SubscriptionRow): number {
   return at(whole) > at(end) + HOUR ? Math.max(0, row.amount - paid) : 0;
 }
 
-function askedBy(ctx: HandlerContext): string {
+export function askedBy(ctx: HandlerContext): string {
   const caller = ctx.principal;
   return caller.kind === "customer"
     ? `customer:${caller.customerId}`
@@ -423,6 +440,14 @@ function chosenDay(
   return onPaymentDay(schedule, endOfDay(day, zone), zone);
 }
 
+/** A later last day would start payments again while a suspension keeps them stopped. */
+const stoppedDay = (row: SubscriptionRow) =>
+  new ConflictError(
+    "Payments are stopped while they are suspended, so it can only end now. End the suspension " +
+      "first to choose a later day.",
+    { subscription: row.id, field: "endsOn", rule: "suspended" },
+  );
+
 /** Refused while something else is ending it, or it is over. */
 async function requireLeavable(ctx: HandlerContext, row: SubscriptionRow): Promise<void> {
   if (await coolOffOpen(ctx.db, row.id, ctx.now)) {
@@ -457,7 +482,7 @@ const alreadyLeaving = (row: SubscriptionRow, open: LeavingRow) =>
     { subscription: row.id, leaving: open.id, rule: "already_leaving" },
   );
 
-async function tellAdmins(
+export async function tellManagers(
   ctx: HandlerContext,
   row: SubscriptionRow,
   key: string,
@@ -490,7 +515,8 @@ export async function leave(
   const open = await openLeaving(ctx.db as Db, row.id);
   if (open) throw alreadyLeaving(row, open);
   const staff = ctx.principal.kind === "staff";
-  const { picture, standing, zone } = await pictureOf(ctx.db as Db, row, ctx.now, ctx.now);
+  const { picture, standing, stopped, zone } = await pictureOf(ctx.db as Db, row, ctx.now, ctx.now);
+  if (stopped && input.endsOn) throw stoppedDay(row);
   const wanted = input.how ?? "notice";
   let option =
     picture.options.find((o) => o.how === wanted) ??
@@ -578,7 +604,7 @@ export async function leave(
     requested: true,
   };
   if (asks) {
-    await tellAdmins(
+    await tellManagers(
       ctx,
       row,
       `asked:${id}`,
@@ -724,7 +750,7 @@ async function prepareAsk(
   const atOnce = !paused || at(endsAt) <= at(ctx.now);
   // The pause ends first; the last day is asked for once it is running again (the sweep).
   if (paused && !atOnce) {
-    const resume = await pauseToEnd(ctx, row).catch(() => null);
+    const resume = await endPause(ctx, row).catch(() => null);
     if (resume) {
       return async () => {
         if (!(await stillLeaving(ctx, leaving))) return null;
@@ -904,7 +930,13 @@ export async function answerLeaving(
   }
   await requireLeavable(ctx, row);
   // The notice counts from the day they asked, not the day staff got to it.
-  const { picture, standing, zone } = await pictureOf(ctx.db as Db, row, ctx.now, asked.asked_at);
+  const { picture, standing, stopped, zone } = await pictureOf(
+    ctx.db as Db,
+    row,
+    ctx.now,
+    asked.asked_at,
+  );
+  if (stopped && input.endsOn) throw stoppedDay(row);
   const [option] = picture.options as [LeavingOption];
   const endsAt = input.endsOn
     ? chosenDay(standing, row, input.endsOn, zone, ctx.now)
@@ -956,7 +988,7 @@ export async function stay(
       .executeTakeFirst();
     // Taken with the last payment already: theirs to have back, which a person decides.
     if (charge?.state === "taken") {
-      await tellAdmins(
+      await tellManagers(
         ctx,
         row,
         `fee:${open.id}`,
@@ -1132,7 +1164,7 @@ export async function sweepLeaving(
     }
     if (!ask) continue;
     if (leaving.call_outcome === "refused") {
-      await tellAdmins(
+      await tellManagers(
         ctx,
         row,
         `refused:${leaving.id}`,

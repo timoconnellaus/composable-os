@@ -90,15 +90,18 @@ export function startMessage(hold: {
 
 export const stopMailKey = (mailId: string) => `person-stop:${mailId}`;
 
-/** Queues both emails of a hold, in the batch that sets it. */
+/**
+ * Queues both emails of a hold, in the batch that sets it. No `words`: only the one that says it is
+ * over, for a suspension, whose warning tells them itself (stage 180).
+ */
 export function queueStopMail(
   ctx: HandlerContext,
   hold: { id: string; personId: string; endsAt: string | null },
   to: StopRecipients["to"],
-  words: string,
+  words: string | null,
 ): void {
   for (const { address } of to) {
-    for (const what of ["started", "over"] as const) {
+    for (const what of words === null ? (["over"] as const) : (["started", "over"] as const)) {
       const id = newId("personStopMail");
       ctx.write(
         ctx.db.insertInto("core_person_stop_mail").values({

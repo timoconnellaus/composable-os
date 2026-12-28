@@ -1593,8 +1593,8 @@ Puts a person in a challenge that is on, for whoever asks at the desk. What they
 | --- | --- | --- | --- | --- |
 | `challengeId` | string | yes | min length 1, max length 64 |   |
 | `personId` | string | yes | min length 1, max length 64 |   |
-| `anyway` | object |   |   | Go ahead although a rule says no (their age, no date of birth, without what it needs first, on hold, outside what they can book, not who it is for, before booking opens or after it closes, or past a limit on how much one person books: on hold and outside what they can book need a reason). Only a person on the staff, after being shown the rule; kept with the reason. |
-| `anyway.rules` | array of `"ages"`, `"birth_date_needed"`, `"needs"`, `"person_on_hold"`, `"person_limited"`, `"who_can"`, `"not_open"`, `"closed"`, `"overlap"`, `"in_row"`, `"most_in_day"`, `"most_at_once"` | yes | at least 1, at most 12 | The rules you were shown: each refusal's code. Any other rule still refuses |
+| `anyway` | object |   |   | Go ahead although a rule says no (their age, no date of birth, no adult with a child, without what it needs first, on hold, outside what they can book, not who it is for, before booking opens or after it closes, or past a limit on how much one person books or how many one booking has: on hold and outside what they can book need a reason). Only a person on the staff, after being shown the rule; kept with the reason. |
+| `anyway.rules` | array of `"ages"`, `"birth_date_needed"`, `"adult_needed"`, `"adult_full"`, `"adult_place"`, `"tick_needed"`, `"needs"`, `"person_on_hold"`, `"person_limited"`, `"who_can"`, `"not_open"`, `"closed"`, `"overlap"`, `"in_row"`, `"most_in_day"`, `"most_at_once"`, `"people_limit"` | yes | at least 1, at most 17 | The rules you were shown: each refusal's code. Any other rule still refuses |
 | `anyway.reason` | string |   | max length 300 | Why, in your words |
 
 #### Output
@@ -1888,6 +1888,37 @@ It may also call [`x.programs.assign`](/packs/programs/tools/#assign).
 ## Challenges for people on some plans
 
 A challenge can be only for people on the plans you pick. On only while [memberships](/packs/memberships/) is installed and on.
+
+## Groups for an event
+
+A group whose people are whoever has a ticket to an event, until the event is over. On only while [ticketing](/packs/ticketing/) is installed and on.
+
+### eventGoing
+
+**Keep an event's group to who is going.** When someone gets a ticket, puts them in the event's groups; for a child, their parents and never the child. When the ticket is given up, takes them out. Someone who left a group is not put back.
+
+|  |  |
+| --- | --- |
+| Trigger | record on ticketing.ticket (created, updated) |
+| Steps | `keep` Put them in the event's groups, or take them out |
+
+### fillEventGroup
+
+**Fill an event's new group.** When a group is made for an event, puts in the people who have a ticket, up to 500, and for a child their parents.
+
+|  |  |
+| --- | --- |
+| Trigger | record on community.group (created) |
+| Steps | `fill` Put in the people who are going |
+
+### closeEventGroups
+
+**Close an event's group once it is over.** Each night, closes the groups of events that are over. What was said stays for the business.
+
+|  |  |
+| --- | --- |
+| Trigger | schedule, 45 3 * * * |
+| Steps | `close` Close the groups of events that are over |
 
 ## Core operations it may call
 

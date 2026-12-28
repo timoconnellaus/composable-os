@@ -121,7 +121,7 @@ type Stats = {
 const NO_STATS: Stats = { accepted: 0, duplicates: 0, rejected: 0 };
 
 /** What a pretend subscription's schedule may do next (the fake provider's own steps). */
-const PRETEND_STEPS = ["renew", "fail", "retry_fail", "recover", "give_up"] as const;
+const PRETEND_STEPS = ["renew", "fail", "retry_fail", "recover", "give_up", "pause_ends"] as const;
 type PretendSubscriptionStep = (typeof PRETEND_STEPS)[number];
 
 /** Deliveries the fake provider sends after a call returns, kept so none is dropped unseen. */

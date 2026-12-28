@@ -70,7 +70,8 @@ export type QueueCaller =
       // `person-text` (ADR 1320): a staff member's text to one person, decided by `text.send`.
       // `push` and `staff-push` (ADR 2080): the host's alerts to a customer's and a member of
       // staff's phones, decided by core first; only `callAsHost` opens them.
-      purpose: "phone-check" | "text-events" | "person-text" | "push" | "staff-push";
+      // `doors` (ADR 2500): who may open the business's doors, and opening one for a person.
+      purpose: "phone-check" | "text-events" | "person-text" | "push" | "staff-push" | "doors";
       user: ActingUser;
     }
   | {

@@ -187,7 +187,9 @@ const AFTER_ROSTER: readonly Rule[] = [
     (t) =>
       t.operation === "stock.adjust" ||
       t.operation === "stock.opening" ||
-      t.operation === "stock.countAs",
+      t.operation === "stock.countAs" ||
+      t.operation === "stock.count" ||
+      t.operation === "stock.return",
     "A stock change is approved by a person",
     "stock:adjust",
     "Approving a stock change needs the stock permission (stock:adjust)",

@@ -13,9 +13,11 @@ import {
   agreementPdfPath,
   agreementTime,
   copyWords,
+  countsWords,
   type DueDocument,
   type DuePerson,
   dueReasonWords,
+  endsSoonWords,
   forgetAfter,
   strokePath,
   wordedForChild,
@@ -87,17 +89,28 @@ function PersonAgreements({
   pdfUrl: (acceptanceId: string) => string;
   onAgreed: (said: string) => void;
 }) {
+  const soon = person.canAgree ? (person.soon ?? []) : [];
   const heading = person.self ? "Your agreements" : `${person.name}'s agreements`;
   return (
     <section className="grid gap-3" aria-label={heading} data-person={person.personId}>
       <h2 className="text-lg font-semibold">{heading}</h2>
-      {person.due.length ? (
+      {person.due.length || soon.length ? (
         <ul className="grid gap-2" aria-label="To agree to">
           {person.due.map((item) => (
             <DueRow
               key={item.documentId}
               person={person}
               item={item}
+              agreements={agreements}
+              onAgreed={onAgreed}
+            />
+          ))}
+          {soon.map((item) => (
+            <DueRow
+              key={item.documentId}
+              person={person}
+              item={item}
+              runsOut={endsSoonWords(item.endsOn)}
               agreements={agreements}
               onAgreed={onAgreed}
             />
@@ -129,11 +142,14 @@ function PersonAgreements({
 function DueRow({
   person,
   item,
+  runsOut,
   agreements,
   onAgreed,
 }: {
   person: DuePerson;
   item: DueDocument;
+  /** It still counts and runs out soon: the words that say when. */
+  runsOut?: string;
   agreements: Pick<Hooks, "useAccept">;
   onAgreed: (said: string) => void;
 }) {
@@ -145,11 +161,15 @@ function DueRow({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="grid gap-1">
           <strong>{item.title}</strong>
-          <span className="text-sm">{because ?? "To read and agree to."}</span>
+          <span className="text-sm">{runsOut ?? because ?? "To read and agree to."}</span>
         </div>
         {person.canAgree && !open ? (
           <Button type="button" onClick={() => setOpen(true)}>
-            {item.reason === "agree_again" ? "Read and agree again" : "Read and agree"}
+            {runsOut
+              ? "Sign it now"
+              : item.reason === "agree_again"
+                ? "Read and agree again"
+                : "Read and agree"}
           </Button>
         ) : null}
       </div>
@@ -159,7 +179,7 @@ function DueRow({
           version={item.version}
           forName={person.self ? null : person.name}
           forFirstName={person.firstName}
-          reason={item.reason}
+          {...(runsOut ? {} : { reason: item.reason })}
           secondary={{ label: "Close", onClick: () => setOpen(false) }}
           onAgree={async (input) => {
             const accepted = await forgetAfter(accept, {
@@ -201,9 +221,7 @@ function AcceptanceRow({
           <span className="text-sm">
             {`${agreedByWords(acceptance, me)} · ${agreementTime(acceptance.acceptedAt)}`}
           </span>
-          <span className="text-muted-foreground text-sm">
-            {acceptance.counts ? "In effect" : "Replaced by a later agreement"}
-          </span>
+          <span className="text-muted-foreground text-sm">{countsWords(acceptance)}</span>
         </div>
         <div className="flex flex-wrap gap-2">
           <Button

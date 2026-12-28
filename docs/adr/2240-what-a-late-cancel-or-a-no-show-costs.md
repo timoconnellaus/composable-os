@@ -49,3 +49,19 @@ see must be the number they pay.
 ## Not done
 
 A rule that differs by the plan somebody holds, and stops counted apart for classes and rooms.
+
+## Amended 2026-12-27: a part of the price in place of the visit (stage 174, [ADR 2340](2340-what-cancelling-a-one-to-one-costs.md))
+
+A step may cost a `share` of the price or a set `amount`. The visit goes back and the charge takes its place. A
+value may come from a field alone, with no setting behind it. Something booked by one person alone is
+settled on the next minute, not when it would have started.
+
+## Amended
+
+2026-12-27 (stage 167, [ADR 2271](2271-the-adults-place-is-made-with-the-childs.md)): a place the host made
+for an adult with a child goes back with the child's. Cancelled late, it uses the adult's class and has no
+fee, takes no free one and counts towards no stop: the child's booking has all three.
+
+2026-12-27 (stage 182, [ADR 2422](2422-a-make-up-stands-in-place-of-the-class.md)): a late cancel may also give a
+make-up class in place of the class it used. It is said with the fee, before the yes. When the miss then costs
+nothing, or is let off, the make-up stays and the class does not come back as well.

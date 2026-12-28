@@ -15,6 +15,7 @@ import {
   QUEUE_FULL_WAIT_MS,
   retryAt,
 } from "./copy.ts";
+import { endingSoon } from "./rules.ts";
 
 /** Which kinds of host mail have something to do. */
 export interface HostMailWaiting {
@@ -30,6 +31,10 @@ export interface HostMailWaiting {
   family: boolean;
   /** An email about money owed is due, or an amount waits to be given to the provider (ADR 2201). */
   owing: boolean;
+  /** An email about a waiver is due, or a signature runs out in two weeks (stage 178). */
+  waivers: boolean;
+  /** An email about a warning is due (stage 180). */
+  warnings: boolean;
   /** An email about what somebody joined on, or about leaving, is due (ADR 2215). */
   subscriptions: boolean;
 }
@@ -63,6 +68,13 @@ export async function hostMailWaiting(
       OR EXISTS (SELECT 1 FROM core_pending_charge
         WHERE state = 'waiting' AND subscription_id IS NOT NULL AND provider_ref IS NULL))
       AS owing,
+    (EXISTS (SELECT 1 FROM core_waiver_mail
+        WHERE state IN ('queued', 'sending', 'waiting') AND next_at <= CAST(${at} AS timestamptz))
+      OR EXISTS (SELECT 1 FROM core_agreement_acceptance a WHERE ${endingSoon(at)}))
+      AS waivers,
+    EXISTS (SELECT 1 FROM core_warning_mail
+      WHERE state IN ('queued', 'sending', 'waiting') AND next_at <= CAST(${at} AS timestamptz))
+      AS warnings,
     EXISTS (SELECT 1 FROM core_subscription_mail
       WHERE state IN ('queued', 'sending', 'waiting') AND next_at <= CAST(${at} AS timestamptz))
       AS subscriptions`.execute(db);
@@ -73,6 +85,8 @@ export async function hostMailWaiting(
     family: Boolean(rows[0]?.family),
     owing: Boolean(rows[0]?.owing),
     prices: Boolean(rows[0]?.prices),
+    waivers: Boolean(rows[0]?.waivers),
+    warnings: Boolean(rows[0]?.warnings),
     subscriptions: Boolean(rows[0]?.subscriptions),
   };
 }

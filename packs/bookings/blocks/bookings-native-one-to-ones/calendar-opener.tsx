@@ -6,9 +6,9 @@
 // One held while it is paid for (stage 171) opens on paying for it: the app may have been closed on
 // the payment page.
 import { entryState, type PayInApp } from "@composable-os/client";
-import type { BookingsHooks } from "@composable-os/pack-bookings/client";
-import { oneToOnePaidWords, oneToOneTime } from "@composable-os/pack-bookings/client";
-import { useEffect } from "react";
+import type { BookingsHooks, CoachingHooks } from "@composable-os/pack-bookings/client";
+import { oneToOnePaidWords, oneToOneTime, useCoaching } from "@composable-os/pack-bookings/client";
+import { useEffect, useState } from "react";
 import { PageSkeleton } from "../native-base/page-skeleton.tsx";
 import {
   type EntryOpeners,
@@ -29,7 +29,8 @@ export type OneToOneEntryHooks = Pick<
   | "useGiveBirthDate"
   | "useWhatToBring"
   | "useChangeGear"
->;
+> &
+  CoachingHooks;
 
 /** The calendar's page for a one to one, by the object it is a record of. */
 export const oneToOneOpener = (bookings: OneToOneEntryHooks, pay?: PayInApp): EntryOpeners => ({
@@ -49,6 +50,7 @@ function OneToOneEntry({
 }: OpenedEntry & { bookings: OneToOneEntryHooks; pay: PayInApp | undefined }) {
   // One gone by opens too, so not only those coming up.
   const mine = bookings.useMyOneToOnes({ appointmentId: id, upcoming: false });
+  const coaching = useCoaching({ useState }, bookings);
   const phone = useAddToPhone(entry, addToPhone);
   const one = mine.data?.oneToOnes[0];
   const offer = usePayOffer(pay, one?.orderId ? undefined : null);
@@ -98,6 +100,7 @@ function OneToOneEntry({
       one={one}
       forName={child}
       currency={mine.data?.currency ?? null}
+      coaching={coaching}
       back={back}
       onBack={onBack}
       onChanged={(message) => done({ message })}
@@ -107,7 +110,7 @@ function OneToOneEntry({
       }}
       state={entry && state ? { label: entry.label, value: state } : null}
       toPhone={phone.rows[0] ?? null}
-      said={phone.said ?? null}
+      said={coaching.said ?? phone.said ?? null}
     />
   );
 }

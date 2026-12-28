@@ -8,7 +8,7 @@
 import { parseTemplate, type RoutineSendInput, renderTemplate } from "@composable-os/sdk";
 import { createTestHost } from "@composable-os/sdk/testing";
 import { describe, expect, it } from "vitest";
-import { bookedKind, passedOverChoice } from "../automations.ts";
+import { bookedKind, passedOverChoice, weeklyWord } from "../automations.ts";
 import bookings from "../index.ts";
 import { bookingsRoutineMail } from "../routine-mail.ts";
 
@@ -78,15 +78,18 @@ describe("the manifest", () => {
       "classChanged",
       "classReminder",
       // Stage 154: somebody else takes the class, told only where the business chose to.
+      "coachAsked",
       "coachChanged",
       // Stage 186: a coach wrote words for their page that somebody checks first.
       "coachWordsWaiting",
       "dropInOrder",
       // Stage 29 step 5: feedback after a class, by a personal link to a Forms form.
       "feedbackAfterClass",
+      "makeUpEnding",
       "missSettled",
       "noAttendanceTaken",
       // Stage 152: one to ones.
+      "oneToOneAsked",
       "oneToOneBooked",
       "oneToOneCancelled",
       "oneToOneChanged",
@@ -96,6 +99,9 @@ describe("the manifest", () => {
       "placeFree",
       // Stage 157: a place asked for, and staff said no.
       "placeRefused",
+      // Stage 174: a regular review is due, and one was booked.
+      "reviewBooked",
+      "reviewsDue",
       // Stage 158: rooms.
       "roomBooked",
       "roomCancelled",
@@ -103,6 +109,10 @@ describe("the manifest", () => {
       "waitlistPassedOver",
       "weeklyBooking",
       "weeklyClassMoved",
+      // Stage 174: a one to one the same time every week.
+      "weeklyTimeSaid",
+      "weeklyTimesBooked",
+      "weeklyWeekMissed",
     ]);
     expect(Object.keys(bookings.routineMail ?? {}).sort()).toEqual([
       "cancellation",
@@ -111,11 +121,14 @@ describe("the manifest", () => {
       "confirmation",
       "dropIn",
       "feedback",
+      "makeUpEnding",
       "missed",
       "oneToOneCancellation",
       "oneToOneChange",
       "oneToOneConfirmation",
+      "oneToOneMissed",
       "oneToOneReminder",
+      "oneToOneWeekly",
       "placeAlert",
       "placeAnswer",
       "placeAsk",
@@ -143,9 +156,17 @@ describe("the manifest", () => {
     });
     // Every mail goes out from the one email-send connection a person binds; the staff notices
     // are in the app.
+    const inApp = [
+      "noAttendanceTaken",
+      "coachWordsWaiting",
+      "coachAsked",
+      "reviewBooked",
+      "reviewsDue",
+      // Books the weeks ahead; what it says goes out from the two after it.
+      "weeklyTimesBooked",
+    ];
     for (const [name, automation] of Object.entries(a)) {
-      if (["noAttendanceTaken", "coachWordsWaiting"].includes(name))
-        expect(automation.connections).toBeUndefined();
+      if (inApp.includes(name)) expect(automation.connections).toBeUndefined();
       else
         expect(automation.connections).toEqual([
           expect.objectContaining({ gatekeeper: "email-send" }),
@@ -374,6 +395,9 @@ describe("the waitlist", () => {
     expect(passedOverChoice("no_uses_left")).toBe("noUsesLeft");
     expect(passedOverChoice("ended")).toBe("notLive");
     expect(passedOverChoice("not_live")).toBe("notLive");
+    expect(passedOverChoice("paused")).toBe("notLive");
+    // Someone whose membership is paused that week is not written to every week about it.
+    expect(weeklyWord("paused")).toBeNull();
     expect(passedOverChoice("not_covered")).toBe("notCovered");
     expect(passedOverChoice("anything else")).toBe("other");
     const h = host({
@@ -1004,10 +1028,10 @@ describe("one to ones (stage 152)", () => {
 
   it("says it is booked, or moved when it came from another time", async () => {
     expect(await told("oneToOneBooked", {})).toEqual([
-      { kind: "oneToOneConfirmation", message: "booked", video: false },
+      { kind: "oneToOneConfirmation", message: "booked", video: false, twoLeft: false },
     ]);
     expect(await told("oneToOneBooked", { movedFrom: "apt_0" }, { video: true })).toEqual([
-      { kind: "oneToOneConfirmation", message: "moved", video: true },
+      { kind: "oneToOneConfirmation", message: "moved", video: true, twoLeft: false },
     ]);
   });
 

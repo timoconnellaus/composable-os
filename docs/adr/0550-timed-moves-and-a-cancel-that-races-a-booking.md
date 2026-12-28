@@ -87,6 +87,10 @@ counter guard taken out it fails every run).
   a move whose followers do not fit what the tick has left stays due, is not counted as failed,
   and moves on a later tick; a move that fails gives its followers back.
 
+## Amended 2026-12-26 (stage 185, ADR 2450)
+- **A move may wait for a thing to have one left** (`ifFree`), with or without a moment, and the
+  look-back does not bind it ([ADR 2450](2450-told-when-there-is-one-to-be-had.md)).
+
 ## Amended 2026-12-25: a no-show may cost something (stage 164)
 
 The timed move still only marks the no-show. An object with a `cancelRule` then has it settled 30 minutes

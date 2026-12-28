@@ -23,6 +23,7 @@ import type { GivesSpec } from "./gives.ts";
 import type { IntakeSpec } from "./intake.ts";
 import type { JourneySignalSpec } from "./journey-signals.ts";
 import type { KeepsHoursSpec } from "./keeps-hours.ts";
+import type { LendsSpec } from "./lends.ts";
 import type { LimitsSpec } from "./limits.ts";
 import type { AgreeSpec, LocatedSpec } from "./located.ts";
 import type { FieldFormat } from "./manifest.ts";
@@ -517,6 +518,11 @@ export interface ObjectSpec {
    * book now (on hold, or limited) before one is made, whoever makes it. Shipped extensions only.
    */
   personRules?: PersonRulesSpec;
+  /**
+   * The object's records are the business's house rules (stage 180, ADR 2400): staff pick one when
+   * they give somebody a warning, and its title is copied to it.
+   */
+  houseRules?: true;
   /** A fixed state machine (see StatesSpec, ADR 0425). An object has stages or states, not both. */
   states?: StatesSpec;
   /**
@@ -585,6 +591,11 @@ export interface ObjectSpec {
    * record on the same thing at an overlapping time, whatever object it is.
    */
   occupies?: OccupiesSpec;
+  /**
+   * A record that lends one of something people bring back (see LendsSpec, ADR 2453): the host
+   * picks a free one, says when it is due and what it costs, and charges it.
+   */
+  lends?: LendsSpec;
   /**
    * When a record is open (see KeepsHoursSpec, ADR 2051): a select field saying whether a room
    * keeps the business's hours, only its staffed hours, or its own. The host answers whether it

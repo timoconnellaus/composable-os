@@ -21,6 +21,7 @@ import { FEE_LINE } from "../subscriptions/fees.ts";
 import { planLine } from "../subscriptions/prices.ts";
 import { orgReader, visibleSource } from "../visibility/index.ts";
 import { type AdjustmentShare, applyAdjustments } from "./adjustments.ts";
+import { GIFT_LINE } from "./gifts.ts";
 import { grantFieldValue, readGrantItem } from "./grants.ts";
 import {
   changeOrderPrice,
@@ -100,7 +101,7 @@ async function storedLines(
       total: row.line_total,
       delivery: row.id === deliveryLine,
       // A joining fee is the plan's: money off goods never reaches it.
-      plan: kinds.get(row.id) ?? row.object_type === FEE_LINE,
+      plan: kinds.get(row.id) ?? [FEE_LINE, GIFT_LINE].includes(row.object_type),
     }),
   );
 }

@@ -24,7 +24,8 @@ The phone's owner's client and the web admin both read it.
   the same local time yesterday or a week ago, `ok` or `attention`, and what a tap opens.
 - **Host item**: worked out by the host from data no `rec_*` view shows: `host.takings`,
   `host.approvals` ("Waiting for you"), `host.uncovered` (shifts with nobody on them),
-  `host.checklists` (checklists missed) and `host.notices` (unread notices).
+  `host.checklists` (checklists missed), `host.doorEntries` (doors that counted more than one person
+  for one entry, listed only while there are some) and `host.notices` (unread notices).
 - **Pack item**: declared by a shipped pack in its manifest (`todayItems`): read-only SQL over
   `rec_*` views, a count or a percent, gated by the pack's own tools.
 - **Rows**: at most 50 behind an item, each a name, a second line and the record it opens.

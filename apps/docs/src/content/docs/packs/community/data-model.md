@@ -12,7 +12,7 @@ It requires no other pack.
 
 ## Community group (`community.group`)
 
-People who read and post to each other: everyone, the people who book a class type, or whoever joins.
+People who read and post to each other: everyone, the people who book a class type or an event, or whoever joins.
 
 |  |  |
 | --- | --- |
@@ -112,7 +112,7 @@ One person's place in one group, kept when they leave so nothing adds them back.
 | `group` | `relation` | Group | yes | to `community.group` |   |
 | `person` | `relation` | Person | yes | to `person` |   |
 | `forChild` | `relation` | Here for |   | to `person`, many; read-only | The children they are in the group for. Empty: themselves. A child is never in it. |
-| `state` | `select` | State |   | one of `in`, `left`; default `"in"` |   |
+| `state` | `select` | State |   | one of `in`, `left`, `gone`; default `"in"` |   |
 
 ### Relations
 
@@ -1030,7 +1030,7 @@ One person's place in one challenge. How they are doing is counted when it is as
 | `paidAt` | `datetime` | Paid on |   | read-only |   |
 | `prizeAt` | `datetime` | Prize given |   | read-only |   |
 | `prizeBy` | `user` | Prize given by |   | read-only |   |
-| `anywayRules` | `multiSelect` | Let past |   | one of `ages`, `birth_date_needed`, `needs`, `person_on_hold`, `person_limited`, `who_can`, `not_open`, `closed`, `overlap`, `in_row`, `most_in_day`, `most_at_once`; read-only | What staff let them past when they were booked. |
+| `anywayRules` | `multiSelect` | Let past |   | one of `ages`, `birth_date_needed`, `adult_needed`, `adult_full`, `adult_place`, `tick_needed`, `needs`, `person_on_hold`, `person_limited`, `who_can`, `not_open`, `closed`, `overlap`, `in_row`, …; read-only | What staff let them past when they were booked. |
 | `anywayReason` | `text` | Why they were let past |   | read-only | The reason given, if any. |
 
 ### Relations

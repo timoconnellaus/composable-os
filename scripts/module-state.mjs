@@ -142,6 +142,7 @@ export const MODULE_STATE = {
     "independent",
     "under pnpm dev, the one restart of the host after an edit; never in a deployment",
   ],
+  "packages/core/src/ages/adults.ts#leavingNow": ["client", PER_CALL],
   "packages/core/src/repeats/made.ts#made": ["independent", CODE],
   "packages/core/src/held.ts#process_": [
     "independent",
@@ -311,6 +312,7 @@ export const MODULE_STATE = {
   "packages/core/src/fields/field-types.ts#zones": ["independent", "the runtime's time zone names"],
   "packages/core/src/ids.ts#lastTime": ["independent", "the id clock: time and randomness only"],
   "packages/core/src/ids.ts#lastRandom": ["independent", "the id clock: time and randomness only"],
+  "packages/core/src/lends/free.ts#batches": ["client", PER_CALL],
   "packages/core/src/occupies/index.ts#batches": ["client", PER_CALL],
   "packages/core/src/operation.ts#HOST_TOOLS": ["independent", CODE],
   "packages/core/src/operation.ts#AUDITED_READS": ["independent", "operation names, from code"],
@@ -471,6 +473,10 @@ export const MODULE_STATE = {
     "the SDK's test harness's id counter; never in a Worker",
   ],
 
+  "packages/gatekeeper-doors/src/fake.ts#doors": [
+    "independent",
+    "the made-up lock company's doors: development and tests only, never on a host of many clients (ADR 2500)",
+  ],
   "packages/gatekeeper-push/src/fake.ts#ledger": [
     "independent",
     "the fake push provider's phones (what they showed): development and tests only, never on a host of many clients (ADR 2080)",

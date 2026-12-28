@@ -28,6 +28,7 @@ import { productName } from "@composable-os/product";
 import {
   CHILD_NAME_MAX,
   childFirstName,
+  formatDay,
   formatDayTime,
   formatMajor,
   formatMinor,
@@ -229,6 +230,9 @@ export async function acceptanceFacts(db: Db, id: string): Promise<AcceptanceFac
   };
 }
 
+/** A day kept as YYYY-MM-DD, with its year. */
+const LONG_DAY = { zone: "UTC", year: true } as const;
+
 const CHANNEL_WORDS: Record<string, string> = {
   web: "on the website",
   app: "in the app",
@@ -345,6 +349,8 @@ export async function acceptanceDocument(
       label: "Agreed by",
       value: "The buyer, without an account, with their purchase",
     });
+  } else if (a.link_id) {
+    record.push({ label: "Agreed by", value: "Themselves, from a link emailed to them" });
   } else {
     record.push({
       label: "Agreed by",
@@ -370,6 +376,20 @@ export async function acceptanceDocument(
     label: a.by === "paper" ? "Recorded at" : "Agreed at",
     value: `${localTime(a.accepted_at, timezone)} (${timezone}); ${utcTime(a.accepted_at)}`,
   });
+  if (a.ends_on) {
+    record.push({ label: "Runs out", value: `At the end of ${formatDay(a.ends_on, LONG_DAY)}` });
+  }
+  const witness = await db
+    .selectFrom("core_agreement_witness")
+    .select(["typed_name", "witnessed_at"])
+    .where("acceptance_id", "=", a.id)
+    .executeTakeFirst();
+  if (witness) {
+    record.push({
+      label: "Witnessed by",
+      value: `${witness.typed_name}, ${localTime(witness.witnessed_at, timezone)} (${timezone})`,
+    });
+  }
   if (view.kind === "staff" && view.freeText && a.note)
     record.push({ label: "Note", value: a.note });
   record.push({ label: "Acceptance", value: a.id });
@@ -443,6 +463,7 @@ export async function copyMessage(
       "signed_on",
       "channel",
       "desk_session_id",
+      "link_id",
     ])
     .where("id", "=", acceptanceId)
     .executeTakeFirst();
@@ -512,12 +533,16 @@ export async function copyMessage(
       ? `${paperLine}, for someone linked to you as their parent or guardian: the attached file names who it is for.`
       : a.by === "paper"
         ? `${paperLine}.`
-        : BY_WORDS[a.by],
+        : a.link_id
+          ? "You agreed to it yourself, from the link we emailed you."
+          : BY_WORDS[a.by],
     `${a.by === "paper" ? "Recorded" : "Agreed"}: ${when}.`,
     "",
     toGuardian
       ? "The signed form is attached as a PDF. You can see it at any time under My agreements, in the app or on the website."
-      : "The signed agreement is attached as a PDF. You can see it at any time under My agreements, in the app or on the website.",
+      : a.link_id
+        ? "The signed agreement is attached as a PDF."
+        : "The signed agreement is attached as a PDF. You can see it at any time under My agreements, in the app or on the website.",
   ];
   if (document.questions) {
     lines.push(

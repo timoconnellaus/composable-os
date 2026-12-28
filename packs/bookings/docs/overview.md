@@ -3,7 +3,7 @@ title: Bookings
 summary: A gym's or studio's timetable and the bookings members make on it, with places, waitlists, spending a membership's uses, attendance and drop-ins; one to ones and rooms, which members or staff book.
 stage: 31
 spec: docs/stages/31-bookings.md
-adrs: [0404, 0500, 0501, 0502, 0503, 0504, 0505, 0506, 0507, 0520, 0550, 0551, 0552, 0553, 0560, 0570, 0571, 0572, 0600, 0620, 0621, 0723, 0724, 0760, 0761, 0762, 0763, 0764, 0765, 0980, 1350, 2040, 2041, 2060, 2061, 2063, 2120, 2121, 2122, 2123, 2140, 2141, 2142, 2143, 2144, 2145, 2170, 2171, 2172, 2180, 2181, 2182, 2183, 2240, 2241, 2242, 2250, 2251, 2252, 2253, 2260, 2262, 2280, 2285, 2286, 2310, 2311, 2312, 2390, 2391, 2392, 2462]
+adrs: [0404, 0500, 0501, 0502, 0503, 0504, 0505, 0506, 0507, 0520, 0550, 0551, 0552, 0553, 0560, 0570, 0571, 0572, 0600, 0620, 0621, 0723, 0724, 0760, 0761, 0762, 0763, 0764, 0765, 0980, 1350, 2040, 2041, 2060, 2061, 2063, 2120, 2121, 2122, 2123, 2140, 2141, 2142, 2143, 2144, 2145, 2170, 2171, 2172, 2180, 2181, 2182, 2183, 2240, 2241, 2242, 2250, 2251, 2252, 2253, 2260, 2262, 2270, 2271, 2272, 2280, 2285, 2286, 2310, 2311, 2312, 2390, 2391, 2392, 2421, 2422, 2423, 2424, 2462]
 ---
 
 ## What it is for
@@ -44,7 +44,9 @@ training, requires Bookings and assigns its class programs to Bookings' class ty
   ahead it opens, when booking closes, when a cancel is late, when the waitlist stops, when the
   reminder goes, whether only staff book it, a drop-in price, the set-up and pack-down
   minutes counted in its coach's pay, the ages it is for (6 to 12, 16 and over; nobody is
-  left out until some are set), and the levels or skills people need first.
+  left out until some are set), and the levels or skills people need first. It may also want an adult
+  with somebody under an age, hold a line of the business's own words to tick before booking, and
+  say whether people can come to watch.
 - **Series** (`bookings.series`): a class type on chosen weekdays at a local time, with its coach,
   room and places. The host makes its classes ahead of time. "New weekly class" asks the days and
   times as rows, one per time with its own days, and makes a series for each row: a class at 6 am
@@ -65,6 +67,9 @@ training, requires Bookings and assigns its class programs to Bookings' class ty
 - **Weekly booking** (`bookings.repeat`): one Person's class at one weekday and local time every week,
   with an optional first and last day, the weeks they skip, and whether to join the waitlist. The
   host books each week from it. It is active, asking (its class moved to another time) or ended.
+- **Make-up class** (`bookings.makeup`): one class to use in place of one its person said in time they
+  could not come to. Theirs alone, for the class types it names, until its last day.
+- **Term** (`bookings.term`): a first and a last day, for make-ups that can be used until a term ends.
 - **Ask for a place** (`bookings.ask`): one person asking for a place in one class of a class type
   nobody books themselves ("Ask first"). It holds no place and spends nothing. Staff say yes or no.
 - **Closure** (`bookings.closure`): dates on which a series makes no classes, at the locations it
@@ -112,7 +117,8 @@ training, requires Bookings and assigns its class programs to Bookings' class ty
 - **What a room says of being booked**: off until a person opens it to members (`bookable`). Whole or by
   the place, the most people, its photo and words, when it is open, minutes between starts and kept free
   after, how far ahead, the most one person has in a day and a week, two in a row or not, until when a
-  booking is free to change, its ages and what somebody needs first.
+  booking is free to change, its ages, what somebody needs first, an adult with a child, and words to
+  tick.
 - **Room length** and **room price** (`bookings.roomlength`, `bookings.roomprice`): the minutes a room is
   booked for, with a price for members, for everyone else and for each extra person; and another price for
   starts on some days between two times. Where two cover a start, the lower is charged.
@@ -153,6 +159,11 @@ the host's operations and add no rules of their own.
   on the class's own day, whoever books, onto the waitlist and off it too. Someone with no date of
   birth is asked for it once. A person on the staff may let one person past ("Book anyway"), which
   the booking keeps with the reason; the assistant cannot.
+- Under an age the business, the class type or the room sets, an adult comes too (stage 167). The booking
+  keeps who (`adult`, or `adultName` for somebody not on file), and the host counts how many children
+  each adult brings. Where the adult needs a place, the host makes it in the same batch as the child's
+  (`withChild`) and gives it back with the last child's. That adult is asked what a booking of their own
+  would be, their gear included (`adultGear`), and a late cancel of the two is one, with one fee.
 - Class types, services and rooms declare [`needs`](/reference/behaviours/#needs): a level or higher, or a
   skill, that people have first. The host asks it right after the ages, for everyone who books and off
   the waitlist too. The refusal says what is needed and has a button to where people get it. The
@@ -260,6 +271,9 @@ are booked, from the day view. It is placed in no menu: the screen says it leads
    back) or cancelled late; asked without `confirm`, it says first what a late one costs: the class, a fee
    on the next payment, or one of the year's free ones. Where the business lets nobody cancel after that,
    it is refused. The email with what it came to follows the class.
+   Where the business gives make-ups for the class type, saying so in time gives one in place of the class
+   going back or staying used, unless the class would last longer than the make-up; the preview says that beside
+   any fee, for everyone the cancel is for, and why there is none (too late, or as many as one person may have).
 6. **Book it every week.** On a booked class a member turns on every week (`repeatSet`), or books the
    next dates at once (`bookDates`, up to ten). They read theirs (`repeats`), skip a week or put it back
    (`repeatSkip`), and stop it, keeping or cancelling what is booked (`repeatStop`). When the class
@@ -269,7 +283,9 @@ are booked, from the day view. It is placed in no menu: the screen says it leads
    class with a place (`changeOptions`) and changes in one step (`change`). A full class changes nothing.
    What paid for the old booking pays for the new.
 8. **Book for a child.** A parent with a family link books their child (`me.family`, `book`). A
-   class for some ages goes by the child's age, not the parent's.
+   class for some ages goes by the child's age, not the parent's. Where the child needs an adult with them,
+   `book` says who can come and is sent again with one; `withAdult` asks beforehand, and `setAdult`
+   changes who comes. Cancelling an adult's own place asks about the child's first.
 9. **Drop in.** A visitor, or a member with nothing to spend, pays for one class on the web
    (`buy`); a paid drop-in cancelled in time, or by the business, owes the money back, which a
    person approves.
@@ -298,41 +314,50 @@ are booked, from the day view. It is placed in no menu: the screen says it leads
 14. **A coach's day.** A coach sees their own one to ones for the day (`coachOneToOnes`,
    `coachOneToOne`), marks one done or a no-show (`coachMark`) and books the same client's next
    (`coachTimes`, `coachBookNext`). Another coach's is answered as not there.
-15. **Set one up.** The One to ones screen reads and saves it whole (`oneToOneSetup`, `oneToOneSave`,
+   They keep a client the same time every week (`coachHoldWeekly`, `coachStopWeekly`) and see who is
+   due a review (`coachReviews`).
+15. **Cover a coach.** A manager sees who is away with people booked (`coverNeeded`, `coverBookings`),
+   each booking with who is free then and gives it, and hands them over (`coverSave`). Each client is
+   told once and may cancel for free.
+16. **Set one up.** The One to ones screen reads and saves it whole (`oneToOneSetup`, `oneToOneSave`,
    a person only), and says why nobody can book it yet: nobody gives it, or they have no hours set.
-16. **Say what to bring.** Staff write the house rules and the gear, and what each class type, one to
+17. **Say what to bring.** Staff write the house rules and the gear, and what each class type, one to
    one and room needs, on one screen (`bringSetup`, `houseRulesSave`, `gearSave`, `bringSave`). A
    page asks the host what somebody needs (`whatToBring`) and sends their answers with the booking;
    they change them until it starts (`changeGear`). What they borrow or buy is paid with a drop-in,
    or at the desk (`gearPaid`). A class booked every week asks once and keeps the
    answer: something bought is bought with the first week, something borrowed is owed each week. The class list says "3 to borrow, 1 to buy", and the reminder says
    what this person still needs and what is good to know.
-17. **Book a room.** A member sees the rooms open to them (`rooms`), the free times with the price of each
+18. **Book a room.** A member sees the rooms open to them (`rooms`), the free times with the price of each
    (`roomTimes`), what pays and until when it can be changed (`roomCheck`), then books (`bookRoom`), for
    themselves or a linked child. They read theirs (`myRooms`), move one (`moveRoom`) or cancel it
    (`cancelRoom`) while it is free to change; after that neither, and they are told they can still come.
-18. **The rooms at the desk.** Staff see a day of the rooms (`roomDay`), pick a time for someone
+19. **The rooms at the desk.** Staff see a day of the rooms (`roomDay`), pick a time for someone
    (`roomSlots`) and book it (`roomFor`), told first what it passes; move, cancel or mark one paid
    (`roomMoveFor`, `roomCancelFor`, `roomPaid`). Blocking a time (`roomBlock`, `roomUnblock`) shows who is in
    the way, and cancels them only when asked again.
-19. **Pay by card in the phone app.** `book`, `bookOneToOne` and `bookRoom` take `payNow`: the place is
+20. **Pay by card in the phone app.** `book`, `bookOneToOne` and `bookRoom` take `payNow`: the place is
    held and the answer has the order to pay (stage 171). The app opens the payment page or charges the
    card the member already has there, and the booking is booked once the payment is verified. Going back
    gives the place up; one not paid for in time goes back by itself. The desk does not mark, move or cancel
    a room while it is being paid for, and cancelling one paid by card leaves its refund for a person to
    approve. The website does not offer this for a
    room or a one to one yet.
-20. **Set a room up.** Rooms in the settings reads and saves a room whole (`roomSetup`, `roomSave`, a person
+21. **Set a room up.** Rooms in the settings reads and saves a room whole (`roomSetup`, `roomSave`, a person
    only). With Memberships installed, the plans that include it are set there too.
-21. **Read about a coach.** Anybody opens the list of coaches (`coaches`) or one coach's page
+22. **Use a make-up.** A member sees how many they and their children have and the last day (`makeUps`), and
+   the classes that take one (`makeUpClasses`), and books with it (`book` with `holderId`). When several
+   things they hold can pay, they see which will and may pick another (`payWith`). Staff add one or take one
+   off, with a reason (`makeUpGive`, `makeUpTakeOff`, `makeUpsFor`).
+23. **Read about a coach.** Anybody opens the list of coaches (`coaches`) or one coach's page
    (`coachPage`), from a class, a one to one or the site, while `coachPages` is on. A coach reads and
    changes their own words (`myCoachPage`, `myCoachPageSave`), which show straight away, or wait when
    `coachWords` is "checked": somebody else on the staff then reads them (`coachWords`) and shows or drops
    them (`coachWordsCheck`).
-22. **Tell people.** The host emails confirmations, waitlist news, changes, cancellations, a
+24. **Tell people.** The host emails confirmations, waitlist news, changes, cancellations, a
    reminder before the class with an add-to-calendar file, and drop-in refunds; staff are told of
-   a class whose list was not taken.
-23. **Ask for feedback.** Choose a Forms form in the settings; members ticked as come are asked
+   a class whose list was not taken. An unused make-up is told of 3 days before its last day, and the day after.
+25. **Ask for feedback.** Choose a Forms form in the settings; members ticked as come are asked
    by email (`feedbackAfterClass`) and in the app, and answer once by their personal link.
 
 ## What is built
@@ -359,11 +384,20 @@ Stage 31a's steps 3 to 9, as the code has them:
   sessions, paying at the business where it is allowed, the phone, website and My account screens, a
   coach's own day, the set-up screen, and the confirmation, change and reminder emails, each with a
   calendar file and also a text where the business turns texts on;
+- extras for one to ones (stage 174): what a cancel costs in up to three steps, a session for two, the same
+  time every week, a stand-in for a coach who is away, a free session when the business cancels late,
+  "Your coach" and asking for a different one, a review every few weeks, a video link from 15 minutes
+  before, and a coach whose clients pay them directly;
 - a page about each coach (stage 186), in the app and on the website, with My page for the coach and
   "Their page" on the coach's record; the certificates on it are Rostering's, by name only;
 - a class every week and changing to another time (stage 166): on the phone's class page, calendar and
   booking page, in the website's My bookings, in Class settings, and under "Every week" on a class and a
   person for the desk (`bookings-weekly`), with the Weekly bookings emails;
+- an adult with a child (stage 167): who is coming, asked on the phone, the website and at the desk; who
+  came with whom on the class lists and in the member's calendar; the rule on a class type and a room;
+  and the business's own words to tick;
+- make-up classes (stage 182): the rules in Class settings and on a class type, the member's own on the phone's
+  Home and the website's My bookings, a person's on their page for staff, and the messages before one ends;
 - rooms members book (stage 158): whole or by the place, prices by length and time of day, plans that
   include one, the phone, website and My account screens, the desk's day of rooms with blocked times, the
   set-up screen, and the booked and cancelled emails;
@@ -396,7 +430,7 @@ Stage 31a's steps 3 to 9, as the code has them:
   left, who the timetable is for, when the link opens and telling people about a change of coach;
 - late cancels and no-shows (stage 164): free until so long before or a time the night before, fees, free
   ones a year, a stop on booking ahead after too many, and letting someone off, on the phone, the website,
-  a class's list, a person's page and Bookings to sort (`bookings-misses`). Fees and stops start off;
+  a class's list, a person's page and Missed and late (`bookings-misses`). Fees and stops start off;
 - house rules, gear and good to know (stage 179): the question on a class's and a one to one's page
   in the app and on the website, on a booking, at the desk and on the class list; House rules in the
   app's Account and as a website block (`bookings-house-rules`); the set-up screen

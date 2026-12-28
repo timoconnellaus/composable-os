@@ -26,6 +26,7 @@ import type { HandlerContext } from "../operation.ts";
 import { creditExpiry } from "../stored-value/expiry.ts";
 import { assertCardRefundable, cardOfOrder } from "../stored-value/gift-cards.ts";
 import { ensureCredit, issue, putBack } from "../stored-value/ledger.ts";
+import { allGivenBack } from "./closing.ts";
 import { paymentsTarget, requestProviderRefund } from "./gateway.ts";
 import { changeOrder, formatMoney, invoiceTaxFor, type OrderRow } from "./orders.ts";
 import { HOST_PROVIDER } from "./payments.ts";
@@ -165,6 +166,10 @@ export async function requestRefund(
      * caller is a person. An AI's request leaves it for one.
      */
     credit?: boolean | undefined;
+    /** Only what credit paid. */
+    onlyCredit?: boolean | undefined;
+    /** As `refundAsCredit`'s. */
+    staysOpen?: boolean | undefined;
   },
 ): Promise<{
   refunds: RequestedRefund[];
@@ -196,7 +201,7 @@ export async function requestRefund(
   // What credit paid goes back onto it, after them: money first (stage 34, decision 13).
   const back = input.credit ?? ctx.actor === "human";
   const payments = [
-    ...refundable.filter((p) => p.method === "provider"),
+    ...refundable.filter((p) => p.method === "provider" && !input.onlyCredit),
     ...(back
       ? await onSomeone(
           ctx,
@@ -308,7 +313,7 @@ export async function requestRefund(
     });
   }
   const sum = credited.reduce((total, c) => total + c.amount, 0);
-  if (sum > 0) await refunded(ctx, row, sum);
+  if (sum > 0) await refunded(ctx, row, sum, 0, input.staysOpen);
   else if (!input.refundId && !row.invoice_id && outcome !== "unapplied") {
     // Asked from this read of the order: a payment given back as credit meanwhile fails it.
     ctx.write(
@@ -371,9 +376,10 @@ async function refunded(
   row: OrderRow,
   amount: number,
   tax = 0,
+  staysOpen = false,
 ): Promise<OrderRow> {
   const total = row.refunded + amount;
-  const whole = row.state === "paid" && total >= row.paid;
+  const whole = !staysOpen && (await allGivenBack(ctx.db, row, total));
   const order = await changeOrder(
     ctx,
     row,
@@ -411,7 +417,12 @@ async function refunded(
 export async function refundAsCredit(
   ctx: HandlerContext,
   row: OrderRow,
-  input: { amount?: number | undefined; reason: string },
+  input: {
+    amount?: number | undefined;
+    reason: string;
+    /** Somebody on the order is still going (ADR 2434): it stays paid whatever went back. */
+    staysOpen?: boolean | undefined;
+  },
 ): Promise<{ order: OrderRow; amount: number }> {
   if (row.state === "pending" || row.state === "part_paid") {
     throw new ConflictError(
@@ -477,7 +488,7 @@ export async function refundAsCredit(
       reason: input.reason,
     });
   }
-  return { order: await refunded(ctx, row, wanted), amount: wanted };
+  return { order: await refunded(ctx, row, wanted, 0, input.staysOpen), amount: wanted };
 }
 
 /**

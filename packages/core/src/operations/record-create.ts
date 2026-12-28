@@ -11,6 +11,7 @@ import { getObject, listObjects } from "../fields/index.ts";
 import type { ObjectDefinition } from "../fields/types.ts";
 import { newId } from "../ids.ts";
 import { assertFormQuestions, assertSubmissionByHost } from "../intake/declared.ts";
+import { loanValues } from "../lends/index.ts";
 import { assertLocationRules } from "../locations/index.ts";
 import { assertNeeds } from "../needs/write.ts";
 import { type HandlerContext, personsTool } from "../operation.ts";
@@ -37,6 +38,7 @@ import {
 import { stockCounterInsert } from "../stock/index.ts";
 import { assertNoChildJoins } from "../visibility/circle.ts";
 import { assertPrivateWriter, isPrivateRecord } from "../visibility/index.ts";
+import { adultWithNew } from "./record-adult.ts";
 import { applyDefaults, declaredDefaults, settingDefaults, titleOf } from "./record-defaults.ts";
 import type { ReferenceCache } from "./record-references.ts";
 import { loadRecord } from "./record-shape.ts";
@@ -85,6 +87,15 @@ export async function createRecord(
     generated?: readonly string[];
     /** The record import writes it (`record.import`): someone moving over (issue #281). */
     imported?: boolean;
+    /** Whose own word the host acts on: see `TransitionOptions.asks`. */
+    asks?: Mover | undefined;
+    /** The host makes it for its Person, asked what their own press of Book would be (ADR 2260). */
+    asPerson?: boolean;
+    /**
+     * The record made with it for the adult who comes with a child (ADR 2271): what the host sets on
+     * it besides (its price and gear on a paid class), and told its id.
+     */
+    adult?: { values: Record<string, unknown>; made: (id: string) => void };
   } = {},
 ): Promise<string> {
   // Only the door makes a submission (ADR 0720), whoever asks and by whatever path.
@@ -103,7 +114,13 @@ export async function createRecord(
   const handed =
     options.by !== "host" && personsTool(ctx, object.extension) !== null && isGranted(object)
       ? await (await import("../orders/grants.ts")).handGrantValues(ctx, object, asked)
-      : asked;
+      : await loanValues(
+          ctx,
+          object,
+          asked,
+          options.by ?? callerMover(ctx),
+          options.imported === true,
+        );
   // A slug left empty is made from the title; one given must be free (ADR 0442).
   const withDefaults = await slugsForCreate(
     ctx,
@@ -179,6 +196,8 @@ export async function createRecord(
     by,
     cache: options.cache,
     imported: options.imported,
+    asPerson: options.asPerson,
+    asks: options.asks,
   });
   // A spender entering a spend state spends a use (ADR 0493): the host's values on it (the
   // holder spent from, what it copies) go in this insert, the use after it.
@@ -214,7 +233,9 @@ export async function createRecord(
   const counter = await counterWrite(ctx, object, id, valuesOf(prepared), "create");
   if (counter) ctx.write(counter);
   // A stock record's counter, with nothing on hand: stock comes only by movements (ADR 0680).
-  if (object.stock) ctx.write(stockCounterInsert(object.name, id, ctx.now));
+  if (object.stock) {
+    ctx.write(stockCounterInsert(object.name, id, ctx.now, object.stock.startsOff));
+  }
   // A holder's terms, and a spender's use (ADR 0493).
   ctx.write(...(await holderWrite(ctx, object, id, null, valuesOf(prepared))));
   ctx.write(...spent.statements);
@@ -252,6 +273,8 @@ export async function createRecord(
     ),
     ...(warnings.length ? { warnings } : {}),
   });
+  // The adult who comes with a child has theirs in this batch too (ADR 2271).
+  await adultWithNew(ctx, object, after, outcome.placeFor ?? null, by, options.adult);
   return id;
 }
 

@@ -404,6 +404,31 @@ export function recordHostChange(ctx: HandlerContext, change: RecordChange): voi
   (ctx.recordHostChange ?? ctx.recordChange)(change);
 }
 
+/**
+ * `ctx` for the record code when the host writes another record by its own rule, as part of what the
+ * caller did: a make-up in place of a cancelled class, a pass's days begun by a booking, an adult's
+ * place given back with the child's. The caller may have no say over that record. `only` names it: by
+ * its id, or as the one this makes. Any other change made through this context is still the caller's.
+ */
+export function asHostChange(
+  ctx: HandlerContext,
+  only: { object: string; id: string } | { object: string; makes: true },
+): HandlerContext {
+  const theirs = (change: RecordChange) =>
+    change.object === only.object &&
+    ("id" in only
+      ? change.id === only.id && change.action === "update"
+      : change.action === "create");
+  return Object.create(ctx, {
+    recordChange: {
+      value: (change: RecordChange) => {
+        if (theirs(change)) recordHostChange(ctx, change);
+        else ctx.recordChange(change);
+      },
+    },
+  }) as HandlerContext;
+}
+
 /** The person's message a chat turn answers. */
 export interface AssistantTurn {
   threadId: string;

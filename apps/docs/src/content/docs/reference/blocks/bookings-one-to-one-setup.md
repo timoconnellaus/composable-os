@@ -15,7 +15,7 @@ Drawn with dummy data.
 | Skin | web |
 | Pack | [bookings](/packs/bookings/screens/) |
 | Add it | `cos add bookings-one-to-one-setup` |
-| Files | `setup.tsx`, `edit.tsx`, `at-locations.tsx`, `draft.ts`, `preview.tsx`, `LICENSE` |
+| Files | `setup.tsx`, `edit.tsx`, `at-locations.tsx`, `draft.ts`, `preview.tsx`, `cancelling.tsx`, `cancel-draft.ts`, `LICENSE` |
 | Depends on | [ui-alert](/reference/blocks/ui-alert/), [ui-button](/reference/blocks/ui-button/), [ui-different-at](/reference/blocks/ui-different-at/), [ui-empty-state](/reference/blocks/ui-empty-state/), [ui-field](/reference/blocks/ui-field/), [ui-input](/reference/blocks/ui-input/), [ui-item](/reference/blocks/ui-item/), [ui-needs-pick](/reference/blocks/ui-needs-pick/), [ui-page-layout](/reference/blocks/ui-page-layout/), [ui-page-skeleton](/reference/blocks/ui-page-skeleton/), [ui-picker](/reference/blocks/ui-picker/), [ui-select](/reference/blocks/ui-select/), [ui-setting-sentence](/reference/blocks/ui-setting-sentence/), [ui-textarea](/reference/blocks/ui-textarea/) |
 | Packages | `@composable-os/client`, `@composable-os/pack-bookings`, `lucide-react` |
 

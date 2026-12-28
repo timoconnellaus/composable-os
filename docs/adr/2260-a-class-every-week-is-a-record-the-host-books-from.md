@@ -62,6 +62,11 @@ everyone else, on a clock.
 running out, a pause and after, holds and limits, two ticks at once) and
 `apps/runner/test/bookings-repeats.test.ts` on the shipped packs.
 
+## Amended 2026-12-26 (stage 167, [ADR 2270](2270-an-adult-with-a-child.md))
+
+A repeat keeps who comes with a child and what was ticked (`copies`), and each week's booking is made
+with them. A week that needs an adult and has none is not booked, and the family is told.
+
 ## Note (2026-12-26): at a location (stage 168)
 
 A repeat is at one location, copied from the class it was set on, and only that location's classes

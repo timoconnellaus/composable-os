@@ -1,0 +1,9 @@
+{
+  "name": "shop-native-parts",
+  "pack": "shop",
+  "skin": "native",
+  "operations": [],
+  "files": ["page.tsx", "LICENSE"],
+  "dependsOn": ["native-base"],
+  "packages": {}
+}

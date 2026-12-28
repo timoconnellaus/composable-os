@@ -482,9 +482,9 @@ describe("the declaration", () => {
 
   it("reads the step that has begun last", () => {
     const steps = [
-      { from: null, cost: "free", fee: null, credit: null },
-      { from: "2027-01-01T00:00:00.000Z", cost: "uses", fee: 500, credit: null },
-      { from: "2027-01-02T00:00:00.000Z", cost: "no", fee: null, credit: null },
+      { from: null, cost: "free", fee: null, charge: null, credit: null },
+      { from: "2027-01-01T00:00:00.000Z", cost: "uses", fee: 500, charge: null, credit: null },
+      { from: "2027-01-02T00:00:00.000Z", cost: "no", fee: null, charge: null, credit: null },
     ] as const;
     expect(cancelStepAt(steps, "2026-12-31T23:59:59.000Z")?.cost).toBe("free");
     expect(cancelStepAt(steps, "2027-01-01T00:00:00.000Z")?.fee).toBe(500);

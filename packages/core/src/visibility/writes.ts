@@ -4,6 +4,7 @@
 // The pipeline runs this on every change a customer's or the public's call recorded, before
 // anything is committed, so an operation's handler never checks whose record it is.
 import type { CompiledQuery } from "kysely";
+import { adultField } from "../ages/adults.ts";
 import { diffRecords } from "../diff.ts";
 import { ForbiddenError, NotFoundError, OperationError, ValidationError } from "../errors.ts";
 import { getObject, isCoreObject } from "../fields/index.ts";
@@ -212,6 +213,13 @@ export interface SeamWriter {
   readonly widened?: ReadonlyMap<string, ReadonlySet<string>> | undefined;
   /** Called with each change the helpers record, so the final check knows it was checked here. */
   readonly mark: (change: RecordChange) => void;
+  /**
+   * Called with a change the record code made by the host's own rule to another record than the one
+   * the caller wrote (`recordHostChange`: a child's make-up, or the pass their booking starts, when
+   * a parent books or cancels for them, ADR 2422). The final check does not judge it against the
+   * caller's scope; the write it follows from is judged in full.
+   */
+  readonly markHost: (change: RecordChange) => void;
 }
 
 function customerScopeFor(writer: SeamWriter, name: string) {
@@ -258,8 +266,11 @@ async function assertRelationsVisible(
   object: ObjectDefinition,
   values: Record<string, unknown>,
 ): Promise<void> {
+  // The adult who comes with a child is no record the caller reads: the host asks that they are the
+  // caller, or linked to that child (`assertAdultNamed`, ADR 2270), on every write naming one.
+  const adult = adultField(object)?.adult;
   for (const [name, value] of Object.entries(values)) {
-    if (value === null || value === undefined) continue;
+    if (value === null || value === undefined || name === adult) continue;
     const field = object.fields.find((f) => f.name === name);
     const to = field?.fieldType === "relation" ? field.options?.to : undefined;
     if (!to) continue;
@@ -334,6 +345,12 @@ async function recording<T>(
     recordChange: {
       value: (change: RecordChange) => {
         writer.mark(change);
+        writer.host.recordChange(change);
+      },
+    },
+    recordHostChange: {
+      value: (change: RecordChange) => {
+        writer.markHost(change);
         writer.host.recordChange(change);
       },
     },

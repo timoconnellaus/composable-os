@@ -7,9 +7,12 @@ import { enforceEntry } from "../agreements/enforce.ts";
 import { settleGear } from "../bring/enforce.ts";
 import { assertClaimRelationKept, claimantMove } from "../capacity/claimants.ts";
 import { waitlistMove } from "../capacity/waitlist.ts";
+import { enforceContactEntry } from "../care/enforce.ts";
 import { ForbiddenError, ValidationError } from "../errors.ts";
 import { enforceSignedEntry } from "../family/signed.ts";
 import type { ObjectDefinition } from "../fields/types.ts";
+import { keepForBooking, moveKept } from "../lends/booked.ts";
+import { settleLoan } from "../lends/index.ts";
 import { enforceCancelRule } from "../misses/enforce.ts";
 import { enforceNeedsEntry } from "../needs/enforce.ts";
 import { assertThingBookable } from "../occupies/open.ts";
@@ -48,6 +51,8 @@ export interface TransitionOptions {
   cache?: StageCache | undefined;
   /** The record import (`record.import`, a person's door) is writing it: someone moving over. */
   imported?: boolean | undefined;
+  /** The host makes it for its Person, who is asked what their own press of Book would be. */
+  asPerson?: boolean | undefined;
   /**
    * Host facts platform code withdraws in this write without moving the record (ADR 0757: an
    * invoice voided clears a job's invoicedAt). Only with `by: "host"`.
@@ -138,12 +143,22 @@ export async function applyTransition(
     const aged = await enforceAgesEntry(
       ctx,
       object,
+      id,
       before,
       { ...(before ?? {}), ...written, ...placed.values },
       options.by,
-      { written, imported: options.imported === true },
+      {
+        written,
+        imported: options.imported === true,
+        asPerson: options.asPerson === true,
+        answered: options.by === "host" && asks !== "host",
+      },
     );
-    const outcome = { ...placed, values: { ...placed.values, ...aged } };
+    const outcome = {
+      ...placed,
+      values: { ...placed.values, ...aged.values },
+      placeFor: aged.place,
+    };
     // Nor into what is for other people, where no order asks (ADR 2442), at the same moments.
     await enforceWhoEntry(
       ctx,
@@ -164,6 +179,15 @@ export async function applyTransition(
     );
     // Nor before a parent or guardian signed that they may join (ADR 2232), where that is on.
     await enforceSignedEntry(
+      ctx,
+      object,
+      before,
+      { ...(before ?? {}), ...written, ...outcome.values },
+      asks,
+      options.imported === true,
+    );
+    // Nor a member for themselves before the emergency contact the business needs (ADR 2383).
+    await enforceContactEntry(
       ctx,
       object,
       before,
@@ -229,6 +253,15 @@ export async function applyTransition(
         { id, written, imported: options.imported === true },
       ),
     );
+    // What it lends, and what that costs (ADR 2453); what a booking borrows or buys (ADR 2454).
+    const settled = () => ({ ...(before ?? {}), ...written, ...outcome.values });
+    Object.assign(
+      outcome.values,
+      await settleLoan(ctx, object, id, before, settled(), options.by, options.imported === true),
+    );
+    if (object.bringOf && !options.imported)
+      await keepForBooking(ctx, object, id, before, settled());
+    if (before) await moveKept(ctx, object, id, before, settled());
     // How much one Person may hold (ADR 2131): a customer's own write, never staff's or the host's.
     if (asks === "customer") {
       await assertLimits(ctx, object, id, before, {

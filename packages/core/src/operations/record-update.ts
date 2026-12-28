@@ -52,6 +52,7 @@ import {
 } from "../staffing/index.ts";
 import { assertNoChildJoins } from "../visibility/circle.ts";
 import { assertPrivateWriter, isPrivateRecord, writesAsCarer } from "../visibility/index.ts";
+import { adultWithChange } from "./record-adult.ts";
 import { titleOf } from "./record-defaults.ts";
 import { loadRecord, requireObject, snapshot } from "./record-shape.ts";
 import {
@@ -450,6 +451,11 @@ export async function updateRecord(
     },
     ...(warnings.length ? { warnings } : {}),
   });
+  // The adult who comes with a child: their place follows (ADR 2271). One moved to another time is
+  // followed by the record made there.
+  if (options.movedInto === undefined) {
+    await adultWithChange(ctx, object, id, before.values, after, outcome, by, options.asks);
+  }
   return true;
 }
 

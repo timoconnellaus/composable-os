@@ -24,12 +24,17 @@
         "today.get",
         "today.rows",
         "x.bookings.bookFor",
+        "x.bookings.careOf",
         "x.bookings.changeGear",
         "x.bookings.coachBookNext",
+        "x.bookings.coachHoldWeekly",
         "x.bookings.coachMark",
         "x.bookings.coachOneToOne",
         "x.bookings.coachOneToOnes",
+        "x.bookings.coachReviews",
+        "x.bookings.coachStopWeekly",
         "x.bookings.coachTimes",
+        "x.bookings.coachWeeklyTimes",
         "x.bookings.day",
         "x.bookings.dayLocations",
         "x.bookings.findPeople",
@@ -435,6 +440,7 @@
         "x.dailychecks.today",
         "x.knowledge.confirm",
         "x.knowledge.toRead",
+        "x.shop.shelf",
         "x.shop.stockLevels",
         "x.stockkeeping.countMine",
         "x.stockkeeping.myPlaces",
@@ -549,17 +555,27 @@
       "label": "Appointments: book one-to-one sessions for clients, move, cancel and mark them, give a session back, give a session to another {term:staffmember}, and see any {term:staffmember}'s day. For a {term:staffmember} who manages the others' sessions.",
       "restricted": false,
       "operations": [
+        "x.bookings.answerCoachAsk",
         "x.bookings.bookAppointment",
         "x.bookings.cancelAppointment",
         "x.bookings.cancelAppointmentByUs",
+        "x.bookings.coachAsks",
+        "x.bookings.coverBookings",
+        "x.bookings.coverNeeded",
+        "x.bookings.coverSave",
         "x.bookings.excuseAppointment",
+        "x.bookings.freeSessionTakeOff",
         "x.bookings.markAppointment",
         "x.bookings.moveAppointment",
         "x.bookings.oneToOnePaid",
         "x.bookings.oneToOneSave",
         "x.bookings.oneToOneSetup",
+        "x.bookings.personCoach",
+        "x.bookings.personCoachSave",
         "x.bookings.reassignAppointment",
-        "x.bookings.staffMemberDay"
+        "x.bookings.staffMemberDay",
+        "x.bookings.weeklyTimeStop",
+        "x.bookings.weeklyTimesFor"
       ]
     },
     {
@@ -581,6 +597,9 @@
         "x.bookings.findPeople",
         "x.bookings.gearPaid",
         "x.bookings.letOff",
+        "x.bookings.makeUpGive",
+        "x.bookings.makeUpTakeOff",
+        "x.bookings.makeUpsFor",
         "x.bookings.markAppointment",
         "x.bookings.missed",
         "x.bookings.move",
@@ -588,6 +607,8 @@
         "x.bookings.moveUpWaitlist",
         "x.bookings.offerPlace",
         "x.bookings.oneToOnePaid",
+        "x.bookings.personCoach",
+        "x.bookings.personCoachSave",
         "x.bookings.placeAsks",
         "x.bookings.repeatSetFor",
         "x.bookings.repeatStopFor",
@@ -602,6 +623,8 @@
         "x.bookings.roomSlots",
         "x.bookings.roomUnblock",
         "x.bookings.staffMemberDay",
+        "x.bookings.weeklyTimeStop",
+        "x.bookings.weeklyTimesFor",
         "x.bookings.whatToBring"
       ]
     },
@@ -735,7 +758,7 @@
       "pack": "memberships",
       "label": "memberships:passes",
       "restricted": false,
-      "operations": ["x.memberships.givePass", "x.memberships.voidPass"]
+      "operations": ["x.memberships.givePass", "x.memberships.movePass", "x.memberships.voidPass"]
     },
     {
       "permission": "memberships:plans",
@@ -745,6 +768,7 @@
       "operations": [
         "x.memberships.roomPlans",
         "x.memberships.roomPlansSave",
+        "x.memberships.savePassType",
         "x.memberships.savePlan"
       ]
     },
@@ -881,11 +905,35 @@
       ]
     },
     {
+      "permission": "shop:hireSetup",
+      "pack": "shop",
+      "label": "Shop hire: set up what can be hired, how many there are and what it costs.",
+      "restricted": false,
+      "operations": ["x.shop.hires", "x.shop.saveHire"]
+    },
+    {
+      "permission": "shop:lend",
+      "pack": "shop",
+      "label": "Shop hire: lend gear and lockers, take them back, and see who has what and when it is due. To choose who borrows, it finds anybody by name and shows their email address.",
+      "restricted": false,
+      "operations": [
+        "x.shop.findPeople",
+        "x.shop.giveBack",
+        "x.shop.handOut",
+        "x.shop.hireChoices",
+        "x.shop.hires",
+        "x.shop.lendOne",
+        "x.shop.longer",
+        "x.shop.putBackOut",
+        "x.shop.whatsOut"
+      ]
+    },
+    {
       "permission": "shop:read",
       "pack": "shop",
       "label": "Shop stock: see every variant's stock, what is held by orders being paid and what is low.",
       "restricted": false,
-      "operations": ["x.shop.stockLevels"]
+      "operations": ["x.shop.shelf", "x.shop.stockLevels"]
     },
     {
       "permission": "stockkeeping:use",
@@ -952,9 +1000,17 @@
   },
   "parts": {
     "bookings": {
+      "planReviews": {
+        "label": "Regular reviews with a plan",
+        "needs": ["memberships"]
+      },
       "shopGear": {
         "label": "Gear from the shop",
         "needs": ["shop"]
+      },
+      "planPrices": {
+        "label": "Prices for some plans",
+        "needs": ["memberships"]
       },
       "planGear": {
         "label": "Gear that comes with a plan",
@@ -977,6 +1033,10 @@
       "challengePlans": {
         "label": "Challenges for people on some plans",
         "needs": ["memberships"]
+      },
+      "eventGroups": {
+        "label": "Groups for an event",
+        "needs": ["ticketing"]
       }
     },
     "courses": {
@@ -1000,6 +1060,18 @@
     "programs": {
       "planUpdates": {
         "label": "Updates for a whole plan",
+        "needs": ["memberships"]
+      }
+    },
+    "shop": {
+      "planPrices": {
+        "label": "Prices for some plans",
+        "needs": ["memberships"]
+      }
+    },
+    "ticketing": {
+      "memberPlans": {
+        "label": "Which plans get the lower price",
         "needs": ["memberships"]
       }
     }
@@ -1122,6 +1194,23 @@
           "native": {
             "block": "programs-native-progress",
             "export": "ProgressScreen"
+          }
+        }
+      }
+    },
+    "shop": {
+      "hooks": "createShopHooks",
+      "sections": {
+        "mine": {
+          "label": "Lockers and hire",
+          "order": 45,
+          "web": {
+            "block": "shop-mine",
+            "export": "MyHires"
+          },
+          "native": {
+            "block": "shop-native-mine",
+            "export": "MyHiresScreen"
           }
         }
       }

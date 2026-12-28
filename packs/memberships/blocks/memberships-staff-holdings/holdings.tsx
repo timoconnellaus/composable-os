@@ -1,22 +1,26 @@
 // For staff (stage 32b): one person's memberships and passes, with what each allows and what is
 // left, as the host counts it; giving a pass by hand or voiding one given by hand, with a reason;
-// and pausing their membership for a set time or ending a pause (stage 32b, decision 10: the host
-// holds the plan's shortest and longest pause and asks the provider; the membership shows paused
-// once the provider confirms). Both are a person's own act: the host refuses the assistant, an MCP client and an
+// and pausing their membership for a set time or ending a pause (stages 32b and 162: the host holds
+// the plan's rules and asks the provider; the membership shows paused once the provider confirms).
+// A rule that says no is shown in orange, and staff may go past it with why. Both are a person's own act: the host refuses the assistant, an MCP client and an
 // automation (the tools are human only), and staff without the memberships:passes permission.
 // A pass may be for some ages (stage 144): the host's refusal is shown in orange, and staff add the
 // date of birth or give it anyway.
-import { ageRefusal, birthDateErrorWords } from "@composable-os/client";
+import { ageRefusal, birthDateErrorWords, dateIn, todayIn } from "@composable-os/client";
 import type { MembershipsHooks } from "@composable-os/pack-memberships/client";
 import {
   allowsWords,
   changeWords,
-  day,
+  daysOf,
+  type Holding,
   leftWords,
   needsRefusalWords,
+  pauseErrorWords,
+  pauseRule,
   subscriptionStatus,
   worksWhere,
 } from "@composable-os/pack-memberships/client";
+import { t } from "@composable-os/pack-memberships/messages";
 import { useRef, useState } from "react";
 import { Button } from "../ui-button/button.tsx";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../ui-card/card.tsx";
@@ -55,11 +59,57 @@ export function PersonMemberships({
 }) {
   const types = memberships.useStaffPassTypes();
   if (types.isPending) return <PageSkeleton inPage shape="stack" label="memberships and passes" />;
-  const passTypes = (types.data?.items ?? []).map((t) => ({
-    id: t.id,
-    title: typeof t.values.title === "string" ? t.values.title : "Pass",
+  const passTypes = (types.data?.items ?? []).map((type) => ({
+    id: type.id,
+    title: typeof type.values.title === "string" ? type.values.title : "Pass",
   }));
   return <PersonHoldings memberships={memberships} personId={personId} passTypes={passTypes} />;
+}
+
+const NOW = "now";
+
+/** Start a pass that waits for staff or a first visit, or move the last day of one that has. */
+function MoveDays({
+  pass,
+  busy,
+  onPick,
+  onMove,
+}: {
+  pass: Holding;
+  busy: boolean;
+  onPick: () => void;
+  onMove: (days: { firstDay: string } | { lastDay: string }) => void;
+}) {
+  const waits = pass.waits !== null;
+  const [date, setDate] = useState(waits ? todayIn() : dateIn(pass.until));
+  const id = `pass-day-${pass.id}`;
+  return (
+    <Form
+      className="flex flex-wrap items-end gap-2"
+      onSubmit={(e) => {
+        e.preventDefault();
+        onMove(waits ? { firstDay: date } : { lastDay: date });
+      }}
+    >
+      <Field need="required" missing="Add the day" className="w-auto gap-1">
+        <FieldLabel htmlFor={id}>
+          {t(waits ? "gym.memberships.passes.firstDayPick" : "gym.memberships.passes.lastDayLabel")}
+        </FieldLabel>
+        <Input
+          id={id}
+          type="date"
+          value={date}
+          onChange={(e) => {
+            onPick();
+            setDate(e.target.value);
+          }}
+        />
+      </Field>
+      <Button type="submit" variant="outline" disabled={busy}>
+        {t(waits ? "gym.memberships.passes.startIt" : "gym.memberships.passes.moveDays")}
+      </Button>
+    </Form>
+  );
 }
 
 export function PersonHoldings({
@@ -73,6 +123,7 @@ export function PersonHoldings({
     | "useGivePass"
     | "useAddBirthDate"
     | "useVoidPass"
+    | "useMovePass"
     | "useSubscriptionsOf"
     | "usePauseSubscription"
     | "useUnpauseSubscription"
@@ -84,10 +135,20 @@ export function PersonHoldings({
   const held = memberships.useHoldings(personId);
   const give = memberships.useGivePass();
   const voided = memberships.useVoidPass();
+  const move = memberships.useMovePass();
+  // A pass of theirs the next one starts straight after; empty: now.
+  const [after, setAfter] = useState("");
   const subs = memberships.useSubscriptionsOf(personId);
   const pause = memberships.usePauseSubscription();
   const unpause = memberships.useUnpauseSubscription();
   const [until, setUntil] = useState("");
+  // The pause the plan's rules refused: the rules passed so far with the one it was stopped by.
+  const [ruled, setRuled] = useState<{
+    id: string;
+    backOn: string;
+    rules: string[];
+    message: string;
+  } | null>(null);
   const [type, setType] = useState(passTypes[0]?.id ?? "");
   const [reason, setReason] = useState("");
   const [said, setSaid] = useState<string | null>(null);
@@ -132,8 +193,15 @@ export function PersonHoldings({
     setAgeProblem(null);
     setSaid(null);
     try {
-      await give.mutateAsync({ personId, passTypeId, reason, ...(anyway ? { anyway } : {}) });
+      await give.mutateAsync({
+        personId,
+        passTypeId,
+        reason,
+        ...(after ? { after } : {}),
+        ...(anyway ? { anyway } : {}),
+      });
       setAged(null);
+      setAfter("");
       setSaid("The pass is given.");
     } catch (e) {
       const age = ageRefusal(e);
@@ -148,6 +216,34 @@ export function PersonHoldings({
     }
   }
 
+  async function pauseUntil(id: string, backOn: string, why: string, past: string[] = []) {
+    setProblem(null);
+    setSaid(null);
+    try {
+      const out = await pause.mutateAsync({
+        id,
+        backOn,
+        reason: why,
+        ...(past.length ? { anyway: { rules: past, reason: why } } : {}),
+      });
+      setRuled(null);
+      setSaid(
+        askedWords(
+          out.asked,
+          "Asked to pause it. It shows paused once the payment provider confirms.",
+        ),
+      );
+    } catch (e) {
+      const rule = pauseRule(e);
+      setRuled(
+        rule && !past.includes(rule)
+          ? { id, backOn, rules: [...past, rule], message: pauseErrorWords(e) }
+          : null,
+      );
+      if (!rule || past.includes(rule)) setProblem(pauseErrorWords(e));
+    }
+  }
+
   async function addDate(passTypeId: string, birthDate: string) {
     setAgeProblem(null);
     try {
@@ -158,6 +254,10 @@ export function PersonHoldings({
     }
     await givePass(passTypeId);
   }
+
+  const goingOn = held.data.holdings.filter(
+    (h) => h.kind === "pass" && h.status === "active" && h.until !== null,
+  );
 
   return (
     <section className="grid gap-4" aria-label="Memberships and passes">
@@ -173,7 +273,29 @@ export function PersonHoldings({
           </CardHeader>
           <CardContent className="grid gap-2">
             <p>{leftWords(h)}</p>
-            {h.until ? <p className="text-sm">{`Until ${day(h.until)}`}</p> : null}
+            {daysOf(h, "theirs") ? <p className="text-sm">{daysOf(h, "theirs")}</p> : null}
+            {h.kind === "pass" && h.status === "active" && (h.waits || h.until) ? (
+              <MoveDays
+                pass={h}
+                busy={move.isPending}
+                onPick={() => {
+                  waiting.current = null;
+                }}
+                onMove={(days) =>
+                  withReason(
+                    (why) =>
+                      void act(
+                        () => move.mutateAsync({ passId: h.id, reason: why, ...days }),
+                        t(
+                          h.waits
+                            ? "gym.memberships.passes.started"
+                            : "gym.memberships.passes.moved",
+                        ),
+                      ),
+                  )
+                }
+              />
+            ) : null}
             {h.kind === "pass" && h.status === "active" ? (
               <Button
                 variant="outline"
@@ -231,30 +353,16 @@ export function PersonHoldings({
                   className="flex flex-wrap items-end gap-2"
                   onSubmit={(e) => {
                     e.preventDefault();
-                    withReason(
-                      (why) =>
-                        void act(
-                          () =>
-                            pause.mutateAsync({
-                              id: s.id,
-                              until: new Date(`${until}T00:00:00`).toISOString(),
-                              reason: why,
-                            }),
-                          (out) =>
-                            askedWords(
-                              out.asked,
-                              "Asked to pause it. It shows paused once the payment provider confirms.",
-                            ),
-                        ),
-                    );
+                    setRuled(null);
+                    withReason((why) => void pauseUntil(s.id, until, why));
                   }}
                 >
                   <Field
                     need="required"
-                    missing="Add the date the pause ends"
+                    missing="Choose the day they are back"
                     className="gap-1 w-auto"
                   >
-                    <FieldLabel htmlFor={`pause-until-${s.id}`}>Pause until</FieldLabel>
+                    <FieldLabel htmlFor={`pause-until-${s.id}`}>Back on</FieldLabel>
                     <Input
                       id={`pause-until-${s.id}`}
                       type="date"
@@ -299,14 +407,40 @@ export function PersonHoldings({
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              {passTypes.map((t) => (
-                <SelectItem key={t.id} value={t.id}>
-                  {t.title}
+              {passTypes.map((one) => (
+                <SelectItem key={one.id} value={one.id}>
+                  {one.title}
                 </SelectItem>
               ))}
             </SelectContent>
           </Select>
         </Field>
+        {goingOn.length ? (
+          <Field className="gap-2">
+            <FieldLabel htmlFor="give-pass-after">
+              {t("gym.memberships.passes.startsFrom")}
+            </FieldLabel>
+            <Select
+              value={after || NOW}
+              onValueChange={(next) => {
+                waiting.current = null;
+                setAfter(next === NOW ? "" : next);
+              }}
+            >
+              <SelectTrigger id="give-pass-after">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={NOW}>{t("gym.memberships.passes.afterNow")}</SelectItem>
+                {goingOn.map((h) => (
+                  <SelectItem key={h.id} value={h.id}>
+                    {t("gym.memberships.passes.after", { name: h.title ?? "" })}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </Field>
+        ) : null}
         <Field need="required" missing="Add a reason" className="gap-2">
           <FieldLabel htmlFor="give-pass-reason">Why (kept on the pass, or the pause)</FieldLabel>
           <Input
@@ -350,6 +484,17 @@ export function PersonHoldings({
           problem={ageProblem}
           busy={give.isPending || addBirthDate.isPending}
           onLetPast={(why) => void givePass(aged.passTypeId, passAlso(aged.tried, aged.rule, why))}
+        />
+      ) : null}
+      {ruled ? (
+        <LetPast
+          key={ruled.message}
+          className="max-w-sm"
+          message={ruled.message}
+          action="Pause it anyway"
+          reasonNeeded
+          busy={pause.isPending}
+          onLetPast={(why) => void pauseUntil(ruled.id, ruled.backOn, why, ruled.rules)}
         />
       ) : null}
       {said ? <p role="status">{said}</p> : null}

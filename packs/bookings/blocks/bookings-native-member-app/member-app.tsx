@@ -95,6 +95,7 @@ export function memberTabs({
   hours,
   locations,
   door,
+  where,
   pay,
   sections = [],
   rows = [],
@@ -117,6 +118,7 @@ export function memberTabs({
   trainingParts?: readonly TabPart[];
   bookings: ComponentProps<typeof TimetableScreen>["bookings"] &
     ComponentProps<typeof BookingsScreen>["bookings"] &
+    ComponentProps<typeof HomeScreen>["bookings"] &
     CheckInHooks &
     HouseRulesHooks &
     MissHooks;
@@ -138,6 +140,8 @@ export function memberTabs({
   locations?: Omit<AppLocations, "hours">;
   /** `createDoorHooks`. With it, every tab has Get in while the gym lets people in by the app. */
   door?: ComponentProps<typeof GetInButton>["door"];
+  /** Asks the phone where it is, for doors that open by themselves. Without it they need a card or a code. */
+  where?: ComponentProps<typeof GetInButton>["where"];
   /** Paying by card in the app for a class nothing they hold covers (stage 171). */
   pay?: PayInApp;
 } & Omit<AccountProps, "title" | "onBook" | "onSignOut" | "childAgreed">): readonly [
@@ -189,12 +193,13 @@ export function memberTabs({
       icon: House,
       ownScreen: true,
       parts: home,
-      render: ({ open, at: opened }) =>
+      render: ({ open, show, at: opened }) =>
         chats && opened
           ? chats.screen({ at: opened, back: t("gym.app.titleHome"), onBack: () => open("home") })
           : at(t("gym.app.titleHome"), () => (
               <HomeScreen
                 bookings={bookings}
+                show={show}
                 onOpenBooking={(id) => open("calendar", id)}
                 onBook={() => open("book")}
                 bookLabel={bookLabel}
@@ -329,6 +334,7 @@ export function memberTabs({
           agreements={account.agreements}
           birthDate={bookings}
           {...(hours ? { hours } : {})}
+          {...(where ? { where } : {})}
           {...(Qr
             ? { ownCode: (onBack) => <CheckIn bookings={bookings} Qr={Qr} onBack={onBack} /> }
             : {})}

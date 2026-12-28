@@ -255,6 +255,12 @@ export async function payInApp(
   });
   if (row.state === "paid") return said("paid");
   if (row.state !== "pending") throw gone(row);
+  if (row.total === 0) {
+    // Free (ADR 2431): it is theirs now, and no card is asked for.
+    if (lapsed(row, ctx.now)) throw gone(row);
+    await openCheckout(ctx, row, { way: { attempt: 0, card: null }, credit: "cards" });
+    return said("paid");
+  }
   await assertPaysInApp(ctx);
   const lines = await ctx.db
     .selectFrom("core_order_line")

@@ -10,6 +10,7 @@ import { flag } from "@composable-os/db";
 import { AGE_RULES, type Anyway, NEEDS_RULE } from "@composable-os/sdk";
 import { enforceAgesPurchase } from "../ages/enforce.ts";
 import { enforcePurchase, type GuestAcceptance, pointsOfObjects } from "../agreements/enforce.ts";
+import { enforceContactPurchase } from "../care/enforce.ts";
 import type { DealBuyer } from "../discounts/deal.ts";
 import { ConfigError, ConflictError, NotFoundError, ValidationError } from "../errors.ts";
 import { heldBy } from "../family/held-by.ts";
@@ -43,6 +44,7 @@ import { letPast } from "../records/anyway.ts";
 import { callerOf } from "../records/transitions.ts";
 import { loadGeneralSettings } from "../settings.ts";
 import { localParts } from "../time/local.ts";
+import { enforceMayJoin } from "../warnings/bar.ts";
 import { enforceWhoPurchase, WHO_RULES } from "../who-can/enforce.ts";
 import { callOutcomeOf, POLICY_DENIED } from "./changes.ts";
 import { coolingOffDaysNow, coolOffOpen, endedAtProvider } from "./cooling-off.ts";
@@ -217,6 +219,8 @@ export async function startSubscription(
       rule: "total",
     });
   }
+  // Nobody the business said can't join again joins (stage 180, ADR 2402).
+  await enforceMayJoin(ctx, [plan.object], holderPersonId, { visitor: caller.kind === "public" });
   // Nobody starts a plan that is not for their age (stage 144, ADR 2041): the holder's, on the day
   // it starts, never the payer's. A visitor signs in first.
   await enforceAgesPurchase(
@@ -250,6 +254,8 @@ export async function startSubscription(
   };
   // Nor before a parent or guardian signed that they may join (ADR 2232), where that is on.
   await enforceSignedPurchase(ctx, [plan.object], caller.kind === "public" ? null : holderPersonId);
+  // Nor a member joining before the emergency contact the business needs (ADR 2383).
+  await enforceContactPurchase(ctx, [plan.object], holderPersonId);
   // Nobody starts a membership without the agreements they need (stage 44 step 3, ADR 0644): a
   // continuation offer is a start too (ADR 0491), so a moved member agrees before their first
   // charge here. Asked before the provider's page is opened or handed out again (an open page
@@ -260,7 +266,12 @@ export async function startSubscription(
   const agreed = await enforcePurchase(
     ctx,
     pointsOfObjects([plan.object]),
-    { guest: caller.kind === "public", participant: holderPersonId, payer: personId },
+    {
+      guest: caller.kind === "public",
+      participant: holderPersonId,
+      payer: personId,
+      location: home,
+    },
     input.agreements,
   );
   const guestRows = await agreed.guestRows({ subscriptionCheckout: id, email });
@@ -562,6 +573,7 @@ export async function startSubscription(
       first_until: waits ? null : (terms.first?.until ?? null),
       fees: fees.length ? JSON.stringify(fees) : null,
       leave_terms: leaveTerms ? JSON.stringify(leaveTerms) : null,
+      pause_terms: plan.pauseTerms ? JSON.stringify(plan.pauseTerms) : null,
       starts_at: terms.startsLater ? morningOf(terms.startsLater, timeZone) : null,
       stops_at: waits ? null : terms.stopsAt,
       trial_days: trialDays,
@@ -682,14 +694,17 @@ export async function askToEndOrKeep(
   row: SubscriptionRow,
   method: "cancelSubscription" | "resumeSubscription",
   request: Record<string, unknown>,
+  /** Told the approval it waits for. */
+  waits?: (approvalId: string | null) => void,
 ): Promise<Asked> {
-  const { outcome, error, denied } = callOutcomeOf(
-    await callSubscriptionGatekeeper(ctx.integrations, await targetFor(ctx, row), method, {
-      subscriptionId: row.id,
-      subscriptionRef: row.provider_ref,
-      ...request,
-    }),
+  const result = await callSubscriptionGatekeeper(
+    ctx.integrations,
+    await targetFor(ctx, row),
+    method,
+    { subscriptionId: row.id, subscriptionRef: row.provider_ref, ...request },
   );
+  const { outcome, error, denied } = callOutcomeOf(result);
+  if (outcome === "pending") waits?.(result.pending[0]?.actionId ?? null);
   if (outcome !== "refused") return outcome;
   if (denied) {
     throw new ConflictError(POLICY_DENIED, { subscription: row.id, rule: "policy_denied" });
@@ -752,6 +767,7 @@ export async function cancelNow(
   ctx: HandlerContext,
   row: SubscriptionRow,
   reason: string,
+  waits?: (approvalId: string | null) => void,
 ): Promise<Asked> {
   await refuseWhileCoolingOff(ctx, row);
   if (ctx.principal.kind !== "staff") {
@@ -765,7 +781,13 @@ export async function cancelNow(
       state: row.state,
     });
   }
-  const asked = await askToEndOrKeep(ctx, row, "cancelSubscription", { when: "now", reason });
+  const asked = await askToEndOrKeep(
+    ctx,
+    row,
+    "cancelSubscription",
+    { when: "now", reason },
+    waits,
+  );
   // Somebody already leaving: ended now, nothing more is charged, their leaving fee either.
   await forgoLeavingFee(ctx, row.id);
   return asked;

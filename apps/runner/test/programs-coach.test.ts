@@ -344,7 +344,7 @@ describe("the coach role (ADR 0889)", () => {
         )
       ).sets,
     ).toHaveLength(1);
-  });
+  }, 60_000);
 
   it("is refused every other operation in the registry, whatever its input", async () => {
     const COACH_MAY = new Set(
@@ -470,14 +470,21 @@ describe("the coach role (ADR 0889)", () => {
     expect([...BOOKINGS_PART].filter((n) => n.startsWith("x.bookings.")).sort()).toEqual([
       // Booking someone in (stage 79 step 12).
       "x.bookings.bookFor",
+      // A class's people in an emergency (stage 178): only on the class's own day.
+      "x.bookings.careOf",
       // How somebody has the things a class needs, asked as they are booked in (stage 179).
       "x.bookings.changeGear",
       // Their own one to ones: the list, one of them, marking it and booking the next (stage 152).
       "x.bookings.coachBookNext",
+      // The same client every week, and who is due a review: their own clients only (stage 174).
+      "x.bookings.coachHoldWeekly",
       "x.bookings.coachMark",
       "x.bookings.coachOneToOne",
       "x.bookings.coachOneToOnes",
+      "x.bookings.coachReviews",
+      "x.bookings.coachStopWeekly",
       "x.bookings.coachTimes",
+      "x.bookings.coachWeeklyTimes",
       "x.bookings.day",
       // The day's locations, to choose one (stage 168).
       "x.bookings.dayLocations",

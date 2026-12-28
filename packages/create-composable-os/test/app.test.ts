@@ -305,6 +305,20 @@ describe("the app's identity from product.ts (criteria 1 and 10)", () => {
       extra: { alerts: true },
       android: { googleServicesFile: expect.stringMatching(/google-services\.json$/) },
     });
+    // Where the phone is, only for an app that opens doors (stage 190): the others give up what
+    // Android would ask for.
+    expect(live).toMatchObject({
+      extra: { doors: false },
+      android: { blockedPermissions: expect.arrayContaining([expect.stringMatching(/LOCATION/)]) },
+    });
+    write("product.ts", before.replace('purchases: "none"', 'purchases: "none", doors: true'));
+    const opening = await appConfig({ COS_ENV: "live", COS_APP_BUILD: "9" });
+    write("product.ts", before);
+    expect(opening).toMatchObject({
+      extra: { doors: true },
+      ios: { infoPlist: { NSLocationWhenInUseUsageDescription: expect.stringContaining("door") } },
+    });
+    expect(opening.android).not.toHaveProperty("blockedPermissions");
     await expect(appConfig({ COS_ENV: "" })).rejects.toThrow(/name the app's environment/);
     // No host address is written in the app's own files: only product.ts holds it.
     const files: string[] = [];
@@ -442,10 +456,19 @@ describe("the app's tabs (stage 141)", () => {
     const early = await cos(["add", "bookings-native-member-app"]);
     expect(early.code, early.output).toBe(0);
     expect(early.output).toContain(
-      "product.ts does not list programs, community, content, levels, memberships",
+      "product.ts does not list programs, community, content, levels, memberships, ticketing, shop",
     );
     expect(read(TABS)).toContain('["home", "account"]');
-    list("bookings", "memberships", "programs", "content", "levels", "community");
+    list(
+      "bookings",
+      "memberships",
+      "programs",
+      "content",
+      "levels",
+      "community",
+      "ticketing",
+      "shop",
+    );
     const added = await cos(["add", "bookings-native-member-app"]);
     expect(added.code, added.output).toBe(0);
     expect(added.output).toContain(`${TABS} now has the app's tabs`);
@@ -458,6 +481,7 @@ describe("the app's tabs (stage 141)", () => {
     expect(read("blocks.lock.json")).toContain('"levels-native-mine"');
     expect(read("blocks.lock.json")).toContain('"bookings-native-one-to-ones"');
     expect(read("blocks.lock.json")).toContain('"bookings-native-rooms"');
+    expect(read("blocks.lock.json")).toContain('"ticketing-native-events"');
     expect(read("blocks.lock.json")).toContain('"community-native-chats"');
     // A doctor's letter (stage 177) and the file kept with a body scan (stage 172), from the
     // phone's camera or files, with the words it asks by.
@@ -475,7 +499,16 @@ describe("the app's tabs (stage 141)", () => {
 
   it("tabs the client has changed are never written over", async () => {
     await gym();
-    list("bookings", "memberships", "programs", "content", "levels", "community");
+    list(
+      "bookings",
+      "memberships",
+      "programs",
+      "content",
+      "levels",
+      "community",
+      "ticketing",
+      "shop",
+    );
     write(TABS, `${read(TABS)}\n// ours\n`);
     const added = await cos(["add", "bookings-native-member-app"]);
     expect(added.code, added.output).toBe(0);
