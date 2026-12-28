@@ -23,6 +23,7 @@ import {
   withWeek,
   withWeeksAt,
 } from "./phases.ts";
+import { followKeyboard } from "./phone.ts";
 import { ReadWeek } from "./read-week.tsx";
 import { WeekBar } from "./week-bar.tsx";
 import { WeekList } from "./week-list.tsx";
@@ -47,6 +48,7 @@ export function Program({
   const [open, setOpen] = useState(() =>
     (start[0]?.weeks[0]?.own?.workouts ?? []).slice(0, 1).map((w) => w.id),
   );
+  useEffect(followKeyboard, []);
   const strip = useRef<HTMLElement>(null);
   const change: ChangePhases = setPhases;
   const weeks = weeksOf(phases);

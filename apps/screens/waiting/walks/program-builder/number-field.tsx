@@ -13,7 +13,8 @@ import {
   useState,
 } from "react";
 
-import { asTime, KeyBar, keypadOf, onPhone, type Typed } from "./key-bar.tsx";
+import { asTime, KeyBar, keypadOf, type Typed } from "./key-bar.tsx";
+import { byTouch } from "./phone.ts";
 
 export function NumberField({
   label,
@@ -83,7 +84,7 @@ export function NumberField({
     if (kept !== value) onChange(kept);
     return true;
   };
-  const phone = onPhone();
+  const phone = byTouch();
   /** The next number in the same table or strip. */
   const following = () => {
     const all = [

@@ -1,12 +1,15 @@
-// The box an exercise is added from, where the exercise will go: type a few letters, pick one. It
-// stays open for the next. Escape goes on to the sets of the first one added; a press elsewhere closes it.
+// The box an exercise is added from, where the exercise will go: type a few letters, pick one. On a
+// phone it is a drawer that goes once one is picked. Elsewhere it stays open for the next, Escape goes on to the sets of the first one added; a press elsewhere closes it.
 import { Input } from "@composable-os/ui/components/input";
 import { Popover, PopoverAnchor, PopoverContent } from "@composable-os/ui/components/popover";
+import { Sheet, SheetContent, SheetTitle } from "@composable-os/ui/components/sheet";
 import { cn } from "@composable-os/ui/lib/utils";
 import { LibraryIcon, PlusIcon, SearchIcon } from "lucide-react";
 import { type KeyboardEvent, useContext, useEffect, useId, useRef, useState } from "react";
 import { flushSync } from "react-dom";
+import { GLIDE } from "./glide.ts";
 import {
+  byName,
   fromLibrary,
   isNamed,
   LibraryContext,
@@ -17,7 +20,11 @@ import {
 import { PlaceContext, PlaceMark } from "./library-place.tsx";
 import { type ExerciseType, type ProgramExercise, TYPES } from "./model.ts";
 import { ClinicianMark } from "./notes.tsx";
+import { onPhone } from "./phone.ts";
 import { Steps } from "./steps.tsx";
+
+/** How long the drawer takes to go (phone.css). */
+const DOWN = 200; // ms
 
 /** Opens an exercise's card and goes to its first number. */
 export function openCard(key: string) {
@@ -70,6 +77,8 @@ function SearchBox({
   const { onBrowse } = useContext(PlaceContext);
   const [typed, setTyped] = useState("");
   const [lit, setLit] = useState({ row: -1, type: 0 });
+  const [phone] = useState(onPhone);
+  const [open, setOpen] = useState(true);
   const id = useId();
   const first = useRef<string>(undefined);
   const pressing = useRef(false);
@@ -78,7 +87,9 @@ function SearchBox({
   const [menu] = useState(() => document.querySelector("[role=menu]"));
 
   const { name } = newItem(typed, newType);
-  const found = search(library, typed).filter((x) => progressions || !x.progression);
+  // A drawer has the room to show them all before anything is typed.
+  const matches = phone && !name ? library.toSorted(byName) : search(library, typed);
+  const found = matches.filter((x) => progressions || !x.progression);
   const created: LibraryItem | undefined =
     name && !found.some((x) => !x.progression && isNamed(x, name))
       ? newItem(typed, newType)
@@ -110,12 +121,29 @@ function SearchBox({
     setTyped(text);
     setLit({ row: text.trim() ? 0 : -1, type: 0 });
   };
+  /** The drawer slides away first. */
+  const shut = () => {
+    setOpen(false);
+    setTimeout(onClose, DOWN);
+  };
   const add = (item: LibraryItem | undefined, at = 0) => {
     if (!item) return;
     if (item === created) onCreate(item);
     const exercise = fromLibrary(item, item.types[at] ?? item.types[0]);
     first.current ??= exercise.key;
     onAdd(exercise);
+    if (phone) {
+      shut();
+      // Where it went, once it is there.
+      setTimeout(
+        () =>
+          document
+            .querySelector(`[data-exercise="${exercise.key}"]`)
+            ?.scrollIntoView({ block: "nearest", behavior: "smooth" }),
+        DOWN + GLIDE,
+      );
+      return;
+    }
     type("");
     input.current?.focus();
   };
@@ -146,41 +174,106 @@ function SearchBox({
     e.stopPropagation();
   };
 
+  const field = (
+    <>
+      <SearchIcon
+        aria-hidden
+        className="pointer-events-none absolute top-2 left-2.5 size-4 text-muted-foreground phone:top-3.5 pointer-coarse:top-3.5"
+      />
+      <Input
+        ref={input}
+        autoFocus
+        data-add-box=""
+        role="combobox"
+        aria-label={label}
+        aria-expanded
+        aria-controls={id}
+        aria-autocomplete="list"
+        aria-activedescendant={lit.row >= 0 ? optionId(lit.row, lit.type) : undefined}
+        autoComplete="off"
+        placeholder={phone ? "Search" : label}
+        value={typed}
+        onChange={(e) => type(e.target.value)}
+        onKeyDown={onKeyDown}
+        onBlur={(e) => {
+          if (phone) return;
+          // The menu it was opened from holds on to the keys until it has gone, and another window isn't a press elsewhere.
+          const to = e.relatedTarget;
+          if (menu?.contains(to) || document.activeElement === e.target) return;
+          // It goes once the press is over, so what is pressed doesn't move from under it.
+          if (pressing.current)
+            addEventListener("pointerup", () => setTimeout(onClose), { once: true });
+          else onClose();
+        }}
+        className="h-8 bg-card pl-8 phone:h-11 pointer-coarse:h-11"
+      />
+    </>
+  );
+  const list = (
+    <>
+      {rows.map((item, row) => (
+        <Row
+          key={`${item.name} ${item === created ? "new" : item.progression ? "levels" : ""}`}
+          item={item}
+          isNew={item === created}
+          lit={row === lit.row ? lit.type : undefined}
+          optionId={(type) => optionId(row, type)}
+          onLit={(type) => setLit({ row, type })}
+          onPick={(type) => add(item, type)}
+        />
+      ))}
+    </>
+  );
+  const browse = (
+    <>
+      {/* biome-ignore lint/a11y/useKeyWithClickEvents: the keys are the box's */}
+      {/* biome-ignore lint/a11y/useFocusableInteractive: the keys stay in the box */}
+      <div
+        role="option"
+        id={optionId(rows.length, 0)}
+        aria-selected={lit.row === rows.length}
+        className={cn(
+          ROW,
+          "not-first:mt-1 not-first:rounded-t-none not-first:border-t not-first:border-border",
+          lit.row === rows.length && "bg-accent text-accent-foreground",
+        )}
+        onMouseMove={() => lit.row !== rows.length && setLit({ row: rows.length, type: 0 })}
+        onClick={() => onBrowse(typed)}
+      >
+        <LibraryIcon aria-hidden className="size-4 text-muted-foreground" />
+        Browse the library
+      </div>
+    </>
+  );
+  if (phone)
+    return (
+      <Sheet open={open} onOpenChange={(to) => !to && shut()}>
+        <SheetContent
+          side="bottom"
+          data-drawer=""
+          aria-describedby={undefined}
+          className="top-12 gap-3 rounded-t-2xl border-0 pt-4"
+        >
+          <SheetTitle className="px-4 text-lg">{label}</SheetTitle>
+          <div className="relative mx-4">{field}</div>
+          <div
+            id={id}
+            role="listbox"
+            aria-label={label}
+            className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain border-t border-border p-2"
+          >
+            {list}
+          </div>
+          <div role="listbox" aria-label="More" className="-mt-3 border-t border-border p-2">
+            {browse}
+          </div>
+        </SheetContent>
+      </Sheet>
+    );
   return (
     <Popover open>
       <PopoverAnchor asChild>
-        <div className={cn("relative z-10 w-full max-w-md", className)}>
-          <SearchIcon
-            aria-hidden
-            className="pointer-events-none absolute top-2 left-2.5 size-4 text-muted-foreground pointer-coarse:top-3.5"
-          />
-          <Input
-            ref={input}
-            autoFocus
-            data-add-box=""
-            role="combobox"
-            aria-label={label}
-            aria-expanded
-            aria-controls={id}
-            aria-autocomplete="list"
-            aria-activedescendant={lit.row >= 0 ? optionId(lit.row, lit.type) : undefined}
-            autoComplete="off"
-            placeholder={label}
-            value={typed}
-            onChange={(e) => type(e.target.value)}
-            onKeyDown={onKeyDown}
-            onBlur={(e) => {
-              // The menu it was opened from holds on to the keys until it has gone, and another window isn't a press elsewhere.
-              const to = e.relatedTarget;
-              if (menu?.contains(to) || document.activeElement === e.target) return;
-              // It goes once the press is over, so what is pressed doesn't move from under it.
-              if (pressing.current)
-                addEventListener("pointerup", () => setTimeout(onClose), { once: true });
-              else onClose();
-            }}
-            className="h-8 bg-card pl-8 pointer-coarse:h-11"
-          />
-        </div>
+        <div className={cn("relative z-10 w-full max-w-md", className)}>{field}</div>
       </PopoverAnchor>
       <PopoverContent
         id={id}
@@ -196,41 +289,15 @@ function SearchBox({
         // The keys stay in the box.
         onMouseDown={(e) => e.preventDefault()}
       >
-        {rows.map((item, row) => (
-          <Row
-            key={`${item.name} ${item === created ? "new" : item.progression ? "levels" : ""}`}
-            item={item}
-            isNew={item === created}
-            lit={row === lit.row ? lit.type : undefined}
-            optionId={(type) => optionId(row, type)}
-            onLit={(type) => setLit({ row, type })}
-            onPick={(type) => add(item, type)}
-          />
-        ))}
-        {/* biome-ignore lint/a11y/useKeyWithClickEvents: the keys are the box's */}
-        {/* biome-ignore lint/a11y/useFocusableInteractive: the keys stay in the box */}
-        <div
-          role="option"
-          id={optionId(rows.length, 0)}
-          aria-selected={lit.row === rows.length}
-          className={cn(
-            ROW,
-            "not-first:mt-1 not-first:rounded-t-none not-first:border-t not-first:border-border",
-            lit.row === rows.length && "bg-accent text-accent-foreground",
-          )}
-          onMouseMove={() => lit.row !== rows.length && setLit({ row: rows.length, type: 0 })}
-          onClick={() => onBrowse(typed)}
-        >
-          <LibraryIcon aria-hidden className="size-4 text-muted-foreground" />
-          Browse the library
-        </div>
+        {list}
+        {browse}
       </PopoverContent>
     </Popover>
   );
 }
 
 const ROW =
-  "flex min-h-9 shrink-0 cursor-pointer items-center gap-2 rounded-md px-2 pointer-coarse:min-h-11";
+  "flex min-h-9 shrink-0 cursor-pointer items-center gap-2 rounded-md px-2 phone:min-h-12 pointer-coarse:min-h-11";
 
 function Row({
   item,

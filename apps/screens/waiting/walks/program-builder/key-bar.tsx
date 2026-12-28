@@ -1,13 +1,10 @@
 // Over a phone's number keypad: the keys it doesn't have, and Next to the number after this one.
 import { Button } from "@composable-os/ui/components/button";
-import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import type { Field } from "./model.ts";
 
 /** What is typed: one of a set's numbers, or a plain count. */
 export type Typed = Field | "count";
-
-export const onPhone = () => matchMedia("(pointer: coarse)").matches;
 
 const EXTRAS: Partial<Record<Typed, { key: string; label: string }[]>> = {
   weight: [{ key: "–", label: "Dash, for a range" }],
@@ -42,27 +39,14 @@ export function KeyBar({
   onKey: (key: string) => void;
   onNext: () => void;
 }) {
-  // It stands on the keypad, which covers the page without making it shorter.
-  const [bottom, setBottom] = useState(0);
-  useEffect(() => {
-    const seen = window.visualViewport;
-    if (!seen) return;
-    const place = () => setBottom(Math.max(0, innerHeight - seen.height - seen.offsetTop));
-    place();
-    seen.addEventListener("resize", place);
-    seen.addEventListener("scroll", place);
-    return () => {
-      seen.removeEventListener("resize", place);
-      seen.removeEventListener("scroll", place);
-    };
-  }, []);
   return createPortal(
     <div
       role="toolbar"
       aria-label="More keys"
       data-keys=""
       className="fixed inset-x-0 z-50 flex items-center gap-2 border-t border-border bg-muted px-3 py-1.5"
-      style={{ bottom }}
+      // It stands on the keypad.
+      style={{ bottom: "var(--keyboard, 0px)" }}
       // The number keeps the keypad.
       onMouseDown={(e) => e.preventDefault()}
     >

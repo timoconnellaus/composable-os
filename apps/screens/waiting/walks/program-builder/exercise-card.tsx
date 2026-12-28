@@ -563,7 +563,7 @@ function Rows({
           aria-label={`${rounds ? "Rounds" : "Sets"} of ${exercise.name}`}
           className="w-full table-fixed"
           // Never too narrow for a number: past that, the table scrolls sideways.
-          style={{ minWidth: `${(history ? 10 : 5) + shown.length * 3.25}rem` }}
+          style={{ minWidth: `${(history ? 10 : 5) + shown.length * 3}rem` }}
         >
           <thead className="bg-muted text-sm text-muted-foreground">
             <tr>

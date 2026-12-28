@@ -14,6 +14,7 @@ import { cn } from "@composable-os/ui/lib/utils";
 import { EyeIcon, PencilIcon, PlusIcon, StethoscopeIcon } from "lucide-react";
 import { type ReactElement, useLayoutEffect, useRef, useState } from "react";
 import type { ProgramExercise } from "./model.ts";
+import { onPhone } from "./phone.ts";
 
 type NoteKind = "note" | "coachNote";
 
@@ -70,7 +71,11 @@ function NotePopup({ kind, exercise, onChange, children }: NoteProps & { childre
     setDraft(undefined);
   };
   return (
-    <Popover open={draft !== undefined} onOpenChange={(open) => (open ? setDraft(kept) : close())}>
+    <Popover
+      modal={onPhone()}
+      open={draft !== undefined}
+      onOpenChange={(open) => (open ? setDraft(kept) : close())}
+    >
       <PopoverTrigger
         asChild
         data-note={kind}
@@ -81,6 +86,7 @@ function NotePopup({ kind, exercise, onChange, children }: NoteProps & { childre
         {children}
       </PopoverTrigger>
       <PopoverContent
+        data-sheet=""
         align="start"
         aria-label={name}
         className="flex w-80 max-w-[calc(100vw-2rem)] flex-col gap-3"
@@ -94,7 +100,7 @@ function NotePopup({ kind, exercise, onChange, children }: NoteProps & { childre
         </PopoverHeader>
         <Textarea
           aria-label={name}
-          className="max-h-60"
+          className="max-h-60 phone:min-h-32"
           placeholder={example}
           value={draft ?? ""}
           onChange={(e) => setDraft(e.target.value)}
@@ -174,7 +180,7 @@ export function ClinicianNotes({ exercise }: { exercise: ProgramExercise }) {
   if (notes.length === 0) return null;
   const name = notes.length === 1 ? "Clinician note" : "Clinician notes";
   return (
-    <Popover>
+    <Popover modal={onPhone()}>
       <PopoverTrigger asChild>
         <Button
           variant="ghost"
@@ -187,6 +193,7 @@ export function ClinicianNotes({ exercise }: { exercise: ProgramExercise }) {
         </Button>
       </PopoverTrigger>
       <PopoverContent
+        data-sheet=""
         align="start"
         aria-label={name}
         className="flex w-80 max-w-[calc(100vw-2rem)] flex-col gap-3 text-sm"

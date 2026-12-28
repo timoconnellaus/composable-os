@@ -7,6 +7,7 @@ import { useState } from "react";
 import type { CardAction } from "./exercise-card.tsx";
 import { Dot } from "./new-label.tsx";
 import { MOST_WEEKS, type Phase, type PhaseLabel } from "./phases.ts";
+import { onPhone } from "./phone.ts";
 
 export function PhaseMenu({
   phase,
@@ -29,7 +30,7 @@ export function PhaseMenu({
   const length = phase.weeks.length;
   return (
     // Over the whole page on a phone, so a press beside it only closes it.
-    <Popover open={open} onOpenChange={setOpen} modal={matchMedia("(width < 48rem)").matches}>
+    <Popover open={open} onOpenChange={setOpen} modal={onPhone()}>
       <PopoverTrigger asChild>
         <Button
           variant="ghost"
@@ -42,6 +43,10 @@ export function PhaseMenu({
         </Button>
       </PopoverTrigger>
       <PopoverContent
+        onCloseAutoFocus={(e) => {
+          // A form opened from here has the keys by now.
+          if (document.activeElement !== document.body) e.preventDefault();
+        }}
         data-sheet=""
         align="start"
         aria-label={name}

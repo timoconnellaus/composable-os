@@ -139,6 +139,7 @@ export function LibraryPanel({
   return (
     <aside
       aria-label="Library"
+      data-library=""
       className="flex w-96 shrink-0 flex-col border-l border-border bg-background phone:fixed phone:inset-0 phone:z-40 phone:w-auto phone:border-0"
       onKeyDown={(e) => {
         // A menu in it closes by itself.
