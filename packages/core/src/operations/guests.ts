@@ -36,6 +36,7 @@ import { loadDoor, planKey, planSources } from "../door/settings.ts";
 import { queueVisit } from "../door/visits.ts";
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "../errors.ts";
 import { listObjects } from "../fields/index.ts";
+import { MAIN_LOCATION_ID } from "../fields/location.ts";
 import type { GateFloor } from "../gate.ts";
 import {
   type Bring,
@@ -57,7 +58,7 @@ import {
   visitFor,
 } from "../guests/link.ts";
 import { sendGuestMailNow } from "../guests/mail.ts";
-import { heldAt } from "../guests/plans.ts";
+import { getsInUnbooked, heldAt } from "../guests/plans.ts";
 import { type Cost, freeLeft, GUEST_PAST, type GuestVisit } from "../guests/rule.ts";
 import {
   GUESTS_SETTING,
@@ -680,7 +681,7 @@ export const meGuests = defineOperation({
   input: z.object({}),
   output: z.object({
     on: z.boolean(),
-    visits: z.boolean().describe("A guest may come with nothing booked"),
+    visits: z.boolean().describe("You may bring one on a day you have nothing booked"),
     memberThere: z.boolean().describe("You have to be there too"),
     youngest: z.number().nullable(),
     free: z.array(
@@ -735,7 +736,8 @@ export const meGuests = defineOperation({
       comingWith(ctx, mine),
       brought(ctx, mine),
     ]);
-    return { on: may, ...rules, free, to, coming, before };
+    const visits = may && rules.visits && (await getsInUnbooked(ctx, held, MAIN_LOCATION_ID));
+    return { on: may, ...rules, visits, free, to, coming, before };
   },
 });
 

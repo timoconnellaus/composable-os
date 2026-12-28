@@ -1,6 +1,6 @@
 // The plans and passes a member holds at a moment, as guests are judged by them (stage 181, ADR 2410).
 import { type Candidate, theirHolders } from "../allowance/records.ts";
-import { planKey, planSources } from "../door/settings.ts";
+import { loadDoorPlans, planKey, planSources, usualPlan } from "../door/settings.ts";
 import type { HandlerContext } from "../operation.ts";
 import { titleOf } from "../operations/record-defaults.ts";
 import { localParts } from "../time/local.ts";
@@ -81,14 +81,19 @@ export async function heldAt(
   return out;
 }
 
-/** The plans and passes somebody has when what they bring a guest to is on, by `planKey`. */
-export const holdingsPlans = async (
+/** Whether one of them gets its holder in at a location with nothing booked. */
+export async function getsInUnbooked(
   ctx: HandlerContext,
-  memberId: string,
-  at: { startsAt: string },
-): Promise<string[]> => [
-  ...new Set((await heldAt(ctx, memberId, at.startsAt)).map((one) => one.plan)),
-];
+  held: readonly HeldOne[],
+  location: string,
+): Promise<boolean> {
+  if (!held.length) return false;
+  const set = await loadDoorPlans(ctx.db, location);
+  return held.some(({ plan, recurring }) => {
+    const { getsIn } = set.get(plan) ?? usualPlan(recurring);
+    return getsIn !== "bookings" && getsIn !== "never";
+  });
+}
 
 /** The passes among them, with how many visits each has left. */
 export const heldPasses = async (

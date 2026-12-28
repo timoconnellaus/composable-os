@@ -171,28 +171,30 @@ export function BringSomeone({
             {run.fixed ? null : (
               <View style={styles.group}>
                 <GroupHeading label="What for?" />
-                <List>
-                  {data.to.map((one, i) => (
-                    <OptionRow
-                      key={one.to.id}
-                      title={one.title}
-                      detail={guestWhen(one)}
-                      divider={i > 0}
-                      selected={run.to !== null && "id" in run.to && run.to.id === one.to.id}
-                      onPress={() => run.pick(one.to)}
-                    />
-                  ))}
-                  {(data.visits ? guestDays() : []).map(({ day, label }, i) => (
-                    <OptionRow
-                      key={day}
-                      title={`A visit, ${i < 2 ? label.toLowerCase() : label}`}
-                      hasDetail={false}
-                      divider={i > 0 || data.to.length > 0}
-                      selected={run.to !== null && "day" in run.to && run.to.day === day}
-                      onPress={() => run.pick({ day })}
-                    />
-                  ))}
-                </List>
+                {data.visits || data.to.length ? (
+                  <List>
+                    {data.to.map((one, i) => (
+                      <OptionRow
+                        key={one.to.id}
+                        title={one.title}
+                        detail={guestWhen(one)}
+                        divider={i > 0}
+                        selected={run.to !== null && "id" in run.to && run.to.id === one.to.id}
+                        onPress={() => run.pick(one.to)}
+                      />
+                    ))}
+                    {(data.visits ? guestDays() : []).map(({ day, label }, i) => (
+                      <OptionRow
+                        key={day}
+                        title={`A visit, ${i < 2 ? label.toLowerCase() : label}`}
+                        hasDetail={false}
+                        divider={i > 0 || data.to.length > 0}
+                        selected={run.to !== null && "day" in run.to && run.to.day === day}
+                        onPress={() => run.pick({ day })}
+                      />
+                    ))}
+                  </List>
+                ) : null}
                 <Text tone="muted">
                   To bring them to a class you haven't booked, open the class in Book.
                 </Text>

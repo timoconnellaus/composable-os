@@ -11397,7 +11397,7 @@
           },
           "visits": {
             "type": "boolean",
-            "description": "A guest may come with nothing booked"
+            "description": "You may bring one on a day you have nothing booked"
           },
           "memberThere": {
             "type": "boolean",

@@ -129,9 +129,9 @@ function WhoAndWhat({
   const days = guestDays();
   const choices = options.data
     ? [
-        ...(options.data.visits ? days : []).map(({ day, label }) => ({
+        ...(options.data.visits ? days : []).map(({ day, label }, i) => ({
           key: day,
-          words: `A visit, ${label}`,
+          words: `A visit, ${i < 2 ? label.toLowerCase() : label}`,
           to: { day, ...(location ? { location } : {}) },
         })),
         ...options.data.to.map((one) => ({

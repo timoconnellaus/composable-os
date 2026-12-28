@@ -16,6 +16,7 @@ import { agesOfRecord } from "../ages/enforce.ts";
 import { birthDateOf } from "../ages/store.ts";
 import { payOptions } from "../allowance/records.ts";
 import { codesOf, codesOfPerson, type Given, peopleGiven } from "../customers/same-person.ts";
+import { bookedBetween } from "../door/booked.ts";
 import { OperationError, ValidationError } from "../errors.ts";
 import { getObject } from "../fields/index.ts";
 import { refusalFor } from "../needs/enforce.ts";
@@ -24,7 +25,7 @@ import type { HandlerContext } from "../operation.ts";
 import { loadOrderCurrency } from "../orders/settings.ts";
 import { hearsOf } from "../person-stops/hears.ts";
 import { heldWordsNow, personMay, unchangedGuard } from "../person-stops/may.ts";
-import { heldPasses, holdingsPlans } from "./plans.ts";
+import { getsInUnbooked, heldAt, heldPasses } from "./plans.ts";
 import { type GuestSettings, planRule, type SameLimits } from "./settings.ts";
 import { guestPlace, type Target } from "./target.ts";
 
@@ -280,7 +281,8 @@ export async function judgeMember(
     throw refuse("on_hold", await heldWordsNow(ctx.db, may, ctx.now, hears), { anyway: false });
   }
   const stays = [unchangedGuard(ctx.db, memberId, may.mark)];
-  const plans = (await holdingsPlans(ctx, memberId, target)).map((key) => planRule(settings, key));
+  const held = await heldAt(ctx, memberId, target.startsAt);
+  const plans = [...new Set(held.map((one) => one.plan))].map((key) => planRule(settings, key));
   const bringing = plans.filter((plan) => plan.may);
   if (!bringing.length && !past.has("guest_plan")) {
     throw refuse(
@@ -292,6 +294,20 @@ export async function judgeMember(
         : memberName
           ? `${memberName} needs a plan or a pass to bring a guest.`
           : "You need a plan or a pass to bring a guest.",
+    );
+  }
+  // A visit the member could not make themselves would stop them both at the door.
+  if (
+    !target.booked &&
+    !past.has("guest_plan") &&
+    !(await getsInUnbooked(ctx, held, target.location)) &&
+    !(await bookedBetween(ctx, memberId, target.startsAt, target.endsAt, target.location)).length
+  ) {
+    throw refuse(
+      "guest_plan",
+      memberName
+        ? `${memberName}'s plan gets them in for what they have booked. Book ${memberName} into something first, then their guest.`
+        : "Your plan gets you in for what you have booked. Book something first, then bring somebody to it.",
     );
   }
   const thing = target.thing;

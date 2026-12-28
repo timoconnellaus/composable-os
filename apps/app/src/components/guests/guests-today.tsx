@@ -91,7 +91,9 @@ export function GuestsToday({
                   {left ? (
                     <Badge variant="warning">{left}</Badge>
                   ) : guest.state === "coming" ? (
-                    <Badge variant="secondary">Signed</Badge>
+                    guest.ready ? (
+                      <Badge variant="secondary">Ready</Badge>
+                    ) : null
                   ) : (
                     <Badge variant="outline">{guest.state === "came" ? "Came" : "Missed"}</Badge>
                   )}

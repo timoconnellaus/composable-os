@@ -595,6 +595,31 @@ describe("what it costs", () => {
     expect((await bookingsOf(k)).map((b) => b.state).sort()).toEqual(["booked", "cancelled"]);
   });
 
+  it("brings nobody on a day with nothing booked, where the member could not come in either", async () => {
+    await rules();
+    const who = await createBuyer(admin, "pass");
+    await create(PASS, {
+      title: "Ten classes",
+      person: personOf(who),
+      plan: passtype,
+      uses: 10,
+      from: "2027-01-01T00:00:00.000Z",
+    });
+    const starts = later(NOW, DAY);
+    const day = { day: new Date(starts).toLocaleDateString("en-CA", { timeZone: ZONE }) };
+    expect((await own(who, "me.guests", {})).visits).toBe(false);
+    expect(await refusal(bring(who, day, friend()))).toMatchObject({
+      message:
+        "Your plan gets you in for what you have booked. Book something first, then bring somebody to it.",
+      details: { rule: "guest_plan" },
+    });
+    // With a class that day, they are there: the guest may come with them.
+    await bring(who, toClass(await klass(starts)), friend());
+    await rules({ atOnce: 2 });
+    expect((await bring(who, day, friend())).id).toBeTruthy();
+    expect((await own(await member(), "me.guests", {})).visits).toBe(true);
+  });
+
   it("asks for a price once they came, once, and nothing for one who never did", async () => {
     await rules({ price: "amount", amount: 2500, atOnce: 3, memberThere: false });
     const who = await member();

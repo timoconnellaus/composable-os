@@ -585,7 +585,7 @@
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "f3088485f59e32c2"
+    "fingerprint": "f57b265d8b57e596"
   },
   "native-account-attention": {
     "skin": "native",
@@ -718,6 +718,12 @@
     "width": 390,
     "height": 844,
     "fingerprint": "70b3d0b43c9a63c5"
+  },
+  "native-guests": {
+    "skin": "native",
+    "width": 390,
+    "height": 844,
+    "fingerprint": "f359315a3ad66043"
   },
   "native-health": {
     "skin": "native",
@@ -1700,8 +1706,8 @@
   "web-account": {
     "skin": "web",
     "width": 1024,
-    "height": 9988,
-    "fingerprint": "e8edc7e946f4e79d"
+    "height": 10499,
+    "fingerprint": "89ac4fad889b3338"
   },
   "web-account-attention": {
     "skin": "web",
@@ -1822,6 +1828,12 @@
     "width": 640,
     "height": 514,
     "fingerprint": "c7ba915b794a162e"
+  },
+  "web-guests": {
+    "skin": "web",
+    "width": 720,
+    "height": 487,
+    "fingerprint": "d27e5d02e6591e20"
   },
   "web-locations": {
     "skin": "web",
