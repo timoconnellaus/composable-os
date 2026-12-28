@@ -1022,6 +1022,18 @@
         "label": "Groups for a class type",
         "needs": ["bookings"]
       },
+      "challengeClasses": {
+        "label": "Challenges for some classes",
+        "needs": ["bookings"]
+      },
+      "challengePrograms": {
+        "label": "Challenges with a test or a program",
+        "needs": ["programs"]
+      },
+      "challengePlans": {
+        "label": "Challenges for people on some plans",
+        "needs": ["memberships"]
+      },
       "eventGroups": {
         "label": "Groups for an event",
         "needs": ["ticketing"]

@@ -64,7 +64,7 @@ function steps(o: DemoOptions): DemoStep[] {
     ...teamSteps(o, r),
     ...equipmentSteps(o),
     ...websiteSteps(o),
-    ...communitySteps(o),
+    ...communitySteps(o, people),
     ...formAnswerSteps(o, r, people),
     ...todaySteps(o, r, people),
     ...appointmentSteps(o, r, people),
@@ -93,7 +93,7 @@ export const gym: DemoDataset = {
     "working through their belts, what members said about photos and whom to call, a class that needs Barbell Basics first and one that is asked " +
     "for, programs and test results, courses, an event, a shop, gear and lockers to hire, " +
     "the team's roster, equipment, procedures, a form and tasks, offers with a price for " +
-    "students, and day passes; and memberships, orders and " +
+    "students, day passes, a challenge half way through; and memberships, orders and " +
     "tickets paid through a pretend payment provider when no real one is connected.",
   gaps: [
     "There is no waiver: the words are yours to write, in Settings, Waivers and photos.",

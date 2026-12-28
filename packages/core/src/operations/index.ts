@@ -173,6 +173,7 @@ import { subscriptionOfferOperations } from "./subscription-offer.ts";
 import { suggestionOperations } from "./suggestions.ts";
 import { summaryOperations } from "./summary.ts";
 import { supportOperations } from "./support.ts";
+import { tallyOperations } from "./tally.ts";
 import { taskOperations } from "./task.ts";
 import { textOperations } from "./text.ts";
 import { textBlanksOperations } from "./text-blanks.ts";
@@ -265,6 +266,7 @@ export const coreOperations = [
   ...myWriteOperations,
   ...chatOperations,
   ...circleOperations,
+  ...tallyOperations,
   ...restrictedOperations,
   ...publicReadOperations,
   ...accessOperations,

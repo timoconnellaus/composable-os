@@ -485,11 +485,7 @@ export {
   stripPng,
   stripWebp,
 } from "./records/files.ts";
-export {
-  applyTransition,
-  callerMover,
-  type TransitionOptions,
-} from "./records/lifecycle.ts";
+export { applyTransition, callerMover, type TransitionOptions } from "./records/lifecycle.ts";
 export {
   assertLinkTargets,
   LINK_TARGETS,

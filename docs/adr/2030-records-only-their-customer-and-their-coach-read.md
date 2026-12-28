@@ -77,3 +77,8 @@ records, and the next one written would forget.
 who looks after the customer to the account the record names. `write` lets that person change the fields it
 lists, which point 4 kept for the customer alone. Their change is audited and announced as little as the
 customer's.
+
+## Amended 2026-12-27 (stage 184, [ADR 2440](2440-counting-what-people-did.md))
+
+A workout somebody keeps to themselves counts towards a challenge they join. The host counts it without
+showing it: people on the board learn a number, staff the number and the day of the last one.

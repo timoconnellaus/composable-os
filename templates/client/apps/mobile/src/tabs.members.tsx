@@ -40,6 +40,7 @@ import { oneToOneOpener } from "./blocks/bookings-native-one-to-ones/calendar-op
 import { useOneToOnesPart } from "./blocks/bookings-native-one-to-ones/one-to-ones-part.tsx";
 import { roomOpener } from "./blocks/bookings-native-rooms/calendar-opener.tsx";
 import { useRoomsPart } from "./blocks/bookings-native-rooms/rooms-part.tsx";
+import { challengesCard } from "./blocks/community-native-challenges/challenges-card.tsx";
 import { chatsPart } from "./blocks/community-native-chats/chats-part.tsx";
 import { communityPart } from "./blocks/community-native-feed/feed-screen.tsx";
 import { useSeenRow } from "./blocks/community-native-seen/seen-screen.tsx";
@@ -168,6 +169,8 @@ export function useTabs(app: AppParts): readonly [AppTab<TabKey>, ...AppTab<TabK
     }),
     [hooks, session, hostUrl],
   );
+  // The groups, the business and their coach, across from Home's title; one group's from what it is for.
+  const chats = useMemo(() => chatsPart({ ...hooks.chats, photos: hooks.photos }), [hooks]);
   return useMemo(
     () =>
       memberTabs({
@@ -179,8 +182,17 @@ export function useTabs(app: AppParts): readonly [AppTab<TabKey>, ...AppTab<TabK
             community: hooks.community,
             photos: hooks.photos,
             mediaUrl,
-            // The next event, under the newest post.
-            cards: eventCard,
+            // The next event, then a challenge that is on, under the newest post.
+            cards: [
+              ...eventCard,
+              challengesCard({
+                community: hooks.community,
+                pay: hooks.pay,
+                photos: hooks.photos,
+                mediaUrl,
+                chat: chats.group,
+              }),
+            ],
             openNews: newsOpener({
               content: hooks.content,
               mediaUrl,
@@ -192,7 +204,7 @@ export function useTabs(app: AppParts): readonly [AppTab<TabKey>, ...AppTab<TabK
         coaches,
         book: oneToOnes ? (rooms ? [oneToOnes, rooms] : [oneToOnes]) : rooms ? [rooms] : [],
         // Their groups' chats, the business and whoever looks after them, from Home's title.
-        chats: chatsPart({ ...hooks.chats, photos: hooks.photos }),
+        chats,
         calendar: calendarTab({
           calendar: account.calendarLink.calendar,
           bookings: hooks.bookings,
@@ -252,6 +264,7 @@ export function useTabs(app: AppParts): readonly [AppTab<TabKey>, ...AppTab<TabK
       coaches,
       oneToOnes,
       rooms,
+      chats,
       events,
       eventCard,
       shop,

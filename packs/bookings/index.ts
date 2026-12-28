@@ -1895,6 +1895,15 @@ export default defineExtension({
           released: "cancelled_by_us",
         },
       },
+      // A class attended counts towards a challenge (stage 184, ADR 2440): once, whatever was booked.
+      counted: {
+        as: "class",
+        when: { field: "state", in: ["attended"] },
+        at: "class.startsAt",
+        once: "class",
+        kind: "classType",
+        title: "classType.name",
+      },
       // A member reads and changes only their own bookings, and a parent or guardian staff linked
       // to a child the child's too (ADR 0540); never anyone else's (decision 13).
       customer: {

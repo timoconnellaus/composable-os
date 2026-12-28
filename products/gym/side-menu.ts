@@ -171,6 +171,7 @@ export const sideMenu: SideMenu = {
           key: "community",
           label: "Community",
           holds: [
+            { screen: "community/challenges" },
             { screen: "community/posts" },
             { list: "community.post", label: "Posts" },
             { list: "community.group", label: "Groups" },

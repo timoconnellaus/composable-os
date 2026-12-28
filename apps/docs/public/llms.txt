@@ -30,7 +30,7 @@
 - [Bookings: operations and tools](https://docs.composableos.dev/packs/bookings/tools/)
 - [Community: data model](https://docs.composableos.dev/packs/community/data-model/)
 - [Community: decisions](https://docs.composableos.dev/packs/community/decisions/)
-- [Community](https://docs.composableos.dev/packs/community/): People and the business post, like and comment, to everyone or to one group, and a group can chat. Anything reported is hidden until someone on the team looks. It is switched off until the business turns it on.
+- [Community](https://docs.composableos.dev/packs/community/): People and the business post, like and comment, to everyone or to one group, and a group can chat. Anything reported is hidden until someone on the team looks. People's posts and chats are switched off until the business turns them on. It runs challenges too, such as 20 classes in 8 weeks.
 - [Community: messages](https://docs.composableos.dev/packs/community/messages/)
 - [Community: permissions and roles](https://docs.composableos.dev/packs/community/permissions/)
 - [Community: screens](https://docs.composableos.dev/packs/community/screens/)
@@ -385,8 +385,10 @@
 - [bookings-timetable](https://docs.composableos.dev/reference/blocks/bookings-timetable/): The timetable for a gym's site (stage 31a; drawn by TimetableView, stage 96 step 8): the week's classes, and for a signed-in member a Book or Cancel button on each.
 - [bookings-today](https://docs.composableos.dev/reference/blocks/bookings-today/): Today's classes on the Today page, still to run and done, for the front desk or the owner.
 - [bookings-weekly](https://docs.composableos.dev/reference/blocks/bookings-weekly/): Who has a class every week, for the desk (stage 166): on a class's page, the people booked into it each week in the order the host books them, with a way to add someone; on a person's page, what they have every week.
+- [community-challenges](https://docs.composableos.dev/reference/blocks/community-challenges/): Challenges, for staff (stage 184): what is on, what is a draft and what is over, each with how many people are in it.
 - [community-chats](https://docs.composableos.dev/reference/blocks/community-chats/): Chats, for the business's own people (stage 159): every group's chat, read and answered under a first name marked Staff, and the reader's own private chats with the people they look after.
 - [community-check](https://docs.composableos.dev/reference/blocks/community-check/): To check (stage 149): what was reported in Community, for those who hold `community:check`.
+- [community-native-challenges](https://docs.composableos.dev/reference/blocks/community-native-challenges/): The challenges on Home (stage 184): one card among the posts, a line for each challenge on now, theirs first.
 - [community-native-chats](https://docs.composableos.dev/reference/blocks/community-native-chats/): The way to Chats from a tab's title (stage 159; the mock-up .kim/mockups/gym/community/member-app.html#home): a speech bubble with how many messages are new.
 - [community-native-feed](https://docs.composableos.dev/reference/blocks/community-native-feed/): The community in the app (stages 149 and 156): reads the feed and makes what a person asks for.
 - [community-native-seen](https://docs.composableos.dev/reference/blocks/community-native-seen/): \"What others see\", in Account (stage 156): reads what the person chose and saves each switch as it is pressed.
@@ -815,6 +817,7 @@
 - [summary.* operations](https://docs.composableos.dev/reference/operations/summary/): The core operations named summary.*
 - [support.* operations](https://docs.composableos.dev/reference/operations/support/): The core operations named support.*
 - [sync.* operations](https://docs.composableos.dev/reference/operations/sync/): The core operations named sync.*
+- [tally.* operations](https://docs.composableos.dev/reference/operations/tally/): The core operations named tally.*
 - [task.* operations](https://docs.composableos.dev/reference/operations/task/): The core operations named task.*
 - [teamMemory.* operations](https://docs.composableos.dev/reference/operations/teammemory/): The core operations named teamMemory.*
 - [text.* operations](https://docs.composableos.dev/reference/operations/text/): The core operations named text.*

@@ -50354,6 +50354,8 @@
         "my.given",
         "my.list",
         "x.community.blocked",
+        "x.community.challenge",
+        "x.community.challenges",
         "x.community.chat",
         "x.community.chats",
         "x.community.comments",
@@ -50442,6 +50444,8 @@
         "my.given",
         "my.list",
         "x.community.blocked",
+        "x.community.challenge",
+        "x.community.challenges",
         "x.community.chat",
         "x.community.chats",
         "x.community.comments",
@@ -50489,6 +50493,773 @@
         },
         "required": [
           "people"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [],
+      "pack": "community"
+    },
+    {
+      "name": "x.community.challenge",
+      "description": "For the signed-in {term:customer}: one challenge that is on: what counts, their count with the last ones that counted, the numbers they logged, and its board once they are in it: only people who said yes to boards, never anyone under 18. Read-only. (Extension tool from Community 0.1.0.)",
+      "risk": "read",
+      "audiences": [
+        "customer"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "challengeId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "required": [
+          "challengeId"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "challenge": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "about": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "picture": {
+                "description": "A picture of the host's media library",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "counts": {
+                "type": "string",
+                "enum": [
+                  "classes",
+                  "visits",
+                  "workouts",
+                  "log",
+                  "test"
+                ]
+              },
+              "unit": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "km",
+                      "miles",
+                      "metres",
+                      "minutes",
+                      "hours",
+                      "steps",
+                      "reps"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "What a logged number is of"
+              },
+              "target": {
+                "description": "How many make it; null: as many as they can",
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "from": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "allOf": [
+                      {
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                      },
+                      {
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                      }
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "until": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "allOf": [
+                      {
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                      },
+                      {
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                      }
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "The last day that counts"
+              },
+              "joinUntil": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "allOf": [
+                      {
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                      },
+                      {
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                      }
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "The last day to join"
+              },
+              "board": {
+                "type": "boolean"
+              },
+              "bands": {
+                "type": "boolean",
+                "description": "The board shows bands, not places"
+              },
+              "prize": {
+                "type": "string",
+                "enum": [
+                  "none",
+                  "credit",
+                  "product",
+                  "draw"
+                ]
+              },
+              "prizeCredit": {
+                "description": "In the major unit",
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "prizeText": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "shoutOut": {
+                "type": "boolean"
+              },
+              "state": {
+                "type": "string",
+                "enum": [
+                  "in",
+                  "paying",
+                  "open",
+                  "closed",
+                  "out"
+                ],
+                "description": "in: they are in it; paying: held while they pay; open: they can join; closed: the last day to join is over; out: the business took them out"
+              },
+              "people": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991,
+                "description": "How many are in it"
+              },
+              "value": {
+                "type": "number",
+                "description": "Theirs so far: also before they join, as it counts then"
+              },
+              "counted": {
+                "type": "boolean",
+                "description": "Something of theirs counted"
+              },
+              "started": {
+                "type": "boolean"
+              },
+              "over": {
+                "type": "boolean"
+              },
+              "daysLeft": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991,
+                "description": "Days left with today; 0 once it is over"
+              },
+              "price": {
+                "type": "number",
+                "description": "What they would pay, in the major unit; 0: free"
+              },
+              "currency": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "made": {
+                "type": "boolean",
+                "description": "They made it"
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "about",
+              "picture",
+              "counts",
+              "unit",
+              "target",
+              "from",
+              "until",
+              "joinUntil",
+              "board",
+              "bands",
+              "prize",
+              "prizeCredit",
+              "prizeText",
+              "shoutOut",
+              "state",
+              "people",
+              "value",
+              "counted",
+              "started",
+              "over",
+              "daysLeft",
+              "price",
+              "currency",
+              "made"
+            ],
+            "additionalProperties": false
+          },
+          "classes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The only classes that count; none named: any"
+          },
+          "test": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "measure": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "weight",
+                          "reps",
+                          "time",
+                          "distance",
+                          "rounds",
+                          "score"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "lower": {
+                    "type": "boolean",
+                    "description": "A lower result is better"
+                  }
+                },
+                "required": [
+                  "name",
+                  "measure",
+                  "lower"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "program": {
+            "type": "boolean",
+            "description": "Whoever joins is given a program"
+          },
+          "group": {
+            "description": "The name of its group",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "chat": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "unread": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "id",
+                  "unread"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its group's chat, while chats are on and they are in it"
+          },
+          "last": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "title": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "at": {
+                  "type": "string"
+                },
+                "amount": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "title",
+                "at",
+                "amount"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "logs": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "amount": {
+                  "type": "number"
+                },
+                "date": {
+                  "type": "string"
+                },
+                "note": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "yours": {
+                  "type": "boolean",
+                  "description": "False: put right by the business"
+                }
+              },
+              "required": [
+                "id",
+                "amount",
+                "date",
+                "note",
+                "yours"
+              ],
+              "additionalProperties": false
+            },
+            "description": "The newest first"
+          },
+          "boardOf": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "rows": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "picture": {
+                          "description": "Their picture (mfl_…), when they have one",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "you": {
+                          "type": "boolean"
+                        },
+                        "place": {
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Equal ones share a place; null in bands"
+                        },
+                        "value": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "band": {
+                          "description": "In bands: at least this many",
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "name",
+                        "picture",
+                        "you",
+                        "place",
+                        "value",
+                        "band"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "count": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "you": {
+                    "type": "boolean",
+                    "description": "They said they may be shown on it"
+                  }
+                },
+                "required": [
+                  "rows",
+                  "count",
+                  "you"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null before they join, for someone under 18, and when it has no board"
+          },
+          "zone": {
+            "type": "string"
+          },
+          "today": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "challenge",
+          "classes",
+          "test",
+          "program",
+          "group",
+          "chat",
+          "last",
+          "logs",
+          "boardOf",
+          "zone",
+          "today"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [],
+      "pack": "community"
+    },
+    {
+      "name": "x.community.challenges",
+      "description": "For the signed-in {term:customer}: the challenges on now that they are in or could join, and for two weeks the finished ones they were in, theirs first: what each counts, how many by when, how many of theirs counted so far, how many people are in it and what joining would cost them. Read-only. (Extension tool from Community 0.1.0.)",
+      "risk": "read",
+      "audiences": [
+        "customer"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "challenges": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "about": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "picture": {
+                  "description": "A picture of the host's media library",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "counts": {
+                  "type": "string",
+                  "enum": [
+                    "classes",
+                    "visits",
+                    "workouts",
+                    "log",
+                    "test"
+                  ]
+                },
+                "unit": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "km",
+                        "miles",
+                        "metres",
+                        "minutes",
+                        "hours",
+                        "steps",
+                        "reps"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "What a logged number is of"
+                },
+                "target": {
+                  "description": "How many make it; null: as many as they can",
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "from": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "allOf": [
+                        {
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                        },
+                        {
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "until": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "allOf": [
+                        {
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                        },
+                        {
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "The last day that counts"
+                },
+                "joinUntil": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "allOf": [
+                        {
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                        },
+                        {
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "The last day to join"
+                },
+                "board": {
+                  "type": "boolean"
+                },
+                "bands": {
+                  "type": "boolean",
+                  "description": "The board shows bands, not places"
+                },
+                "prize": {
+                  "type": "string",
+                  "enum": [
+                    "none",
+                    "credit",
+                    "product",
+                    "draw"
+                  ]
+                },
+                "prizeCredit": {
+                  "description": "In the major unit",
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "prizeText": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "shoutOut": {
+                  "type": "boolean"
+                },
+                "state": {
+                  "type": "string",
+                  "enum": [
+                    "in",
+                    "paying",
+                    "open",
+                    "closed",
+                    "out"
+                  ],
+                  "description": "in: they are in it; paying: held while they pay; open: they can join; closed: the last day to join is over; out: the business took them out"
+                },
+                "people": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991,
+                  "description": "How many are in it"
+                },
+                "value": {
+                  "type": "number",
+                  "description": "Theirs so far: also before they join, as it counts then"
+                },
+                "counted": {
+                  "type": "boolean",
+                  "description": "Something of theirs counted"
+                },
+                "started": {
+                  "type": "boolean"
+                },
+                "over": {
+                  "type": "boolean"
+                },
+                "daysLeft": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991,
+                  "description": "Days left with today; 0 once it is over"
+                },
+                "price": {
+                  "type": "number",
+                  "description": "What they would pay, in the major unit; 0: free"
+                },
+                "currency": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "made": {
+                  "type": "boolean",
+                  "description": "They made it"
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "about",
+                "picture",
+                "counts",
+                "unit",
+                "target",
+                "from",
+                "until",
+                "joinUntil",
+                "board",
+                "bands",
+                "prize",
+                "prizeCredit",
+                "prizeText",
+                "shoutOut",
+                "state",
+                "people",
+                "value",
+                "counted",
+                "started",
+                "over",
+                "daysLeft",
+                "price",
+                "currency",
+                "made"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "challenges"
         ],
         "additionalProperties": false
       },
@@ -50865,6 +51636,8 @@
         "my.given",
         "my.list",
         "x.community.blocked",
+        "x.community.challenge",
+        "x.community.challenges",
         "x.community.chat",
         "x.community.chats",
         "x.community.comments",
@@ -51158,6 +51931,8 @@
         "my.given",
         "my.list",
         "x.community.blocked",
+        "x.community.challenge",
+        "x.community.challenges",
         "x.community.chat",
         "x.community.chats",
         "x.community.comments",
@@ -51760,6 +52535,281 @@
         "my.given",
         "my.list",
         "x.community.blocked",
+        "x.community.challenge",
+        "x.community.challenges",
+        "x.community.chat",
+        "x.community.chats",
+        "x.community.comments",
+        "x.community.feed",
+        "x.community.groups",
+        "x.community.whatOthersSee"
+      ],
+      "pack": "community"
+    },
+    {
+      "name": "x.community.joinChallenge",
+      "description": "Joins the signed-in {term:customer} to a challenge that is on. What they did in its days before they joined counts too. Free, or paid for by card in the phone app with payNow. Refused after its last day to join, outside its ages, when it is not for them, and when there is something to pay and payNow was not given. Joining twice changes nothing. (Extension tool from Community 0.1.0.)",
+      "risk": "write",
+      "audiences": [
+        "customer"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "challengeId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "payNow": {
+            "default": false,
+            "description": "Pay by card in the phone app: the place is held for a few minutes (the business's number) and booked once the payment has gone through. Answers pending, with the order to pay.",
+            "type": "boolean"
+          },
+          "price": {
+            "type": "number",
+            "minimum": 0,
+            "description": "What they were told it costs; refused when it has changed"
+          }
+        },
+        "required": [
+          "challengeId"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "anyOf": [
+          {
+            "type": "object",
+            "properties": {
+              "result": {
+                "type": "string",
+                "const": "joined"
+              }
+            },
+            "required": [
+              "result"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "result": {
+                "type": "string",
+                "const": "pending"
+              },
+              "orderId": {
+                "type": "string",
+                "description": "Pay it with order.payInApp"
+              },
+              "total": {
+                "type": "number",
+                "description": "In the currency's minor unit"
+              },
+              "currency": {
+                "type": "string"
+              },
+              "expiresAt": {
+                "description": "When the held place goes back if it is not paid for",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "result",
+              "orderId",
+              "total",
+              "currency",
+              "expiresAt"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "result": {
+                "type": "string",
+                "const": "refused"
+              },
+              "reason": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              },
+              "ages": {
+                "type": "object",
+                "properties": {
+                  "personId": {
+                    "description": "Who; null for a visitor with no account",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "name": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "self": {
+                    "type": "boolean",
+                    "description": "They are the one asking"
+                  },
+                  "title": {
+                    "type": "string",
+                    "description": "What it is: the class type, plan or pass"
+                  },
+                  "words": {
+                    "type": "string",
+                    "description": "Its ages: \"Ages 6 to 12\", \"16 and over\""
+                  },
+                  "signIn": {
+                    "type": "boolean",
+                    "description": "A visitor must sign in, to be asked their date of birth"
+                  }
+                },
+                "required": [
+                  "personId",
+                  "name",
+                  "self",
+                  "title",
+                  "words",
+                  "signIn"
+                ],
+                "additionalProperties": false,
+                "description": "For ages and birth_date_needed: who it is about, and the ages"
+              },
+              "who": {
+                "type": "object",
+                "properties": {
+                  "personId": {
+                    "description": "Who; null for a visitor with no account",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "name": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "self": {
+                    "type": "boolean",
+                    "description": "They are the one asking"
+                  },
+                  "title": {
+                    "type": "string",
+                    "description": "What it is: the offer, plan, price or pass"
+                  },
+                  "words": {
+                    "type": "string",
+                    "description": "Who it is for, after \"for\": \"new people\""
+                  },
+                  "needs": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "sign_in",
+                          "proof",
+                          "proof_waiting",
+                          "postcode"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "What would open it: sign in, add a photo of a card, wait for us to check it, or give a postcode; null: it is for other people"
+                  },
+                  "proofs": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "name"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "description": "The proof it takes"
+                  }
+                },
+                "required": [
+                  "personId",
+                  "name",
+                  "self",
+                  "title",
+                  "words",
+                  "needs",
+                  "proofs"
+                ],
+                "additionalProperties": false,
+                "description": "For who_can: who it is about, and who it is for"
+              }
+            },
+            "required": [
+              "result",
+              "reason",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        ]
+      },
+      "invalidates": [
+        "me.agreements.asked",
+        "me.agreements.due",
+        "me.agreements.get",
+        "me.agreements.list",
+        "me.agreements.pdf",
+        "me.attention",
+        "me.birthDate.get",
+        "me.birthday.get",
+        "me.calendar",
+        "me.calendarFeed.status",
+        "me.care.view",
+        "me.contact.choices",
+        "me.documents.get",
+        "me.documents.list",
+        "me.family",
+        "me.family.statement",
+        "me.family.tooOldOptions",
+        "me.family.view",
+        "me.get",
+        "me.getIn",
+        "me.health",
+        "me.health.letterForm",
+        "me.location.get",
+        "me.may",
+        "me.phone.alerts",
+        "me.portal",
+        "me.postcode.get",
+        "me.proof.list",
+        "me.sessions.list",
+        "me.warnings",
+        "my.get",
+        "my.given",
+        "my.list",
+        "x.community.blocked",
+        "x.community.challenge",
+        "x.community.challenges",
         "x.community.chat",
         "x.community.chats",
         "x.community.comments",
@@ -51838,6 +52888,88 @@
         "my.given",
         "my.list",
         "x.community.blocked",
+        "x.community.challenge",
+        "x.community.challenges",
+        "x.community.chat",
+        "x.community.chats",
+        "x.community.comments",
+        "x.community.feed",
+        "x.community.groups",
+        "x.community.whatOthersSee"
+      ],
+      "pack": "community"
+    },
+    {
+      "name": "x.community.leaveChallenge",
+      "description": "Takes the signed-in {term:customer} out of a challenge and off its board at once. They can join again without paying again. What they paid is not given back here. (Extension tool from Community 0.1.0.)",
+      "risk": "write",
+      "audiences": [
+        "customer"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "challengeId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "required": [
+          "challengeId"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "left": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "left"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "me.agreements.asked",
+        "me.agreements.due",
+        "me.agreements.get",
+        "me.agreements.list",
+        "me.agreements.pdf",
+        "me.attention",
+        "me.birthDate.get",
+        "me.birthday.get",
+        "me.calendar",
+        "me.calendarFeed.status",
+        "me.care.view",
+        "me.contact.choices",
+        "me.documents.get",
+        "me.documents.list",
+        "me.family",
+        "me.family.statement",
+        "me.family.tooOldOptions",
+        "me.family.view",
+        "me.get",
+        "me.getIn",
+        "me.health",
+        "me.health.letterForm",
+        "me.location.get",
+        "me.may",
+        "me.phone.alerts",
+        "me.portal",
+        "me.postcode.get",
+        "me.proof.list",
+        "me.sessions.list",
+        "me.warnings",
+        "my.get",
+        "my.given",
+        "my.list",
+        "x.community.blocked",
+        "x.community.challenge",
+        "x.community.challenges",
         "x.community.chat",
         "x.community.chats",
         "x.community.comments",
@@ -51920,6 +53052,8 @@
         "my.given",
         "my.list",
         "x.community.blocked",
+        "x.community.challenge",
+        "x.community.challenges",
         "x.community.chat",
         "x.community.chats",
         "x.community.comments",
@@ -52002,6 +53136,111 @@
         "my.given",
         "my.list",
         "x.community.blocked",
+        "x.community.challenge",
+        "x.community.challenges",
+        "x.community.chat",
+        "x.community.chats",
+        "x.community.comments",
+        "x.community.feed",
+        "x.community.groups",
+        "x.community.whatOthersSee"
+      ],
+      "pack": "community"
+    },
+    {
+      "name": "x.community.logNumber",
+      "description": "Adds a number to the signed-in {term:customer}'s count in a challenge people log a number for (5 km, 30 minutes), for today or an earlier day of it. Only what the person said they did. (Extension tool from Community 0.1.0.)",
+      "risk": "write",
+      "audiences": [
+        "customer"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "challengeId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "amount": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "maximum": 200000,
+            "multipleOf": 0.01
+          },
+          "date": {
+            "type": "string",
+            "allOf": [
+              {
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+              },
+              {
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+              }
+            ],
+            "description": "The day they did it (YYYY-MM-DD). Left out: today."
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 120
+          }
+        },
+        "required": [
+          "challengeId",
+          "amount"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "me.agreements.asked",
+        "me.agreements.due",
+        "me.agreements.get",
+        "me.agreements.list",
+        "me.agreements.pdf",
+        "me.attention",
+        "me.birthDate.get",
+        "me.birthday.get",
+        "me.calendar",
+        "me.calendarFeed.status",
+        "me.care.view",
+        "me.contact.choices",
+        "me.documents.get",
+        "me.documents.list",
+        "me.family",
+        "me.family.statement",
+        "me.family.tooOldOptions",
+        "me.family.view",
+        "me.get",
+        "me.getIn",
+        "me.health",
+        "me.health.letterForm",
+        "me.location.get",
+        "me.may",
+        "me.phone.alerts",
+        "me.portal",
+        "me.postcode.get",
+        "me.proof.list",
+        "me.sessions.list",
+        "me.warnings",
+        "my.get",
+        "my.given",
+        "my.list",
+        "x.community.blocked",
+        "x.community.challenge",
+        "x.community.challenges",
         "x.community.chat",
         "x.community.chats",
         "x.community.comments",
@@ -52080,6 +53319,8 @@
         "my.given",
         "my.list",
         "x.community.blocked",
+        "x.community.challenge",
+        "x.community.challenges",
         "x.community.chat",
         "x.community.chats",
         "x.community.comments",
@@ -52179,6 +53420,8 @@
         "my.given",
         "my.list",
         "x.community.blocked",
+        "x.community.challenge",
+        "x.community.challenges",
         "x.community.chat",
         "x.community.chats",
         "x.community.comments",
@@ -52248,6 +53491,8 @@
         "my.given",
         "my.list",
         "x.community.blocked",
+        "x.community.challenge",
+        "x.community.challenges",
         "x.community.chat",
         "x.community.chats",
         "x.community.comments",
@@ -52348,6 +53593,8 @@
         "my.given",
         "my.list",
         "x.community.blocked",
+        "x.community.challenge",
+        "x.community.challenges",
         "x.community.chat",
         "x.community.chats",
         "x.community.comments",
@@ -52435,6 +53682,8 @@
         "my.given",
         "my.list",
         "x.community.blocked",
+        "x.community.challenge",
+        "x.community.challenges",
         "x.community.chat",
         "x.community.chats",
         "x.community.comments",
@@ -52521,6 +53770,88 @@
         "my.given",
         "my.list",
         "x.community.blocked",
+        "x.community.challenge",
+        "x.community.challenges",
+        "x.community.chat",
+        "x.community.chats",
+        "x.community.comments",
+        "x.community.feed",
+        "x.community.groups",
+        "x.community.whatOthersSee"
+      ],
+      "pack": "community"
+    },
+    {
+      "name": "x.community.takeOffNumber",
+      "description": "Deletes one number the signed-in {term:customer} logged by mistake. One the {term:business} added to put their count right stays. (Extension tool from Community 0.1.0.)",
+      "risk": "write",
+      "audiences": [
+        "customer"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "logId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "required": [
+          "logId"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "deleted": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "deleted"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "me.agreements.asked",
+        "me.agreements.due",
+        "me.agreements.get",
+        "me.agreements.list",
+        "me.agreements.pdf",
+        "me.attention",
+        "me.birthDate.get",
+        "me.birthday.get",
+        "me.calendar",
+        "me.calendarFeed.status",
+        "me.care.view",
+        "me.contact.choices",
+        "me.documents.get",
+        "me.documents.list",
+        "me.family",
+        "me.family.statement",
+        "me.family.tooOldOptions",
+        "me.family.view",
+        "me.get",
+        "me.getIn",
+        "me.health",
+        "me.health.letterForm",
+        "me.location.get",
+        "me.may",
+        "me.phone.alerts",
+        "me.portal",
+        "me.postcode.get",
+        "me.proof.list",
+        "me.sessions.list",
+        "me.warnings",
+        "my.get",
+        "my.given",
+        "my.list",
+        "x.community.blocked",
+        "x.community.challenge",
+        "x.community.challenges",
         "x.community.chat",
         "x.community.chats",
         "x.community.comments",
@@ -52599,6 +53930,8 @@
         "my.given",
         "my.list",
         "x.community.blocked",
+        "x.community.challenge",
+        "x.community.challenges",
         "x.community.chat",
         "x.community.chats",
         "x.community.comments",
@@ -52677,6 +54010,8 @@
         "my.given",
         "my.list",
         "x.community.blocked",
+        "x.community.challenge",
+        "x.community.challenges",
         "x.community.chat",
         "x.community.chats",
         "x.community.comments",
@@ -52812,6 +54147,8 @@
         "my.given",
         "my.list",
         "x.community.blocked",
+        "x.community.challenge",
+        "x.community.challenges",
         "x.community.chat",
         "x.community.chats",
         "x.community.comments",

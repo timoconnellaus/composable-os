@@ -12,9 +12,12 @@ import {
   agesRefusalOf,
   defineTool,
   type ExtensionContext,
+  heldFields,
+  holdToPay,
   needsRefusal,
   needsRefusalOf,
   OpsCallError,
+  payNowInput,
   z,
 } from "@composable-os/sdk";
 import { gearIn, gearValues } from "./gear-said.ts";
@@ -31,7 +34,6 @@ import {
 } from "./one-to-one-cost.ts";
 import { CLIENT_COACH } from "./one-to-one-objects.ts";
 import { secondKept } from "./one-to-one-rules.ts";
-import { heldFields, holdToPay, payNowInput } from "./pay-now.ts";
 import {
   byIds,
   detailsOf,

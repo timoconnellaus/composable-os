@@ -251,6 +251,10 @@ describe("the generic writes are for tools only", () => {
       "staffing.free",
       // Stage 31a (ADR 0504): the dry run of a requested move (a member's cancel).
       "state.resolve",
+      // Stage 184 (ADRs 2440, 2441): the caller's own count, from records of any pack, and a board
+      // of the people who said yes to one.
+      "tally.board",
+      "tally.mine",
     ]);
     for (const name of ["my.create", "my.update", "my.delete"]) {
       const direct = await call(

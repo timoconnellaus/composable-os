@@ -20,6 +20,7 @@ import type { HandlerContext } from "../operation.ts";
 import { enforceHold, enforceLimit } from "../person-stops/enforce.ts";
 import { watchLow } from "../stock/low.ts";
 import { assertStockMovesKept, stockMovesOnMove } from "../stock/moves.ts";
+import { enforceWhoEntry } from "../who-can/enforce.ts";
 import { assertLimits } from "./limits.ts";
 import { hooksFor, type RecordMove } from "./move-hooks.ts";
 import { type StageCache, stagesLifecycle } from "./stages.ts";
@@ -158,6 +159,15 @@ export async function applyTransition(
       values: { ...placed.values, ...aged.values },
       placeFor: aged.place,
     };
+    // Nor into what is for other people, where no order asks (ADR 2442), at the same moments.
+    await enforceWhoEntry(
+      ctx,
+      object,
+      before,
+      { ...(before ?? {}), ...written, ...outcome.values },
+      options.by,
+      { written, imported: options.imported === true },
+    );
     // Nor without the level or skill it needs first (ADR 2171), at the same moments.
     await enforceNeedsEntry(
       ctx,

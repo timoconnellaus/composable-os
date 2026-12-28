@@ -72,6 +72,7 @@ export const MODULE_STATE = {
   // The plan editor's keys of the prices just added, never saved (stage 151).
   "packs/memberships/client/plan-form.ts#made": ["call", BROWSER],
   // What the plan editor just saved, said once on the list that opens in its place (stage 151).
+  "packs/community/blocks/community-challenges/challenges-screen.tsx#justDone": ["call", BROWSER],
   "packs/memberships/blocks/memberships-plan-editor/plans-and-passes.tsx#justSaved": [
     "call",
     BROWSER,

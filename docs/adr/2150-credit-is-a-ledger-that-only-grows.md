@@ -38,3 +38,8 @@ credit is taken off by the minute's sweep.
   rows pass; it was run on a filled database first. It cannot be rolled back once credit has paid
   for something, since the release before refuses to read a `stored_value` row.
 - Rewards (stage 34 step 11) and a plan's proration can add their own `rule` and need no new table.
+
+## Amended 2026-12-27 (stage 184, [ADR 2443](2443-credit-from-a-packs-tool.md))
+
+A pack's tool that a person pressed may give credit, as that person's gift: their permission, their
+limit.

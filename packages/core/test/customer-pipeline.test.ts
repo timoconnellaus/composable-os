@@ -1000,6 +1000,10 @@ describe("the closed handler context (ADR 0413)", () => {
       "subscription.start",
       "subscription.startInApp",
       "subscription.unpause",
+      // Stage 184 (ADRs 2440, 2441): the caller's own count, from records of any pack, and a board
+      // of the people who said yes to one.
+      "tally.board",
+      "tally.mine",
       // The check-in tablet (stage 169, ADR 2293): who a code is, their visit and their booking.
       "visit.arrive",
       // Stage 165 (ADR 2250): writes as the host, after the seam shows the waiter's own booking.

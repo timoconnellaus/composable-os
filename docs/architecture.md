@@ -3100,6 +3100,15 @@ and summaries leave them out. Only the `chat.*` operations read one: a person on
 only while the account looks after the person now. `chat.open` lets an admin read one for a day, for a
 reason both people see.
 
+**Counting what people did** ([ADR 2440](adr/2440-counting-what-people-did.md),
+`packages/core/src/visibility/tally.ts`). A record that says its person did something declares
+`counted` (an attended booking, a done session, a test's result); one that puts a person in something
+with dates and a target declares `tally` (a place in a challenge). Neither names the other, and the
+host joins them in one read each time: no count is stored. `tally.mine` tells a customer their own,
+`tally.board` tells those in it who said yes ([ADR 2441](adr/2441-who-is-on-a-challenges-board.md)),
+and `tally.list` tells staff everybody's, each from a pack's tool only. Days run in the business's
+time zone.
+
 **For a dependant** ([ADR 0540](adr/0540-the-family-link.md), `packages/core/src/visibility/guardians.ts`,
 `core_person_link`, migration 0650). Staff with `people:link`, a person only (`person.link.add`,
 `person.link.end`), link a guardian (a parent) to a dependant (a child). On an object whose

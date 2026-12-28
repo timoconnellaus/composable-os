@@ -42,6 +42,7 @@ import type { SellableSpec } from "./sellable.ts";
 import type { StaffedSpec } from "./staffed.ts";
 import type { StatesSpec } from "./states.ts";
 import type { StockMovesSpec, StockSpec } from "./stock.ts";
+import type { CountedSpec, TallySpec } from "./tally.ts";
 import type { TeamSpec } from "./team.ts";
 import type { PackTier } from "./tier.ts";
 import type { UniqueSpec } from "./unique.ts";
@@ -486,6 +487,17 @@ export interface ObjectSpec {
    * a class attended. New and coming back are read from it.
    */
   joined?: JoinedSpec;
+  /**
+   * A record of it is something its person did (see CountedSpec, ADR 2440): a class attended, a
+   * workout done, a test's result. A `tally`, of any extension, may count it.
+   */
+  counted?: CountedSpec;
+  /**
+   * A record of it puts its person in something with a start and an end (see TallySpec, ADR 2440):
+   * a place in a challenge. The host counts what they did and says who sees whose. Only shipped
+   * extensions and an org's own may declare it.
+   */
+  tally?: TallySpec;
   /**
    * What someone must have first (see NeedsSpec, ADR 2170): the field that holds it. Checked when
    * someone buys it, and on the records that name it with `agesOf`.

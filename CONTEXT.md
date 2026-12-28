@@ -1753,7 +1753,8 @@ half without a public exists; `recurring` (a series that makes dated records, we
 (ADR 0501, with waitlists, ADR 0520) and declared uniqueness (ADR 0502), which exist since stage
 31; `allowance` (ADR 0493), which exists since stage 32b; `staffed` (a shift and its time claim,
 ADR 0621), which exists since stage 45; `circle` (records people make for each other, ADR 2090),
-which exists since stage 149.
+which exists since stage 149; `counted` and `tally` (what a person did, and what it counts towards,
+ADR 2440), which exist since stage 184.
 _Avoid_: hook, trigger (a trigger starts an automation), plugin
 
 **Circle** (stage 149, ADR 2090)
@@ -1771,6 +1772,13 @@ A person is shown to others by their picture and short name ("Priya N"), only wh
 on class lists, on challenge boards, in shout-outs. **Who's going** is the people on a class who said
 yes, never everyone booked. Nobody under 18 is shown.
 _Avoid_: public, attendees, roster (staff's list of everyone booked)
+
+**Challenge** (stage 184, ADR 2440)
+Something a business runs from a day to a day, with a target or as many as people can: 20 classes in
+8 weeks. Someone who joins has an **entry**. Their **count** is worked out by the host each time from
+what other packs say they did, and kept nowhere. The **board** is the people in it who said yes, in
+places or in **bands** ("20 or more").
+_Avoid_: leaderboard, competition, streak, points
 
 **Pack**
 A shipped extension plus its headless client hooks, versioned and released by the platform, turned

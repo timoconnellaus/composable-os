@@ -36,6 +36,7 @@ import { sellableManifestSchema } from "../sellable.ts";
 import { staffedManifestSchema } from "../staffed.ts";
 import { statesManifestSchema } from "../states.ts";
 import { stockManifestSchema, stockMovesManifestSchema } from "../stock.ts";
+import { countedManifestSchema, tallyManifestSchema } from "../tally.ts";
 import { teamManifestSchema } from "../team.ts";
 import { uniqueManifestSchema } from "../unique.ts";
 import { joinedManifestSchema, whoCanManifestSchema } from "../who-can.ts";
@@ -203,6 +204,8 @@ export const objectManifestSchema = z.object({
   bringOf: bringOfManifestSchema.optional(),
   whoCan: whoCanManifestSchema.optional(),
   joined: joinedManifestSchema.optional(),
+  counted: countedManifestSchema.optional(),
+  tally: tallyManifestSchema.optional(),
   needs: needsManifestSchema.optional(),
   needed: neededManifestSchema.optional(),
   healthNotes: healthNotesManifestSchema.optional(),

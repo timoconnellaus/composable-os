@@ -840,6 +840,15 @@ function outsideDeclarations(manifest: ExtensionManifest): CheckIssue[] {
         message: `A runtime extension cannot let customers read each other's ${name} records. ${why}`,
       });
     }
+    // What a person did counted for others to see (ADR 2440): a reviewed change too.
+    if (object.tally) {
+      issues.push({
+        stage: "contract",
+        code: "outside_audience",
+        path: `objects.${name}.tally`,
+        message: `A runtime extension cannot show customers how others in ${name} are doing. ${why}`,
+      });
+    }
     // What a customer is given of a record they may not read (ADR 2141): a reviewed change too.
     if (object.gives) {
       issues.push({

@@ -1,8 +1,8 @@
 // Turning extension source into sandbox modules: transpile TypeScript (sucrase: types stripped,
 // ES modules kept), then check and rewrite imports. Extension code may import only its own files
 // (relative paths that stay inside the extension) and `@composable-os/sdk`, whose words
-// (`@composable-os/sdk/messages`, what a pack's messages file reads) are the same module. Host modules are never imported
-// by extension code: the fixed entry module (src/executor/worker-code.ts) wires only the declared
+// (`@composable-os/sdk/messages` and `/result-words`, for files a pack's screens read too) are the
+// same module. Host modules are never imported by extension code: the fixed entry module (src/executor/worker-code.ts) wires only the declared
 // ones and hands them to tools as `ctx`, so an undeclared module cannot be reached (ADR 0025).
 // `node:*`, other packages, dynamic `import()` and `require` are refused here; the Dynamic
 // Worker's loader refuses anything unconfigured as a second line.
@@ -12,8 +12,15 @@ import type { transform as sucraseTransform } from "sucrase";
 import { resolveOwnImport } from "./resolve.ts";
 
 export const SDK_SPECIFIER = "cos-sdk";
-/** What extension code may import by name: both are the one SDK module the sandbox holds. */
-export const SDK_IMPORTS: readonly string[] = ["@composable-os/sdk", "@composable-os/sdk/messages"];
+/**
+ * What extension code may import by name: each is the one SDK module the sandbox holds. The two
+ * smaller ones are for files a pack's screens read too, which must not carry the whole SDK.
+ */
+export const SDK_IMPORTS: readonly string[] = [
+  "@composable-os/sdk",
+  "@composable-os/sdk/messages",
+  "@composable-os/sdk/result-words",
+];
 export const MAX_FILES = 100;
 /**
  * How much source one extension may have, comments included. It stops a runaway one before it is

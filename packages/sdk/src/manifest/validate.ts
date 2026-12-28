@@ -59,6 +59,7 @@ import { checkGrantedHolder, checkObjectSellable } from "../sellable.ts";
 import { checkObjectStaffed } from "../staffed.ts";
 import { checkObjectStates, resolveFieldPath } from "../states.ts";
 import { checkObjectStock, checkObjectStockMoves } from "../stock.ts";
+import { checkObjectTally } from "../tally.ts";
 import { checkObjectTeam } from "../team.ts";
 import { checkObjectUnique } from "../unique.ts";
 import { checkObjectWhoCan } from "../who-can.ts";
@@ -302,7 +303,8 @@ export function validateManifest(
   for (const names of sets) {
     const withParts = mergeParts(declared, names);
     for (const issue of withParts.issues) push({ code: "contract", ...issue });
-    // The parts that are off stay declared: a name that is one of their fields is not a mistake.
+    // The parts that are off stay declared: a declaration may name a field one of them adds
+    // (`fieldInPart`), and says nothing more until that part is on.
     const off = Object.entries(declared.parts).filter(([name]) => !names.includes(name));
     const result = validateWhole(
       { ...withParts.manifest, parts: off.length ? Object.fromEntries(off) : undefined },
@@ -639,6 +641,7 @@ function validateWhole(
     checkObjectBring(m, name, object, contract);
     checkObjectLends(m, name, object, contract);
     checkObjectWhoCan(m, name, object, contract);
+    checkObjectTally(m, name, object, contract);
     checkObjectNeeds(m, name, object, contract);
     checkObjectHealthNotes(m, name, object, contract);
     checkObjectPersonRules(m, name, object, contract);

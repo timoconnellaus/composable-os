@@ -22,6 +22,11 @@ const MADE_BY_HAND: Record<string, string | { none: string }> = {
   "community.like": { none: "pressed by whoever likes the post" },
   "community.report": { none: "sent by whoever reports a post" },
   "community.block": { none: "made by whoever blocks someone" },
+  "community.challenge": { none: "set up on the Challenges screen (saveChallenge)" },
+  "community.entry": {
+    none: "made by joining, or by the business adding someone (addToChallenge)",
+  },
+  "community.log": { none: "logged by whoever is in it, or a count put right (putCountRight)" },
   "community.profile": { none: "kept by the host's tools: rules read, and a pause" },
   "bookings.appointment":
     "Book an appointment | person, service, startsAt, staffMember, room, paidOtherwise, note",
