@@ -90,6 +90,7 @@ describe("the manifest", () => {
       "makeUpEnding",
       "missSettled",
       "noAttendanceTaken",
+      "smallClassAsked",
       // Stage 152: one to ones.
       "oneToOneAsked",
       "oneToOneBooked",
@@ -164,6 +165,7 @@ describe("the manifest", () => {
     // are in the app.
     const inApp = [
       "noAttendanceTaken",
+      "smallClassAsked",
       "coachWordsWaiting",
       "coachAsked",
       "reviewBooked",
