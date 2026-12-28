@@ -174,9 +174,8 @@ function Page() {
       >
         <ChromeShell chrome={{ ...chrome, width: size.width, height: size.height }}>
           <main className="min-h-0 flex-1 overflow-auto p-8 phone:p-4">
-            <h1 className="mx-auto mb-4 max-w-2xl text-xl font-semibold">Program for Sam</h1>
             <PersonContext value={{ person, onCurrent }}>
-              <Program start={START} gymLabels={LABELS} />
+              <Program title="Program for Sam" start={START} gymLabels={LABELS} />
             </PersonContext>
           </main>
         </ChromeShell>

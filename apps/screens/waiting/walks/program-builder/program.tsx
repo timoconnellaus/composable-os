@@ -1,7 +1,8 @@
 // The whole of the builder's page: the phases across the top, and the workouts of the week that is shown.
 import { Button } from "@composable-os/ui/components/button";
 import { toast } from "@composable-os/ui/components/sonner";
-import { useState } from "react";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@composable-os/ui/components/tabs";
+import { useEffect, useState } from "react";
 import { copyOfWeek, type Week } from "./blocks.ts";
 import { type CardAction, CardMenu } from "./exercise-card.tsx";
 import { NewLabel } from "./new-label.tsx";
@@ -24,8 +25,20 @@ import {
 } from "./phases.ts";
 import { ReadWeek } from "./read-week.tsx";
 import { WeekList } from "./week-list.tsx";
+import { WholeProgram } from "./whole-program.tsx";
 
-export function Program({ start, gymLabels }: { start: Phase[]; gymLabels: PhaseLabel[] }) {
+export function Program({
+  title,
+  start,
+  gymLabels,
+}: {
+  title: string;
+  start: Phase[];
+  gymLabels: PhaseLabel[];
+}) {
+  const [view, setView] = useState("week");
+  // The workout pressed in the whole program: its week shows it open and in view.
+  const [sought, setSought] = useState<string>();
   const [phases, setPhases] = useState(start);
   const [labels, setLabels] = useState(gymLabels);
   const [labelling, setLabelling] = useState<string>();
@@ -147,60 +160,86 @@ export function Program({ start, gymLabels }: { start: Phase[]; gymLabels: Phase
       : []),
   ];
   return (
-    <>
-      <div className="mx-auto mb-6 max-w-2xl">
-        <div className="-mx-5 phone:-mx-3">
-          <PhaseStrip
-            phases={phases}
-            weeks={weeks}
-            labels={labels}
-            shown={shown.id}
-            onShow={setPicked}
-            onLabel={(id, label) => change((now) => withLabel(now, id, label))}
-            onNewLabel={setLabelling}
-            onLength={setLength}
-            onMove={(id, before) => change((now) => movePhase(now, id, before))}
-            actionsFor={phaseActions}
-            adding={adding}
-          />
-        </div>
-        <div className="mt-4 flex min-h-9 flex-wrap items-center gap-x-3 gap-y-2">
-          <h2 aria-live="polite" className="text-lg font-semibold">
-            {repeats ? `Week ${number} repeats week ${repeats.number}` : `Week ${number}`}
-          </h2>
-          {repeatedIn.length > 0 ? (
-            <p className="text-muted-foreground">Repeats in {weeksText(repeatedIn)}</p>
-          ) : null}
-          {repeats ? (
-            <span className="flex flex-wrap gap-2">
-              <Button variant="outline" size="sm" onClick={() => setPicked(repeats.id)}>
-                Edit week {repeats.number}
-              </Button>
-              <Button variant="outline" size="sm" onClick={() => setOwn(copyOfWeek(week))}>
-                Make week {number} different
-              </Button>
-            </span>
-          ) : null}
-          {weekActions.length > 0 ? (
-            <CardMenu actions={weekActions} className="mr-9 ml-auto phone:mr-0" />
-          ) : null}
-        </div>
+    <Tabs value={view} onValueChange={setView} className="gap-6">
+      <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
+        <h1 className="text-xl font-semibold">{title}</h1>
+        <TabsList>
+          <TabsTrigger value="week">Week</TabsTrigger>
+          <TabsTrigger value="whole">Whole program</TabsTrigger>
+        </TabsList>
       </div>
-      {repeats ? (
-        <ReadWeek key={shown.id} week={week} />
-      ) : (
-        <WeekList
-          key={shown.id}
-          week={week}
-          open={open}
-          onOpen={setOpen}
-          onWeek={(next) =>
-            change((now) =>
-              withWeek(now, shown.id, (w) => (w.own ? { ...w, own: next(w.own) } : w)),
-            )
-          }
+      <TabsContent value="whole">
+        <WholeProgram
+          weeks={weeks}
+          labels={labels}
+          nameOf={nameOf}
+          onOpen={(id, workout) => {
+            setPicked(id);
+            setView("week");
+            setSought(workout);
+            if (workout) setOpen((now) => [...now.filter((o) => o !== workout), workout]);
+          }}
         />
-      )}
+      </TabsContent>
+      <TabsContent value="week">
+        <Seek workout={sought} />
+        <div className="mx-auto mb-6 max-w-2xl">
+          <div className="-mx-5 phone:-mx-3">
+            <PhaseStrip
+              phases={phases}
+              weeks={weeks}
+              labels={labels}
+              shown={shown.id}
+              onShow={(id) => {
+                setPicked(id);
+                setSought(undefined);
+              }}
+              onLabel={(id, label) => change((now) => withLabel(now, id, label))}
+              onNewLabel={setLabelling}
+              onLength={setLength}
+              onMove={(id, before) => change((now) => movePhase(now, id, before))}
+              actionsFor={phaseActions}
+              adding={adding}
+            />
+          </div>
+          <div className="mt-4 flex min-h-9 flex-wrap items-center gap-x-3 gap-y-2">
+            <h2 aria-live="polite" className="text-lg font-semibold">
+              {repeats ? `Week ${number} repeats week ${repeats.number}` : `Week ${number}`}
+            </h2>
+            {repeatedIn.length > 0 ? (
+              <p className="text-muted-foreground">Repeats in {weeksText(repeatedIn)}</p>
+            ) : null}
+            {repeats ? (
+              <span className="flex flex-wrap gap-2">
+                <Button variant="outline" size="sm" onClick={() => setPicked(repeats.id)}>
+                  Edit week {repeats.number}
+                </Button>
+                <Button variant="outline" size="sm" onClick={() => setOwn(copyOfWeek(week))}>
+                  Make week {number} different
+                </Button>
+              </span>
+            ) : null}
+            {weekActions.length > 0 ? (
+              <CardMenu actions={weekActions} className="mr-9 ml-auto phone:mr-0" />
+            ) : null}
+          </div>
+        </div>
+        {repeats ? (
+          <ReadWeek key={shown.id} week={week} sought={sought} />
+        ) : (
+          <WeekList
+            key={shown.id}
+            week={week}
+            open={open}
+            onOpen={setOpen}
+            onWeek={(next) =>
+              change((now) =>
+                withWeek(now, shown.id, (w) => (w.own ? { ...w, own: next(w.own) } : w)),
+              )
+            }
+          />
+        )}
+      </TabsContent>
       {labelling ? (
         <NewLabel
           taken={labels.map((l) => l.name)}
@@ -212,7 +251,7 @@ export function Program({ start, gymLabels }: { start: Phase[]; gymLabels: Phase
           }}
         />
       ) : null}
-    </>
+    </Tabs>
   );
 }
 
@@ -233,4 +272,13 @@ function putBack(now: Phase[], phase: Phase, at: number, id: string): Phase[] {
     0,
     [{ ...week, own }],
   );
+}
+
+/** Brings the workout into view when the week is shown. */
+function Seek({ workout }: { workout: string | undefined }) {
+  useEffect(() => {
+    if (workout)
+      document.querySelector(`[data-workout="${workout}"]`)?.scrollIntoView({ block: "start" });
+  }, [workout]);
+  return null;
 }

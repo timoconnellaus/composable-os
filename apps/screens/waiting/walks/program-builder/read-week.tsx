@@ -13,22 +13,43 @@ import type { Group } from "./supersets.ts";
 import { Tie } from "./tie.tsx";
 import { BlockLine } from "./workout-heading.tsx";
 
-export function ReadWeek({ week }: { week: Week }) {
+export function ReadWeek({
+  week,
+  sought,
+}: {
+  week: Week;
+  /** The workout to start with open. */
+  sought?: string | undefined;
+}) {
   return (
     <section aria-label="Workouts" className="mx-auto flex max-w-2xl flex-col gap-8">
       {week.workouts.map((workout) => (
-        <ReadWorkout key={workout.id} week={week} workout={workout} />
+        <ReadWorkout
+          key={workout.id}
+          week={week}
+          workout={workout}
+          startOpen={workout.id === sought}
+        />
       ))}
     </section>
   );
 }
 
-function ReadWorkout({ week, workout }: { week: Week; workout: Workout }) {
-  const [open, setOpen] = useState(false);
+function ReadWorkout({
+  week,
+  workout,
+  startOpen,
+}: {
+  week: Week;
+  workout: Workout;
+  startOpen: boolean;
+}) {
+  const [open, setOpen] = useState(startOpen);
   const blocks = week.blocks.filter((b) => b.workout === workout.id);
   return (
     <article
       aria-label={`Workout ${week.workouts.indexOf(workout) + 1}`}
+      data-workout={workout.id}
       className="relative -mx-5 rounded-2xl border border-border bg-muted px-5 py-3 phone:-mx-3 phone:px-3"
     >
       <header className="flex items-start gap-x-2">

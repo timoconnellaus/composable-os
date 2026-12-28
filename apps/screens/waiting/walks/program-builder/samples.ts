@@ -1,5 +1,12 @@
 // A made-up week, with a block of each block type to look at.
-import { type Block, copyOfWeek, onlyWorkout, type Week, type Workout } from "./blocks.ts";
+import {
+  type Block,
+  copyOfWeek,
+  onlyWorkout,
+  type Week,
+  type Workout,
+  withoutWorkout,
+} from "./blocks.ts";
 import { type ExerciseType, example, type ProgramExercise } from "./model.ts";
 import type { Phase, PhaseLabel } from "./phases.ts";
 
@@ -96,10 +103,50 @@ export const LABELS: PhaseLabel[] = [
   { id: "test", name: "Test", colour: "rose" },
 ];
 
-/** Eight weeks, the last of Build made different. */
+/** With other sets, or another level, for some of its exercises. */
+function asking(
+  week: Week,
+  asks: Record<string, [sets: number, reps: string, weight: string]>,
+  pick?: string,
+): Week {
+  return {
+    ...week,
+    groups: week.groups.map((g) => ({
+      ...g,
+      exercises: g.exercises.map((x) => {
+        const [sets, reps, weight] = asks[x.name] ?? [];
+        const level = x.levels?.find((l) => l.name === pick);
+        return {
+          ...x,
+          ...(level ? { pick: level.key } : {}),
+          ...(sets
+            ? {
+                sets: Array.from({ length: sets }, (_, i) => ({
+                  id: i + 1,
+                  type: "normal" as const,
+                  reps,
+                  weight,
+                })),
+              }
+            : {}),
+        };
+      }),
+    })),
+  };
+}
+
+/** Eight weeks: heavier in Build, whose last week is different, and one easy week. */
 export function phasesFrom(week: Week): Phase[] {
-  const only = (id: string) => copyOfWeek(onlyWorkout(week, id));
-  const later = copyOfWeek(week);
+  const heavy = asking(
+    copyOfWeek(week),
+    { "Back squat": [5, "5", "75"], "Overhead press": [4, "5", "35"] },
+    "Full",
+  );
+  const easy = asking(copyOfWeek(onlyWorkout(week, "1")), {
+    "Back squat": [2, "8", "50"],
+    "Overhead press": [2, "8", "25"],
+    "Seated row": [2, "10", "30"],
+  });
   return [
     {
       id: "base",
@@ -109,8 +156,17 @@ export function phasesFrom(week: Week): Phase[] {
     {
       id: "build",
       label: "build",
-      weeks: [{ id: "w5", own: later }, { id: "w6" }, { id: "w7", own: only("2") }],
+      weeks: [
+        { id: "w5", own: heavy },
+        { id: "w6" },
+        {
+          id: "w7",
+          own: asking(withoutThird(copyOfWeek(heavy)), { "Back squat": [5, "3", "82.5"] }),
+        },
+      ],
     },
-    { id: "deload", label: "deload", weeks: [{ id: "w8", own: only("1") }] },
+    { id: "deload", label: "deload", weeks: [{ id: "w8", own: easy }] },
   ];
 }
+
+const withoutThird = (week: Week) => withoutWorkout(week, week.workouts[2]?.id ?? "");
