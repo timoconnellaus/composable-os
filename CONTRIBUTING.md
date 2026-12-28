@@ -261,7 +261,8 @@ Status: **spec agreed (owner, 2027-01-14)**
 ```
 
 Until it is agreed the status says so (`proposed`). Work that needs no PRD or changes no screen
-says `PRD: not needed: <why>` or `Screens: not needed: <why>`.
+says `PRD: not needed: <why>` or `Screens: not needed: <why>`. A PRD that is not public is named by
+its epic: `PRD: epic #12`.
 
 Progress is recorded in the stage spec (`docs/stages/NN-*.md`), in its `## Status` section, and
 read with `pnpm stage:status` (`--next` lists every step whose needs are all built, `--json` the

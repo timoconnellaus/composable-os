@@ -9,19 +9,20 @@ Describes extension contract version 1. Nothing here depends on it: the line is 
 check.
 
 A short retro closes each stage of a feature (ADR 2910). It improves the process; it does not
-produce a document. It is done when a skill, a rule or a check has changed on `main`.
+produce a document. It is done when what it changed is on `main` or has its own issue, or when
+there was nothing to change.
 
 | Closes | When | Look at |
 | --- | --- | --- |
 | The PRD | Same session, once it is agreed | Each decision of yours the owner had to correct, and what would have made you decide well |
 | The screens | Same session, before a new one starts the back end | The rounds each part took, the corrections given (`kim corrections`), changes to the PRD |
-| The back end | Once it is deployed | Comments and fixes on the pull requests, deviations in the spec, changes to the PRD, mistakes in built screens, tests that failed after merging, the deploy |
+| The back end | Once it is deployed | The review findings (`review-build`) and their answers, fixes on the pull requests, deviations in the spec, changes to the PRD, mistakes in built screens, tests that failed after merging, the deploy |
 
 ## Steps
 
 1. **Go through what happened,** from the row above. Ask the owner only what the record doesn't say.
-2. **For each thing that went wrong or took twice, find what would have stopped it,** and take the
-   first of these that can:
+2. **For each thing that went wrong or took twice, find what would have stopped it.** A finding that
+   came up in more than one review always counts. Take the first of these that can:
    1. **An automatic check.** If a machine can judge it, write the check: a rule in `scripts/rules/`
       with its test, or the screen checks in `design/tools`.
    2. **A skill,** when it is about how to do a kind of work, or what a product is
@@ -37,12 +38,12 @@ produce a document. It is done when a skill, a rule or a check has changed on `m
    covers. A rule about money, safety, privacy or permission is dropped only by the owner, and so is
    any rule the owner gave.
 5. **Make the changes now,** in one pull request (the stage's own, if it is still open). A change
-   too big for it gets its own issue, and the retro stays open until that is merged.
+   too big for it gets its own issue. Neither holds up the next stage.
 6. **Leave a short note:** five lines at most in that pull request's description, saying what
-   changed and why. No retro file is kept. Then move the epic to its next stage's label, or close it
-   after the last retro.
-
-If nothing needs changing, say so in one line on the epic, and move it on.
+   changed and why. No retro file is kept.
+7. **Tick the retro's line** (2, 4 or 8), which moves the epic on, and closes it after the last:
+   `pnpm epic done <number> <line> <link to the pull request or the issue>`. When nothing needs
+   changing: `pnpm epic done <number> <line> "nothing to change"`.
 
 ## The check
 

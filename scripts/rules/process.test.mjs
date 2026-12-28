@@ -47,6 +47,8 @@ test("a spec not marked ready, or agreed before this began, is left alone", () =
 
 test("a spec marked ready names its agreed PRD and its compared, agreed screens", () => {
   assert.deepEqual(check(PRD, SCREENS, NOW), []);
+  assert.deepEqual(check("PRD: epic #12", SCREENS, NOW), []);
+  assert.equal(check("PRD: the epic", SCREENS, NOW).length, 1);
   assert.equal(check(NOW).length, 2);
   assert.equal(check("PRD: [D](../prds/draft.md)", SCREENS, NOW).length, 1);
   assert.equal(check("PRD: [N](../prds/none.md)", SCREENS, NOW).length, 1);

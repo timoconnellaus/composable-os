@@ -2,18 +2,19 @@
 // Every piece of work has an issue (ADR 1950, .github/workflows/work-tracking.yml). Two modes:
 //
 //   --pr      A pull request names the issue it finishes ("Closes #12") or is one part of
-//             ("Part of #12"), and a PRD it adds names an open epic. Run on each pull request with
-//             REPO, PR and GH_TOKEN.
+//             ("Part of #12"). A PRD it adds names an open epic. When its issue is under an epic, the
+//             epic's PRD is agreed before anything that runs is changed (ADR 2910). Run on each pull
+//             request with REPO, PR and GH_TOKEN.
 //   --daily   One open issue labelled `tracking` lists the pull requests with no issue, the issues
 //             being built with nothing new, the pull requests that have gone quiet, and the epics
-//             with no PRD or no single stage. It is
-//             closed when there is nothing to list. Run once a day with REPO and GH_TOKEN; with
+//             whose lines and stage label disagree. It is closed when there is nothing to list. Run once a day with REPO and GH_TOKEN; with
 //             DRY_RUN=1 it prints the list and writes nothing.
 //
 // Needs the gh CLI. Everything a pull request or an issue says is read from the API as data and
 // never reaches a shell.
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import { epicProblem, isEpic, labelled, onlyWords, readSteps } from "./epics.mjs";
 
 /** A pull request opened before this is left alone by the check; the daily list still shows it. */
 export const CHECKED_FROM = "2026-12-26T00:00:00Z";
@@ -22,8 +23,8 @@ export const NO_ISSUE = "no-issue";
 /** An issue someone is building now. */
 export const BUILDING = "building";
 export const REPORT = "tracking";
-/** An epic carries one of these, the stage its feature is at (ADR 1950); the label makes it one. */
-export const STAGES = ["epic: prd", "epic: screens", "epic: build", "epic: deployed"];
+/** An issue under an epic that needs no agreed PRD: maintenance, or work under way before the epic. */
+export const NO_PRD = "no-prd";
 export const QUIET_DAYS = 3;
 const TITLE = "Work with no issue, or gone quiet";
 const DAY = 24 * 60 * 60 * 1000;
@@ -42,10 +43,6 @@ export function issuesNamed(body, repo) {
   return [...new Set([...text.matchAll(named)].map((m) => Number(m[1])))];
 }
 
-const labelled = (item, label) => (item.labels ?? []).some((l) => l.name === label);
-
-const stagesOf = (item) => STAGES.filter((stage) => labelled(item, stage));
-
 /** What is wrong with the epics named by the PRDs a pull request adds. `files` is GitHub's list. */
 export function checkEpics(files, find) {
   const wrong = [];
@@ -54,7 +51,7 @@ export function checkEpics(files, find) {
     const n = Number(/^\+Epic: #(\d+)\s*$/m.exec(patch ?? "")?.[1]);
     if (!n) continue; // The header has not changed, or has no epic, which `pnpm lint` says.
     const issue = find(n);
-    if (!issue || issue.pull_request || issue.state !== "open" || !stagesOf(issue).length)
+    if (!issue || issue.pull_request || issue.state !== "open" || !isEpic(issue))
       wrong.push(`#${n}, which it calls its epic, is not an open issue with an "epic:" label`);
   }
   return wrong.length
@@ -62,11 +59,37 @@ export function checkEpics(files, find) {
     : { ok: true };
 }
 
-/** Whether an epic is at no single stage, or is past its PRD and does not link one. */
-export function epicIsWrong(issue) {
-  const stages = stagesOf(issue);
-  if (stages.length !== 1) return stages.length > 1;
-  return stages[0] !== STAGES[0] && !/docs\/prds\/[\w-]+\.md/.test(issue.body ?? "");
+const prdAgreed = (epic) => readSteps(epic.body)?.[0].done === true;
+
+/**
+ * Whether what this pull request builds has its PRD agreed. Asked only of an issue under an epic:
+ * most work has none yet. `parentOf` gives the issue an issue is under, or null.
+ */
+export function checkOrder(pr, files, repo, find, parentOf) {
+  const wrong = [];
+  if (!labelled(pr, NO_PRD) && !onlyWords(files.map((f) => f.filename)))
+    for (const n of issuesNamed(pr.body, repo)) {
+      const issue = find(n);
+      if (!issue || issue.pull_request || labelled(issue, "bug") || labelled(issue, NO_PRD))
+        continue;
+      const epic = isEpic(issue) ? issue : parentOf(n);
+      if (epic && isEpic(epic) && !prdAgreed(epic))
+        wrong.push(`#${n} is under epic #${epic.number}, whose PRD is not agreed`);
+    }
+  // A spec whose PRD is not in this public repository names the epic instead (docs/prds/README.md).
+  for (const { filename, patch } of files) {
+    const n = /^docs\/stages\//.test(filename) && /^\+PRD: epic #(\d+)\s*$/m.exec(patch ?? "")?.[1];
+    if (!n) continue;
+    const epic = find(Number(n));
+    if (!epic || !isEpic(epic) || !prdAgreed(epic))
+      wrong.push(`${filename} names epic #${n}, which is not an epic with its PRD agreed`);
+  }
+  return wrong.length
+    ? {
+        ok: false,
+        says: `${wrong.join("; ")}. The PRD comes first (AGENTS.md, How a feature is built). A bug fix has the label bug on its issue; other work that needs no PRD has ${NO_PRD}, and its description says why.`,
+      }
+    : { ok: true };
 }
 
 /** Whether a pull request has to name an issue at all, and if not, why. */
@@ -116,7 +139,7 @@ export function findings({ pulls, issues, repo, now }) {
     untracked: pulls.filter((pr) => !excused(pr) && !issuesNamed(pr.body, repo).length),
     stalled: building.filter((i) => !named.has(i.number) && quiet(i, now) >= QUIET_DAYS),
     quietPulls: pulls.filter((pr) => quiet(pr, now) >= QUIET_DAYS),
-    epics: issues.filter(epicIsWrong),
+    epics: issues.filter(epicProblem),
   };
 }
 
@@ -134,11 +157,11 @@ export function reportText(found, { repo, now }) {
   // redirect.github.com, because a plain link would leave a mention on each item listed, and a
   // mention can count as something new on it.
   const line = (kind) => (item) => {
-    const url = `https://redirect.github.com/${repo}/${kind}/${item.number}`;
+    const url = `https://redirect.github.com/${repo}/${kind === "pull" ? kind : "issues"}/${item.number}`;
     const days = quiet(item, now);
     const since =
       days < 1 ? "changed today" : `nothing new for ${days} day${days === 1 ? "" : "s"}`;
-    return `- [${item.number}](${url}) ${plain(item.title)} (${since}${item.draft ? ", draft" : ""})`;
+    return `- [${item.number}](${url}) ${plain(item.title)} (${since}${item.draft ? ", draft" : ""})${kind === "epics" ? `: ${epicProblem(item)}` : ""}`;
   };
   const part = (heading, items, kind) =>
     items.length ? [`**${heading}**`, "", ...items.map(line(kind)), ""] : [];
@@ -146,7 +169,7 @@ export function reportText(found, { repo, now }) {
     ...part("Pull requests with no issue", found.untracked, "pull"),
     ...part("Being built, with no pull request and nothing new", found.stalled, "issues"),
     ...part("Pull requests gone quiet", found.quietPulls, "pull"),
-    ...part("Epics with no link to a PRD, or with two stage labels", found.epics, "issues"),
+    ...part("Epics whose lines and stage label disagree", found.epics, "epics"),
   ];
   if (!lines.length) return null;
   return [
@@ -193,9 +216,13 @@ function runPull(repo, number) {
   const find = (n) => gh([`repos/${repo}/issues/${n}`]);
   const said = checkPull(pr, repo, find);
   console.log(said.ok ? said.says : `::error title=No issue::${said.says}`);
-  const epics = checkEpics(all(`repos/${repo}/pulls/${number}/files?`), find);
+  const files = all(`repos/${repo}/pulls/${number}/files?`);
+  const epics = checkEpics(files, find);
   if (!epics.ok) console.log(`::error title=No epic::${epics.says}`);
-  return said.ok && epics.ok;
+  const parentOf = (n) => gh([`repos/${repo}/issues/${n}/parent`]);
+  const order = checkOrder(pr, files, repo, find, parentOf);
+  if (!order.ok) console.log(`::error title=No agreed PRD::${order.says}`);
+  return said.ok && epics.ok && order.ok;
 }
 
 function runDaily(repo, dry) {
@@ -216,7 +243,7 @@ function runDaily(repo, dry) {
     for (const n of plan.issues)
       write("PATCH", `repos/${repo}/issues/${n}`, {
         state: "closed",
-        body: "Nothing to list: every open pull request has an issue, none has gone quiet, and every epic links its PRD.",
+        body: "Nothing to list: every open pull request has an issue, none has gone quiet, and every epic's lines and label agree.",
       });
 }
 

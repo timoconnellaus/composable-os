@@ -70,11 +70,13 @@ export function spec(file, text, read) {
   const from = headerLine(text, "PRD");
   const at = from?.line ?? status.line;
   const prds = [...(from?.text ?? "").matchAll(/\]\((?:\.\.\/prds\/)([\w-]+\.md)/g)];
-  if (!prds.length && !REASON.test(from?.text ?? ""))
+  // A PRD kept out of the public repo: the pull request's check asks GitHub whether it is agreed.
+  const byEpic = /^epic #\d+$/.test(from?.text ?? "");
+  if (!prds.length && !byEpic && !REASON.test(from?.text ?? ""))
     found.push({
       file,
       line: at,
-      say: "is agreed and names no PRD: `PRD: [Name](../prds/name.md)`, or `PRD: not needed: <why>`",
+      say: "is agreed and names no PRD: `PRD: [Name](../prds/name.md)`, `PRD: epic #12`, or `PRD: not needed: <why>`",
     });
   for (const [, name] of prds) {
     const agreed = headerLine(read(`docs/prds/${name}`) ?? "", "Status")?.text;

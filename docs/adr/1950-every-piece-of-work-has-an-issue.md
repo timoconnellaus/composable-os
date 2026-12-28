@@ -28,14 +28,14 @@ Nobody could see all of it at once, and a piece could be dropped without anyone 
 
 6. **One epic for each feature or part of the application.** It is an issue, and each piece of work
    is a sub-issue of it (GitHub's own). A bug fix, a small change or maintenance needs no epic.
-7. **One label says which stage it is at,** and makes it an epic: `epic: prd`, `epic: screens`,
-   `epic: build` or `epic: deployed`. It moves on once that stage's retro is done
-   ([ADR 2910](2910-prd-then-screens-then-the-build-with-retros.md)), and the epic closes with the
-   last retro, so a retro has no label of its own.
-8. **The PRD names its epic (`Epic: #12`) and the epic links its PRD.** `pnpm lint` fails a PRD with
-   no epic, and an agreed spec with no PRD. "Names its issue" also fails a pull request adding a PRD
-   whose epic is not an open epic. The daily list adds the epics past their first stage with no link
-   to a PRD, and those with two stage labels.
+7. **One label says which stage it is at,** and makes it an epic: `epic: not started`, `epic: prd`,
+   `epic: screens`, `epic: build` or `epic: deployed`. It follows the epic's eight lines, and both are
+   changed only by `pnpm epic` ([ADR 2910](2910-prd-then-screens-then-the-build-with-retros.md)).
+   The epic closes with its last retro.
+8. **A PRD names its epic (`Epic: #12`).** `pnpm lint` fails a PRD with no epic, and an agreed spec
+   with no PRD. "Names its issue" also fails a pull request adding a PRD whose epic is not an open
+   epic, and one building under an epic whose PRD is not agreed. The daily list adds the epics whose
+   lines and label disagree.
 
 ## Consequences
 

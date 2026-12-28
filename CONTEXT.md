@@ -1504,11 +1504,17 @@ _Avoid_: requirements document, spec (a stage's)
 
 **Epic**
 The GitHub issue for one feature or part of the application, from its PRD to its last retro. It
-links the PRD, one label says which stage it is at, and each piece of work is a sub-issue (ADR 1950).
+has eight lines ticked in order, one label says which stage it is at, and each piece of work is a
+sub-issue (ADR 1950).
 
 **Retro**
 The short look back that closes the PRD, the screens and the deployed back end of a feature. Its
 result is a changed skill, rule or check, never a document (ADR 2910).
+
+**Review** (of a build)
+A finished pull request read by models that did not build it, looking for corners cut and promises
+missed. Each **finding** is answered: fixed, wrong, or left to an issue (ADR 2910).
+_Avoid_: retro (that changes the process)
 
 **Hosted deployment**
 A deployment we run for a customer, with **Platform AI**. Stage 10's control plane, which

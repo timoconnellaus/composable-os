@@ -77,8 +77,9 @@ while rounds are still running (they would have to be rewritten each round).
 1. **Stop the interview,** keeping the plan and the running mockup (`kim design keep`, then
    `kim session stop`), so they land in `.kim/plans/` and `.kim/mockups/`.
 2. **Run the retro** ([`retro`](../retro/SKILL.md)) in this session, so what the rounds taught is
-   fixed before the build, and move the epic to `epic: build`. The rest is a new session, which
-   starts from the PRD, the plan and the mockups.
+   fixed before the build. Tick both lines: `pnpm epic done <number> 3 <link to the mockups>`, then
+   line 4 with the retro's link. The rest is a new session, which starts from the PRD, the plan and
+   the mockups.
 3. **Write the docs:** an ADR for the decisions, the stage spec with its acceptance criteria and
    its `PRD:` and `Screens:` lines (CONTRIBUTING.md, Working in parallel), `CONTEXT.md` for new words and `docs/architecture.md` when the shape changed. Run
    them through `avoid-ai-writing`.
@@ -99,8 +100,9 @@ while rounds are still running (they would have to be rewritten each round).
 6. **Check the built screens yourself** before showing them: each screenshot beside its mockup, the
    theme, the data and every principle from the plan. Send back what differs.
 7. **Show the owner** the built screens beside the mockups and ask whether they pass. Only then
-   open the PR, naming the UI rules applied and each screen's kind. Once it is deployed, a retro
-   closes the back end too.
+   open the PR, naming the UI rules applied and each screen's kind.
+8. **Review it** ([`review-build`](../review-build/SKILL.md)), and tick lines 5 to 7 as each is true.
+   Once it is deployed, a retro closes the back end too.
 
 ## Rules
 

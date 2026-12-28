@@ -1,11 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { newBody, STEPS, writeStep } from "./epics.mjs";
 import {
   CHECKED_FROM,
   checkEpics,
+  checkOrder,
   checkPull,
   decide,
-  epicIsWrong,
   findings,
   issuesNamed,
   plain,
@@ -98,16 +99,45 @@ test("the daily list finds work with no issue and work gone quiet", () => {
   assert.match(text, /- \[21\]\(https:\/\/redirect\.github\.com\/o\/r\.x\/issues\/21\) Has none/);
   assert.match(text, /\[2\]\(\S+\/pull\/2\) A change \(nothing new for 3 days\)/);
   assert.match(text, /\[1\]\(\S+\) A change \(changed today\)/);
+  assert.match(text, /\/issues\/24\) An epic .*: does not have its eight lines/);
 });
 
-test("an epic is at one stage, and links its PRD once it is past that stage", () => {
-  const epic = (body, ...labels) => epicIsWrong({ body, labels: labels.map((name) => ({ name })) });
-  const link = "PRD: https://github.com/o/r.x/blob/main/docs/prds/classes.md";
-  assert.equal(epic("Words", "building"), false);
-  assert.equal(epic(null, "epic: prd"), false);
-  assert.equal(epic(null, "epic: screens"), true);
-  assert.equal(epic(link, "epic: screens"), false);
-  assert.equal(epic(link, "epic: screens", "epic: build"), true);
+test("what is built under an epic waits for its PRD; everything else is let through", () => {
+  const epic = (number, body) => ({ number, body, state: "open", labels: [{ name: "epic: prd" }] });
+  const before = epic(30, newBody("About."));
+  const after = epic(
+    31,
+    writeStep(before.body, { n: 1, name: STEPS[0].name, done: true, proof: "https://a.test" }),
+  );
+  const all = {
+    30: before,
+    31: after,
+    40: { labels: [] },
+    41: { labels: [] },
+    42: { labels: [] },
+    43: { labels: [{ name: "bug" }] },
+  };
+  const parents = { 40: before, 41: after, 43: before };
+  const order = (body, file = "packs/x/a.ts", more = {}, patch = "") =>
+    checkOrder(
+      pr({ body, ...more }),
+      [{ filename: file, patch }],
+      repo,
+      (n) => all[n] ?? null,
+      (n) => parents[n] ?? null,
+    ).ok;
+  assert.equal(order("Part of #40"), false);
+  assert.equal(order("Part of #30"), false);
+  assert.equal(order("Closes #42, part of #40"), false);
+  assert.equal(order("Part of #41"), true);
+  assert.equal(order("Closes #42"), true, "an issue under no epic");
+  assert.equal(order("Closes #43"), true, "a bug");
+  assert.equal(order("Part of #40", "docs/prds/x.md"), true, "the PRD itself");
+  assert.equal(order("Part of #40", "a.ts", { labels: [{ name: "no-prd" }] }), true);
+  const spec = (n) => order("Closes #42", "docs/stages/300-x.md", {}, `@@\n+PRD: epic #${n}\n`);
+  assert.equal(spec(31), true);
+  assert.equal(spec(30), false);
+  assert.equal(spec(42), false);
 });
 
 test("a PRD a pull request adds names an open epic", () => {

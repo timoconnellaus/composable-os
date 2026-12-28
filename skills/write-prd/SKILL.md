@@ -10,11 +10,25 @@ check.
 
 The first step of a feature (ADR 2910). The screens are designed from it
 ([`design-screens`](../design-screens/SKILL.md)), so nothing is drawn until it is agreed.
-`AGENTS.md` (How a feature is built) says which work needs one.
+
+## Which work needs one
+
+- **Needs one:** work that gives people something new to do, or changes how something they do works.
+- **Needs none:** a bug fix, which makes the thing do what was agreed (an urgent one goes ahead at
+  once; its issue has the label `bug`); a small change inside what was agreed, such as a label, a
+  spacing or a default; and maintenance: upgrades, speed, refactors, tests, docs, infrastructure.
+- **In doubt:** does the owner have to decide anything about what people can do? Then it needs one.
+- **Work with no epic** carries on as it began. Once a part has an epic, what has not been started
+  under it waits for its PRD, even if a spec for it was agreed before. An issue under an epic that
+  needs no PRD (maintenance, or work already being built when the epic opened) has the label
+  `no-prd`, and its description says why. "Names its issue" fails any other pull request under an
+  epic whose PRD is not agreed, unless it changes only documents.
 
 ## Steps
 
-1. **Find or open the epic:** one issue for the feature or part, labelled `epic: prd`. Then read
+1. **Find or open the epic** (`pnpm epic list`, `pnpm epic new "<name>" "<what it covers>"`), and
+   say its PRD has begun: `pnpm epic start <number>`. Put its open issues under it:
+   `pnpm epic add <number> <issue>`. Then read
    what is there: the product skill, the domain brief (`docs/domains/`), the words in
    `CONTEXT.md`, and the PRDs and stage specs the feature touches. See how two or three established
    products do it, so the owner is asked only about real choices, never how the trade works.
@@ -24,16 +38,20 @@ The first step of a feature (ADR 2910). The screens are designed from it
    what it already does right. A fault that hurts somebody now is fixed at once, without waiting.
 3. **Settle it with the owner one question at a time** (the `interviewer` skill). Give each question
    the answer you recommend and why. Follow each answer through before the next: what happens when
-   the answer is no, when two things clash, when it is undone.
-4. **Write it as you go,** from the template, in plain business language. No screens, buttons,
+   the answer is no, when two things clash, when it is undone. While the epic waits for the owner,
+   say what for: `pnpm epic waits <number> "Answer the PRD questions"`.
+4. **Write it as you go,** from the template, in a private document shared with the owner, in plain
+   business language. No screens, buttons,
    tables, operations or code. When a sentence needs one of those to make sense, the need under it
    has not been found yet.
 5. **Read it as a stranger would:** each person's job from start to finish, each word meaning one
    thing. Run it through `avoid-ai-writing`. Take out anything private: the repository is public.
-6. **The owner agrees the whole of it.** Only then set its status to agreed, put it in `docs/prds/`
-   and merge it. New words go in `CONTEXT.md`. Link it from the epic.
+6. **The owner agrees the whole of it.** Only then set its status to agreed, put its new words in
+   `CONTEXT.md` and tick the line with a link to it: `pnpm epic done <number> 1 <link>`.
+   **It stays in the private document.** The owner has not said that agreed PRDs can be public, so
+   none goes in `docs/prds/`, an issue or a pull request until they do (`docs/prds/README.md`).
 7. **Run the retro** ([`retro`](../retro/SKILL.md)) in the same session, on the decisions the owner
-   had to correct. Then move the epic to `epic: screens`.
+   had to correct. Its line moves the epic to its screens.
 
 Building sometimes shows that the PRD was wrong. It can change then, but it is never skipped: settle
 it with the owner and change the PRD first, with a dated note under Changes, then the work.
@@ -82,5 +100,6 @@ Dated, once agreed.
 ## The check
 
 `pnpm lint` reads the title, the epic and the status (`scripts/rules/process.mjs`). A stage spec cannot say
-"spec agreed" until the PRD it names is agreed. The pull request's
-"Names its issue" check fails a PRD whose epic is not an open issue with an `epic:` label.
+"spec agreed" until it names an agreed PRD, or the epic of one kept private (`PRD: epic #12`). The
+pull request's "Names its issue" check asks GitHub whether that epic's PRD line is ticked, and fails
+a PRD in `docs/prds/` whose epic is not an open issue with an `epic:` label.

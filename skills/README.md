@@ -17,6 +17,7 @@ pointed here from `AGENTS.md`.
 | [`import-programs`](import-programs/SKILL.md) | A gym's programs loaded from a coach's documents as data, over MCP (`x.programs.programSave`) |
 | [`write-prd`](write-prd/SKILL.md) | The first step of a feature: what people need, agreed with the owner in plain business language before any screen |
 | [`design-screens`](design-screens/SKILL.md) | A screen designed with the owner: kim rounds, a running mockup, then the docs and the build from the agreed mockups |
+| [`review-build`](review-build/SKILL.md) | A built pull request, before it is merged: read by a fresh Opus agent and by Gemini, with an answer to every finding |
 | [`retro`](retro/SKILL.md) | The short look back that closes the PRD, the screens and the deployed back end: skills, rules and checks changed |
 | [`product-gym`](product-gym/SKILL.md) | What the Gym product is: its packs, words, places, known gaps and files; read before work that touches it |
 | [`product-tradies`](product-tradies/SKILL.md) | What the Tradies product is: who it is for, where its plan stands, known gaps and where its files will live; read before work that touches it |
