@@ -8,7 +8,7 @@ import { PlusIcon } from "lucide-react";
 import { useContext, useRef, useState } from "react";
 import { alternativesOf, withAlternative, withAlternatives } from "./alternatives.ts";
 import { DragContext } from "./context.ts";
-import { type CardAction, ExerciseCard, type Place } from "./exercise-card.tsx";
+import { BlockNumber, type CardAction, ExerciseCard, type Place } from "./exercise-card.tsx";
 import type { ProgramExercise } from "./model.ts";
 import { leaveToast } from "./notes.tsx";
 
@@ -17,6 +17,7 @@ export function AnyExercise({
   onChange,
   actions,
   place,
+  number,
 }: {
   exercise: ProgramExercise;
   onChange: (next: ProgramExercise) => void;
@@ -24,6 +25,8 @@ export function AnyExercise({
   actions: CardAction[];
   /** Undefined on its own. */
   place: Place | undefined;
+  /** Its place in its block, like A1. */
+  number?: string | undefined;
 }) {
   const [open, setOpen] = useState(false);
   const [tab, setTab] = useState<string>();
@@ -35,7 +38,7 @@ export function AnyExercise({
   if (!all)
     return (
       <ExerciseCard
-        {...{ exercise, onChange, place, open }}
+        {...{ exercise, onChange, place, number, open }}
         onOpen={setOpen}
         actions={
           exercise.name ? [...actions, { label: "Add alternative", onSelect: add }] : actions
@@ -81,7 +84,9 @@ export function AnyExercise({
         );
       }}
       actions={[...actions, { label: "Remove alternative", onSelect: remove }]}
-      tabs={<AlternativeTabs all={all} shown={shown.key} onShow={setTab} onAdd={add} />}
+      tabs={
+        <AlternativeTabs number={number} all={all} shown={shown.key} onShow={setTab} onAdd={add} />
+      }
     />
   );
 }
@@ -91,7 +96,9 @@ function AlternativeTabs({
   shown,
   onShow,
   onAdd,
+  number,
 }: {
+  number: string | undefined;
   all: ProgramExercise[];
   shown: string;
   onShow: (key: string) => void;
@@ -101,6 +108,11 @@ function AlternativeTabs({
   return (
     <Tabs value={shown} onValueChange={onShow}>
       <header className="relative flex items-center gap-1 before:absolute before:-inset-x-4 before:-top-4 before:-bottom-2">
+        {number ? (
+          <span className="mr-1.5 flex shrink-0">
+            <BlockNumber number={number} />
+          </span>
+        ) : null}
         <div className="relative z-10 min-w-0 overflow-x-auto">
           <TabsList aria-label="Alternatives">
             {all.map((x) => (

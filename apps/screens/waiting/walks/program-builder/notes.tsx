@@ -41,11 +41,14 @@ export const leaveToast = () => {
   if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
 };
 
+/** What the notes are on: an exercise, a level or a block. */
+type Noted = Pick<ProgramExercise, NoteKind>;
+
 interface NoteProps {
   kind: NoteKind;
-  exercise: ProgramExercise;
+  exercise: Noted;
   /** Given what changes, so an Undo pressed later leaves the rest as it is by then. */
-  onChange: (change: Partial<ProgramExercise>) => void;
+  onChange: (change: Noted) => void;
 }
 
 /** The note in full, to read or change. Escape leaves it as it was; any other way out keeps it. */
@@ -72,7 +75,7 @@ function NotePopup({ kind, exercise, onChange, children }: NoteProps & { childre
         asChild
         data-note={kind}
         ref={(el) => {
-          if (el) card.current = el.closest("article");
+          if (el) card.current = el.closest("article, [data-notes]");
         }}
       >
         {children}

@@ -7,6 +7,7 @@ import { GripVerticalIcon, PlusIcon } from "lucide-react";
 import { type ReactNode, useContext, useRef, useState } from "react";
 import { DragContext } from "./context.ts";
 import {
+  BlockNumber,
   CARD,
   type CardAction,
   CardMenu,
@@ -34,7 +35,9 @@ export function ProgressionCard({
   onChange,
   actions,
   place,
+  number,
 }: {
+  number: string | undefined;
   progression: ProgramExercise;
   levels: ProgramExercise[];
   /** Out of the progression, to right under it. */
@@ -96,6 +99,7 @@ export function ProgressionCard({
         <Picture />
         <div className="flex min-h-10 min-w-0 flex-1 flex-col">
           <div className="flex min-h-10 flex-wrap items-center gap-x-2">
+            <BlockNumber number={number} />
             <h2 className="text-lg leading-7 font-semibold">{progression.name}</h2>
             <LevelPick
               progression={progression}

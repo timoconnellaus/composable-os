@@ -4,6 +4,8 @@ import { type Parts, type ProgramExercise, pastKey } from "./model.ts";
 
 export interface Group {
   id: string;
+  /** The block it is in. */
+  block: string;
   /** After the last exercise of each round, once there are two or more. */
   rest: string;
   exercises: ProgramExercise[];
@@ -11,8 +13,9 @@ export interface Group {
 
 const FIRST_REST = "1:30";
 
-const alone = (exercise: ProgramExercise): Group => ({
+export const single = (exercise: ProgramExercise, block: string): Group => ({
   id: exercise.key,
+  block,
   rest: "",
   // A level is named apart from the exercise it is.
   exercises: [{ ...exercise, name: mainOf(exercise).name }],
@@ -25,7 +28,7 @@ const noRest = (x: ProgramExercise): ProgramExercise => ({
 });
 
 /** The rest is the superset's, so an exercise joining one stops showing its own. */
-export function superset(exercises: ProgramExercise[], rest?: string): Group {
+export function superset(exercises: ProgramExercise[], rest?: string): Omit<Group, "block"> {
   const own = exercises.map(mainOf).find((x) => x.added.includes("rest") && x.sets[0]?.rest);
   return {
     id: exercises.map((x) => x.key).join(" + "),
@@ -33,9 +36,6 @@ export function superset(exercises: ProgramExercise[], rest?: string): Group {
     exercises: exercises.map(noRest),
   };
 }
-
-export const startWith = (all: (ProgramExercise | Group)[]): Group[] =>
-  all.map((x) => ("exercises" in x ? x : alone(x)));
 
 /** A level with these exercises. When one is left, the level is that one. */
 export function withParts(level: ProgramExercise, parts: Parts): ProgramExercise {
@@ -102,7 +102,7 @@ const levelWithout = (level: ProgramExercise, key: string) =>
     : level;
 
 /** A progression that loses its last level goes too. */
-const without = (groups: Group[], key: string) =>
+export const without = (groups: Group[], key: string) =>
   changeLevels(groups, (levels) => levels.map((l) => levelWithout(l, key))).map((g) => ({
     ...g,
     exercises: g.exercises
@@ -112,7 +112,7 @@ const without = (groups: Group[], key: string) =>
       .filter((x) => x.levels?.length !== 0),
   }));
 
-const filled = (groups: Group[]) => groups.filter((g) => g.exercises.length > 0);
+export const filled = (groups: Group[]) => groups.filter((g) => g.exercises.length > 0);
 
 function joinLevel(level: ProgramExercise, to: string, moving: ProgramExercise): ProgramExercise {
   if (level.key === to && level.parts?.as !== "superset") {
@@ -146,16 +146,16 @@ export function join(groups: Group[], key: string, to: string, side: "after" | "
       if (!joining) return g;
       const all = g.exercises.toSpliced(side === "after" ? at + 1 : at, 0, joining);
       // Those already in the superset keep a rest a coach has added to them.
-      return rest === undefined ? superset(all) : { ...g, exercises: all };
+      return rest === undefined ? { ...superset(all), block: g.block } : { ...g, exercises: all };
     }),
   );
 }
 
-/** On its own, in the gap before the group that stands at `before` now. */
-export function moveOut(groups: Group[], key: string, before: number): Group[] {
+/** On its own in this block, in the gap before the group that stands at `before` now. */
+export function moveOut(groups: Group[], key: string, before: number, block: string): Group[] {
   const moving = find(groups, key);
   if (!moving) return groups;
-  return filled(without(groups, key).toSpliced(before, 0, alone(moving)));
+  return filled(without(groups, key).toSpliced(before, 0, single(moving, block)));
 }
 
 /** Into a progression, as the level before the one that stands at `before` now. */

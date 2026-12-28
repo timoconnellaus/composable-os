@@ -1,28 +1,49 @@
 // The exercises in order. Those done together share one box with a coloured left edge; cards drag to move or join.
+import { Button } from "@composable-os/ui/components/button";
+import { toast } from "@composable-os/ui/components/sonner";
 import { cn } from "@composable-os/ui/lib/utils";
+import { DumbbellIcon, PlusIcon } from "lucide-react";
 import { type ReactNode, useRef } from "react";
 import { AnyExercise } from "./any-exercise.tsx";
+import { BlockHeading } from "./block-heading.tsx";
+import {
+  type Block,
+  type ChangeWorkout,
+  letterOf,
+  moveBlock,
+  numbersOf,
+  type Workout,
+  withBack,
+  withBlock,
+  withNew,
+  withoutBlock,
+} from "./blocks.ts";
 import { DragContext } from "./context.ts";
 import { useDrag } from "./drag.ts";
 import { Carried, GapLine } from "./drag-parts.tsx";
 import { type CardAction, StillCard } from "./exercise-card.tsx";
 import { useGlide } from "./glide.ts";
 import type { ProgramExercise } from "./model.ts";
+import { leaveToast } from "./notes.tsx";
 import { ProgressionCard } from "./progression-card.tsx";
-import { find, type Group, join, moveInto, moveOut } from "./supersets.ts";
+import { filled, find, type Group, join, moveInto, moveOut, without } from "./supersets.ts";
 import { HoldLine, Rest, Tie } from "./tie.tsx";
 
 export function ExerciseList({
-  groups,
-  onGroups,
+  workout,
+  onWorkout,
 }: {
-  groups: Group[];
-  onGroups: (change: (groups: Group[]) => Group[]) => void;
+  workout: Workout;
+  onWorkout: ChangeWorkout;
 }) {
+  const { blocks, groups } = workout;
+  const onGroups = (change: (groups: Group[]) => Group[]) =>
+    onWorkout((now) => ({ ...now, groups: change(now.groups) }));
   const list = useRef<HTMLElement>(null);
-  const { drag, onPointerDown } = useDrag(list, groups, (next) => onGroups(() => next));
+  const { drag, onPointerDown } = useDrag(list, workout, (next) => onWorkout(() => next));
   const joining = drag?.target?.kind === "join" ? drag.target.to : undefined;
   const dragged = drag && find(groups, drag.key);
+  const carried = drag && blocks.find((b) => b.id === drag.key);
 
   const setExercise = (next: ProgramExercise) =>
     onGroups((all) =>
@@ -31,21 +52,66 @@ export function ExerciseList({
         exercises: g.exercises.map((x) => (x.key === next.key ? next : x)),
       })),
     );
-  const actionsFor = (g: number, key: string): CardAction[] => {
+  const undo = (label: string, back: (now: Workout) => Workout) =>
+    toast(label, {
+      action: {
+        label: "Undo",
+        onClick: () => {
+          leaveToast();
+          onWorkout(back);
+        },
+      },
+    });
+  const remove = (group: Group, exercise: ProgramExercise) => {
+    const at = groups.filter((g) => g.block === group.block).indexOf(group);
+    onGroups((all) => filled(without(all, exercise.key)));
+    undo("Exercise removed", (now) => withBack(now, { group, at, exercise }));
+  };
+  const setBlock = (id: string, change: Partial<Block>) =>
+    onWorkout((now) => ({
+      ...now,
+      blocks: now.blocks.map((b) => (b.id === id ? { ...b, ...change } : b)),
+    }));
+  const blockActions = (block: Block, i: number): CardAction[] => [
+    ...(i > 0
+      ? [{ label: "Move up", onSelect: () => onWorkout((w) => moveBlock(w, block.id, i - 1)) }]
+      : []),
+    ...(i < blocks.length - 1
+      ? [{ label: "Move down", onSelect: () => onWorkout((w) => moveBlock(w, block.id, i + 2)) }]
+      : []),
+    {
+      label: "Remove block",
+      onSelect: () => {
+        const its = groups.filter((g) => g.block === block.id);
+        onWorkout((now) => withoutBlock(now, block.id));
+        undo("Block removed", (now) => withBlock(now, block, i, its));
+      },
+    },
+  ];
+  const actionsFor = (g: number, exercise: ProgramExercise): CardAction[] => {
     const group = groups[g];
-    if (group && group.exercises.length > 1) {
+    return group
+      ? [
+          ...togetherActions(group, g, exercise.key),
+          { label: "Remove exercise", onSelect: () => remove(group, exercise) },
+        ]
+      : [];
+  };
+  const togetherActions = (group: Group, g: number, key: string): CardAction[] => {
+    if (group.exercises.length > 1) {
       // The first comes out above the rest, any other below them.
       const before = group.exercises[0]?.key === key ? g : g + 1;
       return [
         {
           label: "Take out of superset",
-          onSelect: () => onGroups((all) => moveOut(all, key, before)),
+          onSelect: () => onGroups((all) => moveOut(all, key, before, group.block)),
         },
       ];
     }
-    const above = groups[g - 1]?.exercises.at(-1);
-    const below = groups[g + 1]?.exercises[0];
-    const single = !group?.exercises[0]?.levels;
+    const beside = (at: number) => (groups[at]?.block === group.block ? groups[at].exercises : []);
+    const above = beside(g - 1).at(-1);
+    const below = beside(g + 1)[0];
+    const single = !group.exercises[0]?.levels;
     const nextTo = [above, below].filter((x) => single && !!x?.levels).filter((x) => !!x);
     return [
       ...nextTo.map((x) => ({
@@ -63,7 +129,11 @@ export function ExerciseList({
     ].filter((a) => !!a);
   };
 
-  const order = JSON.stringify([groups.map((g) => g.exercises.map((x) => x.key)), joining]);
+  const order = JSON.stringify([
+    blocks.map((b) => b.id),
+    groups.map((g) => [g.block, g.exercises.map((x) => x.key)]),
+    joining,
+  ]);
   useGlide(list, order, drag?.key);
 
   // The rest it would have once joined, worked out the way letting go does.
@@ -76,7 +146,8 @@ export function ExerciseList({
 
   // One flat list, so a card stays the same card (open or not) as it moves in and out of a superset.
   const rows: ReactNode[] = [];
-  groups.forEach((group, g) => {
+  const numbers = numbersOf(workout);
+  const addGroup = (group: Group, g: number, first: boolean) => {
     const shown = group.exercises.flatMap((x) =>
       dragged && x.key === joining ? [{ x }, { x: dragged, ghost: true }] : [{ x, ghost: false }],
     );
@@ -91,8 +162,8 @@ export function ExerciseList({
           onPointerDown={ghost ? undefined : (e) => onPointerDown(e, x.key)}
           className={cn(
             "relative transition-opacity duration-150",
-            rows.length > 0 && (i === 0 ? "mt-6" : "-mt-px"),
-            !ghost && x.key === drag?.key && "opacity-40",
+            i > 0 ? "-mt-px" : first ? "mt-2" : "mt-6",
+            !ghost && [x.key, group.block].includes(drag?.key ?? "") && "opacity-40",
           )}
         >
           {tied ? <Tie first={i === 0} faint={!ghost && drag?.held?.over === x.key} /> : null}
@@ -108,17 +179,19 @@ export function ExerciseList({
             <ProgressionCard
               progression={x}
               levels={x.levels}
-              onTakeOut={(key) => onGroups((all) => moveOut(all, key, g + 1))}
+              onTakeOut={(key) => onGroups((all) => moveOut(all, key, g + 1, group.block))}
               onChange={setExercise}
-              actions={actionsFor(g, x.key)}
+              actions={actionsFor(g, x)}
               place={tied ? (i === 0 ? "first" : "later") : undefined}
+              number={numbers.get(x.key)}
             />
           ) : (
             <AnyExercise
               exercise={x}
               onChange={setExercise}
-              actions={actionsFor(g, x.key)}
+              actions={actionsFor(g, x)}
               place={tied ? (i === 0 ? "first" : "later") : undefined}
+              number={numbers.get(x.key)}
             />
           )}
         </div>,
@@ -130,7 +203,10 @@ export function ExerciseList({
           key={`rest ${group.id}`}
           data-row={`rest ${group.id}`}
           data-rest={group.id}
-          className="relative -mt-px"
+          className={cn(
+            "relative -mt-px transition-opacity duration-150",
+            group.block === drag?.key && "opacity-40",
+          )}
         >
           <Tie first={false} foot />
           <Rest
@@ -142,20 +218,81 @@ export function ExerciseList({
           />
         </div>,
       );
+  };
+  blocks.forEach((block, i) => {
+    const faint = block.id === drag?.key && "opacity-40";
+    rows.push(
+      <div
+        key={`block ${block.id}`}
+        data-row={`block ${block.id}`}
+        data-block={block.id}
+        onPointerDown={(e) => onPointerDown(e, block.id)}
+        className={cn("transition-opacity duration-150", i > 0 && "mt-10", faint)}
+      >
+        <BlockHeading
+          block={block}
+          letter={letterOf(i)}
+          onChange={(change) => setBlock(block.id, change)}
+          actions={blockActions(block, i)}
+        />
+      </div>,
+    );
+    const from = groups.findIndex((g) => g.block === block.id);
+    groups.forEach((group, g) => {
+      if (group.block === block.id) addGroup(group, g, g === from);
+    });
+    rows.push(
+      <div
+        key={`add ${block.id}`}
+        data-row={`add ${block.id}`}
+        data-block-end={block.id}
+        className={cn("mt-2 transition-opacity duration-150", faint)}
+      >
+        <Button
+          variant="ghost"
+          size="sm"
+          className="font-normal text-muted-foreground"
+          onClick={() => onWorkout((now) => withNew(now, block.id))}
+        >
+          <PlusIcon aria-hidden />
+          Add exercise
+        </Button>
+      </div>,
+    );
   });
 
-  const gap = drag?.target?.kind === "gap" ? drag.target.gap : undefined;
+  const gap = drag?.target?.kind === "join" ? undefined : drag?.target?.gap;
   return (
     <section
       ref={list}
       aria-label="Exercises"
       className={cn("relative mx-auto max-w-2xl", drag && "pointer-events-none")}
     >
-      <DragContext value={{ drag, dragged, onPointerDown }}>{rows}</DragContext>
+      <DragContext value={{ drag, dragged, onPointerDown }}>
+        {rows}
+        <div data-row="add block" className="mt-10">
+          <Button
+            variant="outline"
+            onClick={() =>
+              onWorkout((now) =>
+                withBlock(now, { id: crypto.randomUUID(), name: "" }, now.blocks.length, []),
+              )
+            }
+          >
+            <PlusIcon aria-hidden />
+            Add block
+          </Button>
+        </div>
+      </DragContext>
       {gap ? <GapLine list={list} y={gap.y} inside={gap.inside} /> : null}
       {drag && dragged ? (
-        <Carried x={drag.x} y={drag.y}>
+        <Carried x={drag.x} y={drag.y} picture={<DumbbellIcon className="size-4" />}>
           {dragged.name}
+        </Carried>
+      ) : null}
+      {drag && carried ? (
+        <Carried x={drag.x} y={drag.y} picture={letterOf(blocks.indexOf(carried))}>
+          {carried.name || "Block"}
         </Carried>
       ) : null}
     </section>

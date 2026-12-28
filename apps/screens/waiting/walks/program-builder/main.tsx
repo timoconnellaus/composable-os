@@ -5,6 +5,7 @@ import { createRoot } from "react-dom/client";
 import { type Chrome, ChromeShell } from "../../../parts/shell/chrome.tsx";
 import "../../../frames/frames.css";
 import { wearWords } from "../../../src/words.ts";
+import type { Workout } from "./blocks.ts";
 import {
   type History,
   type LevelRef,
@@ -15,7 +16,7 @@ import {
 import { ExerciseList } from "./exercise-list.tsx";
 import { EXERCISES, type ProgramExercise } from "./model.ts";
 import { Shortcuts } from "./shortcuts.tsx";
-import { startWith, superset } from "./supersets.ts";
+import { single, superset } from "./supersets.ts";
 
 document.documentElement.dataset.brand = "Gym";
 document.documentElement.dataset.theme = "Light";
@@ -51,13 +52,25 @@ const chrome: Omit<Chrome, "width" | "height"> = {
 // A gym in pounds, to look at: add ?weight=lb.
 const unit = new URLSearchParams(location.search).get("weight") === "lb" ? "lb" : "kg";
 
-const [squat, press, row, ...others] = EXERCISES as [
+const [squat, press, row, deadlift, ...skills] = EXERCISES as [
+  ProgramExercise,
   ProgramExercise,
   ProgramExercise,
   ProgramExercise,
   ...ProgramExercise[],
 ];
-const START = startWith([squat, superset([press, row]), ...others]);
+const START: Workout = {
+  blocks: [
+    { id: "strength", name: "Strength", note: "Take your time between sets." },
+    { id: "skills", name: "Skills" },
+  ],
+  groups: [
+    single(squat, "strength"),
+    { ...superset([press, row]), block: "strength" },
+    single(deadlift, "strength"),
+    ...skills.map((x) => single(x, "skills")),
+  ],
+};
 
 type Done = [on: string, amounts: string, weight?: string];
 /** Made-up times, oldest first: ["2026-12-21", "8 8 6", "57.5"]. */
@@ -136,7 +149,7 @@ const SAM: Person = {
 
 function Page() {
   const [size, setSize] = useState({ width: innerWidth, height: innerHeight });
-  const [groups, setGroups] = useState(START);
+  const [workout, setWorkout] = useState(START);
   const [person, setPerson] = useState(SAM);
   const onCurrent = (progression: string, level?: LevelRef) =>
     setPerson((all) => {
@@ -158,7 +171,7 @@ function Page() {
           <main className="min-h-0 flex-1 overflow-auto p-8 phone:p-4">
             <h1 className="mx-auto mb-4 max-w-2xl text-xl font-semibold">Program for Sam</h1>
             <PersonContext value={{ person, onCurrent }}>
-              <ExerciseList groups={groups} onGroups={setGroups} />
+              <ExerciseList workout={workout} onWorkout={setWorkout} />
             </PersonContext>
           </main>
         </ChromeShell>

@@ -154,8 +154,11 @@ export function ExerciseCard({
   open,
   onOpen,
   tabs,
+  number,
 }: {
   exercise: ProgramExercise;
+  /** Its place in its block, like A1. A level's exercises have none. */
+  number?: string | undefined;
   onChange: (next: ProgramExercise) => void;
   open: boolean;
   onOpen: (open: boolean) => void;
@@ -180,6 +183,7 @@ export function ExerciseCard({
         <div className="flex min-h-10 min-w-0 flex-1 flex-col">
           {/* As tall as the picture, open or closed, so nothing here moves. */}
           <div className="flex min-h-10 flex-wrap items-center gap-x-2">
+            {tabs ? null : <BlockNumber number={number} />}
             {exercise.name ? (
               <h2 className={tabs ? "sr-only" : "text-lg leading-7 font-semibold"}>
                 {exercise.name}
@@ -219,6 +223,15 @@ export function ExerciseCard({
       {open ? <SetRows exercise={exercise} latest={latest} onChange={onChange} /> : null}
     </article>
   );
+}
+
+/** Like A1, beside the name. */
+export function BlockNumber({ number }: { number: string | undefined }) {
+  return number ? (
+    <span data-number="" className="text-sm font-semibold text-muted-foreground tabular-nums">
+      {number}
+    </span>
+  ) : null;
 }
 
 export function CardMenu({ actions, className }: { actions: CardAction[]; className?: string }) {
