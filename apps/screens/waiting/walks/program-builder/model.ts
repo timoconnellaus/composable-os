@@ -130,34 +130,38 @@ export const fieldsOf = (x: ProgramExercise): Field[] =>
 
 /** What each round asks for, of as many as there are. One more asks for what the last one does. */
 export function roundsOf(x: ProgramExercise, count = 1): Asks[] {
-  const normal = x.sets.filter((s) => s.type === "normal");
-  const asked: Asks[] =
-    x.rounds ?? (normal.length > 0 ? normal : x.sets).map(({ id: _, type: __, ...asks }) => asks);
+  const asked = askedOf(x);
   return Array.from({ length: count }, (_, i) => asked[i] ?? asked.at(-1) ?? {});
+}
+
+function askedOf(x: ProgramExercise): Asks[] {
+  if (x.rounds) return x.rounds;
+  const normal = x.sets.filter((s) => s.type === "normal");
+  return (normal.length > 0 ? normal : x.sets).map(({ id: _, type: __, ...asks }) => asks);
 }
 
 /** The rounds changed, with any past the last one kept for when there are more again. */
 export const withRounds = (x: ProgramExercise, rounds: Asks[]): ProgramExercise => ({
   ...x,
-  rounds: [...rounds, ...(x.rounds ?? []).slice(rounds.length)],
+  rounds: [...rounds, ...askedOf(x).slice(rounds.length)],
 });
 
 /** The one thing every round asks for, or each round's in order: "10, 8, 6". */
-export function acrossRounds(rounds: Asks[], f: Field): { same: boolean; text: string } {
+function acrossRounds(rounds: Asks[], f: Field): string {
   const each = rounds.map((r) => r[f] ?? "");
   const same = each.every((v) => v === each[0]);
-  return { same, text: same ? (each[0] ?? "") : each.map((v) => v || "–").join(", ") };
+  return same ? (each[0] ?? "") : each.map((v) => v || "–").join(", ");
 }
 
 /** The rest is between sets, so a round has none. */
 export const roundFieldsOf = (x: ProgramExercise) => fieldsOf(x).filter((f) => f !== "rest");
 
-/** "8 at 60 kg", or "10, 8, 6 at 60 kg": what the rounds ask for. */
+/** "8 reps at 60 kg", or "10, 8, 6 reps at 60 kg": what the rounds ask for. */
 export function roundText(x: ProgramExercise, unit: WeightUnit, count?: number): string {
   const rounds = roundsOf(x, count);
   const shown = roundFieldsOf(x);
-  const asks = Object.fromEntries(shown.map((f) => [f, acrossRounds(rounds, f).text]));
-  return askText({ ...x, added: x.added.filter((f) => f !== "rest") }, asks, unit);
+  const asks = Object.fromEntries(shown.map((f) => [f, acrossRounds(rounds, f)]));
+  return askText({ ...x, added: x.added.filter((f) => f !== "rest") }, asks, unit) || "–";
 }
 
 /** The sets in the order they are done, those in a row that ask for the same put together. */
@@ -196,7 +200,14 @@ function askText(
     .filter(Boolean)
     .join(", ");
   const sets = `${count} ${count === 1 ? "set" : "sets"}`;
-  const start = count === undefined ? (amount ?? "") : amount ? `${count} × ${amount}` : sets;
+  const start =
+    count === undefined
+      ? of("reps")
+        ? `${amount} reps`
+        : (amount ?? "")
+      : amount
+        ? `${count} × ${amount}`
+        : sets;
   return [
     load ? `${start} at ${load}` : start,
     of("rpe") && `RPE ${of("rpe")}`,

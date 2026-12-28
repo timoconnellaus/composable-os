@@ -62,7 +62,6 @@ import { NameInput } from "./name-input.tsx";
 import { AddNote, ClinicianNotes, CoachNote, leaveToast, NoteIcon } from "./notes.tsx";
 import { NumberField } from "./number-field.tsx";
 import { Best, LastTime, useLastTime } from "./person.tsx";
-import { RoundFields } from "./round.tsx";
 import { TempoGuide } from "./tempo-guide.tsx";
 import { ago, dateOf } from "./when.ts";
 
@@ -160,7 +159,7 @@ export function ExerciseCard({
   onChange,
   actions,
   place,
-  open: opened,
+  open,
   onOpen,
   tabs,
   number,
@@ -182,15 +181,6 @@ export function ExerciseCard({
   latest.current = exercise;
   const onNote = (change: Partial<ProgramExercise>) => onChange({ ...latest.current, ...change });
   const inRound = useContext(RoundContext);
-  // With the rounds counted, each has its own row.
-  const opens = !inRound || inRound.count !== undefined;
-  const open = opened && opens;
-  // More than one number doesn't fit beside the name, so they go beside the history.
-  const wide = roundFieldsOf(exercise).length > 1;
-  const asks =
-    inRound && !open ? (
-      <RoundFields exercise={exercise} onChange={onNote} className="ml-auto phone:ml-0" />
-    ) : null;
   return (
     <article
       aria-label={exercise.name || "New exercise"}
@@ -224,15 +214,9 @@ export function ExerciseCard({
               <NoteIcon kind="coachNote" exercise={exercise} onChange={onNote} />
               <ClinicianNotes exercise={exercise} />
             </span>
-            {wide ? null : asks}
           </div>
-          {open || inRound ? null : <SetSummary exercise={exercise} />}
-          {open ? null : (
-            <div className="flex flex-wrap items-center gap-x-4">
-              <LastTime exercise={exercise} />
-              {wide ? asks : null}
-            </div>
-          )}
+          {open ? null : <SetSummary exercise={exercise} />}
+          {open ? null : <LastTime exercise={exercise} />}
           {open && !(exercise.note && exercise.coachNote) ? (
             <div className="-ml-3 flex flex-wrap">
               <AddNote kind="note" exercise={exercise} onChange={onNote} />
@@ -240,10 +224,8 @@ export function ExerciseCard({
             </div>
           ) : null}
         </div>
-        <CardMenu actions={actions} className={opens ? "" : "mr-9"} />
-        {opens ? (
-          <OpenButton open={open} what={inRound ? "rounds" : "sets"} onOpen={onOpen} />
-        ) : null}
+        <CardMenu actions={actions} />
+        <OpenButton open={open} what={inRound ? "rounds" : "sets"} onOpen={onOpen} />
       </header>
       {open ? <CoachNote exercise={exercise} onChange={onNote} /> : null}
       {open ? <Best exercise={exercise} /> : null}
@@ -396,16 +378,16 @@ interface RowsProps {
   onChange: (next: ProgramExercise) => void;
 }
 
-/** A row for each set or, in a block that counts its rounds, for each round. */
+/** A row for each set. In a block with a block type, one for each round, or one for all of them. */
 export function SetRows(props: RowsProps) {
-  const count = useContext(RoundContext)?.count;
+  const round = useContext(RoundContext);
   const { exercise, onChange } = props;
-  if (count === undefined) return <Rows {...props} />;
-  const rounds = roundsOf(exercise, count);
+  if (!round) return <Rows {...props} />;
+  const rounds = roundsOf(exercise, round.count);
   return (
     <Rows
       {...props}
-      rounds
+      rounds={round.count ? "each" : "alike"}
       exercise={{
         ...exercise,
         sets: rounds.map((asks, i) => ({ ...asks, id: i + 1, type: "normal" })),
@@ -426,16 +408,18 @@ function Rows({
   exercise,
   latest,
   onChange,
-  rounds = false,
+  rounds,
 }: RowsProps & {
-  /** As many as the block says, so none is added or taken away here. */
-  rounds?: boolean;
+  /** As many as the block says, so none is added or taken away here. Uncounted, all are alike. */
+  rounds?: "each" | "alike";
 }) {
   const { sets, type, added } = exercise;
   const shown = rounds ? roundFieldsOf(exercise) : fieldsOf(exercise);
   const what = rounds ? "round" : "set";
   const labels = setLabels(sets);
-  const history = useLastTime(exercise);
+  const last = useLastTime(exercise);
+  // It was done set by set, so it doesn't go beside a row for every round.
+  const history = rounds === "alike" ? undefined : last;
   /** What they did last time in the same place among the sets of its type. */
   const lastText = (i: number) => {
     const type = sets[i]?.type;
@@ -627,7 +611,7 @@ function Rows({
                 <th scope="row" className="font-normal">
                   {rounds ? (
                     <span className="grid h-10 place-items-center">
-                      <SetBadge type="normal">{labels[i]}</SetBadge>
+                      {rounds === "each" ? <SetBadge type="normal">{labels[i]}</SetBadge> : "Each"}
                     </span>
                   ) : (
                     <SetMenu label={labels[i] ?? ""} set={set} onType={(t) => setType(i, t)} />
@@ -646,7 +630,7 @@ function Rows({
                 {shown.map((f) => (
                   <td key={f} className={cn(cell, "p-0")}>
                     <NumberField
-                      label={`${FIELDS[f].name}, ${what} ${labels[i]}`}
+                      label={`${FIELDS[f].name}, ${rounds === "alike" ? "each round" : `${what} ${labels[i]}`}`}
                       value={set[f] ?? ""}
                       example={f === "tempo" ? tempoExample(exercise.moves) : FIELDS[f].example}
                       offered={sets[i - 1]?.[f]}
