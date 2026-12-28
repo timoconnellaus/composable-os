@@ -34,6 +34,7 @@ import {
   useState,
 } from "react";
 import { flushSync } from "react-dom";
+import { mainOf } from "./alternatives.ts";
 import { WeightUnitContext } from "./context.ts";
 import {
   type ExerciseType,
@@ -121,7 +122,9 @@ export function Picture() {
 }
 
 /** A closed card to look at, for where a dragged one would go. */
-export function StillCard({ exercise, place }: { exercise: ProgramExercise; place: Place }) {
+export function StillCard(props: { exercise: ProgramExercise; place: Place }) {
+  const { place } = props;
+  const exercise = mainOf(props.exercise);
   return (
     <div className={cn(CARD, PLACE[place], "shadow-none")}>
       <div className="flex items-start gap-3">
@@ -148,18 +151,21 @@ export function ExerciseCard({
   onChange,
   actions,
   place,
-  titled = true,
+  open,
+  onOpen,
+  tabs,
 }: {
   exercise: ProgramExercise;
   onChange: (next: ProgramExercise) => void;
-  /** False under a tab that says its name. */
-  titled?: boolean;
+  open: boolean;
+  onOpen: (open: boolean) => void;
+  /** Its alternatives, along the top. The tab then says its name. */
+  tabs?: ReactNode;
   /** The card's menu. */
   actions: CardAction[];
   /** Undefined on its own. */
   place: Place | undefined;
 }) {
-  const [open, setOpen] = useState(false);
   const latest = useRef(exercise);
   latest.current = exercise;
   const onNote = (change: Partial<ProgramExercise>) => onChange({ ...latest.current, ...change });
@@ -168,13 +174,14 @@ export function ExerciseCard({
       aria-label={exercise.name || "New exercise"}
       className={cn(CARD, place && PLACE[place], "group/card")}
     >
+      {tabs}
       <header className="flex min-h-10 cursor-grab items-start gap-3 select-none">
         <Picture />
         <div className="flex min-h-10 min-w-0 flex-1 flex-col">
           {/* As tall as the picture, open or closed, so nothing here moves. */}
           <div className="flex min-h-10 flex-wrap items-center gap-x-2">
             {exercise.name ? (
-              <h2 className={titled ? "text-lg leading-7 font-semibold" : "sr-only"}>
+              <h2 className={tabs ? "sr-only" : "text-lg leading-7 font-semibold"}>
                 {exercise.name}
               </h2>
             ) : (
@@ -187,7 +194,7 @@ export function ExerciseCard({
             <TypeMenu
               type={exercise.type}
               onType={(type) => onChange({ ...exercise, type })}
-              className={titled ? "" : "-ml-3"}
+              className={tabs ? "-ml-3" : ""}
             />
             <span className="flex gap-1">
               <NoteIcon kind="note" exercise={exercise} onChange={onNote} />
@@ -205,7 +212,7 @@ export function ExerciseCard({
           ) : null}
         </div>
         <CardMenu actions={actions} />
-        <OpenButton open={open} what="sets" onOpen={setOpen} />
+        <OpenButton open={open} what="sets" onOpen={onOpen} />
       </header>
       {open ? <CoachNote exercise={exercise} onChange={onNote} /> : null}
       {open ? <Best exercise={exercise} /> : null}

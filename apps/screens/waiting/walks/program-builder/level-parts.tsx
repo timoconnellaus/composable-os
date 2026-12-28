@@ -1,44 +1,44 @@
-// A level that is more than one exercise, drawn with the cards the rest of the program has. Those
-// done together are a superset; those to choose from sit side by side, as tabs.
-import { Button } from "@composable-os/ui/components/button";
+// A level that is more than one exercise, drawn with the cards the rest of the program has: a
+// superset, or one exercise with alternatives.
 import { toast } from "@composable-os/ui/components/sonner";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@composable-os/ui/components/tabs";
 import { cn } from "@composable-os/ui/lib/utils";
-import { PlusIcon } from "lucide-react";
-import { type PointerEvent, type ReactNode, useContext, useRef, useState } from "react";
+import { type PointerEvent, type ReactNode, useContext, useRef } from "react";
+import { mainOf, ownExercise, withAlternative } from "./alternatives.ts";
+import { AnyExercise } from "./any-exercise.tsx";
 import { DragContext } from "./context.ts";
-import { type CardAction, ExerciseCard, type Place, StillCard } from "./exercise-card.tsx";
+import { type CardAction, type Place, StillCard } from "./exercise-card.tsx";
 import { useGlide } from "./glide.ts";
 import type { Parts, ProgramExercise } from "./model.ts";
 import { leaveToast } from "./notes.tsx";
-import { ownExercise, superset, withParts } from "./supersets.ts";
+import { superset, withParts } from "./supersets.ts";
 import { HoldLine, Rest, Tie } from "./tie.tsx";
 
 type ChangeLevel = (change: (level: ProgramExercise) => ProgramExercise) => void;
 
-/** With one more, starting with the sets of the last. */
-function withOneMore(level: ProgramExercise, as: Parts["as"]): ProgramExercise {
-  const all = level.parts?.exercises ?? [ownExercise(level, crypto.randomUUID())];
-  const { type, moves, added, sets } = all.at(-1) ?? level;
+/** With one more in its superset, starting with the sets of the last. */
+function withOneMore(level: ProgramExercise): ProgramExercise {
+  const before = level.parts?.as === "superset" ? level.parts : undefined;
+  const all = before?.exercises ?? [ownExercise(level, crypto.randomUUID())];
+  const { type, moves, added, sets } = mainOf(all.at(-1) ?? level);
   const next = { key: crypto.randomUUID(), name: "", type, moves, added, sets };
   // A superset has one rest, after each round.
-  const { rest, exercises } = superset([...all, next], level.parts?.rest);
-  return {
-    ...level,
-    parts:
-      as === "superset" ? { as, rest, exercises } : { as, rest: "", exercises: [...all, next] },
-  };
+  const { rest, exercises } = superset([...all, next], before?.rest);
+  return { ...level, parts: { as: "superset", rest, exercises } };
 }
+
+/** With one more to choose from. The level keeps its own name. */
+const withChoice = (level: ProgramExercise): ProgramExercise => ({
+  ...withAlternative(level),
+  name: level.name,
+});
 
 /** The level's own menu: what it can become, or take one more of. */
 export const partActions = (level: ProgramExercise, onLevel: ChangeLevel): CardAction[] =>
   level.name
-    ? (["superset", "alternatives"] as const)
-        .filter((as) => !level.parts || level.parts.as === as)
-        .map((as) => ({
-          label: as === "superset" ? "Add to superset" : "Add alternative",
-          onSelect: () => onLevel((l) => withOneMore(l, as)),
-        }))
+    ? [
+        { label: "Add to superset", onSelect: () => onLevel(withOneMore) },
+        ...(level.parts ? [] : [{ label: "Add alternative", onSelect: () => onLevel(withChoice) }]),
+      ]
     : [];
 
 export function LevelParts({
@@ -54,8 +54,7 @@ export function LevelParts({
   const { drag, dragged } = useContext(DragContext);
   const joining = drag?.target?.kind === "join" ? drag.target.to : undefined;
   // Held over a level of one exercise, what the two would be.
-  if (!level.parts) {
-    if (!dragged || joining !== level.key) return null;
+  if (dragged && joining === level.key) {
     const own = ownExercise(level, "own");
     return (
       <Together
@@ -68,7 +67,18 @@ export function LevelParts({
     );
   }
 
-  const { as, rest, exercises } = level.parts;
+  if (!level.parts) return null;
+  if (level.parts.as === "alternatives")
+    return (
+      <AnyExercise
+        exercise={level}
+        place={undefined}
+        actions={[]}
+        onChange={(next) => onLevel(({ key, name }) => ({ ...next, key, name }))}
+      />
+    );
+
+  const { rest, exercises } = level.parts;
   const setParts = (change: (parts: Parts) => Parts) =>
     onLevel((l) => (l.parts ? withParts(l, change(l.parts)) : l));
   const remove = (key: string) => {
@@ -83,38 +93,28 @@ export function LevelParts({
       },
     });
   };
-  const card = (x: ProgramExercise, place?: Place) => (
-    <ExerciseCard
-      exercise={x}
-      titled={as === "superset"}
-      place={place}
-      onChange={(next) =>
-        setParts((now) => ({
-          ...now,
-          exercises: now.exercises.map((was) => (was.key === next.key ? next : was)),
-        }))
-      }
-      actions={[
-        ...(as === "superset" && x.name
-          ? [{ label: "Take out of superset", onSelect: () => onTakeOut(x) }]
-          : []),
-        { label: "Remove exercise", onSelect: () => remove(x.key) },
-      ]}
-    />
-  );
-  return as === "superset" ? (
+  return (
     <Together
       exercises={exercises}
       rest={rest}
       joining={joining}
       onRest={(rest) => setParts((now) => ({ ...now, rest }))}
-      card={card}
-    />
-  ) : (
-    <Alternatives
-      exercises={exercises}
-      card={card}
-      onAdd={() => onLevel((l) => withOneMore(l, as))}
+      card={(x, place) => (
+        <AnyExercise
+          exercise={x}
+          place={place}
+          onChange={(next) =>
+            setParts((now) => ({
+              ...now,
+              exercises: now.exercises.map((was) => (was.key === next.key ? next : was)),
+            }))
+          }
+          actions={[
+            ...(x.name ? [{ label: "Take out of superset", onSelect: () => onTakeOut(x) }] : []),
+            { label: "Remove exercise", onSelect: () => remove(x.key) },
+          ]}
+        />
+      )}
     />
   );
 }
@@ -183,58 +183,5 @@ function Together({
         <Rest rest={rest} exercises={shown.map((s) => s.x)} onRest={onRest} />
       </div>
     </div>
-  );
-}
-
-function Alternatives({
-  exercises,
-  card,
-  onAdd,
-}: {
-  exercises: ProgramExercise[];
-  card: (x: ProgramExercise) => ReactNode;
-  onAdd: () => void;
-}) {
-  const { drag } = useContext(DragContext);
-  const dragOne = useDragOne();
-  const [tab, setTab] = useState<string>();
-  // One that was just added shows first, to be named.
-  const shown =
-    exercises.find((x) => !x.name) ?? exercises.find((x) => x.key === tab) ?? exercises[0];
-  return (
-    <Tabs value={shown?.key ?? ""} onValueChange={setTab} className="relative">
-      <div className="flex items-center gap-1">
-        <div className="min-w-0 overflow-x-auto">
-          <TabsList aria-label="Alternatives">
-            {exercises.map((x) => (
-              <TabsTrigger key={x.key} value={x.key} className="px-3">
-                {x.name || "New exercise"}
-              </TabsTrigger>
-            ))}
-          </TabsList>
-        </div>
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          aria-label="Add alternative"
-          title="Add alternative"
-          className="text-muted-foreground"
-          onClick={onAdd}
-        >
-          <PlusIcon aria-hidden />
-        </Button>
-      </div>
-      {exercises.map((x) => (
-        <TabsContent
-          key={x.key}
-          value={x.key}
-          data-exercise={x.key}
-          onPointerDown={dragOne(x)}
-          className={cn("relative", x.key === drag?.key && "opacity-40")}
-        >
-          {card(x)}
-        </TabsContent>
-      ))}
-    </Tabs>
   );
 }

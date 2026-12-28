@@ -1,10 +1,11 @@
 // The exercises in order. Those done together share one box with a coloured left edge; cards drag to move or join.
 import { cn } from "@composable-os/ui/lib/utils";
 import { type ReactNode, useRef } from "react";
+import { AnyExercise } from "./any-exercise.tsx";
 import { DragContext } from "./context.ts";
 import { useDrag } from "./drag.ts";
 import { Carried, GapLine } from "./drag-parts.tsx";
-import { type CardAction, ExerciseCard, StillCard } from "./exercise-card.tsx";
+import { type CardAction, StillCard } from "./exercise-card.tsx";
 import { useGlide } from "./glide.ts";
 import type { ProgramExercise } from "./model.ts";
 import { ProgressionCard } from "./progression-card.tsx";
@@ -113,7 +114,7 @@ export function ExerciseList({
               place={tied ? (i === 0 ? "first" : "later") : undefined}
             />
           ) : (
-            <ExerciseCard
+            <AnyExercise
               exercise={x}
               onChange={setExercise}
               actions={actionsFor(g, x.key)}

@@ -360,7 +360,21 @@ export const EXERCISES: ProgramExercise[] = [
     ],
   },
   example("Seated row", ["Pull", "Return"], "40", "10"),
-  example("Romanian deadlift", ["Down", "Up"], "50", "10"),
+  {
+    ...example("Romanian deadlift", ["Down", "Up"], "50", "10"),
+    parts: {
+      as: "alternatives",
+      rest: "",
+      exercises: [
+        {
+          ...example("Romanian deadlift", ["Down", "Up"], "50", "10"),
+          key: "Romanian deadlift 1",
+          exercise: "Romanian deadlift",
+        },
+        example("Single-leg deadlift", ["Down", "Up"], "", "10"),
+      ],
+    },
+  },
   {
     ...progression("Front lever", [
       ["Tuck", "0:15"],

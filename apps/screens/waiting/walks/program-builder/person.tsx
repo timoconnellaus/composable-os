@@ -11,6 +11,7 @@ import {
 import { toast } from "@composable-os/ui/components/sonner";
 import { ChevronDownIcon } from "lucide-react";
 import { useContext } from "react";
+import { singlesOf } from "./alternatives.ts";
 import {
   type History,
   type LevelRef,
@@ -161,7 +162,7 @@ function timesOf(levels: ProgramExercise[], person: Person, unit: WeightUnit) {
   return levels
     .flatMap((level, i) => {
       const days = new Map<string, string[]>();
-      for (const x of level.parts?.exercises ?? [level]) {
+      for (const x of singlesOf(level)) {
         const { type, sessions = [] } = person.history[pastKey(x)] ?? {};
         for (const s of sessions) {
           const text = type ? doneText(x, type, s, unit) : "";
@@ -285,7 +286,7 @@ export function LevelPick({
             ?.filter((l) => l.name)
             .map((l) => {
               const history = person.history[pastKey(l)];
-              const never = !(l.parts?.exercises ?? [l]).some((x) => person.history[pastKey(x)]);
+              const never = !singlesOf(l).some((x) => person.history[pastKey(x)]);
               return (
                 <DropdownMenuRadioItem key={l.key} value={l.key}>
                   <span>

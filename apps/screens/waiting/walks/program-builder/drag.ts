@@ -4,6 +4,7 @@ import type { ProgramExercise } from "./model.ts";
 import {
   find,
   type Group,
+  holds,
   join,
   joinableInLevels,
   moveInto,
@@ -93,7 +94,7 @@ function levelsUnder(list: HTMLElement, groups: Group[], key: string, y: number)
 function gapsFor(list: HTMLElement, groups: Group[], key: string, y: number): Gap[] {
   const at = (all: ProgramExercise[]) => all.findIndex((x) => x.key === key);
   const over = levelsUnder(list, groups, key, y);
-  if (!over && find(groups, key)?.parts) return [];
+  if (!over && find(groups, key)?.parts?.as === "superset") return [];
   const inLevel = supersetInLevel(groups, key) ?? [];
   const within = cardOf(list, key) ? gapsWithin(boxesOf(list, inLevel), at(inLevel)) : [];
   if (over)
@@ -186,18 +187,14 @@ export function useDrag(
         : groups
             .filter((g) => !g.exercises.some((x) => x.key === key))
             .flatMap((g) => g.exercises)
-            .filter(
-              (x) =>
-                !x.levels?.some(
-                  (l) => l.key === key || l.parts?.exercises.some((p) => p.key === key),
-                ),
-            );
-      // A level of several exercises only moves among the levels.
-      const under = dragged?.parts
-        ? undefined
-        : [...joinableInLevels(groups, key), ...outside].find((x) =>
-            inBox(boxOf(el, cardOf(el, x.key)), at.x, at.y, EDGE),
-          )?.key;
+            .filter((x) => !holds(x, key));
+      // A level that is a superset only moves among the levels.
+      const under =
+        dragged?.parts?.as === "superset"
+          ? undefined
+          : [...joinableInLevels(groups, key), ...outside].find((x) =>
+              inBox(boxOf(el, cardOf(el, x.key)), at.x, at.y, EDGE),
+            )?.key;
       if (under !== over || Math.hypot(at.x - still.x, at.y - still.y) > STILL) {
         clearTimeout(timer);
         over = under;
