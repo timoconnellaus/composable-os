@@ -70,7 +70,7 @@ export const unwritten = (review) =>
     (l) => l.verdict === "missing" && !review.findings.some((f) => f.title === l.finding),
   );
 
-/** A finding that matches one kept privately stays private, whatever a later review calls it. */
+/** A finding that matches a private one is private too, whatever this review calls it. */
 export const keepPrivate = (review, kept) => ({
   ...review,
   findings: review.findings.map((f) => {
@@ -81,7 +81,8 @@ export const keepPrivate = (review, kept) => ({
 
 /**
  * Add reviews of one commit to a record. Findings already in it keep their numbers and answers,
- * except one answered "fixed" that a review of a later commit finds again.
+ * except one answered "fixed" that a review of a later commit finds again. One found again was
+ * there at that later commit, so only a commit after it can be the fix.
  */
 export function addFindings(record, reviews, at) {
   const findings = record.findings.map((f) => ({ ...f }));
@@ -89,7 +90,7 @@ export function addFindings(record, reviews, at) {
     for (const f of review.findings) {
       const had = findings.find((o) => o.by === by && o.file === f.file && o.title === f.title);
       if (!had) findings.push({ n: findings.length + 1, by, at, ...f });
-      else if (had.answer?.is === "fixed" && had.at !== at)
+      else if ((!had.answer || had.answer.is === "fixed") && had.at !== at)
         Object.assign(had, f, { at, answer: undefined });
     }
   return { ...record, findings, by: [...new Set([...record.by, ...reviews.map(([by]) => by)])] };
@@ -413,9 +414,11 @@ function post(n, { checked, opusOnly }) {
   let issue = found?.private?.issue;
   const before = readPrivate(issue) ?? { by: [], findings: [] };
   if (issue && !before.by.length) throw new Error("The private findings could not be read.");
+  // The other reviewer may have seen the same thing in this same post and called it a bug.
+  const secret = [...before.findings, ...reviews.flatMap(([, r]) => r.findings.filter(isPrivate))];
   const only = (keep) =>
     reviews.map(([by, r]) => {
-      const held = keepPrivate(r, before);
+      const held = keepPrivate(r, { findings: secret });
       return [by, { ...held, findings: held.findings.filter(keep) }];
     });
   const record = addFindings(
@@ -432,6 +435,10 @@ function post(n, { checked, opusOnly }) {
   if (!checked) {
     const { id: _, url: __, ...shown } = record;
     console.log(recordText(shown).split("\n\n<!-- ")[0]);
+    for (const f of record.findings.filter((f) => secret.some((s) => s.file === f.file)))
+      console.log(
+        `\nLook hard at ${f.n}: ${f.file} has a private finding too. If they are the same thing, change its kind.`,
+      );
     return console.log(
       `\nThat is what would be public, and ${kept.findings.length} would be private. If any of it tells a stranger how to get at something, is about money, or quotes a private PRD, change it in ${join(dir, "out")} first: its kind to security, privacy or money, or its words. Then: pnpm review:build post ${n} --checked`,
     );

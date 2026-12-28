@@ -64,6 +64,13 @@ test("findings are numbered across reviewers, and a second look keeps answers", 
     "the same review, posted twice",
   );
   assert.equal(addFindings(again, found, "later").findings[1].answer, undefined, "found again");
+  const open = addFindings(empty, [["opus", review(finding())]], "one");
+  const seen = addFindings(open, [["opus", review(finding())]], "two");
+  assert.equal(
+    seen.findings[0].at,
+    "two",
+    "a fix has to come after the last commit it was seen in",
+  );
 });
 
 test("an answer holds what proves it", () => {

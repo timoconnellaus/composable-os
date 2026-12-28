@@ -124,6 +124,19 @@ test("a private finding goes only to the private repository, and nothing is post
   assert.equal(w.status(), "pending");
 });
 
+test("what one reviewer calls private is not published because the other calls it a bug", () => {
+  const w = world();
+  w.reviewed("opus", HEAD, finding("Anyone can read invoices", "security"));
+  w.reviewed("gemini", HEAD, finding("Anyone can read invoices", "bug"));
+  assert.ok(w.run("review-build", "post", "5", "--checked").ok);
+  assert.doesNotMatch(w.public(), /invoices/);
+
+  const other = world();
+  other.reviewed("opus", HEAD, finding("Anyone can read invoices", "security"));
+  other.reviewed("gemini", HEAD, finding("Invoices are open", "bug"));
+  assert.match(other.run("review-build", "post", "5").says, /Look hard at 1:/);
+});
+
 test("a review is answered when each finding is, and a commit nobody read opens it again", () => {
   const w = world();
   w.reviewed("opus", HEAD, finding("The count is wrong"));
