@@ -4,6 +4,8 @@ import { HOLD } from "./drag.ts";
 
 const EASE_OUT = "cubic-bezier(0.23, 1, 0.32, 1)";
 const EASE_IN_OUT = "cubic-bezier(0.77, 0, 0.175, 1)";
+/** How long a card takes to its new place. */
+export const GLIDE = 220;
 /** A hold shows only after this, so nothing flickers on the way past a card. */
 const SHOWS_AFTER = 120;
 
@@ -52,7 +54,7 @@ export function useGlide(
           const by = from + new DOMMatrix(getComputedStyle(el).transform).f - el.offsetTop;
           if (Math.abs(by) < 1 || calm()) continue;
           el.animate([{ transform: `translateY(${by}px)` }, { transform: "none" }], {
-            duration: 220,
+            duration: GLIDE,
             easing: EASE_IN_OUT,
           });
         }

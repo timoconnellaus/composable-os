@@ -2,6 +2,7 @@
 import { createContext } from "react";
 import { copyOfExercise } from "./blocks.ts";
 import { EXERCISES, type ExerciseType, example, type ProgramExercise } from "./model.ts";
+import type { Saved } from "./saved.ts";
 
 export interface LibraryItem {
   name: string;
@@ -206,7 +207,10 @@ export const byName = (a: LibraryItem, b: LibraryItem) =>
 export const LibraryContext = createContext<{
   library: LibraryItem[];
   onCreate: (item: LibraryItem) => void;
-}>({ library: LIBRARY, onCreate: () => undefined });
+  /** The blocks and workouts. */
+  saved: Saved[];
+  onSave: (saved: Saved) => void;
+}>({ library: LIBRARY, onCreate: () => undefined, saved: [], onSave: () => undefined });
 
 /** As it goes into a program, its sets still to be filled in. */
 export function fromLibrary(item: LibraryItem, type: ExerciseType): ProgramExercise {
@@ -243,13 +247,18 @@ const plain = (text: string) =>
     .replace(/[^a-z0-9]+/g, " ")
     .trim();
 
+/** Whether a word in it starts with each word typed. */
+export const hasWords = (text: string, typed: string) =>
+  plain(typed)
+    .split(" ")
+    .every((w) => ` ${plain(text)}`.includes(` ${w}`));
+
 /** Those with a word starting with each word typed, the ones that start the way it does first. */
 export function search(library: LibraryItem[], typed: string): LibraryItem[] {
-  const words = plain(typed).split(" ").filter(Boolean);
-  if (words.length === 0) return [];
-  const starts = (x: LibraryItem) => plain(x.name).startsWith(words.join(" "));
+  if (!plain(typed)) return [];
+  const starts = (x: LibraryItem) => plain(x.name).startsWith(plain(typed));
   return library
-    .filter((x) => words.every((w) => ` ${plain(x.name)}`.includes(` ${w}`)))
+    .filter((x) => hasWords(x.name, typed))
     .sort((a, b) => Number(starts(b)) - Number(starts(a)) || byName(a, b));
 }
 

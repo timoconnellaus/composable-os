@@ -1,6 +1,7 @@
 // Where the next exercise from the open library goes: marked in the workout, or in a card.
 import { cn } from "@composable-os/ui/lib/utils";
-import { createContext, useContext, useEffect, useRef } from "react";
+import { createContext, useContext, useEffect, useRef, useState } from "react";
+import { GLIDE } from "./glide.ts";
 import type { ExerciseType, ProgramExercise } from "./model.ts";
 
 export interface LibraryPlace {
@@ -25,14 +26,37 @@ export const PlaceContext = createContext<{
 
 export function PlaceMark({ place, className }: { place: LibraryPlace; className?: string }) {
   const { onPlace } = useContext(PlaceContext);
+  const [added, setAdded] = useState(0);
   const now = useRef(place);
-  now.current = place;
-  const mark = useRef<HTMLParagraphElement>(null);
+  now.current = {
+    ...place,
+    onAdd: (x) => {
+      place.onAdd(x);
+      setAdded((n) => n + 1);
+    },
+  };
   useEffect(() => onPlace(now), [onPlace]);
-  // It stays in view as it moves down.
+  return <Mark after={added} className={className} />;
+}
+
+export function Mark({
+  after,
+  className,
+}: {
+  /** How many stand before it, so it stays in view as it moves down. */
+  after: number;
+  className?: string | undefined;
+}) {
+  const mark = useRef<HTMLParagraphElement>(null);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: it moves when there is one more before it
   useEffect(() => {
-    mark.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
-  });
+    // Once it has glided there.
+    const wait = setTimeout(
+      () => mark.current?.scrollIntoView({ block: "nearest", behavior: "smooth" }),
+      GLIDE + 20,
+    );
+    return () => clearTimeout(wait);
+  }, [after]);
   return (
     <p
       ref={mark}

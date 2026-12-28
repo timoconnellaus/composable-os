@@ -40,6 +40,9 @@ type Target =
   | { kind: "join"; to: string }
   | undefined;
 
+/** An exercise, or a block or workout with all that is in it. */
+export type Fresh = ProgramExercise | Week;
+
 export interface Drag {
   key: string;
   x: number;
@@ -47,8 +50,8 @@ export interface Drag {
   target: Target;
   /** The exercise or closed workout it is held still over, and which hold it is. */
   held: { over: string; hold: number } | undefined;
-  /** One from the library, in no block yet. */
-  fresh?: ProgramExercise | undefined;
+  /** From the library, not in the week yet. */
+  fresh?: Fresh | undefined;
 }
 
 const cardOf = (list: HTMLElement, key: string) =>
@@ -195,13 +198,22 @@ function workoutGaps(list: HTMLElement, { workouts }: Week, id: string): Gap[] {
         : below === undefined
           ? above + 8
           : (above + below) / 2;
-    return { y, inside: false, before: i, stays: i === at || i === at + 1 };
+    // One from the library stands nowhere yet.
+    const stays = at >= 0 && (i === at || i === at + 1);
+    return { y, inside: false, before: i, stays };
   });
 }
 
-/** With one that is in no block yet, as if it stood after the last. */
-export const withFresh = (week: Week, fresh: ProgramExercise | undefined): Week =>
-  fresh ? { ...week, groups: [...week.groups, single(fresh, "")] } : week;
+/** With one that isn't in the week yet, as if it stood after the last. */
+export function withFresh(week: Week, fresh: Fresh | undefined): Week {
+  if (!fresh) return week;
+  if (!("workouts" in fresh)) return { ...week, groups: [...week.groups, single(fresh, "")] };
+  return {
+    workouts: [...week.workouts, ...fresh.workouts],
+    blocks: [...week.blocks, ...fresh.blocks],
+    groups: [...week.groups, ...fresh.groups],
+  };
+}
 
 const nearest = (gaps: Gap[], y: number) =>
   gaps.toSorted((a, b) => Math.abs(a.y - y) - Math.abs(b.y - y))[0];
@@ -221,7 +233,7 @@ export function useDrag(
   const stop = useRef<() => void>(undefined);
   useEffect(() => () => stop.current?.(), []);
 
-  const onPointerDown = (e: PointerEvent<HTMLElement>, key: string, fresh?: ProgramExercise) => {
+  const onPointerDown = (e: PointerEvent<HTMLElement>, key: string, fresh?: Fresh) => {
     const on = e.target as HTMLElement;
     // A finger scrolls the page; it has the card's menu. A pop-up's own presses reach here too.
     if (e.button !== 0 || e.pointerType === "touch" || !e.currentTarget.contains(on)) return;
@@ -261,7 +273,7 @@ export function useDrag(
         return;
       }
       if (week.workouts.some((w) => w.id === key)) {
-        const gap = nearest(workoutGaps(el, week, key), at.y);
+        const gap = nearest(workoutGaps(el, now.current.week, key), at.y);
         target = !gap || gap.stays ? undefined : { kind: "workout", gap };
         return;
       }

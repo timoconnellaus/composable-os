@@ -17,6 +17,8 @@ import { LIBRARY, LibraryContext } from "./library.ts";
 import { EXERCISES, type ProgramExercise } from "./model.ts";
 import { Program } from "./program.tsx";
 import { LABELS, phasesFrom, SAMPLES, WORKOUTS } from "./samples.ts";
+import type { Saved } from "./saved.ts";
+import { SAVED } from "./saved-samples.ts";
 import { Shortcuts } from "./shortcuts.tsx";
 import { single, superset } from "./supersets.ts";
 
@@ -156,6 +158,7 @@ const SAM: Person = {
 
 function Page() {
   const [library, setLibrary] = useState(LIBRARY);
+  const [saved, setSaved] = useState<Saved[]>(SAVED);
   const [size, setSize] = useState({ width: innerWidth, height: innerHeight });
   const [person, setPerson] = useState(SAM);
   const onCurrent = (progression: string, level?: LevelRef) =>
@@ -179,7 +182,12 @@ function Page() {
             <main className="min-h-0 min-w-0 flex-1 overflow-auto p-8 phone:p-4">
               <PersonContext value={{ person, onCurrent }}>
                 <LibraryContext
-                  value={{ library, onCreate: (item) => setLibrary((all) => [...all, item]) }}
+                  value={{
+                    library,
+                    onCreate: (item) => setLibrary((all) => [...all, item]),
+                    saved,
+                    onSave: (one) => setSaved((all) => [...all, one]),
+                  }}
                 >
                   <Program title="Program for Sam" start={START} gymLabels={LABELS} />
                 </LibraryContext>

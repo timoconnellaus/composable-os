@@ -2,18 +2,20 @@
 import { Button } from "@composable-os/ui/components/button";
 import { toast } from "@composable-os/ui/components/sonner";
 import { cn } from "@composable-os/ui/lib/utils";
-import { DumbbellIcon, PlusIcon } from "lucide-react";
+import { DumbbellIcon, LayersIcon, PlusIcon } from "lucide-react";
 import {
   type CSSProperties,
   cloneElement,
   type ReactElement,
   type ReactNode,
   useCallback,
+  useContext,
   useRef,
   useState,
 } from "react";
 import { createPortal, flushSync } from "react-dom";
 import { AddBox } from "./add-box.tsx";
+import { AddMenu } from "./add-menu.tsx";
 import { AnyExercise } from "./any-exercise.tsx";
 import { BlockHeading } from "./block-heading.tsx";
 import { BlockStrip } from "./block-strip.tsx";
@@ -44,11 +46,14 @@ import { useDrag, withFresh } from "./drag.ts";
 import { Carried, GapLine } from "./drag-parts.tsx";
 import { type CardAction, StillCard } from "./exercise-card.tsx";
 import { useGlide } from "./glide.ts";
-import { LibraryPanel } from "./library-panel.tsx";
-import { type LibraryPlace, PlaceContext } from "./library-place.tsx";
+import { LibraryContext, newItem } from "./library.ts";
+import { LibraryPanel, type LibraryTab } from "./library-panel.tsx";
+import { type LibraryPlace, Mark, PlaceContext } from "./library-place.tsx";
 import type { ProgramExercise } from "./model.ts";
 import { leaveToast } from "./notes.tsx";
 import { ProgressionCard } from "./progression-card.tsx";
+import { SaveDialog } from "./save-dialog.tsx";
+import { blockToSave, forAnyone, fromSaved, type Saved, savedAs, workoutToSave } from "./saved.ts";
 import { filled, find, type Group, join, moveInto, moveOut, without } from "./supersets.ts";
 import { HoldLine, Rest, Tie } from "./tie.tsx";
 import { WorkoutHeading } from "./workout-heading.tsx";
@@ -62,6 +67,10 @@ interface Standing {
   last: boolean;
   round: Round | undefined;
 }
+
+type Saving =
+  | { what: "block" | "workout"; name: string; its: Week }
+  | { what: "progression"; name: string; progression: ProgramExercise };
 
 export function WeekList({
   week,
@@ -82,6 +91,15 @@ export function WeekList({
     onWeek((now) => ({ ...now, groups: change(now.groups) }));
   /** Where the box to add from is: at the end of a block, or under an exercise to go with it. */
   const [adding, setAdding] = useState<{ block: string; beside?: string }>();
+  /** Where the next saved block goes, by its workout, or that the next workout goes at the end. */
+  const [savedPlace, setSavedPlace] = useState<{ workout: string } | "end">();
+  const { library: items, onCreate, saved, onSave } = useContext(LibraryContext);
+  const [saving, setSaving] = useState<Saving>();
+  // Once the menu it is in has gone, so the two don't fight over the keys.
+  const save = (next: Saving): CardAction => ({
+    label: "Save to library",
+    onSelect: () => setTimeout(() => setSaving(next)),
+  });
   const adder = (label: string, { block, beside }: NonNullable<typeof adding>) => (
     <AddBox
       label={label}
@@ -92,11 +110,13 @@ export function WeekList({
     />
   );
   /** Open once somebody browses, with what they had typed. */
-  const [library, setLibrary] = useState<string>();
+  const [library, setLibrary] = useState<{ tab: LibraryTab; typed: string }>();
   const [place, setPlace] = useState<{ current: LibraryPlace }>();
   const firstAdded = useRef<string>(undefined);
   const onPlace = useCallback((next: { current: LibraryPlace }) => {
     firstAdded.current = undefined;
+    setSavedPlace(undefined);
+    setLibrary((now) => now && { ...now, tab: "exercises" });
     setPlace((was) => {
       // Only one place at a time.
       if (was && was !== next) queueMicrotask(() => was.current.onClose());
@@ -108,9 +128,40 @@ export function WeekList({
     const { onClose, onSets } = place?.current ?? {};
     flushSync(() => {
       setLibrary(undefined);
+      setSavedPlace(undefined);
       onClose?.();
     });
     if (toSets && firstAdded.current) onSets?.(firstAdded.current);
+  };
+  const browseSaved = (where: NonNullable<typeof savedPlace>) => {
+    place?.current.onClose();
+    setSavedPlace(where);
+    setLibrary((now) => ({ typed: "", ...now, tab: where === "end" ? "workouts" : "blocks" }));
+  };
+  /** The marker goes along, to the nearest place that fits. */
+  const toTab = (tab: LibraryTab) => {
+    const inBlock = blocks.find((b) => b.id === adding?.block)?.workout;
+    const near = typeof savedPlace === "object" ? savedPlace.workout : inBlock;
+    const workout =
+      workouts.find((w) => w.id === near && open.includes(w.id)) ??
+      workouts.findLast((w) => open.includes(w.id));
+    if (tab === "workouts") return browseSaved("end");
+    if (tab === "blocks" && workout) return browseSaved({ workout: workout.id });
+    const block = blocks.findLast((b) => b.workout === workout?.id);
+    place?.current.onClose();
+    setSavedPlace(undefined);
+    setLibrary((now) => now && { ...now, tab });
+    setAdding(tab === "exercises" && block ? { block: block.id } : undefined);
+  };
+  const addSaved = (one: Saved) => {
+    const its = fromSaved(one, items);
+    onWeek((now) => {
+      if (one.kind === "workout") return withWorkout(now, its, now.workouts.length);
+      const [block] = its.blocks;
+      return block && typeof savedPlace === "object"
+        ? withBlock(now, { ...block, workout: savedPlace.workout }, now.blocks.length, its.groups)
+        : now;
+    });
   };
   const list = useRef<HTMLElement>(null);
   const { drag, onPointerDown } = useDrag(
@@ -120,9 +171,10 @@ export function WeekList({
     (id) => openWorkout(id, true),
   );
   const joining = drag?.target?.kind === "join" ? drag.target.to : undefined;
-  const dragged = drag && (drag.fresh ?? find(groups, drag.key));
-  const carried = drag && blocks.find((b) => b.id === drag.key);
-  const carriedWorkout = workouts.findIndex((w) => w.id === drag?.key);
+  const dragging = withFresh(week, drag?.fresh);
+  const dragged = drag && find(dragging.groups, drag.key);
+  const carried = drag && dragging.blocks.find((b) => b.id === drag.key);
+  const carriedWorkout = dragging.workouts.findIndex((w) => w.id === drag?.key);
 
   const setExercise = (next: ProgramExercise) =>
     onGroups((all) =>
@@ -169,6 +221,7 @@ export function WeekList({
             undo(`Moved to ${nameOf(w)}`, (now) => moveBlock(now, block.id, at, block.workout));
           },
         })),
+      save({ what: "block", name: block.name, its: blockToSave(block, groups) }),
       {
         label: "Remove block",
         onSelect: () => {
@@ -196,6 +249,11 @@ export function WeekList({
         );
       },
     },
+    save({
+      what: "workout",
+      name: workout.name,
+      its: workoutToSave(onlyWorkout(week, workout.id)),
+    }),
     {
       label: "Remove workout",
       onSelect: () => {
@@ -211,6 +269,9 @@ export function WeekList({
           ...(blocks.find((b) => b.id === group.block)?.type
             ? []
             : togetherActions(group, g, exercise.key)),
+          ...(exercise.levels
+            ? [save({ what: "progression", name: exercise.name, progression: exercise })]
+            : []),
           { label: "Remove exercise", onSelect: () => remove(group, exercise) },
         ]
       : [];
@@ -264,7 +325,7 @@ export function WeekList({
   // The rest it would have once joined, worked out the way letting go does.
   const joined =
     dragged && joining
-      ? join(withFresh(week, drag?.fresh).groups, dragged.key, joining, "after").find((g) =>
+      ? join(dragging.groups, dragged.key, joining, "after").find((g) =>
           g.exercises.some((x) => x.key === joining),
         )
       : undefined;
@@ -482,15 +543,16 @@ export function WeekList({
         data-workout-end={workout.id}
         className={cn("mt-8 pb-5 transition-opacity duration-150", faint)}
       >
-        <Button
-          variant="outline"
-          onClick={() =>
+        {typeof savedPlace === "object" && savedPlace.workout === workout.id ? (
+          <Mark after={blocks.filter((b) => b.workout === workout.id).length} className="mb-4" />
+        ) : null}
+        <AddMenu
+          what="block"
+          onEmpty={() =>
             onWeek((now) => withBlock(now, newBlock(workout.id), now.blocks.length, []))
           }
-        >
-          <PlusIcon aria-hidden />
-          Add block
-        </Button>
+          onSaved={() => browseSaved({ workout: workout.id })}
+        />
       </div>,
     );
     addPanel(workout, start, i);
@@ -498,6 +560,12 @@ export function WeekList({
 
   const gap = drag?.target?.kind === "join" ? undefined : drag?.target?.gap;
   const inBlock = blocks.find((b) => b.id === adding?.block);
+  const savedText = () => {
+    const at = workouts.findIndex(
+      (w) => typeof savedPlace === "object" && w.id === savedPlace.workout,
+    );
+    return at < 0 ? "Adding after the last workout" : `Adding to Workout ${at + 1}`;
+  };
   const whereText = (label = "") => {
     if (label !== "Add exercise" || !inBlock) return label;
     const letter = letterOf(blocks.filter((b) => b.workout === inBlock.workout).indexOf(inBlock));
@@ -505,7 +573,13 @@ export function WeekList({
   };
   const beside = document.getElementById("beside");
   return (
-    <PlaceContext value={{ browsing: library !== undefined, onBrowse: setLibrary, onPlace }}>
+    <PlaceContext
+      value={{
+        browsing: library !== undefined,
+        onBrowse: (typed) => setLibrary({ tab: "exercises", typed }),
+        onPlace,
+      }}
+    >
       <section
         ref={list}
         aria-label="Workouts"
@@ -522,17 +596,21 @@ export function WeekList({
             style={{ gridRow: rows.length + 1 }}
             className="-ml-5 mt-8 phone:-ml-3"
           >
-            <Button
-              variant="outline"
-              onClick={() => {
+            {savedPlace === "end" ? (
+              <Mark
+                after={workouts.length}
+                className="mb-4 w-[calc(100%+1.25rem)] phone:w-[calc(100%+0.75rem)]"
+              />
+            ) : null}
+            <AddMenu
+              what="workout"
+              onEmpty={() => {
                 const added = newWorkout();
                 onWeek((now) => withWorkout(now, added, now.workouts.length));
                 for (const { id } of added.workouts) openWorkout(id, true);
               }}
-            >
-              <PlusIcon aria-hidden />
-              Add workout
-            </Button>
+              onSaved={() => browseSaved("end")}
+            />
           </div>
         </DragContext>
         {gap ? <GapLine list={list} y={gap.y} inside={gap.inside} /> : null}
@@ -545,21 +623,35 @@ export function WeekList({
           <Carried
             x={drag.x}
             y={drag.y}
-            picture={letterOf(blocks.filter((b) => b.workout === carried.workout).indexOf(carried))}
+            picture={
+              drag.fresh ? (
+                <LayersIcon className="size-4" />
+              ) : (
+                letterOf(blocks.filter((b) => b.workout === carried.workout).indexOf(carried))
+              )
+            }
           >
             {carried.name || "Block"}
           </Carried>
         ) : null}
         {drag && carriedWorkout >= 0 ? (
-          <Carried x={drag.x} y={drag.y} picture={carriedWorkout + 1}>
-            {workouts[carriedWorkout]?.name || "Workout"}
+          <Carried
+            x={drag.x}
+            y={drag.y}
+            picture={drag.fresh ? <LayersIcon className="size-4" /> : carriedWorkout + 1}
+          >
+            {dragging.workouts[carriedWorkout]?.name || "Workout"}
           </Carried>
         ) : null}
       </section>
       {library !== undefined && beside
         ? createPortal(
             <LibraryPanel
-              start={library}
+              start={library.typed}
+              tab={library.tab}
+              onTab={toTab}
+              savedPlace={!!savedPlace}
+              onSaved={addSaved}
               place={
                 place && {
                   ...place.current,
@@ -569,13 +661,42 @@ export function WeekList({
                   },
                 }
               }
-              where={whereText(place?.current.label)}
+              where={savedPlace ? savedText() : whereText(place?.current.label)}
               onDrag={(e, x) => onPointerDown(e, x.key, x)}
+              onDragSaved={(e, one) => {
+                const its = fromSaved(one, items);
+                const [whole] = one.kind === "block" ? its.blocks : its.workouts;
+                if (whole) onPointerDown(e, whole.id, its);
+              }}
               onClose={closeLibrary}
             />,
             beside,
           )
         : null}
+      {saving ? (
+        <SaveDialog
+          what={saving.what}
+          start={saving.name}
+          taken={
+            saving.what === "progression"
+              ? items.filter((x) => x.progression).map((x) => x.name)
+              : saved.filter((x) => x.kind === saving.what).map((x) => x.name)
+          }
+          onClose={() => setSaving(undefined)}
+          onSave={(name) => {
+            if (saving.what === "progression") {
+              const progression = { ...forAnyone(saving.progression), name };
+              onCreate({
+                ...newItem(name, progression.type),
+                moves: progression.moves,
+                progression,
+              });
+            } else onSave(savedAs(saving.what, name, saving.its));
+            setSaving(undefined);
+            toast("Saved to library");
+          }}
+        />
+      ) : null}
     </PlaceContext>
   );
 }

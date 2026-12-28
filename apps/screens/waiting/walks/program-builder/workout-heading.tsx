@@ -72,10 +72,9 @@ export function WorkoutHeading({
   );
 }
 
-export function BlockLine({ week, block, letter }: { week: Week; block: Block; letter: string }) {
-  const type = typeText(block);
-  // Those done together have a plus between them.
-  const names = week.groups
+/** A block's exercises in order. Those done together have a plus between them. */
+export const exerciseNames = (week: Week, block: Block) =>
+  week.groups
     .filter((g) => g.block === block.id)
     .map((g) =>
       g.exercises
@@ -85,6 +84,10 @@ export function BlockLine({ week, block, letter }: { week: Week; block: Block; l
     )
     .filter(Boolean)
     .join(", ");
+
+export function BlockLine({ week, block, letter }: { week: Week; block: Block; letter: string }) {
+  const type = typeText(block);
+  const names = exerciseNames(week, block);
   return (
     <li className="grid grid-cols-[1.25rem_8rem_minmax(0,1fr)] gap-x-2 phone:grid-cols-[1.25rem_minmax(0,1fr)]">
       <span className="font-bold">{letter}</span>

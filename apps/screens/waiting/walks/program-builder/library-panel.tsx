@@ -8,6 +8,7 @@ import {
   DropdownMenuTrigger,
 } from "@composable-os/ui/components/dropdown-menu";
 import { Input } from "@composable-os/ui/components/input";
+import { Tabs, TabsList, TabsTrigger } from "@composable-os/ui/components/tabs";
 import { cn } from "@composable-os/ui/lib/utils";
 import { ChevronDownIcon, DumbbellIcon, PlayIcon, PlusIcon, SearchIcon, XIcon } from "lucide-react";
 import { type PointerEvent, useContext, useRef, useState } from "react";
@@ -16,6 +17,7 @@ import {
   cueOf,
   FILTERS,
   fromLibrary,
+  hasWords,
   isNamed,
   LibraryContext,
   type LibraryItem,
@@ -28,34 +30,74 @@ import {
 import type { LibraryPlace } from "./library-place.tsx";
 import { type ExerciseType, type ProgramExercise, TYPES } from "./model.ts";
 import { ClinicianMark } from "./notes.tsx";
+import { type Saved, wordsIn } from "./saved.ts";
+import { SavedList } from "./saved-list.tsx";
 import { Steps } from "./steps.tsx";
+
+export type LibraryTab = "exercises" | "blocks" | "workouts";
+const TABS: { id: LibraryTab; name: string; hint: string }[] = [
+  {
+    id: "exercises",
+    name: "Exercises",
+    hint: "Press Add exercise in a block to say where the next one goes, or drag one in.",
+  },
+  {
+    id: "blocks",
+    name: "Blocks",
+    hint: "Press Add block in a workout to say where the next one goes, or drag one in.",
+  },
+  {
+    id: "workouts",
+    name: "Workouts",
+    hint: "Press Add workout to say where the next one goes, or drag one in.",
+  },
+];
 
 const NONE: Picked = { areas: [], equipment: [], movements: [] };
 const idOf = (x: LibraryItem) => `${x.name}${x.progression ? " levels" : ""}`;
 
 export function LibraryPanel({
   start,
+  tab,
+  onTab,
   place,
+  savedPlace,
+  onSaved,
   where,
   onDrag,
+  onDragSaved,
   onClose,
 }: {
   /** What was being searched for already. */
   start: string;
-  /** Where the next one goes. None until somebody says. */
+  tab: LibraryTab;
+  onTab: (tab: LibraryTab) => void;
+  /** Where the next exercise goes. None until somebody says. */
   place: LibraryPlace | undefined;
+  /** Whether a saved block or workout has a place to go. */
+  savedPlace: boolean;
+  onSaved: (saved: Saved) => void;
   /** That place in words, for when it can't be seen. */
   where: string;
   onDrag: (e: PointerEvent<HTMLElement>, exercise: ProgramExercise) => void;
+  onDragSaved: (e: PointerEvent<HTMLElement>, saved: Saved) => void;
   /** With Escape, on to the sets of what was added. */
   onClose: (toSets: boolean) => void;
 }) {
-  const { library, onCreate } = useContext(LibraryContext);
-  const [typed, setTyped] = useState(start);
+  const { library, onCreate, saved } = useContext(LibraryContext);
+  // Each tab keeps its own search.
+  const [searches, setSearches] = useState({ exercises: start, blocks: "", workouts: "" });
+  const typed = searches[tab];
+  const setTyped = (text: string) => setSearches((now) => ({ ...now, [tab]: text }));
   const [picked, setPicked] = useState(NONE);
   const [opened, setOpened] = useState<string>();
   const [added, setAdded] = useState(0);
   const list = useRef<HTMLUListElement>(null);
+  const placed = tab === "exercises" ? !!place : savedPlace;
+  const kind = tab === "blocks" ? "block" : "workout";
+  const foundSaved = saved
+    .filter((x) => x.kind === kind && hasWords(wordsIn(x), typed))
+    .sort((a, b) => a.name.localeCompare(b.name));
 
   const fits = library.filter((x) => !place || place.progressions || !x.progression);
   const kept = narrowed(fits, picked);
@@ -103,9 +145,18 @@ export function LibraryPanel({
           </Button>
         </div>
         <p aria-live="polite" className="hidden text-sm text-muted-foreground phone:block">
-          {place ? where : null}
+          {placed ? where : null}
           {added > 0 ? ` · ${added} added` : null}
         </p>
+        <Tabs value={tab} onValueChange={(v) => onTab(TABS.find((t) => t.id === v)?.id ?? tab)}>
+          <TabsList className="w-full">
+            {TABS.map(({ id, name }) => (
+              <TabsTrigger key={id} value={id}>
+                {name}
+              </TabsTrigger>
+            ))}
+          </TabsList>
+        </Tabs>
         <div className="relative">
           <SearchIcon
             aria-hidden
@@ -124,32 +175,34 @@ export function LibraryPanel({
             className="pl-8"
           />
         </div>
-        <div className="flex flex-wrap gap-1.5">
-          {FILTERS.map(({ of, name }) => (
-            <DropdownMenu key={of}>
-              <DropdownMenuTrigger asChild>
-                <Button variant="outline" size="sm" className="gap-1 has-[>svg]:px-2.5">
-                  {name}
-                  <ChevronDownIcon aria-hidden />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="start" className="max-h-80">
-                {[...new Set(library.flatMap((x) => x[of]))].sort().map((tag) => (
-                  <DropdownMenuCheckboxItem
-                    key={tag}
-                    checked={picked[of].includes(tag)}
-                    // It stays open, to pick several.
-                    onSelect={(e) => e.preventDefault()}
-                    onCheckedChange={() => toggle(of, tag)}
-                  >
-                    {tag}
-                  </DropdownMenuCheckboxItem>
-                ))}
-              </DropdownMenuContent>
-            </DropdownMenu>
-          ))}
-        </div>
-        {tags.length > 0 ? (
+        {tab === "exercises" ? (
+          <div className="flex flex-wrap gap-1.5">
+            {FILTERS.map(({ of, name }) => (
+              <DropdownMenu key={of}>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="outline" size="sm" className="gap-1 has-[>svg]:px-2.5">
+                    {name}
+                    <ChevronDownIcon aria-hidden />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="start" className="max-h-80">
+                  {[...new Set(library.flatMap((x) => x[of]))].sort().map((tag) => (
+                    <DropdownMenuCheckboxItem
+                      key={tag}
+                      checked={picked[of].includes(tag)}
+                      // It stays open, to pick several.
+                      onSelect={(e) => e.preventDefault()}
+                      onCheckedChange={() => toggle(of, tag)}
+                    >
+                      {tag}
+                    </DropdownMenuCheckboxItem>
+                  ))}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            ))}
+          </div>
+        ) : null}
+        {tab === "exercises" && tags.length > 0 ? (
           <div className="flex flex-wrap items-center gap-1.5">
             {tags.map(({ of, tag }) => (
               <Badge key={`${of} ${tag}`} variant="secondary" asChild>
@@ -170,55 +223,70 @@ export function LibraryPanel({
           </div>
         ) : null}
       </header>
-      {place ? null : (
+      {placed ? null : (
         <p className="border-b border-border bg-muted px-4 py-2 text-sm">
-          Press Add exercise in a block to say where the next one goes, or drag one in.
+          {TABS.find((t) => t.id === tab)?.hint}
         </p>
       )}
-      <ul ref={list} aria-label="Exercises" className="min-h-0 flex-1 overflow-y-auto pb-4">
-        {found.map((item) => (
-          <Row
-            key={idOf(item)}
-            item={item}
-            disabled={!place}
-            open={opened === idOf(item)}
-            onOpen={(open) => setOpened(open ? idOf(item) : undefined)}
-            onAdd={(type) => add(item, type)}
-            onDrag={onDrag}
-            swaps={
-              item.progression
-                ? []
-                : swapsOf(item.name).flatMap(({ name, how }) => {
-                    const other = library.find((x) => x.name === name && !x.progression);
-                    return other ? [{ item: other, how }] : [];
-                  })
-            }
-            onSwap={(other) => add(other)}
-          />
-        ))}
-        {found.length === 0 ? (
-          <li className="px-4 py-6 text-center text-sm text-muted-foreground">
-            No exercises match
-          </li>
-        ) : null}
-        {created ? (
-          <li className="px-2 pt-2">
-            <Button
-              variant="ghost"
-              className="w-full justify-start"
+      {tab === "exercises" ? (
+        <ul ref={list} aria-label="Exercises" className="min-h-0 flex-1 overflow-y-auto pb-4">
+          {found.map((item) => (
+            <Row
+              key={idOf(item)}
+              item={item}
               disabled={!place}
-              onClick={() => {
-                onCreate(created);
-                add(created);
-                setTyped("");
-              }}
-            >
-              <PlusIcon aria-hidden />
-              Create “{created.name}”
-            </Button>
-          </li>
-        ) : null}
-      </ul>
+              open={opened === idOf(item)}
+              onOpen={(open) => setOpened(open ? idOf(item) : undefined)}
+              onAdd={(type) => add(item, type)}
+              onDrag={onDrag}
+              swaps={
+                item.progression
+                  ? []
+                  : swapsOf(item.name).flatMap(({ name, how }) => {
+                      const other = library.find((x) => x.name === name && !x.progression);
+                      return other ? [{ item: other, how }] : [];
+                    })
+              }
+              onSwap={(other) => add(other)}
+            />
+          ))}
+          {found.length === 0 ? (
+            <li className="px-4 py-6 text-center text-sm text-muted-foreground">
+              No exercises match
+            </li>
+          ) : null}
+          {created ? (
+            <li className="px-2 pt-2">
+              <Button
+                variant="ghost"
+                className="w-full justify-start"
+                disabled={!place}
+                onClick={() => {
+                  onCreate(created);
+                  add(created);
+                  setTyped("");
+                }}
+              >
+                <PlusIcon aria-hidden />
+                Create “{created.name}”
+              </Button>
+            </li>
+          ) : null}
+        </ul>
+      ) : (
+        <SavedList
+          key={kind}
+          kind={kind}
+          found={foundSaved}
+          searching={!!typed.trim()}
+          disabled={!savedPlace}
+          onAdd={(one) => {
+            onSaved(one);
+            setAdded((n) => n + 1);
+          }}
+          onDrag={onDragSaved}
+        />
+      )}
     </aside>
   );
 }
