@@ -1,6 +1,6 @@
 // My account (stage 48), for the mobile app's Account tab: the signed-in customer's own area, a
 // list of sections, each opening on its own screen. The base sections come with it: Orders, credit,
-// warnings (only for someone given one), Agreements, Photos and emergencies (where the business asks), Family, Payment method (only for someone who pays a subscription), Your details,
+// Bring a friend (only where their plan lets them), warnings (only for someone given one), Agreements, Photos and emergencies (where the business asks), Family, Payment method (only for someone who pays a subscription), Your details,
 // Contact preferences (stage 30), Phone calendar (the link a calendar app follows) and Sign-in and
 // devices. The packs' sections are passed in `sections`, each the pack's own screen,
 // and take their place by `order` (a pack's come first).
@@ -36,6 +36,7 @@ import {
   type CareHooks,
   type CreditHooks,
   type FamilyHooks,
+  type GuestsHooks,
   healthPeople,
   healthStatus,
   portalSections,
@@ -69,6 +70,7 @@ import { theme } from "../native-base/theme.ts";
 import { useBack } from "../native-base/use-back.ts";
 import { useWholeScreen } from "../native-base/whole-screen.ts";
 import { CalendarLink } from "../native-calendar/calendar-link.tsx";
+import { GuestsScreen } from "../native-guests/guests-screen.tsx";
 import { type HealthParts, HealthScreen } from "../native-health/health-screen.tsx";
 import { MyAgreementsScreen } from "../native-my-agreements/my-agreements-screen.tsx";
 
@@ -151,6 +153,7 @@ export function AccountScreen({
   account,
   agreements,
   credit,
+  guests,
   warnings,
   calendarLink,
   health,
@@ -175,6 +178,8 @@ export function AccountScreen({
     Partial<Pick<AgreementsHooks, "useAsked" | "useAsk" | "useAskBusiness">>;
   /** The credit hooks (`createCreditHooks`). Without them the credit section is not shown. */
   credit?: Pick<CreditHooks, "useCredit" | "useAddGiftCard">;
+  /** The guest hooks (`createGuestsHooks`): Bring a friend. Without them the section is not shown. */
+  guests?: GuestsHooks | undefined;
   /** The warning hooks (`createWarningsHooks`). Without them the section is not shown. */
   warnings?: WarningsHooks;
   /**
@@ -292,6 +297,7 @@ export function AccountScreen({
     ...Object.keys(base),
     "agreements",
     "family",
+    ...(guests ? ["guests"] : []),
   ]);
 
   if (open === "row:health" && health) {
@@ -316,6 +322,9 @@ export function AccountScreen({
         onManage={manage}
       />
     );
+  }
+  if (open === "guests" && guests) {
+    return <GuestsScreen guests={guests} back={title} onBack={toList} />;
   }
   const section = shown.find((s) => s.key === open);
   if (section) {

@@ -234,6 +234,7 @@ export const portal: AccountPortal = {
       native: { block: "memberships-native-mine", export: "MyMembershipsScreen" },
     },
     { key: "orders", pack: null, label: "Orders", order: 60, web: null, native: null },
+    { key: "guests", pack: null, label: "Bring a friend", order: 62, web: null, native: null },
     { key: "credit", pack: null, label: "Gym credit", order: 65, web: null, native: null },
     { key: "warnings", pack: null, label: "Warnings", order: 67, web: null, native: null },
     { key: "agreements", pack: null, label: "Agreements", order: 70, web: null, native: null },

@@ -55,6 +55,8 @@ import { queueVisit, tickedValues, VISIT_HOURS, VISIT_HOWS } from "../door/visit
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "../errors.ts";
 import { getObject } from "../fields/index.ts";
 import { MAIN_LOCATION_ID } from "../fields/location.ts";
+import { memberFirstName } from "../guests/door.ts";
+import { broughtBy, guestsWith, whoseIdToCheck } from "../guests/shown.ts";
 import { homeOf } from "../locations/home.ts";
 import { loadLocation } from "../locations/index.ts";
 import { assertNeedsHere } from "../needs/write.ts";
@@ -714,6 +716,11 @@ export const visitCheckIn = defineOperation({
     reason: reasonOut.nullable(),
     ticked: bookedOut.nullable().describe("What was ticked"),
     at: z.string().nullable().describe("When they came in"),
+    checkId: z
+      .boolean()
+      .describe("Look at a photo ID: no picture is held of a guest, or of who said no to one"),
+    guestOf: z.string().nullable().describe("Who brings them, for somebody's guest"),
+    guests: z.array(z.string()).describe("Who this person brings now, by first name"),
   }),
   permission: "records:write",
   risk: "write",
@@ -738,8 +745,23 @@ export const visitCheckIn = defineOperation({
         reason: staffReason(ctx, reason),
         ticked: null,
         at: null,
+        checkId: false,
+        guestOf: null,
+        guests: [],
       };
     }
+    const seen = {
+      checkId: (
+        await whoseIdToCheck(
+          ctx.db,
+          [input.personId],
+          new Set(guest ? [input.personId] : []),
+          ctx.now,
+        )
+      ).has(input.personId),
+      guestOf: guest ? await memberFirstName(ctx.db, guest.member_id) : null,
+      guests: await guestsWith(ctx.db, input.personId, here.place.id, ctx.now),
+    };
     const [visit, bookings] = await Promise.all([
       visitNow(ctx, input.personId, here.place.id),
       cameFor(ctx, input.personId, here.place.id),
@@ -748,7 +770,7 @@ export const visitCheckIn = defineOperation({
     const ticks = next?.opens ? next : null;
     const adds = ticks || (next && !visit?.record_id) || passed.length;
     if (visit && !adds) {
-      return { result: "already" as const, reason: null, ticked: null, at: visit.at };
+      return { result: "already" as const, reason: null, ticked: null, at: visit.at, ...seen };
     }
     queueVisit(ctx, {
       personId: input.personId,
@@ -766,6 +788,7 @@ export const visitCheckIn = defineOperation({
       reason: null,
       ticked: ticks ? { ...bookedLine(ticks), came: true } : null,
       at: visit?.at ?? ctx.now,
+      ...seen,
     };
   },
 });
@@ -823,6 +846,7 @@ const visitOut = z.object({
   at: z.string(),
   how: z.enum(VISIT_HOWS),
   title: z.string().nullable().describe("What they came for, when it was booked"),
+  guestOf: z.string().nullable().describe("Who brought them, for somebody's guest"),
   by: z.string().nullable().describe("Who on the staff let them in"),
   passed: z.string().nullable().describe("What staff let them past, in a few words"),
   reason: z.string().nullable().describe("Why, as staff said it; null for an AI"),
@@ -878,7 +902,7 @@ export const visitList = defineOperation({
         .execute(),
       query.select((eb) => eb.fn.countAll<number>().as("n")).executeTakeFirst(),
     ]);
-    const titles = await titlesOf(ctx, rows);
+    const [titles, brought] = await Promise.all([titlesOf(ctx, rows), broughtBy(ctx.db, rows)]);
     return {
       items: rows.map((row) => {
         const passed = jsonOf(row.passed);
@@ -889,6 +913,7 @@ export const visitList = defineOperation({
           at: row.at,
           how: row.how,
           title: titles.get(row.record_id ?? "") ?? null,
+          guestOf: brought.get(row.id) ?? null,
           by: row.by ?? null,
           passed: passed.length
             ? passed.map((code) => REASON_LABELS[code as DoorReasonCode] ?? code).join(", ")

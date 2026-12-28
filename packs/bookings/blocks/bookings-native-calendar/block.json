@@ -29,7 +29,10 @@
     "order.toPay",
     "order.payInApp",
     "order.chargeSavedCard",
-    "order.letGo"
+    "order.letGo",
+    "me.guests",
+    "me.guests.check",
+    "me.guests.bring"
   ],
   "files": ["calendar-tab.tsx", "booking-page.tsx", "change-page.tsx", "week-page.tsx", "LICENSE"],
   "dependsOn": [
@@ -37,6 +40,7 @@
     "bookings-native-timetable",
     "native-base",
     "native-calendar",
+    "native-guests",
     "native-pay"
   ],
   "packages": {

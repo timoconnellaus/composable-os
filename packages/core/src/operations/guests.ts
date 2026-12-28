@@ -15,6 +15,7 @@
 //   guest.visit            whoever has the link          the guest's own page
 //   guest.visit.confirm    whoever has the link          "I'm coming", and what they sign
 //   guest.visit.code       whoever has the link          the door code, when they may come in
+//   guest.options          staff                    what a member could bring somebody to
 //   guest.settle           the host's own minute cron    one visit that is over, or left behind
 //   runGuestsDue           that cron's step
 //
@@ -57,7 +58,7 @@ import {
   planRule,
 } from "../guests/settings.ts";
 import { guestsDue, settleVisit } from "../guests/settle.ts";
-import { guestObjects, thingObjects } from "../guests/target.ts";
+import { bookedToBringTo, guestObjects, thingObjects } from "../guests/target.ts";
 import { invoke } from "../invoke.ts";
 import { defineOperation, type HandlerContext, recordHostChange } from "../operation.ts";
 import { loadOrderCurrency } from "../orders/settings.ts";
@@ -611,6 +612,43 @@ function me(ctx: HandlerContext): string {
   return ctx.principal.personId;
 }
 
+const choicesOut = z
+  .array(
+    z.object({
+      to: z.object({ object: z.string(), id: z.string() }),
+      title: z.string(),
+      startsAt: z.string(),
+      timezone: z.string(),
+    }),
+  )
+  .describe("Classes and rooms booked that somebody could be brought to, soonest first");
+
+const beforeOut = z
+  .array(z.object({ visitId: z.string(), name: z.string() }))
+  .describe("Each person brought before, once, the newest first");
+
+export const guestOptions = defineOperation({
+  name: "guest.options",
+  description:
+    "What a member could bring somebody to: the classes and rooms they have booked, whether a visit " +
+    "with nothing booked is allowed, and who they brought before. Read-only.",
+  input: z.object({ memberId: personId }),
+  output: z.object({ on: z.boolean(), visits: z.boolean(), to: choicesOut, before: beforeOut }),
+  permission: "records:read",
+  risk: "read",
+  mcp: { idempotent: true },
+  async handler(input, ctx) {
+    await requireMember(ctx, input.memberId);
+    const { on, visits } = await loadGuestSettings(ctx.db);
+    if (!on) return { on, visits, to: [], before: [] };
+    const [to, before] = await Promise.all([
+      bookedToBringTo(ctx, input.memberId),
+      brought(ctx, input.memberId),
+    ]);
+    return { on, visits, to, before };
+  },
+});
+
 const mineOut = z.object({
   id: z.string(),
   name: z.string(),
@@ -645,10 +683,9 @@ export const meGuests = defineOperation({
         again: z.string().describe("The day they start again"),
       }),
     ),
+    to: choicesOut,
     coming: z.array(mineOut),
-    before: z
-      .array(z.object({ visitId: z.string(), name: z.string() }))
-      .describe("Each person once, the newest first"),
+    before: beforeOut,
   }),
   permission: "records:read",
   risk: "read",
@@ -656,7 +693,7 @@ export const meGuests = defineOperation({
   async handler(_input, ctx) {
     const mine = me(ctx);
     const settings = await loadGuestSettings(ctx.db);
-    const none = { free: [], coming: [], before: [] };
+    const none = { free: [], to: [], coming: [], before: [] };
     const rules = {
       visits: settings.visits,
       memberThere: settings.memberThere,
@@ -684,8 +721,12 @@ export const meGuests = defineOperation({
         again: nextPeriod(today, rule.per),
       });
     }
-    const [coming, before] = await Promise.all([comingWith(ctx, mine), brought(ctx, mine)]);
-    return { on: may, ...rules, free, coming, before };
+    const [to, coming, before] = await Promise.all([
+      may ? bookedToBringTo(ctx, mine) : [],
+      comingWith(ctx, mine),
+      brought(ctx, mine),
+    ]);
+    return { on: may, ...rules, free, to, coming, before };
   },
 });
 
@@ -1130,6 +1171,7 @@ export const guestOperations = [
   meGuestsBring,
   meGuestsCancel,
   meGuestsLink,
+  guestOptions,
   guestVisitView,
   guestVisitConfirm,
   guestVisitCode,

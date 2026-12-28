@@ -5,6 +5,7 @@ import type { HandlerContext } from "../operation.ts";
 import { titleOf } from "../operations/record-defaults.ts";
 import { localParts } from "../time/local.ts";
 import { orgReader } from "../visibility/index.ts";
+import { loadGuestSettings, planRule } from "./settings.ts";
 
 export interface HeldPass {
   object: string;
@@ -96,3 +97,11 @@ export const heldPasses = async (
   at: { startsAt: string },
 ): Promise<HeldPass[]> =>
   (await heldAt(ctx, memberId, at.startsAt)).filter((one) => !one.recurring);
+
+/** Whether somebody has a plan or pass now that lets them bring a guest. One read while it is off. */
+export async function mayBring(ctx: HandlerContext, memberId: string): Promise<boolean> {
+  const settings = await loadGuestSettings(ctx.db);
+  if (!settings.on) return false;
+  const held = await heldAt(ctx, memberId, ctx.now);
+  return held.some((one) => planRule(settings, one.plan).may);
+}

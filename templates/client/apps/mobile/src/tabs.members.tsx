@@ -185,12 +185,13 @@ export function useTabs(app: AppParts): readonly [AppTab<TabKey>, ...AppTab<TabK
           bookings: hooks.bookings,
           openers: {
             ...oneToOneOpener(hooks.bookings, hooks.pay),
-            ...roomOpener(hooks.bookings, hooks.pay),
+            ...roomOpener(hooks.bookings, hooks.pay, account.guests),
             ...eventOpener(events),
           },
           addToPhone,
           pay: hooks.pay,
           photos: hooks.photos.hooks,
+          guests: account.guests,
         }),
         training: <TrainingTab programs={hooks.programs} files={files} />,
         // Their level and what is left for the next, and a parent's children's.

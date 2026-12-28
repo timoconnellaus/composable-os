@@ -41,11 +41,15 @@
     "me.health",
     "me.health.send",
     "credit.mine",
-    "giftCard.add"
+    "giftCard.add",
+    "me.guests",
+    "me.guests.check",
+    "me.guests.bring",
+    "me.guests.cancel",
+    "me.guests.link"
   ],
   "files": ["account-screen.tsx", "LICENSE"],
   "dependsOn": [
-    "native-calendar",
     "native-account-attention",
     "native-account-care",
     "native-account-contact",
@@ -58,6 +62,8 @@
     "native-account-payment",
     "native-account-warnings",
     "native-base",
+    "native-calendar",
+    "native-guests",
     "native-health",
     "native-my-agreements"
   ],

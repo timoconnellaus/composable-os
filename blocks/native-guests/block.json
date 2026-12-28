@@ -1,0 +1,17 @@
+{
+  "name": "native-guests",
+  "pack": null,
+  "skin": "native",
+  "operations": [
+    "me.guests",
+    "me.guests.check",
+    "me.guests.bring",
+    "me.guests.cancel",
+    "me.guests.link"
+  ],
+  "files": ["guests-screen.tsx", "bring-someone.tsx", "LICENSE"],
+  "dependsOn": ["native-base"],
+  "packages": {
+    "@composable-os/client": "*"
+  }
+}

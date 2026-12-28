@@ -12,6 +12,7 @@ import { loadRecord } from "../operations/record-shape.ts";
 import { priceNow } from "../orders/moves.ts";
 import { loadOrderCurrency, toMinorUnits } from "../orders/settings.ts";
 import { bookedThing } from "../person-stops/enforce.ts";
+import { upcomingBookings } from "../person-stops/upcoming.ts";
 import { pathReader, UNREADABLE } from "../records/windows.ts";
 import { localDateStart, localDay, localParts, parseLocalDate } from "../time/local.ts";
 import { orgReader } from "../visibility/index.ts";
@@ -267,3 +268,46 @@ export const ownPlace = (target: Target): Values => {
 /** The state a place is booked in. */
 const enterState = (object: ObjectDefinition): string =>
   object.sellable?.moves?.paid ?? (object.states?.initial as string);
+
+export interface Choice {
+  to: Ref;
+  title: string;
+  startsAt: string;
+  timezone: string;
+}
+
+/** How many of what a member has booked are offered at once. */
+const CHOICES = 12;
+
+/** What a member has booked that somebody could be brought to, soonest first. */
+export async function bookedToBringTo(ctx: HandlerContext, memberId: string): Promise<Choice[]> {
+  const objects = new Map(guestObjects().map((object) => [object.name, object]));
+  if (!objects.size) return [];
+  const upcoming = (await upcomingBookings(ctx, memberId, null)).filter((b) =>
+    objects.has(b.object),
+  );
+  const out: Choice[] = [];
+  for (const booking of upcoming) {
+    if (out.length === CHOICES) break;
+    const object = objects.get(booking.object) as ObjectDefinition;
+    const values = (await loadRecord(orgReader(ctx.db), object, booking.id))?.values ?? {};
+    if (!holds(object, values[object.states?.field as string])) continue;
+    const of = ofField(object);
+    const own = object.guests?.place === "own";
+    const to = own
+      ? { object: relationTo(object, of) ?? "", id: String(values[of] ?? "") }
+      : { object: object.name, id: booking.id };
+    // Somebody's guest has nobody to bring.
+    if (!to.id || (object.guests?.place === "own" && values[object.guests.mark])) continue;
+    if (!own && Number(values[object.guests?.place === "inside" ? object.guests.people : ""]) < 2) {
+      continue;
+    }
+    out.push({
+      to,
+      title: booking.title,
+      startsAt: booking.startsAt,
+      timezone: booking.zone,
+    });
+  }
+  return out;
+}
