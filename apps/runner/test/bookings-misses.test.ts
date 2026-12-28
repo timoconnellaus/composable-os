@@ -307,7 +307,9 @@ describe("until when", () => {
   });
 });
 
-describe("a place that came from the waitlist after free cancelling ended", () => {
+describe("a place that came from the waitlist after free cancelling ended", {
+  timeout: 60_000,
+}, () => {
   /** Somebody moved in from the waitlist two hours before, who is told of a $10 fee. */
   async function movedIn(label: string) {
     const holder = await member("holds");

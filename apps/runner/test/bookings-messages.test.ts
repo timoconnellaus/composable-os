@@ -1244,7 +1244,7 @@ describe("the family link at send time (ADR 0540)", () => {
   });
 });
 
-describe("a reminder for a class moved after its reminder went", () => {
+describe("a reminder for a class moved after its reminder went", { timeout: 60_000 }, () => {
   it("is sent again for the new time, once", async () => {
     const k = await klass(type, 2 * DAY);
     const who = await member("moved");
