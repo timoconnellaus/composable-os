@@ -10,14 +10,7 @@ import {
 } from "@composable-os/ui/components/dropdown-menu";
 import { toast } from "@composable-os/ui/components/sonner";
 import { cn } from "@composable-os/ui/lib/utils";
-import {
-  ChevronDownIcon,
-  Columns3Icon,
-  CopyIcon,
-  DumbbellIcon,
-  PlusIcon,
-  XIcon,
-} from "lucide-react";
+import { ChevronDownIcon, Columns3Icon, DumbbellIcon, PlusIcon, XIcon } from "lucide-react";
 import { Fragment, type ReactNode, useRef, useState } from "react";
 import {
   allSame,
@@ -210,6 +203,7 @@ function SetRows({
   const shown = fieldsOf(exercise);
   const labels = setLabels(sets);
   const table = useRef<HTMLTableElement>(null);
+  const [justAdded, setJustAdded] = useState<number>();
   const setSets = (next: ProgramSet[]) => onChange({ ...exercise, sets: next });
   const cell = "border-l border-border";
   return (
@@ -226,7 +220,7 @@ function SetRows({
                   {FIELDS[f].head}
                 </th>
               ))}
-              <th className={cn(cell, "w-20 pr-1.5 text-right font-medium")}>
+              <th className={cn(cell, "w-12 pr-1.5 text-right font-medium")}>
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
                     <Button variant="ghost" size="icon-sm" aria-label="Fields" className="my-0.5">
@@ -257,7 +251,15 @@ function SetRows({
           </thead>
           <tbody>
             {sets.map((set, i) => (
-              <tr key={set.id} className={cn("group/set border-t border-border", ROW[set.type])}>
+              <tr
+                key={set.id}
+                className={cn(
+                  "group/set relative border-t border-border",
+                  set.id === justAdded &&
+                    "animate-in duration-200 fade-in-0 slide-in-from-top-4 motion-reduce:animate-none",
+                  ROW[set.type],
+                )}
+              >
                 <th scope="row" className="font-normal">
                   <SetMenu
                     label={labels[i] ?? ""}
@@ -288,22 +290,8 @@ function SetRows({
                   </td>
                 ))}
                 <td className="p-0 pr-1.5">
-                  {/* A mouse sees them on its row; with no mouse to hover with, they always show. */}
+                  {/* A mouse sees it on its row; with no mouse to hover with, it always shows. */}
                   <div className="flex justify-end opacity-100 [@media(hover:hover)]:not-focus-within:not-group-hover/set:opacity-0">
-                    <Button
-                      variant="ghost"
-                      size="icon-sm"
-                      aria-label={`Duplicate set ${labels[i]}`}
-                      title="Duplicate set"
-                      className="text-muted-foreground"
-                      disabled={sets.length >= MAX_SETS}
-                      onClick={() => {
-                        const id = Math.max(...sets.map((s) => s.id)) + 1;
-                        setSets(sets.toSpliced(i + 1, 0, { ...set, id }));
-                      }}
-                    >
-                      <CopyIcon aria-hidden />
-                    </Button>
                     <Button
                       variant="ghost"
                       size="icon-sm"
@@ -321,6 +309,24 @@ function SetRows({
                       <XIcon aria-hidden />
                     </Button>
                   </div>
+                  {/* A copy goes in where the line is. Under the last set, "Add set" does it. */}
+                  {i < sets.length - 1 && sets.length < MAX_SETS ? (
+                    <div className="pointer-events-none absolute inset-x-0 -bottom-2.5 z-10 grid h-5 place-items-center [@media(hover:hover)]:not-focus-within:not-group-hover/set:opacity-0">
+                      <span className="absolute inset-x-0 h-0.5 bg-primary/70" aria-hidden />
+                      <button
+                        type="button"
+                        aria-label={`Duplicate set ${labels[i]}`}
+                        className="pointer-events-auto relative grid size-5 cursor-pointer place-items-center rounded-full bg-primary text-primary-foreground outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                        onClick={() => {
+                          const id = Math.max(...sets.map((s) => s.id)) + 1;
+                          setJustAdded(id);
+                          setSets(sets.toSpliced(i + 1, 0, { ...set, id }));
+                        }}
+                      >
+                        <PlusIcon className="size-3.5" aria-hidden />
+                      </button>
+                    </div>
+                  ) : null}
                 </td>
               </tr>
             ))}
