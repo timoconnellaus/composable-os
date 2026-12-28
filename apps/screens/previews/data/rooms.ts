@@ -134,6 +134,7 @@ const mine = (m: Partial<Mine> & Pick<Mine, "id" | "startsAt" | "endsAt">): Mine
   included: true,
   owes: 20,
   freeUntil: later(m.startsAt, -240),
+  guests: [],
   open: true,
   paid: null,
   orderId: null,

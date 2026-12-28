@@ -85,6 +85,7 @@ describe("sections", () => {
       "bookings",
       "memberships",
       "orders",
+      "guests",
       "credit",
       "warnings",
       "agreements",
@@ -113,8 +114,9 @@ describe("sections", () => {
       "payment",
     );
     expect(showsPayment([sub({ state: "past_due" })])).toBe(true);
-    // Credit (stage 155), warnings (stage 180), the calendar's two (stage 142) and photos (stage 178) wait for the host to list them, whoever pays.
+    // Credit (stage 155), warnings (stage 180), the calendar's two (stage 142) and photos (stage 178) and guests (stage 181) wait for the host to list them, whoever pays.
     expect(hiddenSections([sub()])).toEqual([
+      "guests",
       "credit",
       "warnings",
       "calendar",

@@ -684,6 +684,14 @@ A room one person has for a time: who for, how many, and what paid for it.
         "person"
       ]
     },
+    "requests": {
+      "cancel": [
+        "cancelled"
+      ],
+      "change": [
+        "moved"
+      ]
+    },
     "moves": [
       {
         "from": "pending",

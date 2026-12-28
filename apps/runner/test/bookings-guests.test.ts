@@ -347,6 +347,60 @@ describe("a class", () => {
   });
 });
 
+describe("a class that changes, or the member's place on it", () => {
+  it("says the guest's place goes too before the member changes to another class, and then it does", async () => {
+    await rules();
+    const priya = await member();
+    const [one, other] = [await klass(at(3, 6)), await klass(at(4, 6))];
+    const done = await bring(priya, toClass(one), friend());
+    const hers = (await placesOn(one)).find((p) => p.person === priya.personId)?.id;
+    expect(await own(priya, "x.bookings.changeOptions", { bookingId: hers })).toMatchObject({
+      result: "options",
+      guests: ["Tom"],
+    });
+    await own(priya, "x.bookings.change", { bookingId: hers, toClassId: other });
+    await runGuestsDue(db, {});
+    expect((await placesOn(one)).map((p) => p.state).sort()).toEqual(["cancelled", "moved"]);
+    expect(await placesOn(other)).toHaveLength(1);
+    expect((await visitOf(done.id)).state).toBe("cancelled");
+  });
+
+  it("takes the visit to the class's new time, at the door too", async () => {
+    await rules();
+    const [priya, was, now] = [await member(), at(3, 5), at(4, 5)];
+    const one = await klass(was);
+    const done = await bring(priya, toClass(one), friend());
+    const tom = (await visitOf(done.id)).person_id as string;
+    await confirm(done.link.url, aged(30));
+    await staff("record.update", {
+      object: CLASS,
+      id: one,
+      values: { startsAt: now, endsAt: later(now, HOUR) },
+    });
+    // At the old time there is no visit; at the new one it waits only for the member.
+    expect(await mayCome(tom, was)).toMatchObject({ comeIn: false });
+    expect((await mayCome(tom, was)).reason.code).not.toBe("guest_member");
+    expect(await mayCome(tom, now)).toMatchObject({ reason: { code: "guest_member" } });
+    await staff("visit.checkIn", { personId: priya.personId }, now);
+    expect(await mayCome(tom, now)).toMatchObject({ comeIn: true });
+    await runGuestsDue(db, {});
+    expect(Date.parse((await visitOf(done.id)).starts_at)).toBe(Date.parse(now));
+  });
+
+  it("does not let staff move a guest's place on its own", async () => {
+    await rules();
+    const priya = await member();
+    const [one, other] = [await klass(at(5, 6)), await klass(at(6, 6))];
+    await bring(priya, toClass(one), friend());
+    const toms = (await placesOn(one)).find((p) => p.guestOf)?.id;
+    expect(await staff("x.bookings.move", { bookingId: toms, toClassId: other })).toMatchObject({
+      result: "refused",
+      reason: "guest",
+    });
+    expect(await placesOn(other)).toEqual([]);
+  });
+});
+
 describe("the door", () => {
   it("opens for a guest only while the member is there", async () => {
     await rules();
@@ -407,6 +461,12 @@ describe("a room set to once ever", () => {
     ).toMatchObject({ rule: "guest_room" });
     const first = await book(at(4, 10), 2);
     await bring(priya, { object: ROOM_BOOKING, id: first }, tom, ROOMS);
+    // Whose place goes if it is cancelled or moved, said with the booking itself.
+    const { rooms } = await own(priya, "x.bookings.myRooms", {});
+    expect(rooms.map((r: Any) => [r.id, r.guests])).toEqual([
+      [alone, []],
+      [first, ["Tom"]],
+    ]);
     const second = await book(at(5, 10), 2);
     expect(
       await refusal(bring(priya, { object: ROOM_BOOKING, id: second }, tom, ROOMS)),

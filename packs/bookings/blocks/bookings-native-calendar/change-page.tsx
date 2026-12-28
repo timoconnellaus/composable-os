@@ -55,6 +55,7 @@ export function ChangePage({
           <Banner tone="attention" message={change.problem} />
         </View>
       ) : null}
+      {change.guests && change.classes.length ? <Text tone="muted">{change.guests}</Text> : null}
       {change.failed ? (
         <>
           <Text tone="danger" accessibilityRole="alert">

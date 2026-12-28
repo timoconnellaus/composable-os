@@ -35437,6 +35437,13 @@
                   "null"
                 ]
               },
+              "guests": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "The first names of the guests they bring to it, whose places go when it is changed"
+              },
               "classes": {
                 "type": "array",
                 "items": {
@@ -36085,6 +36092,7 @@
             "required": [
               "result",
               "until",
+              "guests",
               "classes"
             ],
             "additionalProperties": false
@@ -41919,6 +41927,13 @@
                   ],
                   "description": "The adult coming with them, by first name; null when nobody is needed"
                 },
+                "guests": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "The first names of the guests they bring to it, whose places go when it is changed"
+                },
                 "open": {
                   "type": "boolean",
                   "description": "The room is still booked by {term:customers}, so it can be moved"
@@ -41946,6 +41961,7 @@
                 "orderId",
                 "freeUntil",
                 "adult",
+                "guests",
                 "open"
               ],
               "additionalProperties": false

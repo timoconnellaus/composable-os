@@ -8,8 +8,12 @@ import { VISIT_HOURS } from "../door/hours.ts";
 import type { HandlerContext } from "../operation.ts";
 import { titleOf } from "../operations/record-defaults.ts";
 import { orgReader } from "../visibility/index.ts";
+import { visitNow } from "./moved.ts";
 import { type GuestVisit, limitReached, sameAs, timesSaid } from "./rule.ts";
 import { loadGuestSettings } from "./settings.ts";
+
+/** The most visits of one person that are read: each is a day somebody brings them. */
+const OPEN_READ = 50;
 
 /** What stops a guest: `mayComeIn` gives each its place in the order and the product's words. */
 export interface GuestStop {
@@ -18,25 +22,39 @@ export interface GuestStop {
   words: string;
 }
 
-/** The visits somebody is brought to that are on now at a location, or start by `opens`. */
+/**
+ * The visits somebody is brought to that are on now at a location, or start by `opens`: by where
+ * and when each one's booking is now, moved a moment ago or not.
+ */
 export async function guestVisitsNow(
-  ctx: Pick<HandlerContext, "db" | "now">,
+  ctx: HandlerContext,
   personId: string,
   location: string,
   opens: string,
 ): Promise<GuestVisit[]> {
-  return ctx.db
+  const open = await openVisits(ctx, personId);
+  return open
+    .filter(
+      (v) =>
+        v.location_id === location &&
+        Date.parse(v.starts_at) <= Date.parse(opens) &&
+        Date.parse(v.ends_at) > Date.parse(ctx.now),
+    )
+    .sort((a, b) => Date.parse(a.starts_at) - Date.parse(b.starts_at) || (a.id < b.id ? -1 : 1));
+}
+
+/** Every visit of somebody's that is not settled, as its booking has it now. */
+export async function openVisits(ctx: HandlerContext, personId: string): Promise<GuestVisit[]> {
+  const rows = await ctx.db
     .selectFrom("core_guest_visit")
     .selectAll()
     .where("person_id", "=", personId)
-    .where("location_id", "=", location)
     .where("state", "in", ["coming", "came"])
-    .where("starts_at", "<=", opens)
-    .where("ends_at", ">", ctx.now)
+    .where("settled_at", "is", null)
     .orderBy("starts_at")
-    .orderBy("id")
-    .limit(5)
+    .limit(OPEN_READ)
     .execute();
+  return Promise.all(rows.map((row) => visitNow(ctx, row)));
 }
 
 /** The first name of who brings them; null once that record is gone. */

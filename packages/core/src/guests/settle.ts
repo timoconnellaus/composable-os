@@ -1,4 +1,4 @@
-// What the minute step does for guests (stage 181, ADR 2413): cancels a visit whose bookings the host
+// What the minute step does for guests (stage 181, ADR 2413): moves a visit with its booking, cancels a visit whose bookings the host
 // itself took away (a class called off, a hold, a record in the Trash), and settles one that is over.
 //
 // Two hours after it ended a visit counts as come, or as missed: missed when somebody marked them so,
@@ -17,6 +17,7 @@ import type { HandlerContext } from "../operation.ts";
 import { addPendingCharge } from "../owing/charges.ts";
 import { GUEST_SPENDER } from "./bring.ts";
 import { cancelVisit, wasMissed } from "./follow.ts";
+import { follow, guestsMoved, visitNow } from "./moved.ts";
 import type { GuestVisit } from "./rule.ts";
 import { guestObjects, holds } from "./target.ts";
 
@@ -32,7 +33,7 @@ const kept = (object: ObjectDefinition): string[] =>
     .map((choice) => choice.value)
     .filter((state) => holds(object, state) || wasMissed(object, state));
 
-/** Visits to look at now: over for two hours, or left behind by a booking the host took away. */
+/** Visits to look at now: moved with their booking, over for two hours, or left behind by one that went. */
 export async function guestsDue(db: Db, now: string, limit: number): Promise<string[]> {
   const over = await db
     .selectFrom("core_guest_visit")
@@ -43,7 +44,7 @@ export async function guestsDue(db: Db, now: string, limit: number): Promise<str
     .orderBy("ends_at")
     .limit(limit)
     .execute();
-  const out = new Set(over.map((row) => row.id));
+  const out = new Set([...(await guestsMoved(db, limit)), ...over.map((row) => row.id)]);
   for (const object of guestObjects()) {
     const state = object.fields.find((f) => f.name === object.states?.field)?.column;
     if (!state) continue;
@@ -63,6 +64,12 @@ export async function guestsDue(db: Db, now: string, limit: number): Promise<str
 /** Settles one, or cancels it. False: there was nothing to do. */
 export async function settleVisit(ctx: HandlerContext, visit: GuestVisit): Promise<boolean> {
   if (visit.settled_at || visit.state === "cancelled") return false;
+  // Moved: judged by its new time, from the next minute on.
+  const now = await visitNow(ctx, visit);
+  if (now !== visit) {
+    follow(ctx, now);
+    return true;
+  }
   if (visit.ends_at > ctx.now) {
     if (visit.state !== "coming") return false;
     await cancelVisit(ctx, visit, "class", { booking: true });

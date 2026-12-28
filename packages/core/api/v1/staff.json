@@ -169304,9 +169304,10 @@
                 "enum": [
                   "not_booked",
                   "same_class",
-                  "started"
+                  "started",
+                  "guest"
                 ],
-                "description": "not_booked: only a booked booking moves. same_class: it is already on that class. started: its class has started; giving its use back is returnUse's."
+                "description": "guest: it is the place of a guest, which goes with the booking of whoever brings them. not_booked: only a booked booking moves. same_class: it is already on that class. started: its class has started; giving its use back is returnUse's."
               },
               "message": {
                 "type": "string"

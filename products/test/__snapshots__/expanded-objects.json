@@ -2291,7 +2291,15 @@
           "from": "attended",
           "to": "booked"
         }
-      ]
+      ],
+      "requests": {
+        "cancel": [
+          "cancelled"
+        ],
+        "change": [
+          "moved"
+        ]
+      }
     },
     "timelineLinks": [
       "person"

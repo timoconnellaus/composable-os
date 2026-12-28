@@ -219,6 +219,19 @@ export async function judge(ctx: HandlerContext, asked: Asked): Promise<Judged> 
     throw refuse("guest_self", "That's the same person. Bring somebody else.");
   }
   stays.push(...(await judgeGuest(ctx, asked)));
+  const then = await bookedThen(ctx.db, guest.same, target, null);
+  if (then.length) {
+    // Whoever else brings them is not said to a member: only that this time can't be.
+    throw refuse(
+      "guest_booked",
+      asked.memberName !== null
+        ? `${guest.name} is somebody's guest then already.`
+        : then.every((visit) => visit.member_id === memberId)
+          ? `You're already bringing ${guest.name} then.`
+          : `${guest.name} can't come as a guest then. Pick another time, or ask us.`,
+      { name: guest.name },
+    );
+  }
   if (!past.has("guest_times")) {
     const reached = await limitReached(ctx.db, settings, guest.same, {
       day: target.day,
@@ -237,6 +250,7 @@ export async function judge(ctx: HandlerContext, asked: Asked): Promise<Judged> 
     cost,
     guards: (id, guestId) => [
       ...stays,
+      onceThen(ctx.db, { ...guest.same, personId: guestId }, target, id),
       ...(past.has("guest_times")
         ? []
         : limitsFor(settings, at).map((limit) =>
@@ -516,6 +530,25 @@ const together = (
     AND g.starts_at < CAST(${at.endsAt} AS timestamptz)
     AND g.ends_at > CAST(${at.startsAt} AS timestamptz)
     ${except ? sql`AND g.id <> ${except}` : sql``}`;
+
+type Then = Pick<Target, "startsAt" | "endsAt">;
+
+/** As SQL, on `g`: a visit of theirs that is on at the same time, whoever brings them. */
+const theirsThen = (same: Same, at: Then, except: string | null) =>
+  sql<boolean>`${theirs(same)} AND g.starts_at < CAST(${at.endsAt} AS timestamptz)
+    AND g.ends_at > CAST(${at.startsAt} AS timestamptz)
+    ${except ? sql`AND g.id <> ${except}` : sql``}`;
+
+/** Their other visits that are on at the same time: one person comes once. */
+export const bookedThen = async (db: Db, same: Same, at: Then, except: string | null) =>
+  (
+    await sql<{ member_id: string | null }>`SELECT g.member_id FROM core_guest_visit g
+      WHERE ${theirsThen(same, at, except)} LIMIT 20`.execute(db)
+  ).rows;
+
+/** The same, counted by the batch. */
+export const onceThen = (db: Db, same: Same, at: Then, id: string): CompiledQuery =>
+  guard(db, id, 1, theirsThen(same, at, id));
 
 /** The free ones of a plan a member has used in the calendar month or year of a day. */
 function freeUsed(

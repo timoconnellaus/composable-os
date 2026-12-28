@@ -121,6 +121,13 @@ async function classFacts(ctx: ExtensionContext, id: string): Promise<ClassFacts
   };
 }
 
+/**
+ * Whether a booking is a {term:customer}'s guest's (stage 181). The host's own emails tell them that
+ * they are coming, with their link, and that it is off (ADR 2412), so the pack's do not say it again;
+ * the rest reach them in words of their own, for they have no account to sign in to.
+ */
+const isGuests = (booking: RecordShape): boolean => text(booking.values.guestOf) !== null;
+
 /** One routine email to ask for: the host decides who it goes to and what it says. */
 type Send = Omit<RoutineSendInput, "kind">;
 
@@ -229,7 +236,7 @@ export const bookingConfirmed = defineAutomation({
     if (!id || !kind) return { skipped: "not a new booking" };
     const sends = await step.do("compose", async (): Promise<Send[]> => {
       const booking = await ctx.ops.call<RecordShape>("record.get", { object: BOOKING, id });
-      if (text(booking.values.state) !== "booked") return [];
+      if (text(booking.values.state) !== "booked" || isGuests(booking)) return [];
       return [{ record: id, message: kind }];
     });
     if (!sends.length) return { sent: 0, kind };
@@ -625,7 +632,7 @@ export const classChanged = defineAutomation({
         const waiting = text(booking.values.state) === "waiting";
         return {
           record: booking.id,
-          message: "changed",
+          message: isGuests(booking) ? "guest" : "changed",
           values: {
             moved,
             notMoved: !moved,
@@ -697,7 +704,11 @@ export const coachChanged = defineAutomation({
       if (!cls.startsAt || Date.parse(cls.startsAt) <= Date.now()) return [];
       if (cls.staffMember === told.coachBefore) return [];
       const bookings = await bookingsOf(ctx, classId, ["booked"]);
-      return bookings.map((booking) => ({ record: booking.id, message: "changed", values: {} }));
+      return bookings.map((booking) => ({
+        record: booking.id,
+        message: isGuests(booking) ? "guest" : "changed",
+        values: {},
+      }));
     });
     const sent = sends.length
       ? await step.do("send", () => sendAll(ctx, "coachChange", sends))
@@ -744,7 +755,9 @@ export const classCancelled = defineAutomation({
     const sends = await step.do("compose", async (): Promise<Send[]> => {
       const cls = await classFacts(ctx, classId);
       if (cls?.state !== "cancelled") return [];
-      const bookings = await bookingsOf(ctx, classId, ["cancelled_by_us"]);
+      const bookings = (await bookingsOf(ctx, classId, ["cancelled_by_us"])).filter(
+        (booking) => !isGuests(booking),
+      );
       const next = bookings.length ? await nextLike(ctx, cls) : null;
       // Whether each drop-in's money was taken (its order paid), read once per order.
       const paid = new Map<string, boolean>();
@@ -913,7 +926,7 @@ export const classReminder = defineAutomation({
       const bookings = (await bookingsOf(ctx, classId, ["booked", "pending"])).filter(
         (b) => text(b.values.state) === "booked" || !text(b.values.person),
       );
-      return bookings.map((b) => ({ record: b.id, message: "reminder" }));
+      return bookings.map((b) => ({ record: b.id, message: isGuests(b) ? "guest" : "reminder" }));
     });
     if (!sends.length) return { sent: 0 };
     return step.do("send", () => sendAll(ctx, "reminder", sends));

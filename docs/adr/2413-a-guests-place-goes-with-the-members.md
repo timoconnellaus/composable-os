@@ -11,7 +11,8 @@ has to go back once.
 ## Decision
 
 1. **A member's booking that is given up takes their guests' with it**, in the same write. The member reads
-   "Tom's place goes too" before they confirm. The friend is told by email.
+   "Tom's place goes too" before they confirm: when they cancel a class or a room, change to another class, or
+   move a room to another time. The friend is told by email.
 2. **The other way it does not.** A guest taken back leaves the member's own place alone.
 3. **What the host takes away is followed by the minute step** (`runGuestsDue`): a class called off, a hold, a
    record in the Trash.
@@ -21,6 +22,12 @@ has to go back once.
    coming. Never at the booking, and never for a friend who didn't come. The visit's id keeps it to once.
 6. **A guest's place is spent by nobody's plan.** It is marked as paid for another way, so the member's own
    classes left are as they were.
+
+7. **A visit follows what it is for.** When the class or the room booking has a new time, day or location, the
+   door, the link and the charge go by the new one at once (`guests/moved.ts`), and the minute step writes it to
+   the visit. The guest keeps their place.
+8. **Staff can't move a guest's booking to another class.** They would have no member there. It is cancelled
+   instead.
 
 ## Consequences
 

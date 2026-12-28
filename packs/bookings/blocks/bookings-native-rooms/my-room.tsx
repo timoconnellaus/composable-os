@@ -132,6 +132,7 @@ export function MyRoomPage({
           ) : null
         }
       >
+        {run.guests ? <Text tone="muted">{run.guests}</Text> : null}
         <WhenPart run={run} prices={one.owes !== null && !one.included && pricesDiffer(run.days)} />
       </Page>
     );
@@ -204,7 +205,7 @@ export function MyRoomPage({
       >
         {run.asking ? (
           <View style={styles.sheet}>
-            <Text>{t("gym.room.cancelLine")}</Text>
+            <Text>{[t("gym.room.cancelLine"), run.guests].filter(Boolean).join(" ")}</Text>
             {one.open ? (
               <Button
                 size="large"

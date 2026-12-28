@@ -23,13 +23,17 @@ import { hostView } from "../orders/moves.ts";
 import { localParts } from "../time/local.ts";
 import { orgReader } from "../visibility/index.ts";
 import { codesIn } from "./bring.ts";
+import { whereTo } from "./known.ts";
 import { queueGuestMail } from "./mail.ts";
+import { visitNow } from "./moved.ts";
 import {
+  bookedThen,
   countAgain,
   type GuestVisit,
   guestFits,
   guestLock,
   limitReached,
+  onceThen,
   refuse,
   sameAs,
   timesSaid,
@@ -96,29 +100,9 @@ export async function newLink(
   };
 }
 
-/**
- * The address on a guest's own record, when none was typed for the visit. Somebody made from a mobile
- * alone may have joined since: their link then goes to them, never through the member again.
- */
-export async function ownAddress(
-  db: HandlerContext["db"],
-  personId: string,
-): Promise<string | null> {
-  const row = await db
-    .selectFrom("core_person_emails")
-    .select("email")
-    .where("person_id", "=", personId)
-    .orderBy("is_primary", "desc")
-    .orderBy("position")
-    .orderBy("id")
-    .limit(1)
-    .executeTakeFirst();
-  return row?.email ?? null;
-}
-
 /** The visit a link opens; null for a wrong id, a wrong token and an old link alike. */
 export async function visitFor(
-  ctx: Pick<HandlerContext, "db" | "now">,
+  ctx: HandlerContext,
   id: string,
   token: string,
 ): Promise<GuestVisit | null> {
@@ -129,12 +113,18 @@ export async function visitFor(
     .selectAll("g")
     .where("g.id", "=", id)
     .where("g.token_hash", "=", await sha256Hex(token))
-    .where("g.token_until", ">", ctx.now)
     .where("p.deleted_at", "is", null)
     .executeTakeFirst();
   if (!row) return null;
-  // Passed on by the member, and since then the record has an address: it is no longer the link's.
-  return row.email === null && (await ownAddress(ctx.db, row.person_id)) ? null : row;
+  // It ends with the visit, by its booking's own time now.
+  const visit = await visitNow(ctx, row);
+  if (Date.parse(visit.ends_at) <= Date.parse(ctx.now)) return null;
+  // Passed on by the member, and their record has more on it since: no longer the link's.
+  if (visit.email === null) {
+    const to = await whereTo(ctx.db, visit);
+    if (to.email || to.ended) return null;
+  }
+  return visit;
 }
 
 /** What they come to, as the page says it. */
@@ -260,6 +250,12 @@ export async function confirm(
   const child = await under(ctx, visit.person_id, born);
   if (!child) await sign(email);
   ctx.write(guestLock(db));
+  // Two members booked them under a mobile and an address, and they turn out to be one person.
+  const at = { startsAt: visit.starts_at, endsAt: visit.ends_at };
+  if ((await bookedThen(db, same, at, visit.id)).length) {
+    throw refuse("guest_booked", "You're already coming as a guest then. Ask us at the desk.");
+  }
+  ctx.write(onceThen(db, same, at, visit.id));
   if (!past.has("guest_times")) {
     const reached = await limitReached(db, settings, same, {
       day: visit.day,
@@ -313,9 +309,9 @@ async function under(ctx: HandlerContext, personId: string, born: string | null)
 
 /**
  * What they give goes on their record where it says nothing of anybody else: a date of birth where
- * none is held; their name and address where the record was made for this guest with a mobile alone,
- * and nobody else has the address. An address on another record stays on the visit: staff see the two
- * may be one person, and merge them.
+ * none is held; their name and address where the record holds nothing but guest visits (`visitFor`
+ * has ended a passed-on link to any other), and nobody else has the address. An address on another
+ * record stays on the visit: staff see the two may be one person, and merge them.
  */
 async function keepOnRecord(
   ctx: HandlerContext,

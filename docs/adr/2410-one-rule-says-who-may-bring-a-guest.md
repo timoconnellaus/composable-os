@@ -20,13 +20,14 @@ same answer.
    booking of their own (a class) and `place: "inside"` where they are among those the member's booking is for
    (a room). The host reads the rest from behaviours the object has already. A pack writes no guest code.
 4. **A refusal is said in one order**: guests are off, the member is on hold or has no plan that may, this
-   takes no guests, the guest themselves, how often they have come, how many at a time, and what is left to pay
+   takes no guests, the guest themselves, that they are somebody's guest at that time already, how often they
+   have come, how many at a time, and what is left to pay
    with. Staff may let somebody past any but a hold, with a reason.
 5. **It costs a free one, then a visit of a pass, then the price.** The screen says which before anyone
    books, and the booking is refused if that has changed since.
 6. **Free ones start again on the first of the month or the year** and never add up.
 7. **Two at once.** Guests are booked one at a time, under a lock, and the write counts again. So the last
-   free one, and a friend's last visit, are given once.
+   free one, and a friend's last visit, are given once, and nobody is a guest in two places at one time.
 
 ## Considered
 

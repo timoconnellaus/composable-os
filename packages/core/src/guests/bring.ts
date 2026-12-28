@@ -23,7 +23,8 @@ import { hostView } from "../orders/moves.ts";
 import { assertCreateRules } from "../records/states.ts";
 import { localParts } from "../time/local.ts";
 import { memberFirstName } from "./door.ts";
-import { type Link, newLink, ownAddress } from "./link.ts";
+import { whereTo } from "./known.ts";
+import { type Link, newLink } from "./link.ts";
 import {
   type Cost,
   type GuestPast,
@@ -109,14 +110,15 @@ async function find(ctx: HandlerContext, input: Bring): Promise<Found> {
   const { guest } = input;
   if ("visitId" in guest) {
     const row = await broughtBefore(ctx.db, input.memberId, guest.visitId);
+    const to = await whereTo(ctx.db, row);
     return {
       personId: row.person_id,
       known: true,
       firstName: row.first_name,
       lastName: row.last_name,
-      email: row.email ?? (row.link_ended ? null : await ownAddress(ctx.db, row.person_id)),
+      email: to.email,
       mobile: row.mobile,
-      linkEnded: Boolean(row.link_ended),
+      linkEnded: to.ended,
     };
   }
   const firstName = guest.firstName.trim();
@@ -166,7 +168,7 @@ export async function checkBring(
   input: Omit<Bring, "guest"> & { guest?: Who | undefined },
 ): Promise<{ target: Target; cost: Cost }> {
   const settings = await loadGuestSettings(ctx.db);
-  const target = await readTarget(ctx, input.memberId, input.to);
+  const target = await readTarget(ctx, input.memberId, input.to, !input.staff);
   const memberName = input.staff ? await memberFirstName(ctx.db, input.memberId) : null;
   const past = new Set<string>(input.staff?.past ?? []);
   const asked = { memberId: input.memberId, memberName, target, settings, past };
@@ -193,7 +195,7 @@ export async function bring(ctx: HandlerContext, input: Bring): Promise<Brought>
   const host = hostView(ctx);
   const settings = await loadGuestSettings(db);
   if (!settings.on) throw refuse("guests_off", "Guests can't be brought here.");
-  const target = await readTarget(ctx, memberId, input.to);
+  const target = await readTarget(ctx, memberId, input.to, !staff);
   if (!staff) await assertNotTooMany(ctx, memberId);
   // Guests are booked one at a time, from here to the end of the batch.
   ctx.write(guestLock(db));
@@ -382,13 +384,12 @@ function costWords(cost: Cost, name: string): string {
 
 /** Another link for somebody, in place of the last. */
 export async function linkAgain(ctx: HandlerContext, visit: GuestVisit): Promise<Link> {
-  const email =
-    visit.email ?? (visit.link_ended ? null : await ownAddress(ctx.db, visit.person_id));
+  const { email, ended } = await whereTo(ctx.db, visit);
   const link = await newLink(ctx, {
     visitId: visit.id,
     endsAt: visit.ends_at,
     email,
-    linkEnded: Boolean(visit.link_ended),
+    linkEnded: ended,
     sent: Number(visit.links_sent),
   });
   ctx.write(
@@ -398,6 +399,7 @@ export async function linkAgain(ctx: HandlerContext, visit: GuestVisit): Promise
         email,
         token_hash: link.hash,
         token_until: link.until,
+        link_ended: ended,
         links_sent: sql`links_sent + 1`,
         updated_at: ctx.now,
       })

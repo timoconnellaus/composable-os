@@ -48,7 +48,8 @@ they are and signs before they arrive.
 - **At the desk.** Who's in now lists guests today, with who brings them, what is left to sign and when to check
   an ID. Staff can bring a guest for a member.
 - **The member can't come.** The guest's place goes with theirs, and the guest is told. What the visit took
-  comes back.
+  comes back. They read so before they cancel or change.
+- **The class is moved.** The visit follows it: the door, the link and the charge go by the new time.
 - **Afterwards.** Two hours after it ends a visit is settled. A price goes on the member's next payment, once,
   if the guest came.
 

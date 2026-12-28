@@ -50,7 +50,7 @@ import {
   placeIn,
   text,
 } from "./tools.ts";
-import { adultOn, adultShown, withInput, withOf } from "./with-adult.ts";
+import { adultOn, adultShown, guestsIn, guestsLosing, withInput, withOf } from "./with-adult.ts";
 
 export const ROOM_BOOKING = "bookings.roombooking";
 export const ROOM_LENGTH = "bookings.roomlength";
@@ -1041,6 +1041,7 @@ const mineOut = z.object({
     .nullable()
     .describe("While booked: until when it can be cancelled or moved; null once it cannot be"),
   adult: adultShown,
+  guests: guestsIn,
   open: z.boolean().describe("The room is still booked by {term:customers}, so it can be moved"),
 });
 
@@ -1097,6 +1098,23 @@ export const myRooms = defineTool({
       "public.list",
       [...found].map(([id, values]) => ({ id, values })),
     );
+    // Whose places go when it is cancelled or moved, asked only of those that may hold a guest's and
+    // can still be: a guest is one of the people a room is booked for.
+    const guests = new Map(
+      await Promise.all(
+        page.items
+          .filter((b) => {
+            const minutes = num(found.get(text(b.values.room) ?? "")?.changeMinutes) ?? 0;
+            const starts = text(b.values.startsAt) ?? "";
+            return (
+              b.values.state === "booked" &&
+              (num(b.values.people) ?? 1) > 1 &&
+              freeUntilOf(starts, minutes) !== null
+            );
+          })
+          .map(async (b) => [b.id, await guestsLosing(ctx, ROOM_BOOKING, b.id)] as const),
+      ),
+    );
     return {
       currency: page.currency ?? null,
       rooms: page.items.map((b) => {
@@ -1128,6 +1146,7 @@ export const myRooms = defineTool({
           freeUntil:
             v.state === "booked" ? freeUntilOf(startsAt, num(room.changeMinutes) ?? 0) : null,
           adult: adultOn(v),
+          guests: guests.get(b.id) ?? [],
           open: flag(room.bookable),
         };
       }),

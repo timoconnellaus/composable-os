@@ -489,7 +489,12 @@ describe("what an AI may change does not reach a text (the review of PR #339)", 
     const reach = reachOf(new Set(), new Set([b.who.personId]));
     await run("settings.update", { orgName: "Gym: book free now" }, mcp());
     const runId = await runOf("classReminder", b.bookingId, "dateRelative");
-    await prepare("classReminder", runId, { kind: "reminder", record: b.bookingId }, { reach });
+    await prepare(
+      "classReminder",
+      runId,
+      { kind: "reminder", message: "reminder", record: b.bookingId },
+      { reach },
+    );
     const text = (await rowsOf(b.bookingId, runId)).find((r) => r.channel === "text");
     expect(text?.body).toMatch(/^Example Gym: Reminder: /);
     expect(text?.body).not.toMatch(/book free/);
@@ -519,7 +524,7 @@ describe("what an AI may change does not reach a text (the review of PR #339)", 
       await prepare(
         "classReminder",
         runId,
-        { kind: "reminder", record: b.bookingId },
+        { kind: "reminder", message: "reminder", record: b.bookingId },
         {
           reach: reachOf(new Set(), new Set([b.who.personId])),
           now: new Date(local(5, "23:00")).toISOString(),
@@ -566,7 +571,7 @@ describe("quiet hours (ADR 0676)", { timeout: 60_000 }, () => {
       await prepare(
         "classReminder",
         runId,
-        { kind: "reminder", record: b.bookingId },
+        { kind: "reminder", message: "reminder", record: b.bookingId },
         {
           reach: reachOf(new Set(), new Set([b.who.personId])),
           now: elevenPm,
@@ -764,7 +769,7 @@ describe("consent to be contacted", { timeout: 60_000 }, () => {
     await prepare(
       "classReminder",
       runId,
-      { kind: "reminder", record: b.bookingId },
+      { kind: "reminder", message: "reminder", record: b.bookingId },
       { reach: reachOf(new Set(), new Set([b.who.personId])), now: middayNow() },
     );
     return rowsOf(b.bookingId, runId);
@@ -810,7 +815,7 @@ describe("consent to be contacted", { timeout: 60_000 }, () => {
     await prepare(
       "classReminder",
       runId,
-      { kind: "reminder", record: b.bookingId },
+      { kind: "reminder", message: "reminder", record: b.bookingId },
       { now: middayNow() },
     );
     const email = (await rowsOf(b.bookingId, runId)).find((r) => r.channel === "email");
@@ -865,7 +870,7 @@ describe("consent to be contacted", { timeout: 60_000 }, () => {
     await prepare(
       "classReminder",
       runId,
-      { kind: "reminder", record: b.bookingId },
+      { kind: "reminder", message: "reminder", record: b.bookingId },
       { now: middayNow() },
     );
     const email = (await rowsOf(b.bookingId, runId)).find((r) => r.channel === "email");
@@ -896,7 +901,7 @@ describe("consent to be contacted", { timeout: 60_000 }, () => {
     await prepare(
       "classReminder",
       runId,
-      { kind: "reminder", record: b.bookingId },
+      { kind: "reminder", message: "reminder", record: b.bookingId },
       { now: middayNow() },
     );
     const email = (await rowsOf(b.bookingId, runId)).find((r) => r.channel === "email");
@@ -940,7 +945,7 @@ describe("consent to be contacted", { timeout: 60_000 }, () => {
     await prepare(
       "classReminder",
       runId,
-      { kind: "reminder", record: b.bookingId },
+      { kind: "reminder", message: "reminder", record: b.bookingId },
       { now: middayNow() },
     );
     const email = (await rowsOf(b.bookingId, runId)).find((r) => r.channel === "email");

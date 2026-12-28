@@ -4870,9 +4870,10 @@ export const careOf = defineTool({
 // --- Moving people and cancelling a class (step 7) ------------------------------------------------
 
 const moveRefusal = z
-  .enum(["not_booked", "same_class", "started"])
+  .enum(["not_booked", "same_class", "started", "guest"])
   .describe(
-    "not_booked: only a booked booking moves. same_class: it is already on that class. started: " +
+    "guest: it is the place of a guest, which goes with the booking of whoever brings them. " +
+      "not_booked: only a booked booking moves. same_class: it is already on that class. started: " +
       "its class has started; giving its use back is returnUse's.",
   );
 
@@ -4923,6 +4924,10 @@ export const move = defineTool({
     const state = text(old.values.state);
     if (state !== "booked") {
       return no("not_booked", `This booking is ${words(state)}: only a booked one moves.`);
+    }
+    // A guest is there with whoever brings them (stage 181): a place somewhere else is not theirs.
+    if (text(old.values.guestOf)) {
+      return no("guest", "This is a guest's place, so it can't be moved. Cancel it instead.");
     }
     if (text(old.values.class) === input.toClassId) {
       return no("same_class", "It is already booked on that class.");

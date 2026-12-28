@@ -6,7 +6,12 @@ import { jsonList } from "../records/common.ts";
 export function queueMergeGuests(ctx: HandlerContext, survivorId: string, mergedId: string): void {
   const { db } = ctx;
   ctx.write(
-    // A link was passed on by the member, so it proves nothing of who the survivor is.
+    // A link was passed on by a member, so it proves nothing of who the two of them are together.
+    db
+      .updateTable("core_guest_visit")
+      .set({ link_ended: true, token_hash: null, token_until: null, updated_at: ctx.now })
+      .where("person_id", "=", survivorId)
+      .where("settled_at", "is", null),
     db
       .updateTable("core_guest_visit")
       .set({

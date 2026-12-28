@@ -76,7 +76,7 @@ CREATE INDEX core_guest_visit_location ON core_guest_visit (location_id, day);
 CREATE INDEX core_guest_visit_host ON core_guest_visit (host_type, host_id) WHERE host_id IS NOT NULL;
 CREATE INDEX core_guest_visit_booking ON core_guest_visit (booking_type, booking_id) WHERE booking_id IS NOT NULL;
 CREATE INDEX core_guest_visit_codes ON core_guest_visit USING gin (codes);
-CREATE INDEX core_guest_visit_due ON core_guest_visit (ends_at) WHERE state = 'coming' OR (state = 'came' AND settled_at IS NULL);
+CREATE INDEX core_guest_visit_due ON core_guest_visit (ends_at) WHERE settled_at IS NULL;
 
 CREATE TABLE core_guest_mail (
   id text COLLATE "C" PRIMARY KEY,

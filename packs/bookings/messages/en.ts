@@ -627,6 +627,8 @@ export const WORDS: Record<string, string> = {
   "gym.oneToOne.when": "When",
   "gym.oneToOne.whoFor": "Who is it for?",
   "gym.oneToOne.yourPass": "Your {term:pass}",
+  "gym.guest.goToo": "The places of {names} go too.",
+  "gym.guest.goesToo": "{name}'s place goes too.",
   "gym.room.afternoon": "Afternoon",
   "gym.room.alone": "Yours alone, up to {count} people",
   "gym.room.aloneOne": "Yours alone",

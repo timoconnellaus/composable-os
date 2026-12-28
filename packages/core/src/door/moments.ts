@@ -6,6 +6,7 @@
 import { adultsOf } from "../ages/adults.ts";
 import { acceptancesOf, attachedDocuments, monthsBefore } from "../agreements/due.ts";
 import { addDaysToDate } from "../automations/cron.ts";
+import { openVisits } from "../guests/door.ts";
 import { openOn, staffedOn, stateAt, type Weekly } from "../opening/hours.ts";
 import type { HandlerContext } from "../operation.ts";
 import { loadOwingHold } from "../owing/hold-settings.ts";
@@ -203,14 +204,10 @@ async function guestMoments(
   opens: readonly number[],
   span: Span,
 ): Promise<string[]> {
-  const visits = await ctx.db
-    .selectFrom("core_guest_visit")
-    .select(["member_id", "starts_at", "ends_at"])
-    .where("person_id", "=", personId)
-    .where("state", "in", ["coming", "came"])
-    .where("ends_at", ">", span.from)
-    .where("starts_at", "<", iso(Date.parse(span.until) + DAY_MS))
-    .execute();
+  const until = Date.parse(span.until) + DAY_MS;
+  const visits = (await openVisits(ctx, personId)).filter(
+    (v) => Date.parse(v.ends_at) > Date.parse(span.from) && Date.parse(v.starts_at) < until,
+  );
   if (!visits.length) return [];
   const members = [...new Set(visits.flatMap((v) => v.member_id ?? []))];
   const long = VISIT_HOURS * 3_600_000;

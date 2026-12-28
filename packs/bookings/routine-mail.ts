@@ -1083,6 +1083,29 @@ export const bookingsRoutineMail = {
         },
         calendar: { ...CALENDAR, update: true, if: "keep" },
       },
+      // A {term:customer}'s guest (stage 181) has no account to sign in to.
+      guest: {
+        subject: "Class changed: {class}",
+        text: [
+          "[{moved}{class}][{moved} on {before}][{moved} has moved to {when}.][{notMoved}{class} on {when} has changed.]",
+          "[{endChanged}It now ends at {ends}.]",
+          "[{roomChanged}It is now in {room}.]",
+          "You still have your place. If you can't come now, tell whoever is bringing you.",
+        ].join("\n"),
+        textMessage: "Class changed: {class}, now {day} at {time}.",
+        push: { title: "Class changed", body: "{short}: now {day} at {time}." },
+        guardian: {
+          subject: "Class changed: {class} ({member})",
+          text: [
+            "[{moved}{class}][{moved} on {before}][{moved} has moved to {when}.][{notMoved}{class} on {when} has changed.]",
+            "[{endChanged}It now ends at {ends}.]",
+            "[{roomChanged}It is now in {room}.]",
+            "{member} still has a place. If they can't come now, tell whoever is bringing them.",
+          ].join("\n"),
+          textMessage: "{member}'s class changed: {short}, now {day} at {time}.",
+          push: { title: "Class changed", body: "{member}: {short} has changed." },
+        },
+      },
     },
   },
 
@@ -1115,6 +1138,25 @@ export const bookingsRoutineMail = {
             "The booking stays as it is. If the change does not suit, cancel it when you sign in.",
             "",
             SIGN_IN,
+          ].join("\n"),
+          textMessage: "{taker} is now taking {member}'s class, {short}, {day} at {time}.",
+          push: { title: "Who is taking the class", body: "{taker}: {short} at {time}." },
+        },
+      },
+      // A {term:customer}'s guest (stage 181) has no account to sign in to.
+      guest: {
+        subject: "{taker} is taking {class}",
+        text: [
+          "{taker} is now taking {class} on {when}[, in {room}].",
+          "You still have your place. If you can't come now, tell whoever is bringing you.",
+        ].join("\n"),
+        textMessage: "{taker} is now taking {short}, {day} at {time}. You still have your place.",
+        push: { title: "Who is taking your class", body: "{taker}: {short} at {time}." },
+        guardian: {
+          subject: "{taker} is taking {class} ({member})",
+          text: [
+            "{taker} is now taking {class} on {when}[, in {room}], which {member} is coming to.",
+            "They still have their place. If they can't come now, tell whoever is bringing them.",
           ].join("\n"),
           textMessage: "{taker} is now taking {member}'s class, {short}, {day} at {time}.",
           push: { title: "Who is taking the class", body: "{taker}: {short} at {time}." },
@@ -1313,6 +1355,27 @@ export const bookingsRoutineMail = {
             SIGN_IN,
           ].join("\n"),
           textMessage: "Reminder: {member} is booked into {short}, {day} at {time}.",
+          push: { title: "Reminder for {day}", body: "{member}: {short} at {time}." },
+        },
+      },
+      // A {term:customer}'s guest (stage 181) has no account to sign in to.
+      guest: {
+        subject: "Reminder: {class}",
+        text: [
+          "A reminder: you are coming to {class} on {when}[, in {room}].",
+          ...BRING_LINES,
+          "If you can't come, tell whoever is bringing you, so someone waiting can have the place.",
+        ].join("\n"),
+        textMessage: "Reminder: {class}, {day} at {time}.",
+        push: { title: "Reminder for {day}", body: "{class} at {time}." },
+        guardian: {
+          subject: "Reminder: {class} ({member})",
+          text: [
+            "A reminder: {member} is coming to {class} on {when}[, in {room}].",
+            ...THEIR_BRING_LINES,
+            "If they can't come, tell whoever is bringing them, so someone waiting can have the place.",
+          ].join("\n"),
+          textMessage: "Reminder: {member} is coming to {short}, {day} at {time}.",
           push: { title: "Reminder for {day}", body: "{member}: {short} at {time}." },
         },
       },

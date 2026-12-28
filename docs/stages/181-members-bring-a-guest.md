@@ -76,7 +76,12 @@ Small choices, each one the owner can change:
   member passes on.
 - Someone under the age for signing is signed for by a parent at the desk.
 - A member can book ten guests a day, and send five links for one visit.
-- Moving a room booking cancels its guests, who are told.
+- Moving a room booking, or changing to another class, cancels its guests, who are told. The member reads that
+  first. When the gym changes the class's time instead, the guest keeps their place.
+- The same friend can't be a guest in two places at the same time.
+- A friend with a plan, an order or a booking of their own but no email address signs at the desk, not on a
+  link somebody else holds.
+- A guest gets the host's emails that they are coming and that it is off, and not the booking emails as well.
 
 ## Status
 

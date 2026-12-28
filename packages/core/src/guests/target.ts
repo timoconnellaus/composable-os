@@ -81,15 +81,24 @@ export function holds(object: ObjectDefinition, state: unknown): boolean {
   );
 }
 
-const over = () =>
-  new ConflictError("This has started, so nobody can be added.", { rule: "guest_over" });
+/** Nobody is added to what has started. */
+function assertAhead(ctx: HandlerContext, at: { startsAt: string }): void {
+  if (Date.parse(at.startsAt) > Date.parse(ctx.now)) return;
+  throw new ConflictError("This has started, so nobody can be added.", { rule: "guest_over" });
+}
 
 /** Reads what `to` names, as `memberId` could book it: not found when they can't see it. */
-export async function readTarget(ctx: HandlerContext, memberId: string, to: To): Promise<Target> {
+export async function readTarget(
+  ctx: HandlerContext,
+  memberId: string,
+  to: To,
+  /** The member is asking for themselves, not somebody on the staff for them. */
+  self: boolean,
+): Promise<Target> {
   if ("day" in to) return visitOn(ctx, to);
   for (const object of guestObjects()) {
     if (object.guests?.place === "own" && relationTo(object, ofField(object)) === to.object) {
-      return classFor(ctx, object, memberId, to);
+      return classFor(ctx, object, memberId, to, self);
     }
     if (object.guests?.place === "inside" && object.name === to.object) {
       return roomFor(ctx, object, memberId, to);
@@ -133,7 +142,7 @@ async function visitOn(
 }
 
 /** When and where a booking's values put it, and what it is of. */
-async function placed(ctx: HandlerContext, object: ObjectDefinition, values: Values) {
+export async function placed(ctx: HandlerContext, object: ObjectDefinition, values: Values) {
   const reader = pathReader(orgReader(ctx.db), object, values);
   const rules = object.personRules;
   const [starts, ends, booked, location] = await Promise.all([
@@ -145,7 +154,6 @@ async function placed(ctx: HandlerContext, object: ObjectDefinition, values: Val
   const startsAt = text(starts);
   const endsAt = text(ends);
   if (!startsAt || !endsAt) throw new NotFoundError(object.name, "");
-  if (Date.parse(startsAt) <= Date.parse(ctx.now)) throw over();
   const [first] = booked.what;
   const thing = first
     ? {
@@ -155,6 +163,7 @@ async function placed(ctx: HandlerContext, object: ObjectDefinition, values: Val
     : null;
   return {
     reader,
+    of: values[ofField(object)] ?? null,
     thing,
     title: thing?.title ?? object.label,
     location: location ?? MAIN_LOCATION_ID,
@@ -170,17 +179,19 @@ async function classFor(
   object: ObjectDefinition,
   memberId: string,
   to: Ref,
+  self: boolean,
 ): Promise<Target> {
   const of = getObject(to.object) as ObjectDefinition;
   if (!(await loadRecord(ctx, of, to.id))) throw new NotFoundError(of.name, to.id);
   const person = object.personRules?.person as string;
   const values: Values = { [person]: memberId, [ofField(object)]: to.id };
-  const { reader, ...at } = await placed(ctx, object, values);
+  const { reader, of: _, ...at } = await placed(ctx, object, values);
+  assertAhead(ctx, at);
   return {
     ...at,
     booked: object,
     what: to,
-    host: await ownBooking(ctx, object, memberId, to.id),
+    host: await ownBooking(ctx, object, memberId, to.id, self),
     people: null,
     casual: async () => {
       const moves = object.sellable?.moves;
@@ -198,6 +209,7 @@ async function ownBooking(
   object: ObjectDefinition,
   memberId: string,
   of: string,
+  self: boolean,
 ): Promise<Ref | null> {
   const field = (name: string) => object.fields.find((f) => f.name === name)?.column as string;
   // biome-ignore lint/suspicious/noExplicitAny: extension views are not in the typed schema.
@@ -210,9 +222,14 @@ async function ownBooking(
     .execute()) as { id: string; state: string }[];
   const waits = object.claims?.waitlist?.state;
   if (rows.some((row) => row.state === waits)) {
-    throw new ConflictError("They are on the waitlist, so there is no place for a guest.", {
-      rule: "guest_waitlist",
-    });
+    throw new ConflictError(
+      self
+        ? "You're on the waitlist, so there is no place for a guest."
+        : "They are on the waitlist, so there is no place for a guest.",
+      {
+        rule: "guest_waitlist",
+      },
+    );
   }
   const live = rows.find((row) => holds(object, row.state));
   return live ? { object: object.name, id: live.id } : null;
@@ -230,7 +247,8 @@ async function roomFor(
   if (values[object.personRules?.person as string] !== memberId || !holds(object, state)) {
     throw new NotFoundError(object.name, to.id);
   }
-  const { reader: _, ...at } = await placed(ctx, object, values);
+  const { reader: _, of: __, ...at } = await placed(ctx, object, values);
+  assertAhead(ctx, at);
   const spec = object.guests;
   return {
     ...at,

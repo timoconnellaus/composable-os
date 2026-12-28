@@ -389,6 +389,7 @@ export const roomObjects = {
       initial: "booked",
       // Held while it is paid for in the app: the host's alone to make (ADR 0560).
       create: { in: { pending: ["host"] }, requires: ["person"] },
+      requests: { cancel: ["cancelled"], change: ["moved"] },
       moves: [
         { from: "pending", to: "booked", by: ["host"] },
         { from: "pending", to: "expired", by: ["host"], final: true },

@@ -327,7 +327,7 @@ describe("the same person", () => {
     const [one, two] = [await member(), await member()];
     const lastName = unique("Roberts");
     const a = await bring(one, toClass(await klass(later(NOW, DAY))), friend({ lastName }));
-    const b = await bring(two, toClass(await klass(later(NOW, DAY))), friend({ lastName }));
+    const b = await bring(two, toClass(await klass(later(NOW, 2 * DAY))), friend({ lastName }));
     const as = { firstName: "Nia", lastName, birthDate: "1991-04-05" };
     await confirm(a.link.url, as);
     expect(await refusal(confirm(b.link.url, as))).toMatchObject({
@@ -336,6 +336,40 @@ describe("the same person", () => {
     expect((await visitRow(b.id)).ready_at).toBe(null);
     // Somebody else with that name is somebody else.
     await confirm(b.link.url, { ...as, birthDate: "1985-04-05" });
+  });
+
+  it("comes once at a time, whoever brings them", async () => {
+    await rules({ atOnce: 5 });
+    const [one, two] = [await member(), await member()];
+    const day = "2027-03-20";
+    const tom = friend();
+    await bring(one, { day }, tom);
+    expect(await refusal(bring(one, { day }, tom))).toMatchObject({
+      message: `You're already bringing ${tom.firstName} then.`,
+      details: { rule: "guest_booked" },
+    });
+    // Another member is not told that he is coming with somebody.
+    expect((await refusal(bring(two, { day }, tom))).message).toBe(
+      `${tom.firstName} can't come as a guest then. Pick another time, or ask us.`,
+    );
+    await bring(two, { day: "2027-03-21" }, tom);
+    const nia = friend();
+    const both = await Promise.allSettled([
+      bring(one, { day: "2027-03-22" }, nia),
+      bring(two, { day: "2027-03-22" }, nia),
+    ]);
+    expect(both.map((r) => r.status).sort()).toEqual(["fulfilled", "rejected"]);
+    // Found to be one person only on their links: the second is told there.
+    const lastName = unique("Roberts");
+    const [a, b] = [
+      await bring(one, { day: "2027-03-23" }, friend({ lastName })),
+      await bring(two, { day: "2027-03-23" }, friend({ lastName })),
+    ];
+    const as = { firstName: "Ava", lastName, birthDate: "1991-04-05" };
+    await confirm(a.link.url, as);
+    expect((await refusal(confirm(b.link.url, as))).details).toMatchObject({
+      rule: "guest_booked",
+    });
   });
 
   it("is brought by one of two members on their last visit, never both", async () => {
@@ -720,6 +754,87 @@ describe("when a place goes", () => {
     expect((await visitRow(done.id)).state).toBe("cancelled");
   });
 
+  it("goes with a class that is moved: the door, the link, the limits and the charge", async () => {
+    await rules({ price: "amount", amount: 1000 });
+    const who = await member();
+    const starts = later(NOW, DAY);
+    const k = await klass(starts);
+    const PRICE = { pay: "price", amount: 1000 };
+    const done = await bring(who, toClass(k), friend(), NOW, PRICE);
+    const guest = (await visitRow(done.id)).person_id as string;
+    await confirm(done.link.url);
+    const moved = later(starts, 5 * HOUR);
+    const move = (to: string) =>
+      staff("record.update", {
+        object: KLASS,
+        id: k,
+        values: { startsAt: to, endsAt: later(to, HOUR) },
+      });
+    await move(moved);
+    // Before the minute step has seen it, too: still a guest, who waits for the member.
+    const early = later(moved, -10);
+    const WAITS = { comeIn: false, reason: { code: "guest_member" } };
+    expect(await door(guest, early)).toMatchObject(WAITS);
+    const { startsAt } = await visitor("guest.visit", linkOf(done.link.url), early);
+    expect(startsAt).toBe(moved);
+    await minute(NOW);
+    expect(await visitRow(done.id)).toMatchObject({
+      state: "coming",
+      starts_at: moved,
+      ends_at: later(moved, HOUR),
+      token_until: later(moved, HOUR),
+    });
+    expect(await door(guest, early)).toMatchObject(WAITS);
+    await checkIn(personOf(who), early);
+    expect(await door(guest, early)).toMatchObject({ comeIn: true });
+    const owed = () =>
+      rawSql.all("SELECT id FROM core_pending_charge WHERE occasion = ?", `guest:${done.id}`);
+    // Two hours after it was to end nothing is asked for: it has only just begun.
+    await minute(later(starts, 4 * HOUR));
+    expect(await owed()).toEqual([]);
+    await minute(later(moved, 4 * HOUR));
+    expect(await owed()).toHaveLength(1);
+    // Another day is counted on that day.
+    const next = await klass(later(NOW, 2 * DAY));
+    const later2 = await bring(who, toClass(next), friend(), NOW, PRICE);
+    const away = later(NOW, 9 * DAY);
+    await staff("record.update", {
+      object: KLASS,
+      id: next,
+      values: { startsAt: away, endsAt: later(away, HOUR) },
+    });
+    await minute(NOW);
+    expect((await visitRow(later2.id)).day).toBe("2027-03-26");
+  });
+
+  it("goes with a room booking that is moved", async () => {
+    const who = await member();
+    const starts = later(NOW, DAY);
+    const hire = await create(HIRE, {
+      name: "Recovery",
+      room: await create(ROOM, { name: "Sauna" }),
+      person: personOf(who),
+      startsAt: starts,
+      endsAt: later(starts, HOUR),
+      people: 2,
+    });
+    const ROOMED = { pay: "room", amount: null };
+    const done = await bring(who, { object: HIRE, id: hire }, friend(), NOW, ROOMED);
+    const moved = later(starts, 3 * HOUR);
+    await staff("record.update", {
+      object: HIRE,
+      id: hire,
+      values: { startsAt: moved, endsAt: later(moved, HOUR) },
+    });
+    const guest = (await visitRow(done.id)).person_id as string;
+    await confirm(done.link.url);
+    expect(await door(guest, later(moved, -10))).toMatchObject({
+      reason: { code: "guest_member" },
+    });
+    await minute(NOW);
+    expect((await visitRow(done.id)).starts_at).toBe(moved);
+  });
+
   it("goes alone when staff cancel the guest, and the member stays", async () => {
     const who = await member();
     const k = await klass(later(NOW, DAY));
@@ -819,6 +934,42 @@ describe("their link", () => {
     const next = await bring(who, toClass(await klass(later(NOW, 2 * DAY))), { visitId: done.id });
     expect(next.link).toEqual(EMAILED);
     expect((await visitRow(next.id)).email).toBe(email);
+  });
+
+  it("ends once more than visits is on their record, so nobody else puts an address on it", async () => {
+    const who = await member();
+    const [k, next] = [await klass(later(NOW, DAY)), await klass(later(NOW, 2 * DAY))];
+    const done = await bring(who, toClass(k), friend());
+    const guest = (await visitRow(done.id)).person_id as string;
+    await visitor("guest.visit", linkOf(done.link.url));
+    // Given a plan at the desk, with no email on file.
+    await create(MEMBERSHIP, {
+      title: "Plan",
+      person: guest,
+      plan,
+      from: "2026-01-01T00:00:00.000Z",
+    });
+    expect((await refusal(confirm(done.link.url))).code).toBe("not_found");
+    const NOBODY = { sent: "none", url: null };
+    expect(await own(who, "me.guests.link", { id: done.id })).toEqual(NOBODY);
+    expect((await bring(who, toClass(next), { visitId: done.id })).link).toEqual(NOBODY);
+    expect((await staff("person.get", { id: guest })).emails).toEqual([]);
+    expect(
+      await rawSql.first("SELECT 1 FROM core_person_birth_date WHERE person_id = ?", guest),
+    ).toBeFalsy();
+  });
+
+  it("ends for the one who is kept in a merge as well", async () => {
+    const who = await member();
+    const [a, b] = [
+      await bring(who, toClass(await klass(later(NOW, DAY))), friend()),
+      await bring(who, toClass(await klass(later(NOW, 2 * DAY))), friend()),
+    ];
+    const [kept, merged] = [await visitRow(a.id), await visitRow(b.id)];
+    await staff("person.merge", { survivorId: kept.person_id, mergedId: merged.person_id });
+    for (const { link } of [a, b]) {
+      expect((await refusal(visitor("guest.visit", linkOf(link.url)))).code).toBe("not_found");
+    }
   });
 
   it("goes with somebody who is erased, and with who brought them their name", async () => {

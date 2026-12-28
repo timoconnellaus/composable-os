@@ -2952,6 +2952,7 @@ The signed-in customer's own room bookings, soonest first (or, with upcoming fal
 | `rooms[].adult` | object or null | yes |   | The adult coming with them, by first name; null when nobody is needed |
 | `rooms[].adult.personId` | string or null | yes |   |   |
 | `rooms[].adult.name` | string | yes |   |   |
+| `rooms[].guests` | array of string | yes |   | The first names of the guests they bring to it, whose places go when it is changed |
 | `rooms[].open` | boolean | yes |   | The room is still booked by customers, so it can be moved |
 
 ### cancelRoom

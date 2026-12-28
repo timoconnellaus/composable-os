@@ -38,7 +38,7 @@ import {
   staffCaller,
   text,
 } from "./tools.ts";
-import { comesAfter, weeklyOf, withInput } from "./with-adult.ts";
+import { comesAfter, guestsIn, weeklyOf, withInput } from "./with-adult.ts";
 
 const REPEAT = "bookings.repeat";
 /** How many weeks of a weekly booking are shown. */
@@ -1021,14 +1021,21 @@ const refusedChange = refused.extend({ reason: changeRefusal });
 async function changeUntil(
   ctx: Ctx,
   bookingId: string,
-): Promise<{ until: string | null } | z.infer<typeof refused> | z.infer<typeof refusedChange>> {
+): Promise<
+  | { until: string | null; guests: string[] }
+  | z.infer<typeof refused>
+  | z.infer<typeof refusedChange>
+> {
   try {
-    const { until } = await ctx.ops.call<{ until?: string | null }>("state.resolve", {
+    const { until, guests } = await ctx.ops.call<{
+      until?: string | null;
+      guests?: string[];
+    }>("state.resolve", {
       object: BOOKING,
       id: bookingId,
       request: "change",
     });
-    return { until: until ?? null };
+    return { until: until ?? null, guests: guests ?? [] };
   } catch (error) {
     return changeRefused(ctx, error);
   }
@@ -1110,6 +1117,7 @@ export const changeOptions = defineTool({
     z.object({
       result: z.literal("options"),
       until: z.string().nullable().describe("Until when changing is free (ISO 8601)"),
+      guests: guestsIn,
       classes: z.array(classOutput),
     }),
     refused,
@@ -1178,6 +1186,7 @@ export const changeOptions = defineTool({
     return {
       result: "options" as const,
       until: until.until,
+      guests: until.guests,
       classes: classes.filter((klass) => klass.places.status !== "sold_out"),
     };
   },

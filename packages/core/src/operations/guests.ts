@@ -6,7 +6,7 @@
 //   guest.list             staff                         who is brought, by whom, and what is missing
 //   guest.check            staff                         what it would cost, or why not
 //   guest.bring            a person on the staff         book somebody for a member; anyway, with a reason
-//   guest.cancel           a person on the staff         take a guest's visit back
+//   guest.cancel           staff                         take a guest's visit back
 //   me.guests              a signed-in customer          who they bring, who they brought, free ones left
 //   me.guests.check        a signed-in customer          what it would cost, or why not
 //   me.guests.bring        a signed-in customer          both places, or neither
