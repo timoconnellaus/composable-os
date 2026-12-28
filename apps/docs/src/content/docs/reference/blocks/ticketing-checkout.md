@@ -16,7 +16,7 @@ Drawn with dummy data.
 | Pack | [ticketing](/packs/ticketing/screens/) |
 | Add it | `cos add ticketing-checkout` |
 | Files | `ticket-picker.tsx`, `LICENSE` |
-| Depends on | [ui-button](/reference/blocks/ui-button/), [ui-field](/reference/blocks/ui-field/), [ui-hooks](/reference/blocks/ui-hooks/), [ui-input](/reference/blocks/ui-input/), [ui-radio-group](/reference/blocks/ui-radio-group/), [web-agree](/reference/blocks/web-agree/), [web-pay](/reference/blocks/web-pay/), [web-who-can](/reference/blocks/web-who-can/) |
+| Depends on | [ui-button](/reference/blocks/ui-button/), [ui-field](/reference/blocks/ui-field/), [ui-hooks](/reference/blocks/ui-hooks/), [ui-input](/reference/blocks/ui-input/), [ui-radio-group](/reference/blocks/ui-radio-group/), [web-agree](/reference/blocks/web-agree/), [web-pay](/reference/blocks/web-pay/), [web-who-can](/reference/blocks/web-who-can/), [ui-page-skeleton](/reference/blocks/ui-page-skeleton/) |
 | Packages | `@composable-os/client`, `@composable-os/pack-ticketing` |
 
 ## Operations it calls

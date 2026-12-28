@@ -16,7 +16,7 @@ Drawn with dummy data.
 | Pack | [ticketing](/packs/ticketing/screens/) |
 | Add it | `cos add ticketing-book-event` |
 | Files | `book-event.tsx`, `who-is-booked.tsx`, `LICENSE` |
-| Depends on | [ticketing-my-tickets](/reference/blocks/ticketing-my-tickets/), [ui-button](/reference/blocks/ui-button/), [ui-checkbox](/reference/blocks/ui-checkbox/), [ui-field](/reference/blocks/ui-field/), [ui-hooks](/reference/blocks/ui-hooks/), [ui-input](/reference/blocks/ui-input/), [ui-radio-group](/reference/blocks/ui-radio-group/), [web-agree](/reference/blocks/web-agree/), [web-birth-date](/reference/blocks/web-birth-date/), [web-family](/reference/blocks/web-family/), [web-pay](/reference/blocks/web-pay/) |
+| Depends on | [ticketing-my-tickets](/reference/blocks/ticketing-my-tickets/), [ui-button](/reference/blocks/ui-button/), [ui-checkbox](/reference/blocks/ui-checkbox/), [ui-field](/reference/blocks/ui-field/), [ui-hooks](/reference/blocks/ui-hooks/), [ui-input](/reference/blocks/ui-input/), [ui-page-skeleton](/reference/blocks/ui-page-skeleton/), [ui-radio-group](/reference/blocks/ui-radio-group/), [web-agree](/reference/blocks/web-agree/), [web-birth-date](/reference/blocks/web-birth-date/), [web-family](/reference/blocks/web-family/), [web-pay](/reference/blocks/web-pay/) |
 | Packages | `@composable-os/client`, `@composable-os/pack-ticketing`, `lucide-react` |
 
 ## Operations it calls

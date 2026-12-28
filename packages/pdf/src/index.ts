@@ -5,6 +5,7 @@
 export * from "./agreement.ts";
 export * from "./certificate.ts";
 export type { PdfImage } from "./core.ts";
+export { type DoctorForm, doctorFormPdf } from "./doctor-form.ts";
 export {
   DOCUMENT_PDF_MAX_LINES,
   formatMinor,

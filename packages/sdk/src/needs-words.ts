@@ -16,11 +16,18 @@ export interface Needs {
   match: "all" | "any";
   /** Only people under this age need it; null: everyone. */
   under: number | null;
+  /**
+   * Only people new since this day (`YYYY-MM-DD`) need it (stage 187, ADR 2473): whoever had been
+   * here before it is let past. Left out: everyone.
+   */
+  since?: string | undefined;
   items: NeedItem[];
 }
 
 export const NEEDS_MAX_ITEMS = 10;
 export const NEEDS_MAX_UNDER = 100;
+
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
 const words = (value: unknown): string | null =>
   typeof value === "string" && value.trim() ? value : null;
@@ -36,7 +43,7 @@ export function needsIn(value: unknown): Needs | null {
     }
   }
   if (given === null || typeof given !== "object") return null;
-  const { match, under, items } = given as Record<string, unknown>;
+  const { match, under, since, items } = given as Record<string, unknown>;
   if (!Array.isArray(items)) return null;
   const asked = items.flatMap((item): NeedItem[] => {
     const { of, id, upTo } = (item ?? {}) as Record<string, unknown>;
@@ -47,6 +54,7 @@ export function needsIn(value: unknown): Needs | null {
   return {
     match: match === "any" ? "any" : "all",
     under: typeof under === "number" && under > 0 ? Math.floor(under) : null,
+    ...(typeof since === "string" && DAY.test(since) ? { since } : {}),
     items: asked,
   };
 }
@@ -74,10 +82,11 @@ export function needsWords(needs: Pick<Needs, "match" | "under">, names: readonl
 /** What a `needs` field is written with: its document, with no age when it is for everyone. */
 export function needsStored(needs: Needs | null): Record<string, unknown> | null {
   if (!needs?.items.length) return null;
-  const { match, under, items } = needs;
+  const { match, under, since, items } = needs;
   return {
     match,
     ...(under === null ? {} : { under }),
+    ...(since ? { since } : {}),
     items: items.map(({ of, id, upTo }) => ({ of, id, ...(upTo ? { upTo } : {}) })),
   };
 }

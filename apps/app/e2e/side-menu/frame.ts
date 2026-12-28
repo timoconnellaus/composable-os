@@ -34,7 +34,7 @@ export interface Mine {
   };
 }
 
-/** The person's menu as the host answers it. The switch is on, so it has a side menu. */
+/** The person's menu as the host answers it. The fixture has a side menu. */
 export async function mine(page: Page): Promise<Mine> {
   const response = await page.request.post("/api/v1/op/places.mine", {
     data: {},
@@ -42,7 +42,7 @@ export async function mine(page: Page): Promise<Mine> {
   });
   expect(response.status()).toBe(200);
   const { data } = (await response.json()) as { data: Mine };
-  expect(data.side, "the switch is on").toBeTruthy();
+  expect(data.side, "the fixture has a side menu").toBeTruthy();
   return data;
 }
 

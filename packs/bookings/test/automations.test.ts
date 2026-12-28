@@ -8,7 +8,7 @@
 import { parseTemplate, type RoutineSendInput, renderTemplate } from "@composable-os/sdk";
 import { createTestHost } from "@composable-os/sdk/testing";
 import { describe, expect, it } from "vitest";
-import { bookedKind, passedOverChoice } from "../automations.ts";
+import { bookedKind, passedOverChoice, weeklyWord } from "../automations.ts";
 import bookings from "../index.ts";
 import { bookingsRoutineMail } from "../routine-mail.ts";
 
@@ -51,6 +51,8 @@ function host(
         expect(input).toEqual({ extension: "bookings" });
         return { items: [{ extension: "bookings", values: { promotionMinutes: 120 } }] };
       },
+      // Nothing is given away or looked at before a class (stage 173).
+      "state.ahead": () => ({ items: [] }),
       ...operations,
     },
   });
@@ -78,27 +80,44 @@ describe("the manifest", () => {
       "classChanged",
       "classReminder",
       // Stage 154: somebody else takes the class, told only where the business chose to.
+      "coachAsked",
       "coachChanged",
       // Stage 186: a coach wrote words for their page that somebody checks first.
       "coachWordsWaiting",
       "dropInOrder",
       // Stage 29 step 5: feedback after a class, by a personal link to a Forms form.
       "feedbackAfterClass",
+      "makeUpEnding",
+      "missSettled",
       "noAttendanceTaken",
       // Stage 152: one to ones.
+      "oneToOneAsked",
       "oneToOneBooked",
       "oneToOneCancelled",
       "oneToOneChanged",
       "oneToOneReminder",
+      // Stage 165: the bell on a full class, and somebody asked about a place.
+      "placeAlert",
       "placeFree",
+      // Stage 173: a place given away, and staff asked about a class with too few people.
+      "placeGivenAway",
       // Stage 157: a place asked for, and staff said no.
       "placeRefused",
+      // Stage 174: a regular review is due, and one was booked.
+      "reviewBooked",
+      "reviewsDue",
       // Stage 158: rooms.
       "roomBooked",
       "roomCancelled",
+      "smallClassAsked",
+      "waitlistAsked",
       "waitlistPassedOver",
       "weeklyBooking",
       "weeklyClassMoved",
+      // Stage 174: a one to one the same time every week.
+      "weeklyTimeSaid",
+      "weeklyTimesBooked",
+      "weeklyWeekMissed",
     ]);
     expect(Object.keys(bookings.routineMail ?? {}).sort()).toEqual([
       "cancellation",
@@ -107,11 +126,18 @@ describe("the manifest", () => {
       "confirmation",
       "dropIn",
       "feedback",
+      "makeUpEnding",
+      "missed",
       "oneToOneCancellation",
       "oneToOneChange",
       "oneToOneConfirmation",
+      "oneToOneMissed",
       "oneToOneReminder",
+      "oneToOneWeekly",
+      "placeAlert",
       "placeAnswer",
+      "placeAsk",
+      "placeGiven",
       "reminder",
       "roomCancellation",
       "roomConfirmation",
@@ -136,9 +162,18 @@ describe("the manifest", () => {
     });
     // Every mail goes out from the one email-send connection a person binds; the staff notices
     // are in the app.
+    const inApp = [
+      "noAttendanceTaken",
+      "smallClassAsked",
+      "coachWordsWaiting",
+      "coachAsked",
+      "reviewBooked",
+      "reviewsDue",
+      // Books the weeks ahead; what it says goes out from the two after it.
+      "weeklyTimesBooked",
+    ];
     for (const [name, automation] of Object.entries(a)) {
-      if (["noAttendanceTaken", "coachWordsWaiting"].includes(name))
-        expect(automation.connections).toBeUndefined();
+      if (inApp.includes(name)) expect(automation.connections).toBeUndefined();
       else
         expect(automation.connections).toEqual([
           expect.objectContaining({ gatekeeper: "email-send" }),
@@ -172,7 +207,11 @@ describe("bookingConfirmed", () => {
       diff: { state: { before, after: "booked" } },
     });
     expect(bookedKind(moved("pending"), {})).toBe("paid");
-    expect(bookedKind(moved("waiting"), {})).toBe("promoted");
+    // The host moved them in; or they said yes to a place themselves, which is a booking.
+    const promotedAt = "2026-11-23T00:00:00Z";
+    expect(bookedKind(moved("waiting"), { promotedAt })).toBe("promoted");
+    expect(bookedKind(moved("waiting"), { promotedAt, answer: "yes" })).toBe("booked");
+    expect(bookedKind(moved("waiting"), {})).toBe("booked");
     expect(bookedKind(moved("attended"), {})).toBeNull();
     expect(
       bookedKind({ action: "updated", diff: { note: { before: null, after: "x" } } }, {}),
@@ -194,7 +233,10 @@ describe("bookingConfirmed", () => {
   });
 
   it("says a drop-in was paid, or a waiter moved in, and asks nothing for a correction", async () => {
-    const records = { "bookings.class": [CLASS], "bookings.booking": [booking({})] };
+    const records = {
+      "bookings.class": [CLASS],
+      "bookings.booking": [booking({ promotedAt: "2026-11-23T00:00:00Z" })],
+    };
     for (const [before, message] of [
       ["pending", "paid"],
       ["waiting", "promoted"],
@@ -316,7 +358,7 @@ describe("a class every week (stage 166)", () => {
     { kind: "weekly", record: "rpt_1", message, values: { weekday: "tue", why } },
   ];
 
-  it("a week not booked says why; the waiting list and a week moved have their own words", async () => {
+  it("a week not booked says why; the waitlist and a week moved have their own words", async () => {
     expect(await told({ lastReason: "no_uses_left" })).toEqual(weekly("notBooked", "noUsesLeft"));
     expect(await told({ lastReason: "limit_at_once" })).toEqual(weekly("notBooked", "limit"));
     expect(await told({ lastReason: "waiting" })).toEqual(weekly("waiting"));
@@ -355,11 +397,14 @@ describe("a class every week (stage 166)", () => {
   });
 });
 
-describe("the waiting list", () => {
+describe("the waitlist", () => {
   it("tells a waiter passed over why, in the declared words", async () => {
     expect(passedOverChoice("no_uses_left")).toBe("noUsesLeft");
     expect(passedOverChoice("ended")).toBe("notLive");
     expect(passedOverChoice("not_live")).toBe("notLive");
+    expect(passedOverChoice("paused")).toBe("notLive");
+    // Someone whose membership is paused that week is not written to every week about it.
+    expect(weeklyWord("paused")).toBeNull();
     expect(passedOverChoice("not_covered")).toBe("notCovered");
     expect(passedOverChoice("anything else")).toBe("other");
     const h = host({
@@ -384,49 +429,111 @@ describe("the waiting list", () => {
     ]);
   });
 
-  it("tells everyone waiting of a place freed after the cut-off, and nobody before it", async () => {
-    const soon = { ...CLASS, startsAt: inHours(1), endsAt: inHours(2) };
-    const waiting = [
-      booking({ id: "bkg_w1", state: "waiting", person: "per_bob" }),
-      booking({ id: "bkg_w2", state: "waiting", person: "per_sam" }),
-      booking({ id: "bkg_gone", state: "cancelled", person: "per_ann" }),
-    ];
-    // The waiting list stops 2 hours before, as the host says.
-    const stops = (startsIn: number, available = 1) => ({
-      "capacity.get": () => ({
-        status: available ? "available" : "sold_out",
-        available,
-        waitlist: { waiting: 2, closesAt: inHours(startsIn - 2) },
-      }),
+  it("says that the place went on to somebody asked who did not answer, and not why", async () => {
+    const h = host({
+      "bookings.class": [CLASS],
+      "bookings.booking": [booking({ state: "waiting", passedOverReason: "no_answer" })],
     });
-    const h = host({ "bookings.class": [soon], "bookings.booking": waiting }, stops(1));
-    const run = await h.runAutomation("placeFree", {
-      record: { object: "bookings.booking", id: "bkg_gone" },
-      change: { action: "updated", diff: { state: { before: "booked", after: "cancelled" } } },
+    await h.runAutomation("waitlistPassedOver", {
+      record: { object: "bookings.booking", id: "bkg_1" },
+      change: {
+        action: "updated",
+        diff: { passedOverReason: { before: null, after: "no_answer" } },
+      },
     });
+    expect(asked(h)).toEqual([{ kind: "waitingList", record: "bkg_1", message: "noAnswer" }]);
+  });
+
+  const askedNow = (values: Record<string, unknown>) => {
+    const h = host({
+      "bookings.class": [CLASS],
+      "bookings.booking": [
+        booking({ state: "waiting", askedAt: inHours(0), answerBy: inHours(1), ...values }),
+      ],
+    });
+    return h
+      .runAutomation("waitlistAsked", {
+        record: { object: "bookings.booking", id: "bkg_1" },
+        change: {
+          action: "updated",
+          diff: { askedAt: { before: null, after: inHours(0) } },
+        },
+      })
+      .then((run) => ({ run, sends: asked(h) }));
+  };
+
+  it("asks the next person about a place, at once", async () => {
+    const { run, sends } = await askedNow({});
     expect(run.undeclared).toEqual([]);
-    // About each waiter's own booking: never the one given back.
-    expect(asked(h)).toEqual([
-      { kind: "waitingList", record: "bkg_w1", message: "placeFree" },
-      { kind: "waitingList", record: "bkg_w2", message: "placeFree" },
-    ]);
-    // Three hours before (before the 2-hour cut-off) the place went to the waiting list.
-    const early = host(
-      { "bookings.class": [{ ...CLASS, startsAt: inHours(3) }], "bookings.booking": waiting },
-      stops(3),
+    expect(sends).toEqual([{ kind: "placeAsk", record: "bkg_1", message: "asked" }]);
+    // Their time is running: no wait for more changes, and their phone's quiet hours do not hold it.
+    expect(bookings.automations?.waitlistAsked?.rails).toEqual({ debounceSeconds: 0 });
+    expect(bookingsRoutineMail.placeAsk).toMatchObject({ urgent: true, until: "answerBy" });
+    // Nobody turns it off: without it, nobody could be asked.
+    expect("essential" in bookingsRoutineMail.placeAsk).toBe(false);
+  });
+
+  it("asks nobody who has answered, whose time is up or who is not waiting", async () => {
+    expect((await askedNow({ answer: "no" })).sends).toEqual([]);
+    expect((await askedNow({ answerBy: inHours(-1) })).sends).toEqual([]);
+    expect((await askedNow({ state: "cancelled_by_us" })).sends).toEqual([]);
+  });
+
+  const told = (
+    automation: "placeFree" | "placeAlert",
+    {
+      state = "waiting",
+      active = true,
+      startsIn = 1,
+      available = 1 as number | null,
+      classState = "scheduled",
+    } = {},
+  ) => {
+    const object = automation === "placeFree" ? "bookings.booking" : "bookings.placebell";
+    const id = automation === "placeFree" ? "bkg_1" : "bel_1";
+    const h = host(
+      {
+        "bookings.class": [
+          {
+            ...CLASS,
+            state: classState,
+            startsAt: inHours(startsIn),
+            endsAt: inHours(startsIn + 1),
+          },
+        ],
+        "bookings.booking": [booking({ state, toldAt: inHours(0) })],
+        "bookings.placebell": [
+          { id: "bel_1", class: "cls_1", person: "per_bob", active, toldAt: inHours(0) },
+        ],
+      },
+      { "capacity.get": () => ({ status: available === 0 ? "sold_out" : "available", available }) },
     );
-    await early.runAutomation("placeFree", {
-      record: { object: "bookings.booking", id: "bkg_gone" },
-      change: { action: "updated", diff: { state: { before: "booked", after: "cancelled" } } },
-    });
-    expect(early.routineSends).toEqual([]);
-    // After the cut-off with no free place (someone took it): nothing.
-    const full = host({ "bookings.class": [soon], "bookings.booking": waiting }, stops(1, 0));
-    await full.runAutomation("placeFree", {
-      record: { object: "bookings.booking", id: "bkg_gone" },
-      change: { action: "updated", diff: { state: { before: "booked", after: "cancelled" } } },
-    });
-    expect(full.routineSends).toEqual([]);
+    return h
+      .runAutomation(automation, {
+        record: { object, id },
+        change: { action: "updated", diff: { toldAt: { before: null, after: inHours(0) } } },
+      })
+      .then((run) => ({ run, sends: asked(h) }));
+  };
+
+  it("tells whoever the host noted that a place is free, while it still is", async () => {
+    const waiter = await told("placeFree");
+    expect(waiter.run.undeclared).toEqual([]);
+    expect(waiter.sends).toEqual([{ kind: "waitingList", record: "bkg_1", message: "placeFree" }]);
+    const bell = await told("placeAlert");
+    expect(bell.run.undeclared).toEqual([]);
+    expect(bell.sends).toEqual([{ kind: "placeAlert", record: "bel_1", message: "open" }]);
+  });
+
+  it("tells nobody of a place that went meanwhile, or in a class that is off or has begun", async () => {
+    for (const automation of ["placeFree", "placeAlert"] as const) {
+      expect((await told(automation, { available: 0 })).sends).toEqual([]);
+      expect((await told(automation, { classState: "cancelled" })).sends).toEqual([]);
+      expect((await told(automation, { startsIn: -1 })).sends).toEqual([]);
+      expect((await told(automation, { available: null })).sends).toHaveLength(1);
+    }
+    expect((await told("placeFree", { state: "booked" })).sends).toEqual([]);
+    expect((await told("placeAlert", { active: false })).sends).toEqual([]);
   });
 });
 
@@ -525,6 +632,16 @@ describe("a change or a cancellation by the gym", () => {
             dropInOrder: "ord_1",
           }),
           booking({ id: "bkg_u", person: null, state: "cancelled_by_us", dropInOrder: "ord_2" }),
+          // Cancelled late first: half the price came back as credit, or, let off, all of it.
+          ...[12.5, 25].map((missCredit) =>
+            booking({
+              id: `bkg_credit_${missCredit}`,
+              state: "cancelled_by_us",
+              dropInOrder: "ord_1",
+              dropInPrice: 25,
+              missCredit,
+            }),
+          ),
           booking({ id: "bkg_x", person: "per_bob", state: "cancelled" }),
         ],
       },
@@ -547,6 +664,18 @@ describe("a change or a cancellation by the gym", () => {
       },
       { kind: "cancellation", record: "bkg_d", message: "cancelled", values: { money: "refund" } },
       { kind: "cancellation", record: "bkg_u", message: "cancelled", values: { money: "unpaid" } },
+      {
+        kind: "cancellation",
+        record: "bkg_credit_12.5",
+        message: "cancelled",
+        values: { money: "rest" },
+      },
+      {
+        kind: "cancellation",
+        record: "bkg_credit_25",
+        message: "cancelled",
+        values: { money: "credit" },
+      },
     ]);
   });
 });
@@ -590,6 +719,80 @@ describe("classReminder", () => {
       record: { object: "bookings.class", id: "cls_1" },
     });
     expect(started.routineSends).toEqual([]);
+  });
+});
+
+describe("before a class, by itself (stage 173)", () => {
+  const soon = { ...CLASS, startsAt: new Date(Date.now() + 7_200_000).toISOString() };
+
+  it("the reminder says by when to check in, only where the place would go", async () => {
+    const by = "2026-12-07T05:55:00.000Z";
+    const h = host(
+      {
+        "bookings.class": [CLASS],
+        "bookings.booking": [booking({}), booking({ id: "bkg_2", person: "per_bob" })],
+      },
+      {
+        "state.ahead": (input) => {
+          expect(input).toEqual({ object: "bookings.booking", ids: ["bkg_1", "bkg_2"] });
+          return { items: [{ id: "bkg_1", at: by, needs: null, has: null, byItself: true }] };
+        },
+      },
+    );
+    const run = await h.runAutomation("classReminder", {
+      record: { object: "bookings.class", id: "cls_1" },
+    });
+    expect(run.undeclared).toEqual([]);
+    expect(asked(h)).toEqual([
+      { kind: "reminder", record: "bkg_1", message: "reminder", values: { by, early: true } },
+      { kind: "reminder", record: "bkg_2", message: "reminder" },
+    ]);
+  });
+
+  it.each([
+    ["given_away", false],
+    ["no_show_given", true],
+  ])("tells whoever lost their place, and whether it counts (%s)", async (state, counts) => {
+    const h = host({ "bookings.class": [CLASS], "bookings.booking": [booking({ state })] });
+    const run = await h.runAutomation("placeGivenAway", {
+      record: { object: "bookings.booking", id: "bkg_1" },
+      change: { action: "updated", diff: { state: { before: "booked", after: state } } },
+    });
+    expect(run.undeclared).toEqual([]);
+    expect(asked(h)).toEqual([
+      { kind: "placeGiven", record: "bkg_1", message: "given", values: { counts } },
+    ]);
+  });
+
+  it("tells nobody who was let back in at the desk meanwhile", async () => {
+    const h = host({
+      "bookings.class": [CLASS],
+      "bookings.booking": [booking({ state: "attended" })],
+    });
+    await h.runAutomation("placeGivenAway", {
+      record: { object: "bookings.booking", id: "bkg_1" },
+      change: { action: "updated", diff: { state: { before: "booked", after: "given_away" } } },
+    });
+    expect(asked(h)).toEqual([]);
+  });
+
+  it.each([
+    ["asks the admins about a class with too few people", { has: 1, byItself: false }, true],
+    ["says nothing of one the host cancels itself", { has: 1, byItself: true }, false],
+    ["says nothing once enough are booked", { has: 2, byItself: false }, false],
+  ])("%s", async (_, small, told) => {
+    const h = host(
+      { "bookings.class": [soon] },
+      {
+        "state.ahead": () => ({ items: [{ id: "cls_1", at: soon.startsAt, needs: 2, ...small }] }),
+      },
+    );
+    const run = await h.runAutomation("smallClassAsked", {
+      record: { object: "bookings.class", id: "cls_1" },
+    });
+    expect(run.undeclared).toEqual([]);
+    expect(run.value).toEqual(told ? { notified: true, booked: 1 } : { notified: false });
+    expect(run.notifications).toHaveLength(told ? 1 : 0);
   });
 });
 
@@ -906,10 +1109,10 @@ describe("one to ones (stage 152)", () => {
 
   it("says it is booked, or moved when it came from another time", async () => {
     expect(await told("oneToOneBooked", {})).toEqual([
-      { kind: "oneToOneConfirmation", message: "booked", video: false },
+      { kind: "oneToOneConfirmation", message: "booked", video: false, twoLeft: false },
     ]);
     expect(await told("oneToOneBooked", { movedFrom: "apt_0" }, { video: true })).toEqual([
-      { kind: "oneToOneConfirmation", message: "moved", video: true },
+      { kind: "oneToOneConfirmation", message: "moved", video: true, twoLeft: false },
     ]);
   });
 

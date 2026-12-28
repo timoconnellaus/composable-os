@@ -24,6 +24,7 @@ import { Linking, Pressable, StyleSheet, View } from "react-native";
 import { Button } from "../native-base/button.tsx";
 import { GroupHeading } from "../native-base/group-heading.tsx";
 import { Icon } from "../native-base/icon.tsx";
+import { PageSkeleton } from "../native-base/page-skeleton.tsx";
 import { Screen } from "../native-base/screen.tsx";
 import type { TabPart, TabPartContext } from "../native-base/tab-parts.tsx";
 import { Text } from "../native-base/text.tsx";
@@ -260,11 +261,7 @@ function People({
     <Invitations levels={levels} event={options.event} from={goes.from} show={goes.show} />
   ) : null;
   if (isPending) {
-    return quiet ? null : (
-      <Text tone="muted" accessibilityRole="progressbar">
-        {t("levels.mineLoading")}
-      </Text>
-    );
+    return quiet ? null : <PageSkeleton inPage shape="cards" label="your levels" />;
   }
   if (error || !data) return <Text accessibilityRole="alert">{t("levels.mineNotLoaded")}</Text>;
   return (

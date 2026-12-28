@@ -1,6 +1,8 @@
 // The one to one being set up, as a member's phone shows it, while it is typed.
+import { formatMinuteOfDay } from "@composable-os/client";
 import { extraLabel, type OneToOneSetup, shortPrice } from "@composable-os/pack-bookings/client";
 import { t } from "@composable-os/pack-bookings/messages";
+import { type CancelDraft, costWords, whenWords } from "./cancel-draft.ts";
 import { amountOf, type Draft, howLong, minutesOf } from "./draft.ts";
 
 export function Preview({
@@ -40,6 +42,18 @@ export function Preview({
         {draft.description.trim() ? (
           <p className="text-muted-foreground text-sm">{draft.description.trim()}</p>
         ) : null}
+        {draft.forTwo === "may" ? (
+          <div className="grid gap-2">
+            <p className="font-medium text-sm">{t("gym.oneToOne.howMany")}</p>
+            <ul className="flex gap-2 font-semibold text-center text-sm">
+              {[1, 2].map((n) => (
+                <li key={n} className="flex-1 rounded-lg border px-3 py-2 first:border-foreground">
+                  {n}
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
         {lengths.length ? (
           <div className="grid gap-2">
             <p className="font-medium text-sm">{t("gym.oneToOne.howLong")}</p>
@@ -70,11 +84,27 @@ export function Preview({
           </div>
         ) : null}
         <p className="text-muted-foreground text-sm">
-          {late
-            ? t("gym.setUp.freeBefore", { before: howLong(late) })
-            : t("gym.setUp.freeUntilStart")}
+          {terms(draft.cancel, late, (amount) => shortPrice(amountOf(amount) ?? null, currency))}
         </p>
       </div>
     </aside>
   );
+}
+
+/** "Free to cancel until 24 hours before. After that it costs 50%, from 4 hours before it uses…" */
+function terms(cancel: CancelDraft, late: number, price: (amount: string) => string): string {
+  if (cancel.at === null && !late) return t("gym.setUp.freeUntilStart");
+  const words = {
+    before: (minutes: number) =>
+      minutes ? t("gym.setUp.before", { time: howLong(minutes) }) : t("gym.setUp.starts"),
+    clock: formatMinuteOfDay,
+  };
+  const when = whenWords({ minutes: late, at: cancel.at, days: cancel.days }, words);
+  const costs = [
+    t("gym.setUp.termsAfter", { cost: costWords(cancel, price) }),
+    ...cancel.steps.map((s) =>
+      t("gym.setUp.termsFrom", { when: whenWords(s, words), cost: costWords(s, price) }),
+    ),
+  ];
+  return `${t("gym.setUp.termsFree", { when })} ${costs.join(", ")}.`;
 }

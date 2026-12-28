@@ -72,3 +72,8 @@ its data for a short while after it closes (an amendment of ADR 0660), are what 
 - A role or menu change made elsewhere (another admin, another tab) shows within five minutes, or at
   the next full load; every call it affects is refused by the host meanwhile.
 - A new route gets its data in a `loader` from the shared options, never a read after mount.
+
+**Amended 2026-12-27 ([ADR 2900](2900-a-page-opens-finished-or-as-its-skeleton.md)):** a pack's
+screen has its data fetched by its route's loader too, on hover and as it opens, so it opens
+finished. The loading page takes the page's own shape. A link is hovered for 100 ms before its page
+is fetched.

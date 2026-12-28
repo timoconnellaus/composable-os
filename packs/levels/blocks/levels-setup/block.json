@@ -14,11 +14,13 @@
   "dependsOn": [
     "levels-parts",
     "ui-button",
+    "ui-checkbox",
     "ui-empty-state",
     "ui-field",
     "ui-input",
     "ui-item",
     "ui-page-layout",
+    "ui-page-skeleton",
     "ui-select",
     "ui-setting-sentence",
     "ui-toggle-group"

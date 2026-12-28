@@ -24,6 +24,7 @@ import {
 } from "../ui-dialog/dialog.tsx";
 import { EmptyState } from "../ui-empty-state/empty-state.tsx";
 import { FieldError } from "../ui-field/field.tsx";
+import { PageSkeleton } from "../ui-page-skeleton/page-skeleton.tsx";
 import { ForForm } from "./for-form.tsx";
 import { NoteForm } from "./note-form.tsx";
 
@@ -53,7 +54,9 @@ export function GradingDay({ levels, eventId }: { levels: GradingHooks; eventId:
   const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState(false);
 
-  if (asked.isPending) return <p aria-busy="true">{t("levels.loading")}</p>;
+  if (asked.isPending) {
+    return <PageSkeleton inPage shape="list" label={t("levels.gradingFor")} />;
+  }
   if (asked.error || !asked.data) return <FieldError>{t("levels.notLoaded")}</FieldError>;
   const { event, grading, people, sets } = asked.data;
   if (!event) return <EmptyState title={t("levels.gone")} />;

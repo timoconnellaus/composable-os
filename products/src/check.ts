@@ -199,6 +199,14 @@ const sideFacts = (catalog: Catalog): SideFacts => ({
       ? null
       : `${list} has no field "${field}"`;
   },
+  isDate: (list, field) => {
+    const [pack, object] = splitList(list) ?? ["", ""];
+    if (!catalog.packs[pack]) return true;
+    const facts =
+      catalog.packs[pack]?.objects[object]?.fields[field] ??
+      Object.values(catalog.packs).find((p) => p.adds[list]?.[field])?.adds[list]?.[field];
+    return facts?.type === "date" || facts?.type === "datetime";
+  },
 });
 
 /** The pack an item is of, or null for a core page (`core/desk` is core's, not a pack's). */

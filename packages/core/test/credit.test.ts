@@ -129,6 +129,68 @@ describe("giving credit and taking it back", () => {
     expect(await h.credit(person)).toMatchObject({ balance: 10_000 });
   });
 
+  it("from a pack's tool is the gift of whoever pressed it: their permission, their limit", async () => {
+    await h.limit(5000);
+    const buyer = await h.buyer();
+    const giver = await createUser("member");
+    /** The pack's tool as somebody called it: a pack runs as itself, never as them. */
+    const pressed = (by: string, actor = "human", humanOnly = true) =>
+      ({
+        ...h.staff(),
+        actor: "extension",
+        extension: {
+          id: "prizes",
+          permissions: {
+            read: [],
+            write: [],
+            operations: ["credit.giveForTool"],
+            modules: ["ops"],
+          },
+          tool: {
+            name: "give",
+            humanOnly,
+            permission: null,
+            calledBy: { account: by, actor },
+          },
+        },
+      }) as never;
+    const give = (amount: number, ctx = pressed(giver.id)) =>
+      invoke(
+        "credit.giveForTool",
+        { personId: buyer.principal.personId, amount, why: "A prize" },
+        ctx,
+      );
+    // They may not give credit, so neither may a tool they press.
+    expect(await refusal(give(100))).toMatchObject({
+      code: "forbidden",
+      details: { permission: "orders:discount" },
+    });
+    await run(
+      "user.setPermissions",
+      { id: giver.id, permissions: ["orders:discount"] },
+      context(h.admin),
+    );
+    expect(await give(4000)).toMatchObject({ balance: 4000, history: [{ byName: giver.name }] });
+    await expect(give(1001)).rejects.toBeInstanceOf(PendingApprovalError);
+    // It counts with what they give themselves: one limit, whichever way it goes.
+    await expect(
+      run(
+        "credit.give",
+        { personId: buyer.principal.personId, amount: 1001, why: "Goodwill" },
+        h.staff(giver),
+      ),
+    ).rejects.toBeInstanceOf(PendingApprovalError);
+    // Pressed by nobody: an AI's call, an automation, or a tool that is not a person's alone.
+    for (const ctx of [
+      pressed(h.admin.id, "assistant"),
+      pressed(h.admin.id, "mcp"),
+      pressed(h.admin.id, "human", false),
+    ]) {
+      expect(await refusal(give(100, ctx))).toMatchObject({ details: { rule: "human_only" } });
+    }
+    expect(await refusal(give(100, h.staff() as never))).toMatchObject({ code: "forbidden" });
+  });
+
   it("an AI's request always waits, and it can never spend anyone's credit", async () => {
     const buyer = await h.buyer();
     await h.give(buyer.principal.personId, 2000);

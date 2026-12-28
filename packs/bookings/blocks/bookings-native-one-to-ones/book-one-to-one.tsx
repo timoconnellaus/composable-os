@@ -28,11 +28,14 @@ import {
   extraLabel,
   firstNameOf,
   leftAfter,
+  lengthPrice,
   minutesWith,
   oneToOneNeeds,
   oneToOneTime,
+  payThereLabel,
   readCardWay,
   shortPrice,
+  staffLabel,
   todayIn,
   useOneToOneBooking,
   usesLine,
@@ -48,6 +51,7 @@ import { GroupHeading } from "../native-base/group-heading.tsx";
 import { List } from "../native-base/list.tsx";
 import { NoticeCard } from "../native-base/notice-card.tsx";
 import { OptionRow } from "../native-base/option-row.tsx";
+import { PageSkeleton } from "../native-base/page-skeleton.tsx";
 import { Row } from "../native-base/row.tsx";
 import { Text } from "../native-base/text.tsx";
 import { theme } from "../native-base/theme.ts";
@@ -55,6 +59,7 @@ import { BirthDateStep } from "../native-birth-date/birth-date-step.tsx";
 import { SignStep } from "../native-family/sign-step.tsx";
 import { PayStep, usePayOffer } from "../native-pay/pay-step.tsx";
 import { Choices, DayStrip } from "./choices.tsx";
+import { ForTwo } from "./for-two.tsx";
 import { Page } from "./page.tsx";
 
 /** How many days the strip shows: as far as the host is asked for times. */
@@ -240,7 +245,6 @@ function Pick({
   const who = run.chosen ?? (run.staff.length === 1 ? run.staff[0] : undefined);
   const openCoach = who && onCoach?.(who.id);
   const [one, ...more] = service.lengths;
-  const extras = run.staff.some((s) => s.extra > 0);
   const needs = oneToOneNeeds(service, Boolean(run.child));
   return (
     <Page
@@ -249,7 +253,9 @@ function Pick({
       title={service.title}
       line={
         one && !more.length
-          ? [`${one.minutes} min`, shortPrice(one.price, currency)].filter(Boolean).join(" · ")
+          ? [`${one.minutes} min`, lengthPrice(one, Boolean(run.two?.on), currency)]
+              .filter(Boolean)
+              .join(" · ")
           : null
       }
       foot={
@@ -285,6 +291,7 @@ function Pick({
           onChoose={(key) => run.who(key === "me" ? null : key)}
         />
       ) : null}
+      {run.two ? <ForTwo two={run.two} /> : null}
       {more.length ? (
         <Choices
           tiles
@@ -292,7 +299,7 @@ function Pick({
           choices={service.lengths.map((l) => ({
             key: l.id ?? "first",
             label: `${l.minutes} min`,
-            line: shortPrice(l.price, currency),
+            line: lengthPrice(l, Boolean(run.two?.on), currency),
           }))}
           chosen={run.length?.id ?? "first"}
           onChoose={(key) => run.howLong(key === "first" ? null : key)}
@@ -301,14 +308,14 @@ function Pick({
       {run.times.error ? (
         <CouldNotLoad onAgain={() => void run.times.refetch?.()} />
       ) : run.times.isPending ? (
-        <Loading />
+        <PageSkeleton inPage shape="list" label="who is free" />
       ) : run.staff.length === 1 ? (
         <>
           <GroupHeading label={t("gym.bookings.coach")} hasCount={false} />
           <List>
             <Row
               title={run.staff[0]?.name ?? t("gym.oneToOne.anyoneFree")}
-              detail={extraLabel(run.staff[0]?.extra ?? 0, currency)}
+              detail={run.staff[0] ? staffLabel(run.staff[0], currency) : ""}
             />
           </List>
         </>
@@ -327,8 +334,8 @@ function Pick({
                 key={s.id}
                 divider
                 title={s.name ?? t("gym.bookings.coach")}
-                hasDetail={extras && s.extra > 0}
-                detail={extraLabel(s.extra, currency)}
+                hasDetail={Boolean(staffLabel(s, currency))}
+                detail={staffLabel(s, currency)}
                 selected={run.chosen?.id === s.id}
                 onPress={() => run.withStaff(s.id)}
               />
@@ -379,7 +386,7 @@ function PickTime({
       {run.times.error ? (
         <CouldNotLoad onAgain={() => void run.times.refetch?.()} />
       ) : run.times.isPending ? (
-        <Loading />
+        <PageSkeleton shape="list" label="the times" />
       ) : !first ? (
         <>
           <Text tone="muted">
@@ -472,7 +479,7 @@ function CheckAndBook({ run, service }: { run: OneToOneBooking; service: OneToOn
   if (!told) {
     return (
       <Page {...page} title={title}>
-        <Loading />
+        <PageSkeleton inPage shape="record" label="the booking" />
       </Page>
     );
   }
@@ -510,6 +517,7 @@ function CheckAndBook({ run, service }: { run: OneToOneBooking; service: OneToOn
             `${run.length?.minutes ?? 0} min`,
             service.video ? t("gym.oneToOne.byVideo") : "",
             run.child ? t("gym.oneToOne.forName", { name: run.child.name }) : "",
+            run.two?.on ? t("gym.oneToOne.withName", { name: run.two.who }) : "",
           ]
             .filter(Boolean)
             .join(" · ")}
@@ -557,7 +565,7 @@ function CheckAndBook({ run, service }: { run: OneToOneBooking; service: OneToOn
             {told.there ? (
               <OptionRow
                 divider={run.ways.length > 1}
-                title={t("gym.oneToOne.payThere")}
+                title={payThereLabel(told.staffMember)}
                 detail={shortPrice(told.there.amount, told.currency)}
                 selected={pay === "there"}
                 onPress={() => run.payWith("there")}
@@ -570,6 +578,16 @@ function CheckAndBook({ run, service }: { run: OneToOneBooking; service: OneToOn
               holder ? { uses: told.uses } : byCard ? { card: true } : { there: true },
             )}
           </Text>
+          {told.second === null ? null : (
+            <Text tone="muted">
+              {[
+                run.two?.who,
+                t("gym.oneToOne.secondPays", { price: shortPrice(told.second, told.currency) }),
+              ]
+                .filter(Boolean)
+                .join(" ")}
+            </Text>
+          )}
           <WhatToBring bring={run.bring} />
           {bringLine ? <Text tone="muted">{bringLine}</Text> : null}
         </>
@@ -577,14 +595,6 @@ function CheckAndBook({ run, service }: { run: OneToOneBooking; service: OneToOn
         <NoticeCard title={t("gym.oneToOne.notCovered")} line={t("gym.oneToOne.notCoveredLine")} />
       )}
     </Page>
-  );
-}
-
-export function Loading() {
-  return (
-    <Text tone="muted" accessibilityRole="progressbar">
-      {t("gym.oneToOne.loading")}
-    </Text>
   );
 }
 

@@ -1,5 +1,5 @@
 // Checks of a manifest's screens, device roles, screen views, Today items and portal sections. Part of the extension manifest (`../manifest.ts`).
-import { PAGE_WIDTHS, TODAY_ITEM_FORMATS } from "../contract.ts";
+import { PAGE_WIDTHS, SKELETON_SHAPES, TODAY_ITEM_FORMATS } from "../contract.ts";
 import { EXTENSION_ID_RE, FIELD_NAME_RE } from "./names.ts";
 import { missingTabMessage } from "./objects.ts";
 import type { ExtensionManifest } from "./schema.ts";
@@ -83,6 +83,12 @@ export function screenIssues(m: ExtensionManifest): { path: string; message: str
       add(
         `${path}.width`,
         `A screen names its page width: ${PAGE_WIDTHS.map((w) => `"${w}"`).join(", ")} (wide for a table, a list, a board, a timetable, a roster or a builder; standard for a record's or a detail page and a dashboard; narrow for settings, a form or a feed)`,
+      );
+    }
+    if (screen.skeleton === undefined) {
+      add(
+        `${path}.skeleton`,
+        `A screen names the shape it loads as: ${SKELETON_SHAPES.map((s) => `"${s}"`).join(", ")} (the nearest to what it draws: board for columns of cards, table for rows under a head, calendar for a timetable or a roster, form for fields or settings, record for one record's summary and sections, cards for a dashboard, list for lines or a feed)`,
       );
     }
     if (!screen.opens.length && !writes.length) {
@@ -566,10 +572,10 @@ export function portalIssues(m: ExtensionManifest): { path: string; message: str
       const own = local !== null && Object.hasOwn(m.objects, local) ? m.objects[local] : undefined;
       if (!own) {
         add(at, `"${object}" must be an object of this pack (${m.id}.<object>)`);
-      } else if (!own.customer) {
+      } else if (!own.customer && !(own.intake?.role === "form" && own.intake.account)) {
         add(
           at,
-          `"${object}" declares no customer: a section shows on records that are the customer's own`,
+          `"${object}" declares no customer: a section shows on records that are the customer's own, or while a form is in Account`,
         );
       }
     });

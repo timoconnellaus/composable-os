@@ -46,6 +46,7 @@ import { getObject } from "./fields/index.ts";
 import type { AnyOperation } from "./operation.ts";
 import type { LooksAfter, LooksAfterLimit, LooksAfterTeam } from "./pack-role-looks-after.ts";
 import type { MineLimit, MineReach } from "./pack-role-mine.ts";
+import { limitedLists } from "./pack-role-today.ts";
 import {
   FIXED_ROLE_CORE_GRANTS,
   holdsPermission,
@@ -113,6 +114,18 @@ export const PACK_ROLE_PEOPLE: readonly string[] = ["person.find", "person.basic
 export const PACK_ROLE_TEXTS: readonly string[] = ["text.thread"];
 
 /**
+ * Private chats with the People its holder looks after (stage 159, ADR 2194): for a role that
+ * reads their texts. Each operation holds the limit itself: a chat with anyone else is not found.
+ */
+export const PACK_ROLE_CHATS: readonly string[] = [
+  "chat.list",
+  "chat.get",
+  "chat.send",
+  "chat.markRead",
+  "chat.report",
+];
+
+/**
  * The People a record names, by name and primary phone (`record.contacts`, the owner's decision
  * of 2026-12-10): reached by a pack role only on an object whose "mine" reach (ADR 0755) declares
  * its `contacts` (Jobs' crew: a job's customer and tenant), for a record it reaches.
@@ -162,6 +175,46 @@ export const PACK_ROLE_WRITES: readonly string[] = [
 export const PACK_ROLE_UPLOADS: readonly string[] = ["file.checkUpload", "file.upload"];
 export const PACK_ROLE_OWN_FILE = "file.serve";
 
+/**
+ * The private files of the People its holder looks after (ADR 2320): reached by a pack role limited
+ * to them on an object whose every record is private and that has a private file field (a body
+ * scan's). An upload is for one of those People, and each file asked for is theirs
+ * (`holdRoleLooksAfter`); who may open it is then `mayOpen`'s, as for everyone.
+ */
+export const PACK_ROLE_PRIVATE_FILES: readonly string[] = [
+  "photo.checkUpload",
+  "photo.upload",
+  "photo.open",
+  "photo.serve",
+];
+
+/**
+ * The pictures of the People on the lists it ticks today (stage 173, ADR 2334): reached by a pack
+ * role that reads anyone's basics, is limited to today on a list of People (a class's bookings) and
+ * reads what that list is on. Whose is `mayOpen`'s to say: nobody who is not on one of today's.
+ */
+export const PACK_ROLE_FACES = "photo.profile.get";
+/** The one way any file of a member's is sent, by an address given to the account itself. */
+export const PACK_ROLE_PHOTO_SERVE = "photo.serve";
+
+/** Whether the role is shown the faces on its lists of the day. */
+function seesTodaysFaces(role: HeldPackRole): boolean {
+  if (role.people !== "basics") return false;
+  const lists = limitedLists(role.today);
+  return lists.length > 0 && lists.every(({ list }) => role.read.includes(list.parent.name));
+}
+
+/** Whether the role reaches private files, by the objects its looks-after limit names. */
+function opensPrivateFiles(role: HeldPackRole): boolean {
+  return Object.keys(role.looksAfter?.reach ?? {}).some((name) => {
+    const object = getObject(name);
+    return (
+      object?.customer?.private === true &&
+      object.fields.some((f) => f.options?.members === "private")
+    );
+  });
+}
+
 /** The reads a pack role's `read` opens, on the objects it lists. Nothing else reads for it. */
 export const PACK_ROLE_READS: readonly string[] = ["record.get", "record.list"];
 
@@ -179,6 +232,17 @@ export const PACK_ROLE_CORE_READS: readonly string[] = [
   "access.mine",
   // The organisation's time zone alone, so a coach counts the gym's day (ADR 0402, 2026-12-22).
   "settings.timezone",
+];
+
+/**
+ * What a pack's own tool may ask while it runs for a pack role: its pack's settings (ADR 2031),
+ * and whether someone the coach looks after is an adult to keep a record for (ADR 2320). The
+ * account itself reaches neither (`packRoleReaches`): called directly they are refused, as every
+ * other operation is, whatever the input.
+ */
+export const PACK_ROLE_TOOL_READS: readonly string[] = [
+  "extensionSettings.mine",
+  "record.adultMayKeep",
 ];
 
 /**
@@ -545,6 +609,22 @@ function partsFrom(
   );
 }
 
+/** Every active shipped pack's objects that say who looks after whom (`team`, ADR 0831). */
+export async function loadTeams(db: Kysely<CoreDatabase>): Promise<LooksAfterTeam[]> {
+  const { rows } = await sql<{ id: string; objects: unknown }>`
+    SELECT e.id, jsonb_object_agg(o.key, jsonb_build_object('team', o.value -> 'team',
+      'states', CASE WHEN json_typeof(o.value -> 'states') = 'object'
+        THEN jsonb_build_object('field', o.value -> 'states' -> 'field') END)) AS objects
+    FROM core_extensions e, json_each(e.manifest -> 'objects') o
+    WHERE e.status = 'active' AND e.source = 'shipped' AND strpos(e.manifest::text, '"team"') > 0
+      AND json_typeof(e.manifest -> 'objects') = 'object' AND json_typeof(o.value -> 'team') = 'object'
+    GROUP BY e.id ORDER BY e.id
+  `.execute(db);
+  return rows.flatMap((row) =>
+    teamsOf(row.id, { objects: jsonColumn(row.objects) } as Partial<ExtensionManifest>),
+  );
+}
+
 /**
  * The stored grants: a JSON list of permission names (Postgres's `jsonb`); anything
  * else is none (fail closed).
@@ -703,6 +783,9 @@ export function rolePartProblems(packs: readonly RolePack[]): RolePartProblem[] 
   return problems;
 }
 
+/** Whether the role's holder has private chats with the People they look after. */
+export const chatsAsStaff = (role: HeldPackRole): boolean => readsItsPeoplesTexts(role);
+
 /** Whether the role reads the texts of the People its holder looks after (`PACK_ROLE_TEXTS`). */
 function readsItsPeoplesTexts(role: HeldPackRole): boolean {
   return role.people === "basics" && role.looksAfter !== undefined;
@@ -729,6 +812,10 @@ export function packRoleReaches(role: HeldPackRole, op: AnyOperation): boolean {
     return role.uploads === true;
   }
   if (PACK_ROLE_TEXTS.includes(op.name)) return readsItsPeoplesTexts(role);
+  if (PACK_ROLE_CHATS.includes(op.name)) return chatsAsStaff(role);
+  if (op.name === PACK_ROLE_FACES) return seesTodaysFaces(role);
+  if (op.name === PACK_ROLE_PHOTO_SERVE && seesTodaysFaces(role)) return true;
+  if (PACK_ROLE_PRIVATE_FILES.includes(op.name)) return opensPrivateFiles(role);
   if (op.name === PACK_ROLE_CONTACTS) return Object.values(role.mine ?? {}).some((r) => r.contacts);
   if (op.name === PACK_ROLE_FIT) return Object.keys(role.mine ?? {}).length > 0;
   const writes = Object.keys(role.writes ?? {}).length > 0;
@@ -947,6 +1034,11 @@ export function packRoleAllows(role: HeldPackRole, op: AnyOperation, input: unkn
   if (op.name === PACK_ROLE_OWN_FILE) return role.uploads === true;
   // The texts of the People its holder looks after (stage 98): the operation holds the limit.
   if (PACK_ROLE_TEXTS.includes(op.name)) return readsItsPeoplesTexts(role);
+  if (PACK_ROLE_CHATS.includes(op.name)) return chatsAsStaff(role);
+  // The faces on its lists of the day: the operation holds whose (stage 173).
+  if (op.name === PACK_ROLE_FACES || op.name === PACK_ROLE_PHOTO_SERVE) return true;
+  // Private files of those People, whose they are held by the limit (ADR 2320).
+  if (PACK_ROLE_PRIVATE_FILES.includes(op.name)) return opensPrivateFiles(role);
   // The People a reached record names (record.contacts): only of an object whose reach declares
   // its contacts; the record itself is held by the reach (holdRoleMine), as record.get is.
   if (op.name === PACK_ROLE_CONTACTS) {

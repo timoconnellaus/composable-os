@@ -41,6 +41,15 @@ function staffClass(c: Partial<StaffClass> & Pick<StaffClass, "id" | "title">): 
     wetPlace: null,
     labels: [],
     online: { own: null, mode: "in_person", link: null },
+    day: {
+      turnUp: false,
+      limit: null,
+      over: 0,
+      unstaffed: false,
+      forStaff: 0,
+      also: [],
+      short: null,
+    },
     ...c,
   };
 }
@@ -107,6 +116,43 @@ export const placeAsks: Out<"x.bookings.placeAsks"> = {
   ],
 };
 
+/** A class with too few people that waits for somebody to decide (stage 173). */
+export const smallClasses: Out<"x.bookings.smallClasses"> = {
+  classes: [
+    {
+      id: "cls_5",
+      title: "Mobility",
+      startsAt: at("11:30"),
+      timeZone: TIME_ZONE,
+      has: 1,
+      needs: 3,
+    },
+  ],
+};
+
+/** Who has a plan and has not been in for a while. */
+export const stoppedComing: Out<"x.bookings.stoppedComing"> = {
+  days: 10,
+  people: [
+    {
+      personId: "p_8",
+      name: "Tara Quinn",
+      days: 19,
+      since: at("17:30", "2026-02-11"),
+      never: false,
+      plan: "Unlimited",
+    },
+    {
+      personId: "p_9",
+      name: "Jonah Reid",
+      days: 11,
+      since: at("09:00", "2026-02-19"),
+      never: true,
+      plan: "Two a week",
+    },
+  ],
+};
+
 /** What a class type or a one to one can need first. */
 export const needsLists: Out<"needs.choices"> = {
   lists: [
@@ -136,6 +182,7 @@ export const needsLists: Out<"needs.choices"> = {
 };
 
 const person = (id: string, name: string) => ({ id, name });
+const PLAIN = { firstTime: false, birthday: false, owes: false };
 
 export const hiitRoster: Out<"x.bookings.roster"> = {
   class: monday.classes[0] as StaffClass,
@@ -149,9 +196,17 @@ export const hiitRoster: Out<"x.bookings.roster"> = {
       markedBy: "Sam Rivera",
       promotedAt: null,
       healthNote: false,
+      healthLine: null,
+      care: { photos: { app: true, ads: true }, sign: null, care: true },
       online: false,
       onHold: false,
+      adult: null,
+      waitlist: null,
+      passedOver: null,
       gear: [],
+      marks: PLAIN,
+      group: null,
+      goneAt: null,
       missing: false,
     },
     {
@@ -162,9 +217,17 @@ export const hiitRoster: Out<"x.bookings.roster"> = {
       markedBy: "Sam Rivera",
       promotedAt: null,
       healthNote: true,
+      healthLine: "No jumping until 1 May",
+      care: { photos: { app: true, ads: false }, sign: null, care: true },
       online: false,
       onHold: false,
+      adult: null,
+      waitlist: null,
+      passedOver: null,
       gear: [],
+      marks: { ...PLAIN, birthday: true },
+      group: null,
+      goneAt: null,
       missing: false,
     },
     {
@@ -175,9 +238,17 @@ export const hiitRoster: Out<"x.bookings.roster"> = {
       markedBy: null,
       promotedAt: null,
       healthNote: false,
+      healthLine: null,
+      care: { photos: { app: true, ads: true }, sign: "due", care: false },
       online: false,
       onHold: true,
+      adult: null,
+      waitlist: null,
+      passedOver: null,
       gear: [{ item: "gear_socks", name: "Grip socks", must: true, way: "borrow" }],
+      marks: { ...PLAIN, owes: true },
+      group: null,
+      goneAt: null,
       missing: false,
     },
     {
@@ -188,9 +259,17 @@ export const hiitRoster: Out<"x.bookings.roster"> = {
       markedBy: null,
       promotedAt: null,
       healthNote: false,
+      healthLine: null,
+      care: { photos: { app: false, ads: false }, sign: null, care: true },
       online: false,
       onHold: false,
+      adult: null,
+      waitlist: null,
+      passedOver: null,
       gear: [{ item: "gear_socks", name: "Grip socks", must: true, way: "buy" }],
+      marks: { ...PLAIN, firstTime: true },
+      group: null,
+      goneAt: null,
       missing: true,
     },
     {
@@ -201,9 +280,17 @@ export const hiitRoster: Out<"x.bookings.roster"> = {
       markedBy: "Sam Rivera",
       promotedAt: null,
       healthNote: false,
+      healthLine: null,
+      care: { photos: { app: null, ads: null }, sign: null, care: true },
       online: false,
       onHold: false,
+      adult: null,
+      waitlist: null,
+      passedOver: null,
       gear: [],
+      marks: PLAIN,
+      group: null,
+      goneAt: null,
       missing: false,
     },
     {
@@ -214,18 +301,52 @@ export const hiitRoster: Out<"x.bookings.roster"> = {
       markedBy: null,
       promotedAt: null,
       healthNote: false,
+      healthLine: null,
+      care: { photos: { app: null, ads: null }, sign: "witness", care: false },
       online: false,
       onHold: false,
+      adult: null,
+      waitlist: null,
+      passedOver: null,
       gear: [],
+      marks: PLAIN,
+      group: null,
+      goneAt: null,
+      missing: false,
+    },
+    {
+      id: "bk_7",
+      person: person("p_7", "Dev Anand"),
+      state: "given_away",
+      markedAt: null,
+      markedBy: null,
+      promotedAt: null,
+      healthNote: false,
+      healthLine: null,
+      care: { photos: { app: null, ads: null }, sign: null, care: true },
+      online: false,
+      onHold: false,
+      adult: null,
+      waitlist: null,
+      passedOver: null,
+      gear: [],
+      marks: PLAIN,
+      group: null,
+      goneAt: at("06:25"),
       missing: false,
     },
   ],
   gearLine: "1 to borrow, 1 to buy",
+  reader: "usr_amy",
+  walkIns: true,
 };
 
 // --- The member's week (the timetable, the drop-in) ------------------------------------------------
 
 type MemberClass = Out<"x.bookings.timetable">["classes"][number];
+
+/** A class that asks for no adult and has nothing to tick. */
+export const NOTHING_ASKED = { under: null, most: 2, place: false, tick: null };
 
 function memberClass(
   c: Pick<MemberClass, "id" | "title"> & {
@@ -245,8 +366,11 @@ function memberClass(
     classType: c.title,
     stream: STREAM_OF[c.title ?? ""] ?? null,
     ages: null,
+    adult: NOTHING_ASKED,
+    watching: null,
     needs: null,
     askFirst: false,
+    turnUp: false,
     asked: null,
     startsAt,
     endsAt: at(c.to, date),
@@ -289,6 +413,7 @@ function memberClass(
           "wetPlace",
           "needs",
           "askFirst",
+          "turnUp",
         ].includes(key),
       ),
     ),
@@ -455,6 +580,17 @@ export const busyDay: MemberClass[] = [
     askFirst: true,
   }),
   memberClass({
+    id: "cls_39",
+    title: "Open Gym",
+    day: 0,
+    from: "20:30",
+    to: "22:00",
+    staffMember: "Ruth Adeyemi",
+    room: "The floor",
+    left: 30,
+    turnUp: true,
+  }),
+  memberClass({
     id: "cls_35",
     title: "Strength Foundations",
     day: 1,
@@ -565,6 +701,9 @@ function myBooking(id: string, klass: MemberClass): MyBooking {
     personId: "p_10",
     state: "booked",
     position: null,
+    place: null,
+    answerBy: null,
+    fromWaitlist: false,
     holderId: "hold_1",
     // Booked a day before, and in time to cancel until an hour before it starts.
     bookedAt: klass.startsAt
@@ -573,6 +712,9 @@ function myBooking(id: string, klass: MemberClass): MyBooking {
     cancelBy: klass.startsAt
       ? new Date(Date.parse(klass.startsAt) - 3_600_000).toISOString()
       : null,
+    freeMinutes: null,
+    freeEnded: null,
+    cannotCancel: false,
     changeBy: klass.startsAt
       ? new Date(Date.parse(klass.startsAt) - 3_600_000).toISOString()
       : null,
@@ -590,6 +732,9 @@ function myBooking(id: string, klass: MemberClass): MyBooking {
     cancelledReason: null,
     standsInFor: null,
     online: null,
+    adult: null,
+    withChild: false,
+    asked: NOTHING_ASKED,
   };
 }
 
@@ -598,6 +743,7 @@ export const myWeek: Out<"x.bookings.mine"> = {
     myBooking("bk_20", week.classes[1] as MemberClass),
     myBooking("bk_21", week.classes[4] as MemberClass),
   ],
+  placeAlerts: [],
 };
 
 // --- The front desk ---------------------------------------------------------------------------------
@@ -638,6 +784,7 @@ const HERE_ONLY = {
   online: "in_person" as const,
   onlineLink: null,
   offWebsite: false,
+  adultUnder: null,
 };
 
 /** The gym's streams with the classes in them, as the timetable's Classes view reads them. */

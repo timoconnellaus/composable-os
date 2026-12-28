@@ -21,6 +21,7 @@ import {
   type UseMutation,
   type UseQuery,
   type UseState,
+  usePullingOut,
   WAITING_POLL_MS,
 } from "../client/index.ts";
 
@@ -257,4 +258,61 @@ describe("the hooks", () => {
     hooks.useTicketPicker(e).set("a", -2);
     expect(hooks.useTicketPicker(e).quantities).toEqual({ a: 0 });
   });
+});
+
+it("gives a family's places up children first, so no child is left without an adult", async () => {
+  const cells: unknown[] = [];
+  let at = 0;
+  const kept: UseState = <T>(initial: T) => {
+    const cell = at++;
+    if (!(cell in cells)) cells[cell] = initial;
+    return [
+      cells[cell] as T,
+      (next: T | ((p: T) => T)) => {
+        cells[cell] = typeof next === "function" ? (next as (p: T) => T)(cells[cell] as T) : next;
+      },
+    ];
+  };
+  const place = (id: string, kind: "self" | "child" | "guest") => ({
+    id,
+    kind,
+    name: id,
+    record: { object: "ticketing.ticket", id: `tkt_${id}` },
+  });
+  const places = [
+    place("priya", "self"),
+    place("leo", "child"),
+    place("sam", "guest"),
+    place("ava", "child"),
+  ];
+  const gave: string[] = [];
+  const answer = {
+    currency: "AUD",
+    paid: 0,
+    gives: "nothing" as const,
+    amount: 0,
+    startsAt: null,
+    reason: null,
+  };
+  const ticketing = {
+    usePullOut: () => ({
+      quote: async () => answer,
+      pullOut: async (id: string) => {
+        gave.push(id);
+        return {} as never;
+      },
+    }),
+  };
+  let all: boolean | null = null;
+  const draw = () => {
+    at = 0;
+    return usePullingOut({ useState: kept }, ticketing as never, places, (_words, every) => {
+      all = every;
+    });
+  };
+  draw().begin();
+  await new Promise((done) => setTimeout(done, 0));
+  await draw().go();
+  expect(gave).toEqual(["tkt_leo", "tkt_ava", "tkt_priya", "tkt_sam"]);
+  expect(all).toBe(true);
 });

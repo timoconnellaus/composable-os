@@ -45,6 +45,7 @@ import { visibleTable } from "../visibility/index.ts";
 import { setRecordWriter } from "../visibility/writes.ts";
 import { createRecord } from "./record-create.ts";
 import { objectInfo, objectInfoSchema } from "./record-object-info.ts";
+import { recordAdultMayKeep } from "./record-private.ts";
 import { restoredDocumentRefs } from "./record-references.ts";
 import {
   fromRow,
@@ -65,7 +66,7 @@ import {
   trashRecord,
   trashRecordAsHost,
 } from "./record-trash.ts";
-import { updateRecord } from "./record-update.ts";
+import { explainUnchangedSince, updateRecord } from "./record-update.ts";
 
 export { createRecord } from "./record-create.ts";
 export {
@@ -169,15 +170,28 @@ export const recordUpdate = defineOperation({
           "that holds only in one state (why an item is out of service). Refused as a conflict " +
           "(reason not_in_position) when it is elsewhere, and when it moves before the write commits.",
       ),
+    unchangedSince: z
+      .string()
+      .min(1)
+      .max(64)
+      .optional()
+      .describe(
+        "Only write if nobody has changed the record since you read it: its updatedAt, exactly as " +
+          "it was returned. For a write that replaces a whole document made from that copy. An " +
+          "extension's records only. Refused as a conflict (reason changed_meanwhile): read the " +
+          "record again, bring your change to it and write that.",
+      ),
   }),
   output: recordWriteSchema,
   permission: "records:write",
   risk: "write",
+  explainFailure: explainUnchangedSince,
   async handler(input, ctx) {
     const object = requireObject(input.object);
     await updateRecord(ctx, object, input.id, input.values, {
       from: input.from,
       while: input.while,
+      unchangedSince: input.unchangedSince,
     });
     const warnings = warningsOf(ctx, object.name, input.id);
     return ctx.afterCommit(() => withWarnings(ctx, object, input.id, warnings));
@@ -313,9 +327,10 @@ export const recordRestore = defineOperation({
     // Its documents may name a record put in the Trash meanwhile (ADR 1340): its replacement.
     const replaced = await restoredDocumentRefs(ctx, object, input.id);
     ctx.write(
-      CompiledQuery.raw(`UPDATE ${table} SET deleted_at = NULL, deleted_by = NULL WHERE id = ?`, [
-        input.id,
-      ]),
+      CompiledQuery.raw(
+        `UPDATE ${table} SET deleted_at = NULL, deleted_by = NULL, updated_at = ? WHERE id = ?`,
+        [ctx.now, input.id],
+      ),
       ...replaced,
       ...(await holderTrash(ctx, object, input.id)),
     );
@@ -434,6 +449,7 @@ export const recordOperations = [
   recordUpdate,
   recordDelete,
   recordUsedBy,
+  recordAdultMayKeep,
   recordRestore,
   recordList,
   schemaObjects,

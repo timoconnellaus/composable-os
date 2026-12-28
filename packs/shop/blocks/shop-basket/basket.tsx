@@ -22,6 +22,7 @@ import {
   ItemGroup,
   ItemTitle,
 } from "../ui-item/item.tsx";
+import { PageSkeleton } from "../ui-page-skeleton/page-skeleton.tsx";
 
 /**
  * A line's "how many" box. What is being typed is kept here until it is a number: a box emptied
@@ -72,7 +73,7 @@ export function Basket({
 }) {
   const basket = shop.useBasket();
   const quote = shop.useQuote(basket.lines);
-  if (!basket.ready) return <p aria-busy="true">Loading your basket…</p>;
+  if (!basket.ready) return <PageSkeleton inPage shape="list" label="your basket" />;
   if (!basket.lines.length) {
     return (
       <EmptyState
@@ -105,7 +106,7 @@ export function Basket({
       </div>
     );
   }
-  if (!quote.data) return <p aria-busy="true">Pricing your basket…</p>;
+  if (!quote.data) return <PageSkeleton inPage shape="list" label="the prices" />;
   const priced = quote.data;
   // The host's own word on stock for each line: sold out, or not enough of it.
   const short = priced.problems.filter((p) => p.rule === "sold_out" || p.rule === "not_enough");

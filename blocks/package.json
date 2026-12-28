@@ -21,6 +21,7 @@
     "expo-file-system": "58.0.18",
     "expo-image-picker": "58.0.10",
     "expo-media-library": "58.0.15",
+    "expo-sharing": "58.0.25",
     "happy-dom": "21.0.4",
     "lucide-react": "1.67.0",
     "lucide-react-native": "1.67.0",

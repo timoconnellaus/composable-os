@@ -86,6 +86,7 @@ export const NEEDS_SCHEMA: DocumentSchema = {
     fields: {
       match: { type: "choice", options: ["all", "any"], optional: true },
       under: { type: "number", integer: true, min: 1, max: NEEDS_MAX_UNDER, optional: true },
+      since: { type: "text", min: 10, max: 10, optional: true },
       items: {
         type: "array",
         min: 1,
@@ -112,7 +113,7 @@ export function needsField() {
       description:
         "What someone must have first: levels (this or higher, or no higher than `upTo`) and " +
         "skills, all of them or any one (`match`), for everyone or only people under an age " +
-        "(`under`). needs.choices lists what can be asked for. Empty: nothing.",
+        "(`under`) or new since a day (`since`). needs.choices lists what can be asked for. Empty: nothing.",
       schema: NEEDS_SCHEMA,
       personApproves: true,
     },
@@ -134,6 +135,11 @@ export const needsSchema = z
       .nullable()
       .default(null)
       .describe("Only people under this age need it; null: everyone"),
+    since: z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}$/)
+      .optional()
+      .describe("Only people who had not been here before this day need it; left out: everyone"),
     items: z
       .array(
         z

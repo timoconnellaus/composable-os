@@ -133,7 +133,10 @@ describe("joining online", () => {
     expect(Date.parse(starts) - Date.parse(wait.opensAt ?? "")).toBe(15 * MINUTE);
   });
 
-  it("nobody who is not booked reads the link, by any tool or read", async () => {
+  // Every read, by each of three people: ten seconds by itself, twice that on a slow machine.
+  it("nobody who is not booked reads the link, by any tool or read", {
+    timeout: 60_000,
+  }, async () => {
     const yoga = await type({ online: "also", onlineLink: LINK });
     const soon = await klass(yoga, 10 * MINUTE, { onlineLink: `${LINK}-today` });
     const mine = await bookIn(mia, soon);

@@ -28,6 +28,8 @@ import { moveOrigins, resolveFieldPath } from "./states.ts";
  * - `line`: the order line's id (a text field);
  * - `line.title`: what the line was called when it was bought;
  * - `line.unitPrice`: what one cost, in the currency's major unit;
+ * - `free`: true when nobody paid for it because its holder took it free, or it came with a plan
+ *   (a true or false field, ADR 2471); false when it was bought;
  * - `code`: a long, random, unguessable code the host makes (a ticket's). A read-only text field;
  *   at most one per grant. The host keeps it unique across every granted record.
  */
@@ -40,6 +42,7 @@ export type GrantSource =
   | "line"
   | "line.title"
   | "line.unitPrice"
+  | "free"
   | "code";
 
 /**
@@ -66,8 +69,23 @@ export interface GrantSpec {
    * date field, the day before that, since a date includes its whole day), each a date or
    * datetime field of the granted object. `days` is `item.<number field>` of the record bought (a
    * class pack's "valid for 30 days"); empty there, `until` is left empty. A pass's expiry.
+   *
+   * `starts` (stage 182, ADR 2420) is `item.<select field>` with the options of HOLDER_STARTS, when
+   * the days begin. Set, days are whole ones, the first counted, ending at midnight. `bought`: the
+   * day it is granted, or the one its buyer picked, when `firstDay` (`item.<number field>`) says how
+   * many days ahead they may. Any other leaves `from` empty: the granted object's
+   * `allowance.holds.starts` starts it, and `until` is `startWithin` (`item.<number field>`) months
+   * from now, the last moment it can start; empty there, whenever they like. Empty `starts`: from
+   * the moment it is granted, to the same time of day `days` later.
    */
-  valid?: { from?: string; until?: string; days?: `item.${string}` };
+  valid?: {
+    from?: string;
+    until?: string;
+    days?: `item.${string}`;
+    starts?: `item.${string}`;
+    startWithin?: `item.${string}`;
+    firstDay?: `item.${string}`;
+  };
 }
 
 /**
@@ -116,6 +134,12 @@ export interface SellableSpec {
    * "sign_in"`). Such a line holds one, and an order at most one such line. Not on a plan.
    */
   onePerPerson?: string;
+  /**
+   * A number field, beside `onePerPerson`: so many whole months after one was started, the Person
+   * may have another ("a two-week trial once every 12 months", stage 187, ADR 2471). Empty: once,
+   * for good.
+   */
+  onceEvery?: string;
   /**
    * A paid line moves a record that already exists (stage 31a step 8, ADR 0560), see MovesSpec.
    * A record of such an object is bought once, when it is made: `order.startHeld` makes it in
@@ -356,8 +380,9 @@ export interface RecurringSpec {
    * Whether staff may pause a subscription to the plan (stage 32b, decision 10, ADR 0531), and
    * for how long: `minDays` and `maxDays` name number fields of the plan holding the shortest and
    * longest pause the company allows (empty: 1 day, and 366 days, the most the host asks the
-   * provider for). Left out, a subscription to the plan is never paused. Only staff pause, with
-   * `subscriptions:manage`, as a person; while paused nothing is charged, granted or spent.
+   * provider for). Left out, a subscription to the plan is never paused. Staff pause, with
+   * `subscriptions:manage`, as a person, and members where `pausing` says so; while paused the price
+   * is not charged, and nothing is granted or spent.
    */
   pause?: { minDays?: string; maxDays?: string };
   /**
@@ -396,7 +421,114 @@ export interface RecurringSpec {
    * line, and never to somebody who already holds a plan of this object. See JoiningFeesSpec.
    */
   joiningFees?: JoiningFeesSpec;
+  /**
+   * What leaving takes (stage 161, ADR 2210): notice, what leaving inside a contract costs and the
+   * reasons that make it free, on each plan, and the settings for the whole business. Kept on a
+   * subscription when it starts, so changing the plan later changes nobody. See PlanLeavingSpec.
+   */
+  leaving?: PlanLeavingSpec;
+  /**
+   * What pausing takes (stage 162, ADR 2220): who may start a pause, how long, how much of a year,
+   * notice, a fee and what it does to a contract, on each plan; and the business's own list of special
+   * reasons. Kept on a subscription when it starts. Needs `pause`. See PlanPausingSpec.
+   */
+  pausing?: PlanPausingSpec;
 }
+
+/**
+ * Where a plan says what pausing takes (ADR 2220). `plan` names fields of the plan:
+ *
+ * - `who`: a select of exactly PAUSE_WHO. Empty: staff only, by `pause`'s shortest and longest in days,
+ *   free, and none of the rest is read.
+ * - `unit`: a select of exactly PAUSE_UNITS, what every length here is counted in (empty: weeks).
+ * - `min`, `max`, `step`: numbers: the shortest, the longest, and the steps between them (empty: any
+ *   day between, and whole weeks or months are what is offered).
+ * - `mostIn`: a select of exactly PAUSE_MOST_IN; `most`: a number, the longest in one of them all
+ *   together; `times`: a number, how many. Empty: no limit.
+ * - `notice`: a number, days. Empty: none.
+ * - `fee`: a select of exactly PAUSE_FEES; `amount`: a number or currency field, for `once`, `week` and
+ *   `month`; `share`: a number, the percentage of the price, for `share`. Empty: free.
+ * - `starts`: a select of exactly PAUSE_STARTS: any day, or payment days only.
+ * - `firstUnit`: a select of exactly PAUSE_FIRST, and `first`, a number: no pause in the first weeks or
+ *   months, or while the contract runs. Empty: from the start.
+ * - `adds`: a boolean: the days paused are added to the end of the contract.
+ *
+ * `reasons` names another of the extension's objects, one record for each special reason: `name` a
+ * required text, `longest` a number of `unit` (a select of exactly PAUSE_UNITS; empty: no set end),
+ * `free` and `proof` booleans, and `order` an optional number. A price may have a longest and a
+ * yearly limit of its own: PlanPricesSpec's `pause`.
+ */
+export interface PlanPausingSpec {
+  plan: {
+    who: string;
+    unit: string;
+    min: string;
+    max: string;
+    step: string;
+    mostIn: string;
+    most: string;
+    times: string;
+    notice: string;
+    fee: string;
+    amount: string;
+    share: string;
+    starts: string;
+    firstUnit: string;
+    first: string;
+    adds: string;
+  };
+  reasons?: {
+    object: string;
+    name: string;
+    longest: string;
+    unit: string;
+    free: string;
+    proof: string;
+    order?: string;
+  };
+}
+/** Who starts a pause: members themselves, staff once a member asks, or only for a special reason. */
+export const PAUSE_WHO = ["members", "ask", "special"] as const;
+export const PAUSE_UNITS = ["weeks", "months"] as const;
+/** The most is counted in a calendar year, or in any 12 months. */
+export const PAUSE_MOST_IN = ["year", "rolling"] as const;
+export const PAUSE_FEES = ["free", "once", "week", "month", "share"] as const;
+export const PAUSE_STARTS = ["any", "payment"] as const;
+export const PAUSE_FIRST = ["weeks", "months", "contract"] as const;
+/** A price's own pausing: as the plan says, its own longest and most, or none. */
+export const PAUSE_PRICE = ["same", "own", "none"] as const;
+
+/**
+ * Where a plan says what leaving takes (ADR 2210). `settings` names settings of the extension:
+ *
+ * - `on`: a boolean a person approves, off to begin with: while it is off nobody who joins is asked
+ *   for notice or a leaving fee. Whether a law allows either is for the business's lawyer.
+ * - `tellDays`: a number, the days before a contract ends that a member is told (0: not told).
+ * - `startWithin`: a number, how many days after joining somebody may choose to start (0: today only).
+ *
+ * `plan` names fields of the plan:
+ *
+ * - `noticeCount`, `noticeUnit`: a number and a select of exactly LEAVING_NOTICE_UNITS. Empty: none.
+ * - `early`: a select of exactly LEAVING_EARLY, for leaving before the contract ends: only staff end
+ *   it, a set `amount` (a price's own `leaveAmount` first), a `share` of what is left, in percent, or
+ *   free. Never more than what is left. Empty: nothing is asked.
+ * - `reasons`: a text field, the reasons that make it free, one a line or with commas between.
+ */
+export interface PlanLeavingSpec {
+  settings: { on: string; tellDays: string; startWithin?: string };
+  plan: {
+    noticeCount: string;
+    noticeUnit: string;
+    early: string;
+    amount: string;
+    share: string;
+    reasons: string;
+  };
+}
+/** What notice is counted in; `payments`: that many more payments. */
+export const LEAVING_NOTICE_UNITS = ["days", "weeks", "months", "payments"] as const;
+/** What leaving inside a contract takes. */
+export const LEAVING_EARLY = ["staff", "amount", "share", "free"] as const;
 
 /**
  * Where a plan's joining fees are (ADR 2200). Every value names a field of `object`:
@@ -407,6 +539,8 @@ export interface RecurringSpec {
  * - `name`: a required text field, what the buyer reads.
  * - `amount`: a required number or currency field, in the major unit; more than 0.
  * - `order`: optional, a number: the order fees are listed in.
+ * - `kept`: optional, a boolean: not given back when a new member leaves in the cooling-off days
+ *   (ADR 2214).
  */
 export interface JoiningFeesSpec {
   object: string;
@@ -415,6 +549,7 @@ export interface JoiningFeesSpec {
   name: string;
   amount: string;
   order?: string;
+  kept?: string;
 }
 
 /** How often a plan's price is paid: by the week, month or year, or `once`, upfront. */
@@ -444,6 +579,13 @@ export const PLAN_PRICE_MAX_COUNT: Readonly<Record<"week" | "month" | "year", nu
  *   The object's own `public` must leave the others out: a customer buys only what they may read.
  * - `order`: optional, a number: the order prices are listed in.
  * - `saleWindow`: optional date or datetime fields: on sale from and until.
+ * - `contract`: optional, a boolean read when the price has a `next`: its length is a contract, not a
+ *   short way in (ADR 2211). A price with no `next` and a length always is one.
+ * - `stops`: optional, a boolean: the subscription ends by itself when the length is over.
+ * - `leaveAmount`: optional, a number or currency: this price's own set amount for leaving early.
+ * - `pause`: optional (ADR 2220): `rule`, a select of exactly PAUSE_PRICE (empty: same), and for `own`
+ *   the numbers `max` and `most` in the plan's unit and `amount`, a number or currency, its own fee.
+ *   One left empty is the plan's.
  */
 export interface PlanPricesSpec {
   object: string;
@@ -458,6 +600,10 @@ export interface PlanPricesSpec {
   shown?: string;
   order?: string;
   saleWindow?: { from?: string; until?: string };
+  contract?: string;
+  stops?: string;
+  leaveAmount?: string;
+  pause?: { rule: string; max: string; most: string; amount: string };
 }
 
 /**
@@ -522,6 +668,12 @@ export interface RecurringGrantSpec {
   from?: string;
   until?: string;
   states: Readonly<Record<SubscriptionGrantState, string>>;
+  /**
+   * A relation field of the plan to several things for sale that grant something (a pass type):
+   * given free with it, in the same batch, as buying one would have (a first one to one with a
+   * membership, stage 187, ADR 2474). Each once a person, so joining again gives no second.
+   */
+  also?: string;
 }
 
 /**
@@ -560,6 +712,7 @@ export const GRANT_SOURCES = [
   "line",
   "line.title",
   "line.unitPrice",
+  "free",
   "code",
 ] as const;
 
@@ -611,6 +764,9 @@ export const sellableManifestSchema = z
             from: fieldName.optional(),
             until: fieldName.optional(),
             days: itemSource.optional(),
+            starts: itemSource.optional(),
+            startWithin: itemSource.optional(),
+            firstDay: itemSource.optional(),
           })
           .strict()
           .optional(),
@@ -618,6 +774,7 @@ export const sellableManifestSchema = z
       .strict()
       .optional(),
     onePerPerson: fieldName.optional(),
+    onceEvery: fieldName.optional(),
     ...buyingManifestShape,
     usedIn: z
       .union([
@@ -708,6 +865,68 @@ export const sellableManifestSchema = z
               .object({ from: fieldName.optional(), until: fieldName.optional() })
               .strict()
               .optional(),
+            contract: fieldName.optional(),
+            stops: fieldName.optional(),
+            leaveAmount: fieldName.optional(),
+            pause: z
+              .object({ rule: fieldName, max: fieldName, most: fieldName, amount: fieldName })
+              .strict()
+              .optional(),
+          })
+          .strict()
+          .optional(),
+        leaving: z
+          .object({
+            settings: z
+              .object({ on: fieldName, tellDays: fieldName, startWithin: fieldName.optional() })
+              .strict(),
+            plan: z
+              .object({
+                noticeCount: fieldName,
+                noticeUnit: fieldName,
+                early: fieldName,
+                amount: fieldName,
+                share: fieldName,
+                reasons: fieldName,
+              })
+              .strict(),
+          })
+          .strict()
+          .optional(),
+        pausing: z
+          .object({
+            plan: z
+              .object({
+                who: fieldName,
+                unit: fieldName,
+                min: fieldName,
+                max: fieldName,
+                step: fieldName,
+                mostIn: fieldName,
+                most: fieldName,
+                times: fieldName,
+                notice: fieldName,
+                fee: fieldName,
+                amount: fieldName,
+                share: fieldName,
+                starts: fieldName,
+                firstUnit: fieldName,
+                first: fieldName,
+                adds: fieldName,
+              })
+              .strict(),
+            reasons: z
+              .object({
+                object: z.string().max(40),
+                name: fieldName,
+                longest: fieldName,
+                unit: fieldName,
+                free: fieldName,
+                proof: fieldName,
+                order: fieldName.optional(),
+              })
+              .strict()
+              .optional(),
           })
           .strict()
           .optional(),
@@ -719,6 +938,7 @@ export const sellableManifestSchema = z
             name: fieldName,
             amount: fieldName,
             order: fieldName.optional(),
+            kept: fieldName.optional(),
           })
           .strict()
           .optional(),
@@ -746,6 +966,7 @@ export const sellableManifestSchema = z
                 ended: z.string().min(1).max(100),
               })
               .strict(),
+            also: fieldName.optional(),
           })
           .strict()
           .optional(),
@@ -900,6 +1121,19 @@ export function checkObjectSellable(
     if (sellable.recurring.joiningFees) {
       checkJoiningFees(m, name, object, sellable.recurring, `${path}.recurring`, contract);
     }
+    if (sellable.recurring.leaving) {
+      checkLeaving(
+        m,
+        object,
+        name,
+        sellable.recurring.leaving,
+        `${path}.recurring.leaving`,
+        contract,
+      );
+    }
+    if (sellable.recurring.pausing) {
+      checkPausing(m, object, name, sellable.recurring, `${path}.recurring`, contract);
+    }
     if (sellable.recurring.payDay) {
       checkPayDay(m, object, name, sellable.recurring.payDay, `${path}.recurring.payDay`, contract);
     }
@@ -922,6 +1156,14 @@ export function checkObjectSellable(
       `${path}.onePerPerson`,
       `"${sellable.onePerPerson}" must be a boolean field of ${name}`,
     );
+  }
+  if (sellable.onceEvery !== undefined) {
+    if (sellable.onePerPerson === undefined) {
+      contract(`${path}.onceEvery`, "onceEvery says when onePerPerson lets them have another");
+    }
+    if (!single(sellable.onceEvery, new Set(["number"]))) {
+      contract(`${path}.onceEvery`, `"${sellable.onceEvery}" must be a number field of ${name}`);
+    }
   }
   if (sellable.maxPerOrder !== undefined && !single(sellable.maxPerOrder, new Set(["number"]))) {
     contract(`${path}.maxPerOrder`, `"${sellable.maxPerOrder}" must be a number field of ${name}`);
@@ -1473,6 +1715,8 @@ function checkGrants(
       want(TEXT.has(field.type), "a text field");
     } else if (source === "line.unitPrice") {
       want(NUMERIC.has(field.type), "a currency or number field");
+    } else if (source === "free") {
+      want(field.type === "boolean", "a true or false field");
     } else if (source === "code") {
       codes += 1;
       want(TEXT.has(field.type), "a text field");
@@ -1515,6 +1759,34 @@ function checkGrants(
         contract(`${path}.valid.days`, `"${days}" must be item.<a number field of ${name}>`);
       }
       if (until === undefined) contract(`${path}.valid.days`, "days needs an until field to fill");
+    }
+    const { starts, startWithin, firstDay } = grants.valid;
+    if (starts !== undefined) {
+      const own = itemField(starts.slice("item.".length));
+      if (own?.type !== "select" || own.many) {
+        contract(`${path}.valid.starts`, `"${starts}" must be item.<a select field of ${name}>`);
+      }
+      const holds =
+        granted.allowance && "holds" in granted.allowance ? granted.allowance.holds : undefined;
+      if (!holds?.starts || from === undefined || days === undefined) {
+        contract(
+          `${path}.valid.starts`,
+          `starts needs from, until and days, and ${local} to say when it begins (allowance.holds.starts)`,
+        );
+      }
+    }
+    for (const [key, source] of [
+      ["startWithin", startWithin],
+      ["firstDay", firstDay],
+    ] as const) {
+      if (source === undefined) continue;
+      const own = itemField(source.slice("item.".length));
+      if (own?.type !== "number" || own.many || starts === undefined) {
+        contract(
+          `${path}.valid.${key}`,
+          `"${source}" must be item.<a number field of ${name}>, beside starts`,
+        );
+      }
     }
   }
 
@@ -1664,6 +1936,170 @@ function checkJoiningFees(
       contract(`${path}.order`, `"${fees.order}" must be a number field of ${local}`);
     }
   }
+  if (fees.kept !== undefined) {
+    const f = field(fees.kept);
+    if (f?.type !== "boolean" || f.many) {
+      contract(`${path}.kept`, `"${fees.kept}" must be a boolean field of ${local}`);
+    }
+  }
+}
+
+/** `recurring.leaving` against the settings and the plan's fields it names (ADR 2210). */
+function checkLeaving(
+  m: ExtensionManifest,
+  plan: ObjectManifest,
+  name: string,
+  leaving: NonNullable<NonNullable<SellableManifest["recurring"]>["leaving"]>,
+  path: string,
+  contract: (path: string, message: string) => void,
+): void {
+  const settings = m.settings ?? {};
+  const setting = (key: string) => (Object.hasOwn(settings, key) ? settings[key] : undefined);
+  const on = setting(leaving.settings.on);
+  if (on?.type !== "boolean" || on.personApproves !== true || on.default === true) {
+    contract(
+      `${path}.settings.on`,
+      `"${leaving.settings.on}" must be a boolean setting of ${m.id} that a person approves (personApproves) and that starts off: whether notice and leaving fees are allowed is for the business to check`,
+    );
+  }
+  for (const key of ["tellDays", "startWithin"] as const) {
+    const named = leaving.settings[key];
+    if (named === undefined) continue;
+    const days = setting(named);
+    if (days?.type !== "number" || days.min === undefined || days.min < 0) {
+      contract(
+        `${path}.settings.${key}`,
+        `"${named}" must be a number setting of ${m.id}, 0 or more`,
+      );
+    }
+  }
+  const field = (key: string) => (Object.hasOwn(plan.fields, key) ? plan.fields[key] : undefined);
+  const { plan: named } = leaving;
+  if (!offersExactly(field(named.noticeUnit), LEAVING_NOTICE_UNITS)) {
+    contract(
+      `${path}.plan.noticeUnit`,
+      `"${named.noticeUnit}" must be a select of ${name} offering ${LEAVING_NOTICE_UNITS.join(", ")}`,
+    );
+  }
+  if (!offersExactly(field(named.early), LEAVING_EARLY)) {
+    contract(
+      `${path}.plan.early`,
+      `"${named.early}" must be a select of ${name} offering ${LEAVING_EARLY.join(", ")}`,
+    );
+  }
+  for (const key of ["noticeCount", "share"] as const) {
+    const f = field(named[key]);
+    if (f?.type !== "number" || f.many) {
+      contract(`${path}.plan.${key}`, `"${named[key]}" must be a number field of ${name}`);
+    }
+  }
+  const amount = field(named.amount);
+  if ((amount?.type !== "number" && amount?.type !== "currency") || amount.many) {
+    contract(
+      `${path}.plan.amount`,
+      `"${named.amount}" must be a number or currency field of ${name}`,
+    );
+  }
+  const reasons = field(named.reasons);
+  if (reasons?.type !== "text" || reasons.many) {
+    contract(`${path}.plan.reasons`, `"${named.reasons}" must be a text field of ${name}`);
+  }
+}
+
+/** Whether a field holds one number, or one amount of money. */
+const isMoney = (f: FieldSpecLike | undefined) =>
+  (f?.type === "number" || f?.type === "currency") && !f.many;
+
+/** `recurring.pausing` against the plan's fields and the list of reasons it names (ADR 2220). */
+function checkPausing(
+  m: ExtensionManifest,
+  plan: ObjectManifest,
+  name: string,
+  recurring: NonNullable<SellableManifest["recurring"]>,
+  path: string,
+  contract: (path: string, message: string) => void,
+): void {
+  const { pausing, pause } = recurring;
+  if (!pausing) return;
+  if (!pause) {
+    contract(`${path}.pausing`, "Pausing rules need `pause`: without it a plan is never paused");
+  }
+  const field = (key: string) => (Object.hasOwn(plan.fields, key) ? plan.fields[key] : undefined);
+  const { plan: named, reasons } = pausing;
+  const selects = {
+    who: PAUSE_WHO,
+    unit: PAUSE_UNITS,
+    mostIn: PAUSE_MOST_IN,
+    fee: PAUSE_FEES,
+    starts: PAUSE_STARTS,
+    firstUnit: PAUSE_FIRST,
+  } as const;
+  for (const [key, values] of Object.entries(selects)) {
+    const at = named[key as keyof typeof selects];
+    if (!offersExactly(field(at), values)) {
+      contract(
+        `${path}.pausing.plan.${key}`,
+        `"${at}" must be a select of ${name} offering ${values.join(", ")}`,
+      );
+    }
+  }
+  for (const key of ["min", "max", "step", "most", "times", "notice", "share", "first"] as const) {
+    const f = field(named[key]);
+    if (f?.type !== "number" || f.many) {
+      contract(`${path}.pausing.plan.${key}`, `"${named[key]}" must be a number field of ${name}`);
+    }
+  }
+  if (!isMoney(field(named.amount))) {
+    contract(
+      `${path}.pausing.plan.amount`,
+      `"${named.amount}" must be a number or currency field of ${name}`,
+    );
+  }
+  const adds = field(named.adds);
+  if (adds?.type !== "boolean" || adds.many) {
+    contract(`${path}.pausing.plan.adds`, `"${named.adds}" must be a boolean field of ${name}`);
+  }
+  if (!reasons) return;
+  const local = reasons.object.replace(`${m.id}.`, "");
+  const object = Object.hasOwn(m.objects, local) ? m.objects[local] : undefined;
+  if (!object || local === name) {
+    contract(
+      `${path}.pausing.reasons.object`,
+      `"${reasons.object}" must be another of this extension's objects`,
+    );
+    return;
+  }
+  const of = (key: string) => (Object.hasOwn(object.fields, key) ? object.fields[key] : undefined);
+  const title = of(reasons.name);
+  if (title?.type !== "text" || title.many || !title.required) {
+    contract(
+      `${path}.pausing.reasons.name`,
+      `"${reasons.name}" must be a required text field of ${local}`,
+    );
+  }
+  if (!offersExactly(of(reasons.unit), PAUSE_UNITS)) {
+    contract(
+      `${path}.pausing.reasons.unit`,
+      `"${reasons.unit}" must be a select of ${local} offering ${PAUSE_UNITS.join(", ")}`,
+    );
+  }
+  for (const key of ["longest", "order"] as const) {
+    const at = reasons[key];
+    if (at === undefined) continue;
+    const f = of(at);
+    if (f?.type !== "number" || f.many) {
+      contract(`${path}.pausing.reasons.${key}`, `"${at}" must be a number field of ${local}`);
+    }
+  }
+  for (const key of ["free", "proof"] as const) {
+    const f = of(reasons[key]);
+    if (f?.type !== "boolean" || f.many) {
+      contract(
+        `${path}.pausing.reasons.${key}`,
+        `"${reasons[key]}" must be a boolean field of ${local}`,
+      );
+    }
+  }
 }
 
 /** `recurring.prices` against the object it names (stage 151, ADR 2110). */
@@ -1762,6 +2198,41 @@ function checkPlanPrices(
         `${path}.after`,
         `"${prices.after}" must be a relation (one record) to ${m.id}.${local}`,
       );
+    }
+  }
+  for (const key of ["contract", "stops"] as const) {
+    const named = prices[key];
+    if (named === undefined) continue;
+    const f = field(named);
+    if (f?.type !== "boolean" || f.many) {
+      contract(`${path}.${key}`, `"${named}" must be a boolean field of ${local}`);
+    }
+  }
+  if (prices.leaveAmount !== undefined) {
+    const f = field(prices.leaveAmount);
+    if ((f?.type !== "number" && f?.type !== "currency") || f.many) {
+      contract(
+        `${path}.leaveAmount`,
+        `"${prices.leaveAmount}" must be a number or currency field of ${local}`,
+      );
+    }
+  }
+  if (prices.pause) {
+    const { rule, max, most, amount: own } = prices.pause;
+    if (!offersExactly(field(rule), PAUSE_PRICE)) {
+      contract(
+        `${path}.pause.rule`,
+        `"${rule}" must be a select of ${local} offering ${PAUSE_PRICE.join(", ")}`,
+      );
+    }
+    for (const [key, named] of Object.entries({ max, most })) {
+      const f = field(named);
+      if (f?.type !== "number" || f.many) {
+        contract(`${path}.pause.${key}`, `"${named}" must be a number field of ${local}`);
+      }
+    }
+    if (!isMoney(field(own))) {
+      contract(`${path}.pause.amount`, `"${own}" must be a number or currency field of ${local}`);
     }
   }
   if (prices.shown !== undefined) {
@@ -1910,6 +2381,17 @@ function checkRecurringGrants(
   if (!granted || local === name) {
     contract(`${path}.object`, `"${grants.object}" must be another of this extension's objects`);
     return;
+  }
+  if (grants.also !== undefined) {
+    const field = Object.hasOwn(plan.fields, grants.also) ? plan.fields[grants.also] : undefined;
+    const to = field?.to?.startsWith(`${m.id}.`) ? field.to.slice(m.id.length + 1) : undefined;
+    const given = to && Object.hasOwn(m.objects, to) ? m.objects[to] : undefined;
+    if (field?.type !== "relation" || !field.many || !given?.sellable?.grants) {
+      contract(
+        `${path}.also`,
+        `"${grants.also}" must be a relation field (several records) to one of this extension's objects that is sold and grants something`,
+      );
+    }
   }
   if (granted.sellable) {
     contract(`${path}.object`, `${local} is itself sellable; a grant is what was bought`);
@@ -2070,8 +2552,11 @@ export function checkGrantedHolder(
   const op = `objects.${local}`;
   const terms = new Set<string>([h.person, h.uses]);
   if (typeof h.per === "object") terms.add(h.per.field);
-  for (const f of [h.from, h.until, h.zone]) if (f) terms.add(f);
+  for (const f of [h.from, h.until, h.zone, h.starts?.on, h.starts?.days, h.within]) {
+    if (f) terms.add(f);
+  }
   for (const target of spendsOnList(h)) {
+    if (target.takes) terms.add(target.takes);
     for (const clause of target.when ?? []) {
       for (const v of [clause.in, clause.atLeast, clause.below]) {
         if (typeof v === "string") terms.add(v.split(".")[0] as string);

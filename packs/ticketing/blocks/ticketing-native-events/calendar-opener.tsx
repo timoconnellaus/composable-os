@@ -8,6 +8,7 @@ import { t } from "@composable-os/pack-ticketing/messages";
 import { useEffect } from "react";
 import { BackHeader } from "../native-base/back-header.tsx";
 import { Button } from "../native-base/button.tsx";
+import { PageSkeleton } from "../native-base/page-skeleton.tsx";
 import { Screen } from "../native-base/screen.tsx";
 import { Text } from "../native-base/text.tsx";
 import {
@@ -49,7 +50,7 @@ function TicketEntry({ opened, ...props }: OpenerProps & { opened: OpenedEntry }
             <Button quiet label={t("event.tryAgain")} onPress={() => void mine.refetch?.()} />
           </>
         ) : (
-          <Text tone="muted">Loading…</Text>
+          <PageSkeleton shape="record" label={opened.entry?.title ?? t("event.who")} />
         )}
       </Screen>
     );

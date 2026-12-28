@@ -16,7 +16,7 @@ Drawn with dummy data.
 | Pack | [levels](/packs/levels/screens/) |
 | Add it | `cos add levels-parts` |
 | Files | `certificate.tsx`, `find-person.tsx`, `groups.tsx`, `parts.tsx`, `person-view.tsx`, `LICENSE` |
-| Depends on | [ui-badge](/reference/blocks/ui-badge/), [ui-button](/reference/blocks/ui-button/), [ui-checkbox](/reference/blocks/ui-checkbox/), [ui-dialog](/reference/blocks/ui-dialog/), [ui-field](/reference/blocks/ui-field/), [ui-input](/reference/blocks/ui-input/), [ui-item](/reference/blocks/ui-item/), [ui-select](/reference/blocks/ui-select/), [ui-setting-sentence](/reference/blocks/ui-setting-sentence/), [ui-utils](/reference/blocks/ui-utils/) |
+| Depends on | [ui-badge](/reference/blocks/ui-badge/), [ui-button](/reference/blocks/ui-button/), [ui-checkbox](/reference/blocks/ui-checkbox/), [ui-dialog](/reference/blocks/ui-dialog/), [ui-field](/reference/blocks/ui-field/), [ui-input](/reference/blocks/ui-input/), [ui-item](/reference/blocks/ui-item/), [ui-page-skeleton](/reference/blocks/ui-page-skeleton/), [ui-select](/reference/blocks/ui-select/), [ui-setting-sentence](/reference/blocks/ui-setting-sentence/), [ui-utils](/reference/blocks/ui-utils/) |
 | Packages | `@composable-os/pack-levels`, `lucide-react` |
 
 ## Operations it calls

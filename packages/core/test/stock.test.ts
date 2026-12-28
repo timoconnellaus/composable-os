@@ -340,6 +340,7 @@ describe("opening stock and corrections", () => {
       expect(await stockOf(VARIANT, id)).toEqual({
         object: VARIANT,
         id,
+        counted: true,
         status: "in_stock",
         onHand: quantity,
         held: 0,
@@ -349,6 +350,7 @@ describe("opening stock and corrections", () => {
         atReorderLevel: false,
         show: "availability",
         lowAt: null,
+        here: { object: VARIANT, id, place: null, onHand: quantity },
         recent: [expect.objectContaining({ kind: "opening", quantity, place: "default" })],
       });
       expect(await movements(VARIANT, id)).toEqual([

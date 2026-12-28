@@ -9,9 +9,14 @@
 //             field still holds it and nobody in it has asked for it to be taken down
 //   private   the person it belongs to or their live guardian, while the record is live; and staff
 //             who may read the record and hold the permission the field names. A picture of a card
-//             sent as proof (ADR 2301) is one: its staff are those with proof:check
-//   profile   the person, their live guardian, and staff who may read the person. Nobody else, until
-//             a person can say what others see of them
+//             sent as proof (ADR 2301) is one: its staff are those with proof:check. So is a proof
+//             for leaving (ADR 2212): staff who hold `subscriptions:manage`. On an object whose
+//             every record is private (ADR 2320), who may read the record: it names nobody
+//   a letter  a private file sent for a health check (stage 177): who sent it, and the staff who
+//             read health answers
+//   profile   the person, their live guardian, and staff who may read the person; and, to look at
+//             only (`looking`), another customer the person is shown to: beside what they posted, or
+//             on a class list they said yes to, never a child's (visibility/shown.ts, ADR 2160)
 import type { CoreDatabase } from "@composable-os/db";
 import { type CompiledQuery, type Kysely, sql } from "kysely";
 import { isMinor, personFacts } from "../agreements/due.ts";
@@ -19,12 +24,16 @@ import { ForbiddenError, RateLimitedError, ValidationError } from "../errors.ts"
 import { objectTableOf } from "../extensions/schema.ts";
 import { getObject, listObjects } from "../fields/index.ts";
 import type { FieldDefinition, ObjectDefinition } from "../fields/types.ts";
+import { HEALTH_LETTER } from "../health/people.ts";
 import type { HandlerContext } from "../operation.ts";
 import { loadRecord } from "../operations/record-shape.ts";
+import { onTodaysLists } from "../pack-role-today.ts";
+import { holdsPermission } from "../principals.ts";
 import { jsonList } from "../records/common.ts";
 import { FILE_PURGE_BATCH, FILE_PURGE_ROUNDS, STAGED_FILE_HOURS } from "../records/files.ts";
 import { isLiveDependant } from "../visibility/guardians.ts";
-import { orgReader, readyCircle } from "../visibility/index.ts";
+import { orgReader, orgReaderFor, readyCircle } from "../visibility/index.ts";
+import { isShownTo } from "../visibility/shown.ts";
 
 export const MEMBER_FILE_USES = ["shared", "private", "profile"] as const;
 export type MemberFileUse = (typeof MEMBER_FILE_USES)[number];
@@ -81,6 +90,9 @@ export async function memberFile(
 /** What a picture of a card sent as proof is on (ADR 2301): `core_person_proof`, no pack's record. */
 const PROOF_CARD = { object: "personProof", field: "card" } as const;
 
+/** What a photo of what happened is on (ADR 2400): `core_warning`. */
+const WARNING_PHOTO = { object: "warning", field: "photo" } as const;
+
 /** The field of `object` that holds members' files of this use, by name. */
 function memberField(
   row: MemberFileRow,
@@ -98,27 +110,58 @@ export async function actsFor(ctx: HandlerContext, personId: string): Promise<bo
 }
 
 /**
+ * Whether a pack role holds the caller to some of the People: of profile pictures it is then shown
+ * only those on its lists of the day (a coach's classes today, stage 173), and none without one.
+ */
+export function heldToRole(ctx: HandlerContext): boolean {
+  return Boolean(ctx.roleToday || ctx.roleLooksAfter || ctx.roleMine || ctx.roleWrites);
+}
+
+/**
  * Whether the caller may be shown this file now (the rule at the top of this module). `checking`:
- * for staff who check what was asked to be taken down, a hidden picture too.
+ * for staff who check what was asked to be taken down, a hidden picture too. `looking`: only to
+ * show it, so a profile picture of someone else the caller is shown too. Left out, a customer has
+ * their own and their child's alone, as whatever changes one needs.
  */
 export async function mayOpen(
   ctx: HandlerContext,
   row: MemberFileRow,
-  { checking = false }: { checking?: boolean } = {},
+  { checking = false, looking = false }: { checking?: boolean; looking?: boolean } = {},
 ): Promise<boolean> {
   const caller = ctx.principal;
   if (caller.kind !== "staff" && caller.kind !== "customer") return false;
   if (row.use === "profile") {
     const person = getObject("person");
     if (!row.person_id || !person) return false;
-    if (caller.kind === "customer") return actsFor(ctx, row.person_id);
+    if (caller.kind === "customer") {
+      if (await actsFor(ctx, row.person_id)) return true;
+      return looking && isShownTo(ctx, row.person_id);
+    }
+    if (heldToRole(ctx)) {
+      const at = Date.parse(ctx.roleTodayAt ?? ctx.now);
+      const today = await onTodaysLists(ctx.db, ctx.roleToday, [row.person_id], at);
+      if (!today.has(row.person_id)) return false;
+    }
     return (await loadRecord(ctx, person, row.person_id)) !== null;
   }
+  if (
+    row.use === "private" &&
+    (row.object_type === LEAVING_PROOF || row.object_type === PAUSE_PROOF)
+  )
+    return mayOpenProof(ctx, row);
+  if (row.object_type === HEALTH_LETTER) return mayOpenLetter(ctx, row);
   if (row.object_type === PROOF_CARD.object) {
     const person = getObject("person");
     if (!row.person_id || !person) return false;
     if (caller.kind === "customer") return actsFor(ctx, row.person_id);
     const may = ctx.user.role === "admin" || (ctx.permissionGrants ?? []).includes("proof:check");
+    return may && (await loadRecord(ctx, person, row.person_id)) !== null;
+  }
+  // What happened is private to the staff who may put people on hold (ADR 2400): never the person.
+  if (row.object_type === WARNING_PHOTO.object) {
+    const person = getObject("person");
+    if (caller.kind !== "staff" || !row.person_id || !person) return false;
+    const may = holdsPermission(ctx.user, ctx.permissionGrants, "people:hold");
     return may && (await loadRecord(ctx, person, row.person_id)) !== null;
   }
   const at = memberField(row);
@@ -134,8 +177,15 @@ export async function mayOpen(
   }
   if (caller.kind === "customer") {
     if (!row.person_id || !(await actsFor(ctx, row.person_id))) return false;
-    // Theirs whatever else they may read, as long as its record is live and still holds it.
-    return holds(await loadRecord(orgReader(ctx.db), at.object, row.record_id));
+    // Theirs whatever else they may read, as long as its record is live and still holds it. One on a
+    // private record (ADR 2030) is its person's alone, not their guardian's.
+    const reader =
+      row.person_id === caller.personId ? orgReaderFor(ctx.db, row.person_id) : orgReader(ctx.db);
+    return holds(await loadRecord(reader, at.object, row.record_id));
+  }
+  // Every record private (ADR 2320): who the seam gives the record is who opens its file.
+  if (at.object.customer?.private === true) {
+    return holds(await loadRecord(ctx, at.object, row.record_id));
   }
   // A restricted permission of the pack (ADR 0625): an admin's, or one an admin granted.
   const readers = at.field.options?.readers;
@@ -144,6 +194,91 @@ export async function mayOpen(
     (ctx.user.role === "admin" || (ctx.permissionGrants ?? []).includes(readers));
   if (!named) return false;
   return holds(await loadRecord(ctx, at.object, row.record_id));
+}
+
+/** Where a private file that proves why somebody leaves is kept (ADR 2212): a core row, no pack's. */
+export const LEAVING_PROOF = "subscription_leaving";
+/** And one that proves a special reason to pause (ADR 2224). */
+export const PAUSE_PROOF = "subscription_pause_ask";
+
+/** The rule for a proof: the person it belongs to, and staff who look after subscriptions. */
+async function mayOpenProof(ctx: HandlerContext, row: MemberFileRow): Promise<boolean> {
+  const held = await ctx.db
+    .selectFrom(
+      row.object_type === PAUSE_PROOF ? "core_subscription_pause_ask" : "core_subscription_leaving",
+    )
+    .select("id")
+    .where("id", "=", row.record_id ?? "")
+    .where("proof_file", "=", row.id)
+    .executeTakeFirst();
+  if (!held) return false;
+  if (ctx.principal.kind === "customer") {
+    return row.person_id !== null && (await actsFor(ctx, row.person_id));
+  }
+  return holdsPermission(ctx.user, ctx.permissionGrants, "subscriptions:manage");
+}
+
+/** Puts a private file the caller sent on the leaving or the ask it proves, in the calling batch. */
+export async function attachProof(
+  ctx: HandlerContext,
+  recordId: string,
+  file: string,
+  object: typeof LEAVING_PROOF | typeof PAUSE_PROOF = LEAVING_PROOF,
+): Promise<void> {
+  const caller = ctx.principal;
+  const mine =
+    caller.kind === "customer"
+      ? sql`customer_id = ${caller.customerId}`
+      : sql`user_id = ${ctx.user.id}`;
+  const waiting = sql<boolean>`id = ${file} AND use = 'private' AND attached_at IS NULL AND ${mine} AND created_at >= ${waitingSince(ctx.now)}`;
+  const found = await ctx.db
+    .selectFrom("core_member_file")
+    .select("id")
+    .where(waiting)
+    .executeTakeFirst();
+  if (!found) {
+    throw new ValidationError("That photo is no longer waiting to be added. Send it again", {
+      field: "proof",
+      rule: "file_not_found",
+    });
+  }
+  ctx.write(
+    memberFileGuard(
+      ctx.db,
+      "attach",
+      sql`(SELECT count(*) = 1 FROM core_member_file WHERE ${waiting})`,
+    ),
+    ctx.db
+      .updateTable("core_member_file")
+      .set({
+        object_type: object,
+        record_id: recordId,
+        field: "proof_file",
+        attached_at: ctx.now,
+      })
+      .where(waiting)
+      .compile(),
+  );
+}
+
+/**
+ * Whether the caller may be shown a doctor's letter (stage 177, ADR 2372): the account that sent it,
+ * while it still acts for its Person, or that Person once grown up; and staff who read health
+ * answers. Another parent, and everyone else on the staff, may not.
+ */
+async function mayOpenLetter(ctx: HandlerContext, row: MemberFileRow): Promise<boolean> {
+  const caller = ctx.principal;
+  if (caller.kind === "customer") {
+    if (!row.person_id || !(await actsFor(ctx, row.person_id))) return false;
+    if (row.customer_id === caller.customerId) return true;
+    if (row.person_id !== caller.personId) return false;
+    return !isMinor(await personFacts(ctx.db, row.person_id, ctx.now));
+  }
+  if (!holdsPermission(ctx.user, ctx.permissionGrants, "agreements:health")) return false;
+  const person = getObject("person");
+  // Kept after an erase: nobody's, and still only for those who read answers.
+  if (!row.person_id) return true;
+  return person !== undefined && (await loadRecord(ctx, person, row.person_id)) !== null;
 }
 
 /** Whether children's accounts may share pictures: off until a human admin turns it on. */
@@ -322,6 +457,41 @@ export async function attachProofCard(
   ctx.write(...placed.statements);
 }
 
+/** Puts a photo staff just added about `personId` on a warning, in the warning's batch. */
+export async function attachWarningPhoto(
+  ctx: HandlerContext,
+  file: string,
+  warning: { id: string; personId: string },
+): Promise<void> {
+  const placed = await placeFile(
+    ctx,
+    file,
+    sql`use = 'private' AND user_id = ${ctx.user.id} AND person_id = ${warning.personId}`,
+    { ...WARNING_PHOTO, id: warning.id },
+  );
+  if (!placed) {
+    throw new ValidationError("That photo isn't here any more. Add it again.", {
+      field: "photoId",
+      rule: "file_not_found",
+    });
+  }
+  ctx.write(...placed.statements);
+}
+
+/** The photo of what happened, for each warning that has one, by warning. */
+export async function warningPhotos(
+  db: Kysely<CoreDatabase>,
+  warningIds: readonly string[],
+): Promise<Map<string, string>> {
+  const rows = await db
+    .selectFrom("core_member_file")
+    .select(["id", "record_id"])
+    .where("object_type", "=", WARNING_PHOTO.object)
+    .where("record_id", "in", jsonList(warningIds))
+    .execute();
+  return new Map(rows.map((row) => [String(row.record_id), row.id]));
+}
+
 /** The picture of its card, for each proof that has one, by proof. */
 export async function proofCards(
   db: Kysely<CoreDatabase>,
@@ -352,11 +522,24 @@ export function dropProofCards(ctx: HandlerContext, personIds: readonly string[]
 // Every delete of a row queues both its stored sizes (migration 2300, by trigger), drained after
 // the commit and by the 10-minute cron.
 
+/** Deletes the members' files on one record, with the write that removes it. */
+export function deleteMemberFilesOf(ctx: HandlerContext, object: ObjectDefinition, id: string) {
+  if (!object.fields.some((f) => f.options?.members)) return;
+  ctx.write(
+    ctx.db
+      .deleteFrom("core_member_file")
+      .where("object_type", "=", object.name)
+      .where("record_id", "=", id),
+  );
+}
+
 /** The statements an erase adds: the People's own files, and their name off what they asked down. */
 export function eraseMemberFiles(ctx: HandlerContext, personIds: readonly string[]): void {
   const people = jsonList(personIds);
   ctx.write(
-    ctx.db.deleteFrom("core_member_file").where("person_id", "in", people),
+    // A doctor's letter staff decided by is kept as long as the decision (health/people.ts).
+    sql`DELETE FROM core_member_file WHERE person_id IN ${people}
+      AND object_type IS DISTINCT FROM ${HEALTH_LETTER}`.compile(ctx.db),
     sql`UPDATE core_member_file SET asked_by = NULL WHERE asked_by IN
       (SELECT id FROM core_customer WHERE person_id IN ${people})`.compile(ctx.db),
   );
@@ -370,6 +553,8 @@ export function eraseMemberFiles(ctx: HandlerContext, personIds: readonly string
 export async function mayDelete(ctx: HandlerContext, row: MemberFileRow): Promise<boolean> {
   const caller = ctx.principal;
   if (caller.kind !== "customer" || !row.customer_id) return false;
+  // Staff decide by a letter, so once sent it is not taken back.
+  if (row.object_type === HEALTH_LETTER) return false;
   if (row.customer_id === caller.customerId) return true;
   if (!row.person_id || !(await actsFor(ctx, row.person_id))) return false;
   const sender = await ctx.db

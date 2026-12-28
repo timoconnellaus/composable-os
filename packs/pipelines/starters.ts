@@ -19,6 +19,12 @@ export const FOLLOW_UP_AFTER = [
   { minutes: 4320, label: "After 3 days" },
   { minutes: 7200, label: "After 5 days" },
   { minutes: 10080, label: "After 1 week" },
+  { minutes: 20160, label: "After 2 weeks" },
+  { minutes: 30240, label: "After 3 weeks" },
+  { minutes: 43200, label: "After 30 days" },
+  { minutes: 64800, label: "After 45 days" },
+  { minutes: 86400, label: "After 60 days" },
+  { minutes: 129600, label: "After 90 days" },
 ] as const;
 
 /** A follow-up a template offers with a step. */
@@ -83,7 +89,7 @@ export const TEMPLATE_SCHEMA: DocumentSchema = {
               of: {
                 type: "object",
                 fields: {
-                  after: { type: "number", integer: true, min: 0, max: 10_080 },
+                  after: { type: "number", integer: true, min: 0, max: 129_600 },
                   kind: { type: "choice", options: ["text", "task"] },
                   words: { type: "text", max: 600, min: 1, multiline: true },
                 },

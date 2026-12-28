@@ -40,7 +40,9 @@ describe("the Shop pack (test host)", () => {
       price: "price",
       goods: { soldIn: "item.whereSold" },
     });
+    // Nobody counts a new one until somebody starts (ADR 2451).
     expect(variant?.stock).toEqual({
+      startsOff: true,
       reorderAt: "reorderAt",
       reorderQty: "reorderQty",
       notify: "shop:stock",
@@ -105,13 +107,23 @@ describe("the Shop pack (test host)", () => {
       "active",
     ]);
     expect(shipment?.customer).toMatchObject({ field: "buyer", write: [] });
-    // Every tool is the staff's but a shop page's two reads (stage 84 step 1, ADR 1042): a reviewed
-    // opening, read only.
+    // Every tool is the staff's but a shop page's two reads (stage 84 step 1, ADR 1042), read only,
+    // and a signed-in customer's own (stage 185): what they hire, and being told it is back.
     const open = ["itemsOnSale", "deliveryOptions"];
+    const own = {
+      myHires: "read",
+      takeOne: "write",
+      giveUp: "write",
+      tellMe: "write",
+      wantedMine: "read",
+    };
     for (const [name, tool] of Object.entries(host.manifest.tools)) {
       if (open.includes(name)) {
         expect(tool.audiences, name).toEqual(["customer", "public"]);
         expect(tool.risk, name).toBe("read");
+      } else if (name in own) {
+        expect(tool.audiences, name).toEqual(["customer"]);
+        expect(tool.risk, name).toBe(own[name as keyof typeof own]);
       } else expect(tool.audiences ?? ["staff"], name).toEqual(["staff"]);
     }
   });
@@ -139,7 +151,12 @@ describe("the Shop pack (test host)", () => {
         read: ["shop.item", "shop.variant"],
       },
     });
-    expect(host.manifest.grantable).toEqual(["shop:read", "shop:fulfil"]);
+    expect(host.manifest.grantable).toEqual([
+      "shop:read",
+      "shop:fulfil",
+      "shop:lend",
+      "shop:hireSetup",
+    ]);
   });
 
   it("stockLevels reads the host's numbers, lowest first, and narrows by low, category and supplier", async () => {

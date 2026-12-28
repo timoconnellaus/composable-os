@@ -109,6 +109,21 @@ function drawn(open: OpenForm) {
   };
 }
 
+export const accountForms = defineTool({
+  description:
+    "The forms the business shows in Account that the signed-in customer may answer now (feedback, " +
+    "a complaint), each by its address: open one with `form` and answer it with `submit`. Read-only.",
+  input: z.object({}),
+  output: z.object({ items: z.array(z.object({ slug: z.string(), title: z.string() })) }),
+  risk: "read",
+  audiences: ["customer"],
+  async handler(_input, ctx) {
+    return ctx.ops.call<{ items: { slug: string; title: string }[] }>("intake.account", {
+      object: FORM,
+    });
+  },
+});
+
 export const linkedForm = defineTool({
   description:
     "The form a signed-in customer's own personal link is for (or a child's they are a guardian " +

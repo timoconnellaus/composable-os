@@ -18,18 +18,25 @@
 // "A Person" is every live Person sharing a folded address with them (ADR 0692, #225): `a+1@x` and
 // `a+2@x` buy one between them. Migration 0955's trigger refuses the second of two orders started
 // at once by such People, as the unique index does for one Person.
+//
+// `onceEvery` lets them have another so many months after the last was started (stage 187, ADR
+// 2471): the write that takes the next one releases the old row, which stays as what they had. So
+// one sold once for good still counts it, and the database's index still allows one at a time.
 import { samePeople } from "../customers/accounts.ts";
 import { ConflictError, ValidationError } from "../errors.ts";
 import { getObject } from "../fields/index.ts";
 import { newId } from "../ids.ts";
 import type { HandlerContext } from "../operation.ts";
-import { type MoveHook, onRecordMove } from "../records/lifecycle.ts";
+import { type MoveHook, onRecordMove } from "../records/move-hooks.ts";
+import { hadOnce, releaseOver } from "./had-once.ts";
 
 export interface OnceLine {
   object: string;
   recordId: string;
   quantity: number;
   position: number;
+  /** They may have another after so many months; null: once for good. */
+  every: number | null;
 }
 
 /**
@@ -65,30 +72,29 @@ export async function holdOncePerPerson(
     objects.add(line.object);
   }
   const personId = buyer.personId as string;
-  const had = await ctx.db
-    .selectFrom("core_sellable_once")
-    .select(["object_type", "state", "person_id"])
-    .where("person_id", "in", samePeople(ctx.db, personId))
-    .where("object_type", "in", [...objects])
-    .where("state", "in", ["held", "used"])
-    .execute();
+  const over: string[] = [];
   for (const line of lines) {
-    const row = had.find((h) => h.object_type === line.object);
+    const asked = await hadOnce(ctx, samePeople(ctx.db, personId), line.object, line.every);
+    const row = asked.had;
+    over.push(...asked.over);
     if (!row) continue;
     // A customer is told only about themselves; staff see the same words. Another Person sharing
     // the folded address is named as "the same address" (ADR 0692), never by who they are.
     const whose =
-      row.person_id === personId
+      row.personId === personId
         ? "for this person"
         : "for someone with this address (a +tag aside)";
     refuse(
       row.state === "used" ? "used" : "held",
       row.state === "used"
-        ? `This is one per person, and it has been bought ${whose} already`
+        ? row.again
+          ? `This is once every ${line.every} months ${whose}: the next can be from ${row.again}`
+          : `This is one per person, and it has been bought ${whose} already`
         : `This is one per person, and an order for it ${whose} is waiting to be paid`,
       line.position,
     );
   }
+  releaseOver(ctx, over);
   for (const line of lines) {
     ctx.write(
       ctx.db.insertInto("core_sellable_once").values({

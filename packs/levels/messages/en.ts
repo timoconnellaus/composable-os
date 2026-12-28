@@ -11,7 +11,6 @@ export const WORDS: Record<string, string> = {
   "levels.undo": "Undo",
   "levels.close": "Close",
   "levels.failed": "That did not work. Try again.",
-  "levels.loading": "Loading…",
   "levels.notLoaded": "This could not be loaded. Try again soon.",
   "levels.noName": "No name",
   "levels.video": "Watch video",
@@ -194,6 +193,7 @@ export const WORDS: Record<string, string> = {
   "levels.videoWrong": "Use a full web address, starting with https://",
   "levels.autoAfter": "Done by itself after",
   "levels.getIt": "How people get it",
+  "levels.afterOneToOne": "Done by itself once they come to it",
   "levels.getItAsk": "They ask staff",
   "levels.autoClasses": "classes",
   "levels.anyClass": "Any class",
@@ -235,7 +235,6 @@ export const WORDS: Record<string, string> = {
   "levels.opensYou": "Classes now open to you",
   "levels.bookNext": "Book a class",
   "levels.mineEmpty": "No levels yet",
-  "levels.mineLoading": "Loading your levels…",
   "levels.mineNotLoaded": "Your levels could not be loaded. Try again soon.",
 };
 

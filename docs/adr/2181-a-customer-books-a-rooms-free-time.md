@@ -39,3 +39,8 @@ have it.
 ## Consequences
 
 - One question covers at most 31 days. Nothing is stored: each read works the times out again.
+
+## Amended 2026-12-26 (stage 167, [ADR 2270](2270-an-adult-with-a-child.md))
+
+A room may want an adult with a child, and words ticked, as a class type does. The people coming are
+counted already, so the adult takes no place of their own.

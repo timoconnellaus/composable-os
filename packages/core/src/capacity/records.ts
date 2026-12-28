@@ -13,6 +13,7 @@ import { ValidationError } from "../errors.ts";
 import type { CapacityDefinition, ObjectDefinition } from "../fields/types.ts";
 import type { HandlerContext } from "../operation.ts";
 import { type ClaimRequest, claimStatements } from "./index.ts";
+import { keptBack } from "./keeps.ts";
 
 /** A counter row and its pool's, as read for a dry run or for capacity.get. */
 export interface CounterRead {
@@ -176,6 +177,8 @@ export async function counterWrite(
   if (changed !== "create" && ctx.simulation) {
     // The dry run writes nothing, so say now what the database would refuse.
     const row = await readCounter(ctx.db, object.name, id);
+    // What is kept back is settled again in the same batch (ADR 2333): nobody has those places.
+    if (row) row.held -= await keptBack(ctx.db, object.name, id);
     if (row && places !== null && row.held + row.taken > places) {
       throw new ValidationError(
         `Places cannot be fewer than are claimed: ${row.held} held and ${row.taken} taken`,

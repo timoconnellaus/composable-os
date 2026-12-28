@@ -158,3 +158,8 @@ records); the pack-role registry walks in `screens.test.ts`, `api-contract.test.
 Where this ADR says D1, read the client's Postgres schema, which the host reaches through
 Hyperdrive; the decision stands. D1's own limits no longer bind; the bounds set from them stay in
 the code as they are.
+
+## Note, 2026-12-26 (stage 190, [ADR 2504](2504-what-a-door-says-happened.md))
+
+`host.doorEntries` is another of the host's items: more than one person came in on one entry, until someone
+has looked.

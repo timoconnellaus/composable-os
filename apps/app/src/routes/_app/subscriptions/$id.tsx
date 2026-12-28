@@ -1,16 +1,18 @@
 // One subscription (stage 32a): its plan and price as agreed, its state, trial, period and end,
 // who pays and who holds it, and the paid order of each period. Staff with subscriptions:manage
-// cancel it at its period's end or now, with a reason, or keep it going; each asks the payment
+// end it after the notice, when its contract ends, on a day they choose or now, with a reason, and
+// answer somebody who asked to leave (leaving.tsx, stage 161), or keep it going; each asks the payment
 // provider, and the state changes only once the provider confirms (the host refuses the rest).
 // A period's refund is the order's own (order.refund, through approval).
 // Stage 32b (ADRs 0530, 0531): staff move it to another plan (an upgrade now, prorated; a downgrade
-// from the next period: the host decides which), pause it for a set time within the plan's
-// bounds, or end a pause; each asks the provider, and shows once the provider confirms.
+// from the next period: the host decides which), pause it by its plan's rules or past them, move the
+// end, end a pause and answer somebody who asked for one (pausing.tsx, stage 162); each asks the
+// provider, and shows once the provider confirms.
 // Stage 44 step 7 (ADR 0647): whether a new member may still cool off (the host says, with the
 // last day), and a cooling off asked for: staff end it for them (subscriptions:manage, a person),
 // and ask the provider again when its answer was lost or refused. Its refunds wait in Approvals.
 import { formatDay } from "@composable-os/client";
-import type { CoreOutput } from "@composable-os/core";
+import type { CoreInput, CoreOutput } from "@composable-os/core";
 import { Button } from "@composable-os/ui/components/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@composable-os/ui/components/card";
 import {
@@ -45,14 +47,41 @@ import { toast } from "sonner";
 import { ErrorState } from "#/components/empty-state";
 import { PageLayout } from "#/components/layout/page-layout";
 import { OrderStateBadge } from "#/components/orders/order-state-badge";
-import { SubscriptionStateBadge } from "#/components/subscriptions/subscription-state-badge";
+import {
+  EndSubscriptionDialog,
+  LeavingCard,
+  useLeavingOf,
+} from "#/components/subscriptions/leaving";
+import { EndPauseDialog, PauseDialog, PausingCard } from "#/components/subscriptions/pausing";
+import {
+  notStarted,
+  SubscriptionStateBadge,
+} from "#/components/subscriptions/subscription-state-badge";
 import { formatDate, formatDateTime } from "#/lib/format";
 import { formatMoney, paidEvery } from "#/lib/money";
+import { opensWith, read } from "#/lib/page-reads";
 import { errorMessage, useOp, useOpMutation } from "#/lib/query";
 
 export const Route = createFileRoute("/_app/subscriptions/$id")({
-  staticData: { pageWidth: "standard" },
+  staticData: { pageWidth: "standard", skeleton: "record" },
+  loader: (page) =>
+    opensWith(page, [
+      async (client) => {
+        const { state } = await read("subscription.get", { id: page.params.id })(client);
+        if (!FINAL.has(state))
+          await read("subscription.leaving", { ids: [page.params.id] })(client);
+      },
+      read("subscription.coolingOff", { ids: [page.params.id] }),
+      read("order.list", periodOrders(page.params.id)),
+    ]),
   component: SubscriptionPage,
+});
+
+/** The orders of a subscription's paid periods, newest first. */
+const periodOrders = (subscriptionId: string): CoreInput<"order.list"> => ({
+  filter: { field: "subscriptionId", op: "eq", value: subscriptionId },
+  sort: { field: "createdAt", direction: "desc" },
+  limit: 50,
 });
 
 type SubscriptionData = CoreOutput<"subscription.get">;
@@ -86,7 +115,7 @@ function SubscriptionPage() {
   return (
     <PageLayout
       title={s.planTitle}
-      titleAddon={<SubscriptionStateBadge state={s.state} testId="subscription-state" />}
+      titleAddon={<SubscriptionStateBadge subscription={s} testId="subscription-state" />}
       back={back}
       actions={<SubscriptionActions subscription={s} />}
     >
@@ -115,9 +144,15 @@ function SubscriptionPage() {
                 <PersonLink id={s.holderPersonId} fallback="" />
               </Detail>
               {s.trialEnd && <Detail label="Trial ends">{formatDateTime(s.trialEnd)}</Detail>}
-              <Detail label="Period">
-                {`${formatDate(s.currentPeriodStart)} to ${formatDate(s.currentPeriodEnd)}`}
-              </Detail>
+              {notStarted(s) ? (
+                <Detail label="First payment">
+                  No day yet. It starts once their hold is lifted.
+                </Detail>
+              ) : (
+                <Detail label="Period">
+                  {`${formatDate(s.currentPeriodStart)} to ${formatDate(s.currentPeriodEnd)}`}
+                </Detail>
+              )}
               {s.cancelAtPeriodEnd && (
                 <Detail label="Ends">
                   {`When this period does (${formatDateTime(s.currentPeriodEnd)})`}
@@ -137,6 +172,8 @@ function SubscriptionPage() {
             </dl>
           </CardContent>
         </Card>
+        <PausingCard subscription={s} />
+        <LeavingCard subscription={s} />
         <CoolingOff subscription={s} />
         <PeriodOrders subscriptionId={s.id} />
       </div>
@@ -207,11 +244,7 @@ function PersonLink({ id, fallback }: { id: string | null; fallback: string }) {
 }
 
 function PeriodOrders({ subscriptionId }: { subscriptionId: string }) {
-  const orders = useOp("order.list", {
-    filter: { field: "subscriptionId", op: "eq", value: subscriptionId },
-    sort: { field: "createdAt", direction: "desc" },
-    limit: 50,
-  });
+  const orders = useOp("order.list", periodOrders(subscriptionId));
   return (
     <Card>
       <CardHeader>
@@ -388,49 +421,21 @@ function CoolingOff({ subscription: s }: { subscription: SubscriptionData }) {
   );
 }
 
-type Asking = "period_end" | "now" | null;
-type Changing = "plan" | "pause" | null;
+type Asking = "end" | "now" | null;
+type Changing = "plan" | "pause" | "unpause" | null;
 
 function SubscriptionActions({ subscription: s }: { subscription: SubscriptionData }) {
   const cancel = useOpMutation("subscription.cancel");
   const resume = useOpMutation("subscription.resume");
-  const unpause = useOpMutation("subscription.unpause");
   const withdraw = useOpMutation("subscription.change.withdraw");
   const [asking, setAsking] = useState<Asking>(null);
   const [changing, setChanging] = useState<Changing>(null);
   const [error, setError] = useState<string | null>(null);
-  const ending = s.cancelAtPeriodEnd || s.cancelAt !== null;
+  const { item } = useLeavingOf(s.id, FINAL.has(s.state));
+  const leaving = item?.leaving?.state === "leaving" && item.leaving.how !== "stops";
+  const ending = s.cancelAtPeriodEnd || s.cancelAt !== null || leaving;
   const open = s.change && (s.change.state === "requested" || s.change.state === "waiting");
   const pausing = s.state === "paused" || s.change?.kind === "pause";
-
-  async function onUnpause() {
-    setError(null);
-    try {
-      const out = await unpause.mutateAsync({ id: s.id, reason: "Ended early by staff" });
-      const paused = s.state === "paused";
-      if (out.asked === "unknown") {
-        toast.warning(
-          paused
-            ? "Asked the payment provider to end the pause; its answer was lost. Ask again if it stays paused"
-            : "Asked the payment provider to withdraw the pause; its answer was lost. Ask again if it still shows here",
-        );
-      } else if (out.asked === "pending") {
-        toast.success(
-          paused
-            ? "Ending the pause waits for approval at the payments gatekeeper"
-            : "Withdrawing the pause waits for approval at the payments gatekeeper",
-        );
-      } else {
-        toast.success(
-          paused
-            ? "Asked the payment provider to end the pause"
-            : "Asked the payment provider to withdraw the pause",
-        );
-      }
-    } catch (err) {
-      setError(errorMessage(err));
-    }
-  }
 
   async function onResume() {
     setError(null);
@@ -454,7 +459,7 @@ function SubscriptionActions({ subscription: s }: { subscription: SubscriptionDa
   return (
     <>
       {error && <FieldError className="w-full sm:w-auto">{error}</FieldError>}
-      {s.cancelAtPeriodEnd && RUNNING.has(s.state) && (
+      {(s.cancelAtPeriodEnd || leaving) && RUNNING.has(s.state) && (
         <Button size="sm" onClick={() => void onResume()} disabled={resume.isPending}>
           Keep it going
         </Button>
@@ -495,19 +500,19 @@ function SubscriptionActions({ subscription: s }: { subscription: SubscriptionDa
           Withdraw the change
         </Button>
       )}
+      {s.state === "paused" && !ending && (
+        <Button size="sm" variant="outline" onClick={() => setChanging("pause")}>
+          Change when they're back
+        </Button>
+      )}
       {pausing && (
-        <Button
-          size="sm"
-          variant="outline"
-          onClick={() => void onUnpause()}
-          disabled={unpause.isPending}
-        >
+        <Button size="sm" variant="outline" onClick={() => setChanging("unpause")}>
           {s.state === "paused" ? "End the pause now" : "Withdraw the pause"}
         </Button>
       )}
-      {RUNNING.has(s.state) && !ending && (
-        <Button size="sm" variant="outline" onClick={() => setAsking("period_end")}>
-          Cancel at period end
+      {(RUNNING.has(s.state) || s.state === "paused") && !ending && !item?.leaving && (
+        <Button size="sm" variant="outline" onClick={() => setAsking("end")}>
+          End it
         </Button>
       )}
       <ChangePlanDialog
@@ -516,30 +521,33 @@ function SubscriptionActions({ subscription: s }: { subscription: SubscriptionDa
         onDone={() => setChanging(null)}
       />
       <PauseDialog subscription={s} open={changing === "pause"} onDone={() => setChanging(null)} />
+      <EndPauseDialog
+        subscription={s}
+        open={changing === "unpause"}
+        onDone={() => setChanging(null)}
+      />
       <Button size="sm" variant="outline" onClick={() => setAsking("now")}>
         End now
       </Button>
-      <CancelDialog
+      <EndSubscriptionDialog
         subscription={s}
-        when={asking}
+        open={asking === "end"}
+        onDone={() => setAsking(null)}
+      />
+      <EndNowDialog
+        open={asking === "now"}
         onDone={() => setAsking(null)}
         pending={cancel.isPending}
         onCancel={async (reason) => {
-          const out = await cancel.mutateAsync({ id: s.id, reason, now: asking === "now" });
-          if (out.asked === "unknown") {
-            toast.warning(
-              asking === "now"
-                ? "Asked the payment provider to end it; its answer was lost. Ask again if it does not end"
-                : "Asked the payment provider to end it when the period does; its answer was lost. Ask again if it does not show as ending soon",
-            );
-          } else if (out.asked === "pending") {
+          const out = await cancel.mutateAsync({ id: s.id, reason, now: true });
+          if (out.asked === "pending") {
             toast.success("Ending it waits for approval at the payments gatekeeper");
-          } else {
-            toast.success(
-              asking === "now"
-                ? "Asked the payment provider to end it now"
-                : "Asked the payment provider to end it when the period does",
+          } else if (out.asked === "unknown") {
+            toast.warning(
+              "Asked the payment provider to end it; its answer was lost. Ask again if it does not end",
             );
+          } else {
+            toast.success("Asked the payment provider to end it now");
           }
         }}
       />
@@ -547,15 +555,13 @@ function SubscriptionActions({ subscription: s }: { subscription: SubscriptionDa
   );
 }
 
-function CancelDialog({
-  subscription: s,
-  when,
+function EndNowDialog({
+  open,
   onDone,
   onCancel,
   pending,
 }: {
-  subscription: SubscriptionData;
-  when: Asking;
+  open: boolean;
   onDone: () => void;
   onCancel: (reason: string) => Promise<void>;
   pending: boolean;
@@ -574,15 +580,14 @@ function CancelDialog({
     }
   }
   return (
-    <Dialog open={when !== null} onOpenChange={(open) => !open && onDone()}>
+    <Dialog open={open} onOpenChange={(next) => !next && onDone()}>
       <DialogContent>
         <Form onSubmit={(e) => void onSubmit(e)} className="grid gap-4">
           <DialogHeader>
-            <DialogTitle>{when === "now" ? "End it now?" : "Cancel at period end?"}</DialogTitle>
+            <DialogTitle>End it now?</DialogTitle>
             <DialogDescription>
-              {when === "now"
-                ? "Nothing more is charged and what it gives stops once the payment provider confirms. Nothing is refunded: refund a period from its order."
-                : `Nothing more is charged; what it gives lasts until ${formatDateTime(s.currentPeriodEnd)}. It can be kept going until then.`}
+              Nothing more is charged, no leaving fee either, and what it gives stops once the
+              payment provider confirms. Nothing is refunded: refund a period from its order.
             </DialogDescription>
           </DialogHeader>
           <Field need="required" missing="Add a reason" className="grid gap-2">
@@ -600,7 +605,7 @@ function CancelDialog({
               Keep it
             </Button>
             <Button type="submit" disabled={pending}>
-              {when === "now" ? "End now" : "Cancel at period end"}
+              End now
             </Button>
           </DialogFooter>
         </Form>
@@ -688,93 +693,6 @@ function ChangePlanDialog({
             </Button>
             <Button type="submit" disabled={change.isPending}>
               Change plan
-            </Button>
-          </DialogFooter>
-        </Form>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-function PauseDialog({
-  subscription: s,
-  open,
-  onDone,
-}: {
-  subscription: SubscriptionData;
-  open: boolean;
-  onDone: () => void;
-}) {
-  const pause = useOpMutation("subscription.pause");
-  const [from, setFrom] = useState("");
-  const [until, setUntil] = useState("");
-  const [reason, setReason] = useState("");
-  const [error, setError] = useState<string | null>(null);
-  async function onSubmit(event: FormEvent) {
-    event.preventDefault();
-    setError(null);
-    try {
-      await pause.mutateAsync({
-        id: s.id,
-        ...(from ? { from: new Date(`${from}T00:00:00`).toISOString() } : {}),
-        until: new Date(`${until}T00:00:00`).toISOString(),
-        reason: reason.trim(),
-      });
-      toast.success("Asked the payment provider to pause it");
-      setFrom("");
-      setUntil("");
-      setReason("");
-      onDone();
-    } catch (err) {
-      setError(errorMessage(err));
-    }
-  }
-  return (
-    <Dialog open={open} onOpenChange={(o) => !o && onDone()}>
-      <DialogContent>
-        <Form onSubmit={(e) => void onSubmit(e)} className="grid gap-4">
-          <DialogHeader>
-            <DialogTitle>Pause this subscription?</DialogTitle>
-            <DialogDescription>
-              Nothing is charged and what it gives stops while it is paused. On the end date the
-              payment provider resumes it and charges a new period, less the unused part of this
-              one. The plan sets the shortest and longest pause.
-            </DialogDescription>
-          </DialogHeader>
-          <Field need="optional" className="grid gap-2">
-            <FieldLabel htmlFor="subscription-pause-from">From (now, if left empty)</FieldLabel>
-            <Input
-              id="subscription-pause-from"
-              type="date"
-              value={from}
-              onChange={(e) => setFrom(e.target.value)}
-            />
-          </Field>
-          <Field need="required" missing="Add the date the pause ends" className="grid gap-2">
-            <FieldLabel htmlFor="subscription-pause-until">Until</FieldLabel>
-            <Input
-              id="subscription-pause-until"
-              type="date"
-              value={until}
-              onChange={(e) => setUntil(e.target.value)}
-            />
-          </Field>
-          <Field need="required" missing="Add a reason" className="grid gap-2">
-            <FieldLabel htmlFor="subscription-pause-reason">Reason</FieldLabel>
-            <Input
-              id="subscription-pause-reason"
-              value={reason}
-              onChange={(e) => setReason(e.target.value)}
-              maxLength={500}
-            />
-          </Field>
-          {error && <FieldError>{error}</FieldError>}
-          <DialogFooter>
-            <Button type="button" variant="outline" onClick={onDone}>
-              Keep it running
-            </Button>
-            <Button type="submit" disabled={pause.isPending}>
-              Pause
             </Button>
           </DialogFooter>
         </Form>

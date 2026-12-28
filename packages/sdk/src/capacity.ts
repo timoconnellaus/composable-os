@@ -5,7 +5,17 @@
 import { z } from "zod";
 import { checkFirstChoice, type FirstChoice, firstChoiceSchema } from "./gives.ts";
 import type { ExtensionManifest, FieldManifest, ObjectManifest } from "./manifest.ts";
-import { moveOrigins, type WindowBound, windowBoundSchema, windowChecks } from "./states.ts";
+import {
+  moveOrigins,
+  resolveFieldPath,
+  type WindowBound,
+  type WindowNumber,
+  type WindowNumberFrom,
+  windowBoundSchema,
+  windowChecks,
+  windowNumber,
+  windowNumberFrom,
+} from "./states.ts";
 
 /**
  * What customers and the public are told about a record's places (staff always see the real
@@ -38,15 +48,55 @@ export const CAPACITY_VALUES = ["held", "taken", "available"] as const;
  * - `showSetting` (ADR 2140) is a select setting of this extension whose values are some of
  *   `exact`, `low` and `availability`: the business chooses, and `show` stands while it is empty.
  *   With it, `lowAt` is the threshold whatever `show` is.
+ * - `going` (ADR 2160): people who hold a confirmed place and chose to be shown on class lists (a
+ *   circle's `shows.classLists`) are shown to others who hold one or could: a picture and a short
+ *   name, never a child. Only while the boolean `setting` is on, the record's own state is one of
+ *   `when`, and its `until` (a date and time) has not come: who was there is nobody's to read
+ *   afterwards. Undeclared, nobody is shown.
  * - `releaseOnRefund` (default true): a refunded order's places go back on sale.
  */
+export interface GoingSpec {
+  setting: string;
+  until: string;
+  when: { field: string; in: readonly string[] };
+}
+
 export interface CapacitySpec {
   places: string;
   pool?: string;
   show?: CapacityShow;
   lowAt?: number;
   showSetting?: string;
+  going?: GoingSpec;
   releaseOnRefund?: boolean;
+  keeps?: CapacityKeepsSpec;
+}
+
+/**
+ * Places a record has that are not given out for now (stage 173, ADR 2333), kept by the host as a
+ * hold on its counter, so that every count of what is left already leaves them out. The object has
+ * no pool, and one object claims its places.
+ *
+ * - `each`: so many places for each person giving it: `first`, a relation to one record on the
+ *   record itself, and each record of `also.object` that points here through `also.on` in one of
+ *   `also.in`. Its places are then `number` times how many there are, never more than its own
+ *   `places`. While `number` is empty (or 0), its own places alone count. Taking a person off never
+ *   removes anyone who has a place: nobody new gets in until there is room.
+ *   `young` gives those under an age a number of their own: somebody uses up a part of one person
+ *   giving it (one of 4, or one of 10), and the parts may not come to more than there are. Their
+ *   age is on the day the claimant's `agesOf.on` names; somebody whose age is not known counts as
+ *   young.
+ * - `staff`: so many places only staff can give out, let go at `until`. A place staff gave somebody
+ *   (`made`, the claimant's field that says who on the staff made it, has a value) is one of them.
+ */
+export interface CapacityKeepsSpec {
+  each?: {
+    number: WindowNumberFrom;
+    first: string;
+    also?: { object: string; on: string; in: readonly string[] };
+    young?: { under: WindowNumberFrom; number: WindowNumberFrom };
+  };
+  staff?: { number: WindowNumberFrom; until: WindowBound; made: string };
 }
 
 const fieldName = z.string().max(40);
@@ -58,10 +108,110 @@ export const capacityManifestSchema = z
     show: z.enum(CAPACITY_SHOW).optional(),
     lowAt: z.number().int().min(1).max(1_000_000).optional(),
     showSetting: z.string().max(64).optional(),
+    going: z
+      .object({
+        setting: z.string().max(64),
+        until: fieldName,
+        when: z
+          .object({ field: fieldName, in: z.array(z.string().min(1).max(100)).min(1).max(20) })
+          .strict(),
+      })
+      .strict()
+      .optional(),
     releaseOnRefund: z.boolean().optional(),
+    keeps: z
+      .object({
+        each: z
+          .object({
+            number: windowNumberFrom,
+            first: fieldName,
+            also: z
+              .object({
+                object: z.string().min(1).max(81),
+                on: fieldName,
+                in: z.array(z.string().min(1).max(100)).min(1).max(10),
+              })
+              .strict()
+              .optional(),
+            young: z
+              .object({ under: windowNumberFrom, number: windowNumberFrom })
+              .strict()
+              .optional(),
+          })
+          .strict()
+          .optional(),
+        staff: z
+          .object({ number: windowNumberFrom, until: windowBoundSchema, made: fieldName })
+          .strict()
+          .optional(),
+      })
+      .strict()
+      .refine((k) => k.each !== undefined || k.staff !== undefined, "Name each or staff")
+      .optional(),
   })
   .strict();
 export type CapacityManifest = z.infer<typeof capacityManifestSchema>;
+
+/** Reports problems with `objects.<name>.capacity.keeps` through `contract`. */
+function checkKeeps(
+  m: ExtensionManifest,
+  name: string,
+  object: ObjectManifest,
+  keeps: NonNullable<CapacityManifest["keeps"]>,
+  path: string,
+  contract: (path: string, message: string) => void,
+): void {
+  const { checkNumber, checkBound } = windowChecks(m, object, name, contract);
+  const localOf = (ref: string | undefined) =>
+    ref?.startsWith(`${m.id}.`) ? ref.slice(m.id.length + 1) : ref;
+  const oneTo = (on: ObjectManifest | undefined, field: string) => {
+    const spec = on && Object.hasOwn(on.fields, field) ? on.fields[field] : undefined;
+    return spec?.type === "relation" && !spec.many ? localOf(spec.to) : undefined;
+  };
+  if (object.capacity?.pool !== undefined) {
+    contract(path, "Places drawn from a pool cannot be kept back: the pool counts them too");
+  }
+  const claimants = Object.values(m.objects).filter(
+    (o) => o.claims && oneTo(o, o.claims.on) === name,
+  );
+  const claimant = claimants[0];
+  if (claimants.length !== 1 || !claimant) {
+    contract(path, `One object of this extension must claim the places of ${name}`);
+  }
+  if (keeps.each) {
+    const { each } = keeps;
+    checkNumber(each.number, `${path}.each.number`);
+    if (oneTo(object, each.first) === undefined) {
+      contract(`${path}.each.first`, `"${each.first}" must be a relation (one record) of ${name}`);
+    }
+    if (each.also) {
+      const other = m.objects[localOf(each.also.object) as string];
+      const values = (other?.states ? (other.fields[other.states.field]?.options ?? []) : []).map(
+        (o) => o.value,
+      );
+      if (oneTo(other, each.also.on) !== name || !each.also.in.every((s) => values.includes(s))) {
+        contract(
+          `${path}.each.also`,
+          `"${each.also.object}" must be an object of this extension with these states whose "${each.also.on}" points to ${name}`,
+        );
+      }
+    }
+    if (each.young) {
+      checkNumber(each.young.under, `${path}.each.young.under`);
+      checkNumber(each.young.number, `${path}.each.young.number`);
+      if (claimant && !claimant.agesOf?.on) {
+        contract(`${path}.each.young`, "What claims the places must say whose age counts (agesOf)");
+      }
+    }
+  }
+  if (keeps.staff) {
+    checkNumber(keeps.staff.number, `${path}.staff.number`);
+    checkBound(keeps.staff.until, `${path}.staff.until`);
+    if (claimant && !Object.hasOwn(claimant.fields, keeps.staff.made)) {
+      contract(`${path}.staff.made`, `"${keeps.staff.made}" is not a field of what claims them`);
+    }
+  }
+}
 
 /** Reports problems with `objects.<name>.capacity` through `contract`. */
 export function checkObjectCapacity(
@@ -129,6 +279,25 @@ export function checkObjectCapacity(
       contract(`${path}.lowAt`, 'A setting that may be "low" needs lowAt');
     }
   }
+  if (capacity.keeps) checkKeeps(m, name, object, capacity.keeps, `${path}.keeps`, contract);
+  if (capacity.going) {
+    const { setting, until, when } = capacity.going;
+    const settings = m.settings ?? {};
+    if (!Object.hasOwn(settings, setting) || settings[setting]?.type !== "boolean") {
+      contract(`${path}.going.setting`, `"${setting}" must be a boolean setting of this extension`);
+    }
+    if (fieldOf(until)?.type !== "datetime") {
+      contract(`${path}.going.until`, `"${until}" must be a datetime field of ${name}`);
+    }
+    const state = fieldOf(when.field);
+    const values = (state?.options ?? []).map((o) => (typeof o === "string" ? o : o.value));
+    if (state?.type !== "select" || when.in.some((value) => !values.includes(value))) {
+      contract(
+        `${path}.going.when`,
+        `"${when.field}" must be a select field of ${name} with the choices ${when.in.join(", ")}`,
+      );
+    }
+  }
   if (
     capacity.lowAt !== undefined &&
     capacity.show !== "low" &&
@@ -186,6 +355,18 @@ export interface ClaimsSpec {
  * - `promotedAt`, `passedOverAt` (read-only datetimes) and `passedOverReason` (read-only text)
  *   are what the host writes when it promotes a waiter or passes one over, for messages.
  * - The claimed object has no pool.
+ *
+ * What a business chooses about it (stage 165, ADRs 2250 to 2253), each left out as before:
+ *
+ * - `order` (a read-only datetime) says who is next where it is set, else when the record was made:
+ *   staff move someone to the front with `waitlist.moveUp`.
+ * - `most` is the most who may wait at once. A customer's own join past it is refused (rule
+ *   `waitlist`, reason `list_full`); staff and the host are not bound. No number, no limit.
+ * - `drop` gives someone who gets in late a set time to cancel for free: when they are moved in
+ *   with less than `minutes` left before `late` (the moment a cancel becomes late), the host sets
+ *   `until` (a read-only datetime) that many minutes ahead, never past the start. The windows of
+ *   the object's cancels name the same field in `orLater`.
+ * - `offers` lets a place be offered, not only given: see `WaitlistOffers`.
  */
 export interface WaitlistSpec {
   state: string;
@@ -194,6 +375,53 @@ export interface WaitlistSpec {
   promotedAt?: string;
   passedOverAt?: string;
   passedOverReason?: string;
+  order?: string;
+  most?: WindowNumber;
+  drop?: { until: string; minutes: WindowNumber; late: string | WindowBound };
+  offers?: WaitlistOffers;
+}
+
+/** What happens to a place that comes free before the cut-off, as a business chooses it. */
+export const WAITLIST_WAYS = ["next", "ask", "all"] as const;
+export type WaitlistWay = (typeof WAITLIST_WAYS)[number];
+
+/** How somebody asked about a place answered; `no_answer` is the host's, once their time is up. */
+export const WAITLIST_ANSWERS = ["yes", "no", "no_answer"] as const;
+export type WaitlistAnswer = (typeof WAITLIST_ANSWERS)[number];
+
+/**
+ * The three ways a place that comes free reaches a waitlist (stage 165, ADR 2250):
+ *
+ * - `next`: the host moves the first waiter in, as it always has.
+ * - `ask`: the host asks the first waiter and keeps the place for them until `answerBy`. Yes books
+ *   them; no, or no answer in time, passes it to the next. Nobody is asked in quiet hours: the
+ *   place waits. The ask is an ordinary waitlist hold, so nobody else can take the place meanwhile.
+ * - `all`: no place is kept. Everyone waiting is told, and the first to move themselves in has it.
+ *
+ * From the cut-off on (`until`), a free place is anyone's in every way, and whoever still waits is
+ * told so.
+ *
+ * - `way` is a select field (a class type's own) over a select setting, whose values are some of
+ *   `next`, `ask` and `all`.
+ * - `minutes` is how long someone asked has to say yes; the cut-off ends it sooner.
+ * - `quiet` names two number settings, minutes from local midnight in `zone`; empty or the same,
+ *   there are no quiet hours.
+ * - `askedAt`, `answerBy`, `answeredAt`, `toldAt` (read-only datetimes) and `answer` (a read-only
+ *   select of `WAITLIST_ANSWERS`) are what the host writes.
+ * - `watch` is an object of this extension for somebody who wants only to be told when a place is
+ *   open to anyone, without waiting for it: its relation `on` is to the record claimed on, `person`
+ *   is who asked, `active` a boolean that is ticked while they want it, `toldAt` the host's.
+ */
+export interface WaitlistOffers {
+  way: { field?: string; setting: string };
+  minutes: WindowNumber;
+  quiet?: { from: string; until: string; zone?: string };
+  askedAt: string;
+  answerBy: string;
+  answer: string;
+  answeredAt: string;
+  toldAt: string;
+  watch?: { object: string; on: string; person: string; active: string; toldAt: string };
 }
 
 export const waitlistManifestSchema = z
@@ -204,6 +432,51 @@ export const waitlistManifestSchema = z
     promotedAt: fieldName.optional(),
     passedOverAt: fieldName.optional(),
     passedOverReason: fieldName.optional(),
+    order: fieldName.optional(),
+    most: windowNumber(z.number().int().min(1).max(10_000)).optional(),
+    drop: z
+      .object({
+        until: fieldName,
+        minutes: windowNumber(z.number().int().min(0).max(10_080)),
+        late: windowBoundSchema,
+      })
+      .strict()
+      .optional(),
+    offers: z
+      .object({
+        way: z
+          .object({
+            field: z.string().min(1).max(122).optional(),
+            setting: z.string().min(1).max(40),
+          })
+          .strict(),
+        minutes: windowNumber(z.number().int().min(1).max(10_080)),
+        quiet: z
+          .object({
+            from: z.string().min(1).max(40),
+            until: z.string().min(1).max(40),
+            zone: z.string().min(1).max(122).optional(),
+          })
+          .strict()
+          .optional(),
+        askedAt: fieldName,
+        answerBy: fieldName,
+        answer: fieldName,
+        answeredAt: fieldName,
+        toldAt: fieldName,
+        watch: z
+          .object({
+            object: z.string().min(1).max(40),
+            on: fieldName,
+            person: fieldName,
+            active: fieldName,
+            toldAt: fieldName,
+          })
+          .strict()
+          .optional(),
+      })
+      .strict()
+      .optional(),
   })
   .strict();
 
@@ -330,20 +603,186 @@ export function checkObjectClaims(
       );
     }
   });
-  windowChecks(m, object, name, contract).checkBound(waitlist.until, `${wp}.until`);
+  const checks = windowChecks(m, object, name, contract);
+  checks.checkBound(waitlist.until, `${wp}.until`);
+  /** A field only the host writes. */
+  const hostField = (
+    of: ObjectManifest,
+    label: string,
+    local: string | undefined,
+    type: "datetime" | "text" | "select",
+    at: string,
+  ): FieldManifest | undefined => {
+    if (local === undefined) return undefined;
+    const field = Object.hasOwn(of.fields, local) ? of.fields[local] : undefined;
+    if (field?.type !== type || field.many || !field.readOnly) {
+      contract(at, `"${local}" must be a read-only ${type} field of ${label}`);
+      return undefined;
+    }
+    return field;
+  };
   for (const [key, type] of [
     ["promotedAt", "datetime"],
     ["passedOverAt", "datetime"],
     ["passedOverReason", "text"],
+    ["order", "datetime"],
   ] as const) {
-    const local = waitlist[key];
-    if (local === undefined) continue;
-    const field = Object.hasOwn(object.fields, local) ? object.fields[local] : undefined;
-    if (field?.type !== type || field.many || !field.readOnly) {
-      contract(`${wp}.${key}`, `"${local}" must be a read-only ${type} field of ${name}`);
-    }
+    hostField(object, name, waitlist[key], type, `${wp}.${key}`);
+  }
+  checks.checkNumber(waitlist.most, `${wp}.most`);
+  if (waitlist.drop) {
+    hostField(object, name, waitlist.drop.until, "datetime", `${wp}.drop.until`);
+    checks.checkNumber(waitlist.drop.minutes, `${wp}.drop.minutes`);
+    checkSetByPerson(m, object, waitlist.drop.minutes, `${wp}.drop.minutes`, contract);
+    checks.checkBound(waitlist.drop.late, `${wp}.drop.late`);
+  }
+  if (waitlist.offers) {
+    checkOffers(m, name, object, waitlist, `${wp}.offers`, contract, checks, hostField);
   }
   if (targetObject?.capacity?.pool !== undefined) {
     contract(`${wp}`, `A waitlist is on places with no pool; ${target} has one`);
   }
+}
+
+/**
+ * A length of time the host tells people of in an email it sends on its own must be a person's to
+ * set, wherever it is read from (ADR 2250; `waitlistTimes`).
+ */
+function checkSetByPerson(
+  m: ExtensionManifest,
+  object: ObjectManifest,
+  number: WindowNumber,
+  path: string,
+  contract: (path: string, message: string) => void,
+): void {
+  if (typeof number === "number") return;
+  const from = typeof number === "string" ? { field: number } : number;
+  const settings = m.settings ?? {};
+  const setting =
+    from.setting !== undefined && Object.hasOwn(settings, from.setting)
+      ? settings[from.setting]
+      : undefined;
+  const field = from.field === undefined ? undefined : resolveFieldPath(m, object, from.field);
+  const byAnyone = [setting, field].some((one) => one && one.personApproves !== true);
+  if (byAnyone || ("holder" in from && from.holder !== undefined)) {
+    contract(path, "How long people have must be set by a person (personApproves)");
+  }
+}
+
+/**
+ * The times the host works out for somebody on a waitlist, which its emails tell them: until when
+ * a place is kept, and until when they may still cancel for free.
+ */
+export function waitlistTimes(claims: { waitlist?: WaitlistSpec } | undefined): string[] {
+  const { offers, drop } = claims?.waitlist ?? {};
+  return [offers?.answerBy, drop?.until].filter((field): field is string => field !== undefined);
+}
+
+/** Reports problems with `claims.waitlist.offers` (ADR 2250) through `contract`. */
+function checkOffers(
+  m: ExtensionManifest,
+  name: string,
+  object: ObjectManifest,
+  waitlist: WaitlistSpec,
+  path: string,
+  contract: (path: string, message: string) => void,
+  checks: ReturnType<typeof windowChecks>,
+  hostField: (
+    of: ObjectManifest,
+    label: string,
+    local: string | undefined,
+    type: "datetime" | "text" | "select",
+    at: string,
+  ) => FieldManifest | undefined,
+): void {
+  const offers = waitlist.offers as WaitlistOffers;
+  const settings = m.settings ?? {};
+  const settingOf = (key: string) => (Object.hasOwn(settings, key) ? settings[key] : undefined);
+  const valuesOf = (options: readonly (string | { value: string })[] | undefined) =>
+    (options ?? []).map((o) => (typeof o === "string" ? o : o.value));
+  const waysOnly = (values: string[]) =>
+    values.length > 0 && values.every((v) => (WAITLIST_WAYS as readonly string[]).includes(v));
+
+  const setting = settingOf(offers.way.setting);
+  if (setting?.type !== "select" || !waysOnly(valuesOf(setting.options))) {
+    contract(
+      `${path}.way.setting`,
+      `"${offers.way.setting}" must be a select setting whose options are some of ${WAITLIST_WAYS.join(", ")}`,
+    );
+  }
+  if (offers.way.field !== undefined) {
+    const field = resolveFieldPath(m, object, offers.way.field);
+    if (field?.type !== "select" || field.many || !waysOnly(valuesOf(field.options))) {
+      contract(
+        `${path}.way.field`,
+        `"${offers.way.field}" must be a select field reached from ${name}, whose options are some of ${WAITLIST_WAYS.join(", ")}`,
+      );
+    }
+  }
+  checks.checkNumber(offers.minutes, `${path}.minutes`);
+  checkSetByPerson(m, object, offers.minutes, `${path}.minutes`, contract);
+  if (offers.quiet) {
+    for (const key of ["from", "until"] as const) {
+      if (settingOf(offers.quiet[key])?.type !== "number") {
+        contract(
+          `${path}.quiet.${key}`,
+          `"${offers.quiet[key]}" must be a number setting of ${m.id}`,
+        );
+      }
+    }
+    if (offers.quiet.zone !== undefined) {
+      checks.checkPath(offers.quiet.zone, `${path}.quiet.zone`, "timezone");
+    }
+  }
+  for (const key of ["askedAt", "answerBy", "answeredAt", "toldAt"] as const) {
+    hostField(object, name, offers[key], "datetime", `${path}.${key}`);
+  }
+  const answers = hostField(object, name, offers.answer, "select", `${path}.answer`);
+  if (answers) {
+    const values = valuesOf(answers.options);
+    if (
+      values.length !== WAITLIST_ANSWERS.length ||
+      WAITLIST_ANSWERS.some((v) => !values.includes(v))
+    ) {
+      contract(`${path}.answer`, `Its options must be ${WAITLIST_ANSWERS.join(", ")}`);
+    }
+  }
+  if (!waitlist.passedOverAt) {
+    contract(path, "Declare passedOverAt: it says who was asked about a place and did not take it");
+  }
+  // The moment it is all for (a class's start), kept on the record claimed on: from it on, nobody
+  // is told of a place.
+  const at = typeof waitlist.until === "string" ? waitlist.until : waitlist.until.at;
+  const on = object.claims?.on;
+  if (at.split(".").length !== 2 || at.split(".")[0] !== on) {
+    contract(path, `The waitlist's until must be worked out from a field of "${on}"`);
+  }
+  const watch = offers.watch;
+  if (!watch) return;
+  const watching = Object.hasOwn(m.objects, watch.object) ? m.objects[watch.object] : undefined;
+  if (!watching) {
+    contract(`${path}.watch.object`, `"${watch.object}" is not an object of this extension`);
+    return;
+  }
+  const fieldOf = (local: string) =>
+    Object.hasOwn(watching.fields, local) ? watching.fields[local] : undefined;
+  const target = on === undefined ? undefined : object.fields[on]?.to;
+  const watched = fieldOf(watch.on);
+  if (watched?.type !== "relation" || watched.many || watched.to !== target) {
+    contract(
+      `${path}.watch.on`,
+      `"${watch.on}" must be a relation field (one record) to ${target ?? "the record claimed on"}`,
+    );
+  }
+  const person = fieldOf(watch.person);
+  if (person?.type !== "relation" || person.many || person.to !== "person") {
+    contract(`${path}.watch.person`, `"${watch.person}" must be a relation field to one person`);
+  }
+  if (fieldOf(watch.active)?.type !== "boolean") {
+    contract(
+      `${path}.watch.active`,
+      `"${watch.active}" must be a boolean field of ${watch.object}`,
+    );
+  }
+  hostField(watching, watch.object, watch.toldAt, "datetime", `${path}.watch.toldAt`);
 }

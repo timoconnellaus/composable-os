@@ -102,9 +102,11 @@ gym's rooms on the same calendar, which stage 43 did not cover.
 
 - **Step 9** — not built — needs: step 5 — Standing appointments (`recurring`, the `unpaid` date, rooms on
   generation).
+  The same time every week is built another way, one kept by a coach for a client: [stage 174](174-one-to-one-extras.md).
 
 - **Step 10** — not built — needs: step 6 — Dashboards, views, the rest of the mail kinds; appointments in
   `cos bookings import` once stage 31 step 10 exists (the import part waits for it).
+  Stand-ins are built in [stage 174](174-one-to-one-extras.md).
 
 ## Goal
 

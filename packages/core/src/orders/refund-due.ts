@@ -96,13 +96,31 @@ export async function requestDueRefund(
     if (share === 0) {
       throw new ConflictError("Everything paid on this order has been refunded or asked for");
     }
-    const amount = left !== null && due.amount ? Math.min(due.amount, left) : share;
+    // With an amount and no payment, what goes back of the whole order (a joining fee is kept, ADR
+    // 2214; part came back as credit, ADR 2242), less what has gone back or been asked for
+    // already of the payments the order counted (a duplicate is owed on its own).
+    const whole =
+      !due.payment_ref && due.amount && share === undefined
+        ? due.amount -
+          (await refundablePayments(ctx, order.id, "applied")).reduce(
+            (sum, p) => sum + p.paid - p.refundable,
+            0,
+          )
+        : null;
+    if (whole !== null && whole <= 0) {
+      const note = "Everything owed on this order has been refunded or asked for";
+      mark("skipped", note);
+      return { state: "skipped", refunds: [], note };
+    }
+    const amount =
+      share ?? whole ?? (left !== null && due.amount ? Math.min(due.amount, left) : undefined);
     const asked = await requestRefund(ctx, order, {
       reason: due.reason,
       // What credit paid goes back at once: no money leaves the business.
       credit: true,
       refundId: (n) => `${prefix}${n}`,
       ...(due.payment_ref ? { paymentRef: due.payment_ref } : {}),
+      ...(whole === null && share === undefined ? {} : { outcome: "applied" as const }),
       ...(amount ? { amount } : {}),
     });
     if (asked.refunds.some((r) => r.pendingActionId === null)) {

@@ -21,7 +21,9 @@ import {
   type OutsideInvocationContext,
   onRecordMove,
   refreshSchemaRegistry,
+  runMissesDue,
   runRefundsDue,
+  runTimedMovesDue,
   runUnsettledGuests,
   runWaitlistDue,
 } from "@composable-os/core";
@@ -814,6 +816,44 @@ describe("refunds through approval (decision 15, criterion 6's drop-in part)", (
     });
   });
 
+  it("given away and let in after all: nothing is owed; once the refund is asked for, they pay again", async () => {
+    const type = await create("bookings.classtype", {
+      name: unique("Early "),
+      dropInPrice: 25,
+      giveAwayMinutes: 5,
+    });
+    const paidFor = async (label: string, id: string) => {
+      const who = await member(label);
+      const bought = await buy(id, as(who));
+      await pay(bought, as(who));
+      await waitForBooked(bought.bookingId);
+      return bought;
+    };
+    const id = await klass(type, HOUR / 2);
+    const [quick, slow] = [await paidFor("quick", id), await paidFor("slow", id)];
+    const start = Date.parse(String((await get(CLASS, id)).startsAt));
+    const giveAway = () =>
+      runTimedMovesDue(db, { clock: () => new Date(start - 5 * 60_000), integrations } as never);
+    const letIn = (bookingId: string) =>
+      run<{ result: string; reason?: string }>("x.bookings.letBackIn", { bookingId }, staff());
+    await giveAway();
+    for (const one of [quick, slow]) {
+      expect((await get(BOOKING, one.bookingId)).state).toBe("given_away");
+      expect(await owed(one.orderId)).toEqual({ state: "due", entered: "given_away" });
+    }
+    // Let in before anybody was asked for the refund: it is not owed any more.
+    expect(await letIn(quick.bookingId)).toMatchObject({ result: "in" });
+    expect(await owed(quick.orderId)).toBeNull();
+    await sweep();
+    expect(
+      await rawSql.first("SELECT id FROM core_order_refund WHERE order_id = ?", quick.orderId),
+    ).toBeNull();
+    // A refund waits for the other: they are not let in on the money that is going back.
+    expect((await owed(slow.orderId))?.state).toBe("asked");
+    expect(await letIn(slow.bookingId)).toMatchObject({ result: "refused", reason: "refunded" });
+    expect((await get(BOOKING, slow.bookingId)).state).toBe("given_away");
+  });
+
   it("cancelled late: the money is kept, nothing is owed", async () => {
     const who = await member("late");
     const id = await klass(yoga, 30 * 60_000);
@@ -898,6 +938,115 @@ describe("refunds through approval (decision 15, criterion 6's drop-in part)", (
       expect((await owed(b.orderId))?.state).toBe("asked");
       expect((await order(b.orderId))?.state).toBe("paid");
     }
+  });
+
+  describe("cancelled late with half the price back as credit (ADR 2240)", () => {
+    const setCredit = (percent: number | null) =>
+      run(
+        "extensionSettings.update",
+        { extension: "bookings", values: { payPerClassCredit: percent } },
+        staff(),
+      );
+    const credit = (personId: string) =>
+      rawSql
+        .all<{ amount: number }>(
+          "SELECT e.amount FROM core_stored_value_entry e JOIN core_stored_value v ON v.id = e.stored_value_id WHERE v.person_id = ? AND e.kind = 'issue' ORDER BY e.created_at",
+          personId,
+        )
+        .then((rows) => rows.map((r) => Number(r.amount)));
+    /** Paid $25, cancelled inside the hour and settled once the class has started: $12.50 back. */
+    async function settledLate(label: string) {
+      const who = await member(label);
+      const id = await klass(yoga, 40 * 60_000, 5);
+      const bought = await buy(id, as(who));
+      await pay(bought, as(who));
+      await waitForBooked(bought.bookingId);
+      await run(
+        "x.bookings.cancel",
+        { bookingId: bought.bookingId, confirm: true, expect: "late_cancelled" },
+        as(who),
+      );
+      await runMissesDue(db, { clock: () => new Date(Date.now() + 41 * 60_000) });
+      expect(await credit(who.personId)).toEqual([1250]);
+      return { who, id, bought };
+    }
+    const letOff = (bookingId: string) =>
+      run<{ result: string }>(
+        "x.bookings.letOff",
+        { bookingId, reason: "Car broke down" },
+        staff(),
+      );
+    /** The host's part of the same call, over a database of the test's own. */
+    const letOffOver = (over: typeof db, bookingId: string) =>
+      run(
+        "misses.letOff",
+        { object: BOOKING, id: bookingId, reason: "Car broke down" },
+        staff({
+          db: over,
+          actor: "extension",
+          origin: { surface: "extension", extensionId: "bookings" },
+          extension: {
+            id: "bookings",
+            tool: {
+              name: "letOff",
+              humanOnly: true,
+              permission: null,
+              calledBy: { account: admin.id, actor: "human" },
+            },
+            permissions: {
+              read: [BOOKING, CLASS, "person"],
+              write: [BOOKING],
+              operations: ["misses.letOff"],
+              modules: ["ops"],
+            },
+          },
+        }),
+      );
+    /** The database, with `meanwhile` committed just before the first write planned on it. */
+    const crossedBy = (meanwhile: () => Promise<unknown>): typeof db => {
+      let fired = false;
+      return Object.create(db, {
+        batch: {
+          value: async (...args: Parameters<typeof db.batch>) => {
+            if (!fired) {
+              fired = true;
+              await meanwhile();
+            }
+            return db.batch(...args);
+          },
+        },
+      });
+    };
+    beforeAll(() => setCredit(50));
+    afterAll(() => setCredit(null));
+
+    it("the gym then cancels the class: only the other half is refunded", async () => {
+      const { who, id, bought } = await settledLate("half");
+      await run("x.bookings.cancelClass", { classId: id, reason: "Coach ill" }, staff());
+      expect(await get(BOOKING, bought.bookingId)).toMatchObject({
+        state: "cancelled_by_us",
+        missCredit: 12.5,
+      });
+      expect((await sweep()).failed).toBe(0);
+      expect((await owed(bought.orderId))?.state).toBe("asked");
+      const refunds = await rawSql.all<{ amount: number }>(
+        "SELECT amount FROM core_order_refund WHERE order_id = ?",
+        bought.orderId,
+      );
+      expect(refunds.map((r) => Number(r.amount))).toEqual([1250]);
+      expect(await credit(who.personId)).toEqual([1250]);
+    });
+
+    it("two people let them off at once: the rest comes back once, and nothing more if the class is cancelled", async () => {
+      const { who, id, bought } = await settledLate("both");
+      const first = async () => expect((await letOff(bought.bookingId)).result).toBe("let_off");
+      const second = await refusal(letOffOver(crossedBy(first), bought.bookingId));
+      expect(second.code).toBe("conflict");
+      expect(await credit(who.personId)).toEqual([1250, 1250]);
+      await run("x.bookings.cancelClass", { classId: id, reason: "Coach ill" }, staff());
+      expect((await get(BOOKING, bought.bookingId)).state).toBe("cancelled_by_us");
+      expect(await owed(bought.orderId)).toBeNull();
+    });
   });
 
   it("an approval rejected: the owed refund lapses, staff are told once, and can ask again", async () => {

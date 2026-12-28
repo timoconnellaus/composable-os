@@ -76,7 +76,8 @@ Courses with set dates, teams and results, parties, and school groups.
 
 - **Step 4** — built — PR #1393 — The screens: the event page, Home
   card and calendar in the app (`ticketing-native-events`), booking on a site (`ticketing-book-event`),
-  giving a ticket up from My tickets, a guest's page (`/guest/<id>`), and staff's "Who's coming" on an
+  giving a ticket up from My tickets, a guest's page (`/waiver/<id>`, the one
+  staff's own links open), and staff's "Who's coming" on an
   event. Member prices on casual visits and one to ones. No drawing shows most of them: they wait for the
-  owner's look. Left: the card in the Home feed (piece 16), a chat for an event (piece 19), member prices
-  in the shop (piece 45) and gear on a ticket.
+  owner's look. The next event has a card in the Home feed, and a group chat can be
+  for an event. Left: gear on a ticket. (Member prices in the shop: stage 185.)

@@ -29,6 +29,11 @@ Where stock is kept: the warehouse, a van, a second site.
 | `name` | `text` | Name | yes |   |   |
 | `kind` | `select` | Kind | yes | one of `warehouse`, `vehicle`, `other`; default `"warehouse"` |   |
 | `inUse` | `boolean` | In use |   | default `true` | A place no longer used keeps its history and is left out of new counts. |
+| `location` | `relation` | Location |   | to `location` | What is sold at this location comes off this place. Empty for a van. |
+
+### Relations
+
+- `location` → `location`
 
 ### Behaviour declarations
 
@@ -140,7 +145,8 @@ Something kept and used. The host keeps how many each place holds.
     ]
   },
   "stock": {
-    "places": "stockkeeping.place"
+    "places": "stockkeeping.place",
+    "placesAt": "location"
   }
 }
 ```

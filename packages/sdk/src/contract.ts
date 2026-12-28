@@ -11,6 +11,7 @@ import type { BillableSpec } from "./billable.ts";
 import type { BringOfSpec, BringSpec, GearSpec } from "./bring.ts";
 import type { WorksAtSpec } from "./by-location.ts";
 import type { CalendarEntrySpec } from "./calendar-entry.ts";
+import type { CancelRuleSpec } from "./cancel-rule.ts";
 import type { CapacitySpec, ClaimsSpec } from "./capacity.ts";
 import type { CertificateSpec } from "./certificate.ts";
 import type { ChecklistsSpec } from "./checklists.ts";
@@ -19,10 +20,12 @@ import type { DiscountSpec } from "./discount.ts";
 import type { DocumentObjectNode, DocumentPathSpec, DocumentSchema } from "./document.ts";
 import type { DocumentRuleSpec } from "./document-rules.ts";
 import type { FieldTypeName } from "./field-types.ts";
+import type { FreeFirstSpec } from "./free-first.ts";
 import type { GivesSpec } from "./gives.ts";
 import type { IntakeSpec } from "./intake.ts";
 import type { JourneySignalSpec } from "./journey-signals.ts";
 import type { KeepsHoursSpec } from "./keeps-hours.ts";
+import type { LendsSpec } from "./lends.ts";
 import type { LimitsSpec } from "./limits.ts";
 import type { AgreeSpec, LocatedSpec } from "./located.ts";
 import type { FieldFormat } from "./manifest.ts";
@@ -41,6 +44,7 @@ import type { SellableSpec } from "./sellable.ts";
 import type { StaffedSpec } from "./staffed.ts";
 import type { StatesSpec } from "./states.ts";
 import type { StockMovesSpec, StockSpec } from "./stock.ts";
+import type { CountedSpec, TallySpec } from "./tally.ts";
 import type { TeamSpec } from "./team.ts";
 import type { PackTier } from "./tier.ts";
 import type { UniqueSpec } from "./unique.ts";
@@ -357,7 +361,9 @@ export type FieldSpec =
       members?: "shared" | "private";
       /**
        * A private file only, and then required: one of this extension's `restricted` permissions.
-       * Staff who may read the record but do not hold it are not shown the file.
+       * Staff who may read the record but do not hold it are not shown the file. Left out on an
+       * object whose every record is private (`customer.private: true`, ADR 2320): the record's
+       * readers, its customer and who looks after them now, are the file's.
        */
       readers?: string;
     })
@@ -484,6 +490,21 @@ export interface ObjectSpec {
    */
   joined?: JoinedSpec;
   /**
+   * Somebody new may book one free, once (see FreeFirstSpec, ADR 2470). Shipped extensions only.
+   */
+  freeFirst?: FreeFirstSpec;
+  /**
+   * A record of it is something its person did (see CountedSpec, ADR 2440): a class attended, a
+   * workout done, a test's result. A `tally`, of any extension, may count it.
+   */
+  counted?: CountedSpec;
+  /**
+   * A record of it puts its person in something with a start and an end (see TallySpec, ADR 2440):
+   * a place in a challenge. The host counts what they did and says who sees whose. Only shipped
+   * extensions and an org's own may declare it.
+   */
+  tally?: TallySpec;
+  /**
    * What someone must have first (see NeedsSpec, ADR 2170): the field that holds it. Checked when
    * someone buys it, and on the records that name it with `agesOf`.
    */
@@ -508,6 +529,11 @@ export interface ObjectSpec {
    * book now (on hold, or limited) before one is made, whoever makes it. Shipped extensions only.
    */
   personRules?: PersonRulesSpec;
+  /**
+   * The object's records are the business's house rules (stage 180, ADR 2400): staff pick one when
+   * they give somebody a warning, and its title is copied to it.
+   */
+  houseRules?: true;
   /** A fixed state machine (see StatesSpec, ADR 0425). An object has stages or states, not both. */
   states?: StatesSpec;
   /**
@@ -525,6 +551,12 @@ export interface ObjectSpec {
    * (see LimitsSpec, ADR 2131). Bind customers, in the database; staff and the host are not bound.
    */
   limits?: LimitsSpec;
+  /**
+   * What a late cancel and a no-show cost (see CancelRuleSpec, ADR 2240): from which moment, a fee,
+   * free ones a year and too many. The host works it out, settles it once and undoes it when staff
+   * let someone off. Shipped extensions only.
+   */
+  cancelRule?: CancelRuleSpec;
   /**
    * Repeats of a capacity claimant (see RepeatsSpec, ADR 2260): each record of this object is one
    * Person's place at one weekday and time every week, which the host books as booking opens.
@@ -570,6 +602,11 @@ export interface ObjectSpec {
    * record on the same thing at an overlapping time, whatever object it is.
    */
   occupies?: OccupiesSpec;
+  /**
+   * A record that lends one of something people bring back (see LendsSpec, ADR 2453): the host
+   * picks a free one, says when it is due and what it costs, and charges it.
+   */
+  lends?: LendsSpec;
   /**
    * When a record is open (see KeepsHoursSpec, ADR 2051): a select field saying whether a room
    * keeps the business's hours, only its staffed hours, or its own. The host answers whether it
@@ -1751,6 +1788,26 @@ export interface CustomerSpec {
    * `guardians`, `public` or `publishable`.
    */
   private?: true | "alone" | { field: string; in: readonly string[] };
+  /**
+   * Beside `private`, never `"alone"`: a person on the staff who looks after the customer now may
+   * also add, change and remove one (ADR 2320): a body scan their coach types in. No other staff
+   * account, assistant or automation can. A reviewed change, as `private` is.
+   */
+  teamWrites?: boolean;
+  /**
+   * Beside `private`: none is made for a child, whoever asks (ADR 2320). Who is a child is the
+   * host's one answer (`isMinor`): marked by staff, by date of birth, or somebody's dependant.
+   */
+  adults?: boolean;
+  /**
+   * What the staff who look after the customer may do with a private record (ADR 2360): a weekly
+   * update sent to a coach, who answers it. `named`: user fields of the object; only an account one
+   * of them names reads the record, and only while it looks after the customer too, so a new coach
+   * does not read what was sent to the last one. `write`: the fields such a person may change
+   * (`reply`); they make and delete none. Only beside `private: true` or `{ field, in }`; a `write`
+   * field is not one the customer writes.
+   */
+  carers?: { named?: readonly string[]; write?: readonly string[] };
 }
 
 /** A tool shown as a button on a record page. */
@@ -2066,7 +2123,9 @@ export interface PortalSectionSpec {
   /**
    * This pack's objects (`<id>.<object>`) that declare a customer, whose records mean the
    * customer has something here: the section shows only then. Never empty: a page anyone may
-   * open ("Buy a pass") is a page the client links to, not a section.
+   * open ("Buy a pass") is a page the client links to, not a section. A form object that lists
+   * its forms in Account (`intake.account`) may be named too: the section shows while there is one
+   * the customer may answer.
    */
   has: readonly string[];
 }
@@ -2156,6 +2215,24 @@ export const PAGE_WIDTHS = ["wide", "standard", "narrow"] as const;
 export type PageWidth = (typeof PAGE_WIDTHS)[number];
 
 /**
+ * What a screen looks like while it loads (ADR 2900), by its kind: `board` columns of cards; `table`
+ * rows under a head; `calendar` a timetable, a roster or days of a plan; `form` fields or settings;
+ * `record` one record's summary and sections; `cards` a dashboard or a grid;
+ * `stack` cards one under another; `list` lines or a feed.
+ */
+export const SKELETON_SHAPES = [
+  "board",
+  "table",
+  "calendar",
+  "form",
+  "record",
+  "cards",
+  "stack",
+  "list",
+] as const;
+export type SkeletonShape = (typeof SKELETON_SHAPES)[number];
+
+/**
  * One staff screen of a shipped pack (stage 47, ADR 0660). The admin renders `export` of the web
  * block `block` with the pack's hooks, inside its shell; the host lists the screen for a viewer
  * only when they could call every tool in `opens` (`screens.mine`).
@@ -2173,6 +2250,12 @@ export interface ScreenSpec {
    * says which; a block never sets a page width of its own.
    */
   width: PageWidth;
+  /**
+   * The shape the page shows until the screen can be drawn (`SKELETON_SHAPES`), nearest to what the
+   * screen is. Every screen says which. The host fetches what the screen reads before it opens, so
+   * a screen draws no waiting words of its own: a later read of its own uses `PageSkeleton` too.
+   */
+  skeleton: SkeletonShape;
   /**
    * The place this screen is suggested for (ADR 1000), as an object's `place`. Left out, the
    * screen is reached only from a record (`record`) or a link.

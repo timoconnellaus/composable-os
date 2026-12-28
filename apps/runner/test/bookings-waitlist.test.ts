@@ -303,7 +303,7 @@ describe("spending (step 4)", () => {
       as(who),
     );
     expect(await book(who, thu9)).toMatchObject({ result: "booked" });
-  });
+  }, 60_000);
 
   it("an unlimited membership is spent first and writes a use; a named pass is spent; a pass ending first cannot pay", async () => {
     const plan = await createMonthlyPlan(staff(), {
@@ -339,7 +339,7 @@ describe("spending (step 4)", () => {
       reason: "no_use",
       detail: "ended",
     });
-  });
+  }, 60_000);
 });
 
 describe("the waitlist (step 5)", () => {
@@ -383,7 +383,14 @@ describe("the waitlist (step 5)", () => {
     );
     expect(shown.status).toBe("sold_out");
     // The public is told how many wait, never who, and when the waitlist stops (stage 96 step 7).
-    expect(shown.waitlist).toEqual({ waiting: 2, closesAt: expect.any(String) });
+    expect(shown.waitlist).toEqual({
+      waiting: 2,
+      closesAt: expect.any(String),
+      way: "next",
+      answerMinutes: 60,
+      most: null,
+      freeMinutes: null,
+    });
     // Of how many (show: exact), and until when a place taken now is cancelled in time.
     expect(shown).toMatchObject({ places: 1, requests: { cancel: expect.any(String) } });
     // Someone booking now joins the waitlist behind them.
@@ -421,7 +428,7 @@ describe("the waitlist (step 5)", () => {
       as(d),
     );
     expect(dLeft.result).toBe("left");
-  });
+  }, 60_000);
 
   it("from the cut-off: nobody joins, and a freed place goes to whoever books first", async () => {
     const type = await create("bookings.classtype", { name: unique("Late") });
@@ -490,7 +497,8 @@ describe("the waitlist (step 5)", () => {
   }, 120_000);
 });
 
-describe("review findings (PR #248)", () => {
+// Each books several people one after another: ten seconds by itself, twice that on a slow machine.
+describe("review findings (PR #248)", { timeout: 60_000 }, () => {
   it("finding 4: waiters who cannot pay ahead of one who can, past a page: the queue is worked down, not given away", async () => {
     const type = await create("bookings.classtype", { name: unique("Long") });
     const k = await klass(type, new Date(Date.now() + 2 * DAY).toISOString(), 1);

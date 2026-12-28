@@ -118,10 +118,15 @@ export async function readGiven(
   if (opens !== null && closes !== null && at >= opens && at < closes) {
     for (const path of given.value) {
       const found = await paths.read(path);
-      if (typeof found === "string" && found) {
-        value = found;
-        break;
+      if (typeof found !== "string" || !found) continue;
+      // An address that isn't https gives way to one named after it (ADR 2341's note on 2141): an
+      // app may refuse to open it, and the customer is better given the business's own.
+      if (/^(?!https:)[a-z][a-z0-9+.-]*:/i.test(found)) {
+        value ??= found;
+        continue;
       }
+      value = found;
+      break;
     }
   }
   return { value, opensAt: iso(opens), closesAt: iso(closes) };

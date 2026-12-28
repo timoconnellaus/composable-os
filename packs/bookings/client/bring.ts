@@ -93,7 +93,15 @@ function askOf(
     id: gear.id,
     name: gear.name,
     heading: gotIt(gear.name, who),
-    note: same ? t("gym.bring.last") : gear.must ? null : t("gym.bring.niceToHave"),
+    note:
+      [
+        same ? t("gym.bring.last") : gear.must ? null : t("gym.bring.niceToHave"),
+        // Somebody else has the last one, so it isn't among the ways offered.
+        gear.gone?.includes("borrow") ? t("gym.bring.noneToBorrow") : null,
+        gear.gone?.includes("buy") ? t("gym.bring.soldOut") : null,
+      ]
+        .filter(Boolean)
+        .join(". ") || null,
     choices: gear.ways.map((w) => ({
       way: w.way,
       label: labels[w.way],

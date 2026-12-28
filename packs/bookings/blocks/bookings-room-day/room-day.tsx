@@ -90,7 +90,11 @@ export function RoomDay({
       <div>
         <PageHeader title={t("gym.room.title")} />
         <div className="px-4 py-4 sm:px-6">
-          {read.error ? <CouldNotLoad onAgain={() => void read.refetch?.()} /> : <Loading />}
+          {read.error ? (
+            <CouldNotLoad onAgain={() => void read.refetch?.()} />
+          ) : (
+            <Loading shape="calendar" />
+          )}
         </div>
       </div>
     );

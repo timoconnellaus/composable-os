@@ -4,8 +4,9 @@
 // 2132), the host's own set-up pages about it
 // (agreements, kinds of note) and the set-up lists filed under the place (class types, rooms),
 // exactly as `places.mine` gives them. Nothing else is shown.
+import type { MyPlaces } from "@composable-os/core";
 import { Card, CardDescription, CardHeader, CardTitle } from "@composable-os/ui/components/card";
-import { Skeleton } from "@composable-os/ui/components/skeleton";
+import { PageSkeleton } from "@composable-os/ui/components/page-skeleton";
 import { createFileRoute } from "@tanstack/react-router";
 import { ChevronRightIcon, ListOrderedIcon } from "lucide-react";
 import { EmptyState } from "#/components/empty-state";
@@ -14,17 +15,60 @@ import { RouteLink } from "#/components/places/route-link";
 import {
   isBuiltScreen,
   type MyScreen,
+  prepareScreen,
+  readMyScreens,
   ScreenView,
   screenWidth,
   useMyScreens,
 } from "#/components/screens/screens";
 import { ExtensionSettingsForm } from "#/components/settings/extension-settings";
-import { useMyPlaces } from "#/lib/places";
+import { opensWith, read } from "#/lib/page-reads";
+import { readMyPlaces, useMyPlaces } from "#/lib/places";
 
 export const Route = createFileRoute("/_app/settings/business/$place")({
-  staticData: { pageWidth: "narrow" },
+  staticData: { pageWidth: "narrow", skeleton: "form" },
+  loader: (page) => {
+    const { place } = page.params;
+    const { user } = page.context;
+    return opensWith(page, [
+      async (client) => {
+        const [places, mine] = await Promise.all([
+          readMyPlaces(client, user.id),
+          readMyScreens(client, user.id),
+        ]);
+        const packs = packSettingsAt(places.settings, place);
+        const screens = settingsScreens(mine.screens);
+        await Promise.all(
+          packs.map((entry) => {
+            const screen = entry.mayChange ? screens.get(entry.ref) : undefined;
+            return screen
+              ? prepareScreen(client, screen, {
+                  reader: page.context,
+                  words: mine.words,
+                  ahead: false,
+                })
+              : read("extensionSettings.list", { extension: entry.ref })(client);
+          }),
+        );
+      },
+    ]);
+  },
   component: BusinessPlacePage,
 });
+
+type Settings = MyPlaces["settings"];
+
+const packSettingsAt = (settings: Settings, place: string) =>
+  (settings.find((g) => g.place === place)?.entries ?? []).filter((e) => e.kind === "packSettings");
+
+/** The page a pack drew for its settings, by pack. */
+function settingsScreens(screens: readonly MyScreen[]): Map<string, MyScreen> {
+  return new Map(
+    screens
+      .filter((s) => s.onSettings && isBuiltScreen(s.pack, s.key))
+      .map((screen) => [screen.pack, screen]),
+  );
+}
 
 function BusinessPlacePage() {
   const { place } = Route.useParams();
@@ -35,7 +79,7 @@ function BusinessPlacePage() {
   if (places.isPending || screens.isPending) {
     return (
       <PageLayout title="Settings" back={back}>
-        <Skeleton className="h-40" />
+        <PageSkeleton shape="form" inPage label="Settings" />
       </PageLayout>
     );
   }
@@ -49,14 +93,11 @@ function BusinessPlacePage() {
       </PageLayout>
     );
   }
-  const packs = group.entries.filter((e) => e.kind === "packSettings");
+  const packs = packSettingsAt(places.data?.settings ?? [], place);
   // Core's own set-up pages (agreements, checklists) and the set-up lists, each a page of its own.
   const pages = group.entries.filter((e) => e.kind !== "packSettings");
-  // The page a pack drew for its settings, for whoever may change them; anyone else reads the list.
-  const drawn = new Map<string, MyScreen>();
-  for (const screen of screens.data?.screens ?? []) {
-    if (screen.onSettings && isBuiltScreen(screen.pack, screen.key)) drawn.set(screen.pack, screen);
-  }
+  // For whoever may change them; anyone else reads the list.
+  const drawn = settingsScreens(screens.data?.screens ?? []);
   const pageOf = (entry: (typeof packs)[number]) =>
     entry.mayChange ? drawn.get(entry.ref) : undefined;
   const own = packs.map(pageOf).find((screen) => screen !== undefined);

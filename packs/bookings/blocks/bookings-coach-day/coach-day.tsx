@@ -1,22 +1,32 @@
 // A coach's own one to ones today, on their phone. Follows the owner's drawing
 // (.kim/mockups/gym/coaching/, "a-coachs-day"): the day in order with what is done, one opened,
 // marked done or not come, then the same client's next. The host lists only the signed-in
-// person's own; whether one may be marked yet, and what pays for the next, are its answers.
+// person's own; under it, who is due a review and the times kept every week (stage 174). Whether one may be marked yet, and what pays for the next, are its answers.
 import { formatClock, formatDay } from "@composable-os/client";
 import type { BookingsHooks, CoachSession } from "@composable-os/pack-bookings/client";
 import { t } from "@composable-os/pack-bookings/messages";
 import { ChevronRightIcon } from "lucide-react";
 import { useState } from "react";
 import { CouldNotLoad, Loading } from "../bookings-one-to-one-parts/parts.tsx";
+import { WeeklyTimes } from "../bookings-one-to-one-parts/weekly-times.tsx";
 import { Badge } from "../ui-badge/badge.tsx";
 import { EmptyState } from "../ui-empty-state/empty-state.tsx";
 import { ItemButton, ItemContent, ItemDescription, ItemTitle } from "../ui-item/item.tsx";
 import { PageHeader } from "../ui-page-layout/page-layout.tsx";
+import { DueReviews } from "./due-reviews.tsx";
 import { OneSession } from "./one-session.tsx";
 
 export type CoachDayHooks = Pick<
   BookingsHooks,
-  "useCoachOneToOnes" | "useCoachOneToOne" | "useCoachMark" | "useCoachTimes" | "useCoachBookNext"
+  | "useCoachOneToOnes"
+  | "useCoachOneToOne"
+  | "useCoachMark"
+  | "useCoachTimes"
+  | "useCoachBookNext"
+  | "useCoachHoldWeekly"
+  | "useCoachWeeklyTimes"
+  | "useCoachStopWeekly"
+  | "useCoachReviews"
 >;
 
 /** "Personal training, 45 min · by video". */
@@ -33,6 +43,8 @@ export function CoachDay({ bookings, recordId }: { bookings: CoachDayHooks; reco
   // One a notice opens (`recordId`), or one pressed here.
   const [opened, setOpened] = useState<string | null>(recordId ?? null);
   const [notice, setNotice] = useState<string | null>(null);
+  const weekly = bookings.useCoachWeeklyTimes();
+  const stop = bookings.useCoachStopWeekly();
   if (opened) {
     return (
       <OneSession
@@ -47,6 +59,7 @@ export function CoachDay({ bookings, recordId }: { bookings: CoachDayHooks; reco
           setOpened(null);
           setNotice(said);
           void day.refetch?.();
+          void weekly.refetch?.();
         }}
       />
     );
@@ -115,6 +128,23 @@ export function CoachDay({ bookings, recordId }: { bookings: CoachDayHooks; reco
             )}
           />
         )}
+        <DueReviews bookings={bookings} />
+        <WeeklyTimes
+          times={weekly.data?.times ?? []}
+          lineOf={(w) =>
+            [w.person?.name ?? t("gym.coachDay.noName"), w.service].filter(Boolean).join(" · ")
+          }
+          busy={stop.isPending}
+          onStop={async (weeklyId) => {
+            try {
+              const answer = await stop.mutateAsync({ weeklyId });
+              setNotice(answer.result === "refused" ? answer.message : t("gym.weeklyTime.stopped"));
+            } catch {
+              setNotice(t("gym.oneToOne.offline"));
+            }
+            void weekly.refetch?.();
+          }}
+        />
       </div>
     </div>
   );

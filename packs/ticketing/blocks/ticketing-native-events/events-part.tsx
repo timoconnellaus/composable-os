@@ -1,48 +1,56 @@
-// The events coming up, as cards on a tab of the app (a gym's Home): a wide picture, the name, when
-// it is, and "You're going" once a place is booked. The whole card opens the event over the tab. A
-// business with nothing on sale has no cards. Follows the owner's drawing
-// (.kim/mockups/gym/community/member-app.html#home).
+// The next event, as a card on Home among the posts (ADR 2160): a wide picture, the name, when it is,
+// and "You're going" once a place is booked. The whole card opens the event over the tab. A business
+// with nothing on sale has no card; the events after it are in the calendar. Follows the owner's
+// drawing (.kim/mockups/gym/community/member-app.html#home).
 //
-//   home: [eventsPart({ ticketing, pay, agreements }), newsPart({ … })]
+//   const events = useEventCard({ ticketing, pay, agreements });
+//   home: [communityPart({ …, cards: events })]
 import type { EventOnSale } from "@composable-os/pack-ticketing/client";
 import { shortMoment } from "@composable-os/pack-ticketing/client";
 import { t } from "@composable-os/pack-ticketing/messages";
 import { ChevronRight } from "lucide-react-native";
-import type { ReactNode } from "react";
+import { type ReactElement, type ReactNode, useMemo } from "react";
 import { Image, Pressable, StyleSheet, View } from "react-native";
 import { BackHeader } from "../native-base/back-header.tsx";
 import { Button } from "../native-base/button.tsx";
 import { Icon } from "../native-base/icon.tsx";
+import { PageSkeleton } from "../native-base/page-skeleton.tsx";
 import { Screen } from "../native-base/screen.tsx";
-import type { TabPart, TabPartContext } from "../native-base/tab-parts.tsx";
+import type { TabPartContext } from "../native-base/tab-parts.tsx";
 import { Text } from "../native-base/text.tsx";
 import { theme } from "../native-base/theme.ts";
 import { EventPage, type EventPageProps } from "./event-page.tsx";
 
-/** How many events a tab shows. */
-const NEXT = 3;
-
-/** The events as a part of a tab. */
-export function eventsPart(props: EventPageProps): TabPart {
-  return { key: "ticketing.events", render: (context) => <Events {...props} context={context} /> };
-}
-
-function Events({ context, ...props }: EventPageProps & { context: TabPartContext }) {
-  // The soonest, with no more than the tab shows. One that did not load leaves the tab as it is:
-  // the tab's own parts say when the phone has no signal.
-  const events = props.ticketing.useEventsOnSale({ limit: NEXT });
-  return (events.data?.events ?? []).map((event) => (
-    <EventCard
-      key={event.id}
-      ticketing={props.ticketing}
-      event={event}
-      onPress={() =>
-        context.show((onBack) => (
-          <OpenEvent {...props} event={event} back={context.from} onBack={onBack} />
-        ))
-      }
-    />
-  ));
+/**
+ * The next event, as a card for the feed on Home. None while there is none on sale, or it did not
+ * load: Home's own parts say when the phone has no signal.
+ */
+export function useEventCard(
+  props: EventPageProps,
+): readonly { key: string; draw: (context: TabPartContext) => ReactElement }[] {
+  const event = props.ticketing.useEventsOnSale({ limit: 1 }).data?.events[0];
+  return useMemo(
+    () =>
+      event
+        ? [
+            {
+              key: "ticketing.event",
+              draw: ({ show, from }) => (
+                <EventCard
+                  ticketing={props.ticketing}
+                  event={event}
+                  onPress={() =>
+                    show((onBack) => (
+                      <OpenEvent {...props} event={event} back={from} onBack={onBack} />
+                    ))
+                  }
+                />
+              ),
+            },
+          ]
+        : [],
+    [event, props],
+  );
 }
 
 export function EventCard({
@@ -131,7 +139,9 @@ function EventNamed({
   return (
     <Screen>
       <BackHeader back={back} onBack={onBack} title="" />
-      {found.isPending ? null : (
+      {found.isPending ? (
+        <PageSkeleton shape="record" label={t("event.who")} />
+      ) : (
         <>
           <Text tone="muted">{t("event.notLoaded")}</Text>
           <Button quiet label={t("event.tryAgain")} onPress={() => void found.refetch?.()} />

@@ -21,6 +21,7 @@ import { EmptyState } from "../ui-empty-state/empty-state.tsx";
 import { FieldError } from "../ui-field/field.tsx";
 import { ItemButton, ItemContent, ItemTitle } from "../ui-item/item.tsx";
 import { PageHeader } from "../ui-page-layout/page-layout.tsx";
+import { PageSkeleton } from "../ui-page-skeleton/page-skeleton.tsx";
 import { BackTo, Rows, StandIns, StandingBadge } from "./parts.tsx";
 import { PersonCertificatesPage, type PersonHooks } from "./person.tsx";
 
@@ -58,7 +59,7 @@ function FindStandIn({
   const date = dateIn(work.startsAt, zone);
   const day = rostering.useWeek({ from: date, to: date });
   const shift = day.data?.shifts.find((s) => s.id === work.id && s.object === work.object);
-  if (day.isPending) return <p aria-busy="true">{t("rostering.certificates.loading")}</p>;
+  if (day.isPending) return <PageSkeleton inPage shape="list" />;
   if (day.error) return <FieldError>{rosterRefusal(day.error).message}</FieldError>;
   if (!shift) return <p role="status">{t("rostering.certificates.workGone")}</p>;
   return (
@@ -81,7 +82,7 @@ export function Certificates({ rostering, links }: { rostering: Hooks; links?: S
   const [open, setOpen] = useState<string | null>(null);
   const [finding, setFinding] = useState<StandIn | null>(null);
   if (me.isPending || (rosters && (team.isPending || asked.isPending))) {
-    return <p aria-busy="true">{t("rostering.certificates.loading")}</p>;
+    return <PageSkeleton shape="table" label={t("rostering.certificates.title")} />;
   }
   if (me.error || !me.data) return <FieldError>{rosterRefusal(me.error).message}</FieldError>;
   if (!rosters) return <p role="status">{t("rostering.certificates.rostersOnly")}</p>;

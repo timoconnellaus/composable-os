@@ -23,6 +23,7 @@ import {
   guestMinorNotice,
   pointsOfObjects,
 } from "../agreements/enforce.ts";
+import { enforceContactPurchase } from "../care/enforce.ts";
 import {
   CODE_NOT_VALID,
   type CodeOutcome,
@@ -38,12 +39,15 @@ import { creditNoteObject, invoiceObject } from "../fields/invoice.ts";
 import { type OrderState, orderObject } from "../fields/order.ts";
 import type { FieldDefinition, ObjectDefinition } from "../fields/types.ts";
 import type { Guesses } from "../guesses.ts";
+import type { HeldThing } from "../health/checks.ts";
+import { enforceHealthPurchase } from "../health/purchase.ts";
 import { newId } from "../ids.ts";
 import { mulDivHalfUp } from "../invoices/tax.ts";
 import { homeOf } from "../locations/home.ts";
 import { byLocationFields, valuesAt } from "../locations/values.ts";
 import { enforceNeedsPurchase } from "../needs/enforce.ts";
 import { type HandlerContext, recordHostChange } from "../operation.ts";
+import { enforceHoldPurchase } from "../person-stops/enforce.ts";
 import type { Principal } from "../principals.ts";
 import { viewColumnOf } from "../records/columns.ts";
 import { applyTransition } from "../records/lifecycle.ts";
@@ -51,6 +55,8 @@ import { callerOf, type Mover } from "../records/transitions.ts";
 import { extensionSettingValues, pathReader } from "../records/windows.ts";
 import { loadGeneralSettings } from "../settings.ts";
 import { FEE_LINE, feesFor, type Joiner } from "../subscriptions/fees.ts";
+import { type LeaveTerms, leaveTermsOf } from "../subscriptions/leaving-terms.ts";
+import { type PauseTerms, pauseTermsOf } from "../subscriptions/pause-terms.ts";
 import {
   choosePrice,
   type PlanPrice,
@@ -60,7 +66,7 @@ import {
   priceItem,
 } from "../subscriptions/prices.ts";
 import { type PayDay, payDayOf } from "../subscriptions/terms.ts";
-import { addLocalDays, localDateStart, parseLocalDate } from "../time/local.ts";
+import { addLocalDays, localDateStart, localDay, parseLocalDate } from "../time/local.ts";
 import {
   type AnyRow,
   buyableSource,
@@ -68,8 +74,10 @@ import {
   type VisibleSource,
   visibleSource,
 } from "../visibility/index.ts";
+import { enforceMayJoin } from "../warnings/bar.ts";
 import { enforceWhoPurchase, listIn } from "../who-can/enforce.ts";
 import { type Adjusted, type AdjustmentShare, applyAdjustments } from "./adjustments.ts";
+import { enforceAdultPurchase } from "./adults.ts";
 import { GIFT_LINE, SAID_MOST } from "./gifts.ts";
 import {
   applyGoodsRules,
@@ -80,6 +88,7 @@ import {
   goodsFactsOf,
   type QuoteProblem,
 } from "./goods.ts";
+import { onceEveryOf } from "./had-once.ts";
 import { claimOrderPlaces } from "./holds.ts";
 import { MembersNow, memberPriceIn } from "./member-price.ts";
 import { holdOncePerPerson } from "./once.ts";
@@ -177,6 +186,8 @@ export interface LineRequest {
   gift?: number | undefined;
   /** Who each one is for, of a thing booked by name (ADR 2433), as `peopleOf` checked them. */
   who?: readonly LinePerson[] | undefined;
+  /** The first day of what it grants, as its buyer picked it (`YYYY-MM-DD`, ADR 2420). */
+  firstDay?: string | undefined;
 }
 
 /** A line as a caller asks for it, before the host has said who each one is for. */
@@ -205,10 +216,19 @@ export interface PricedLine {
   /** The plan's price chosen (ADR 2110), and the day everybody pays, when there is one. */
   price?: PlanPrice;
   payDay?: PayDay | null;
+  /** What leaving takes for whoever joins now (ADR 2210), and how many days ahead one may start. */
+  leaveTerms?: LeaveTerms | null;
+  /** What pausing takes, for whoever joins now; null: the plan's rules as they are (stage 162). */
+  pauseTerms?: PauseTerms | null;
+  startWithin?: number;
   /** A plan paid once, upfront (ADR 2113): how long the line gives it for. */
   upfront?: { priceId: string; lasts: PriceLength };
+  /** The first day of what it grants, when its buyer picked one (ADR 2420). */
+  firstDay?: string;
   /** Sold once per Person (ADR 0512): the record's `onePerPerson` field is on. */
   once?: boolean;
+  /** They may have another after so many months (ADR 2471); null: once for good. */
+  onceEvery?: number | null;
   /** At what members pay (ADR 2430). */
   member?: boolean;
   /** Costs nothing, and may (ADR 2431). */
@@ -236,7 +256,8 @@ export type LineRule =
   | "amount_not_asked"
   | "amount_least"
   | "amount_most"
-  | "gift_not_asked";
+  | "gift_not_asked"
+  | "first_day";
 
 function refuseLine(rule: LineRule, line: number, message: string, extra?: object): never {
   throw new ValidationError(message, { rule, line, ...extra });
@@ -521,6 +542,21 @@ export async function priceLines(
       }
       granting += line.quantity;
     }
+    if (line.firstDay !== undefined) {
+      const ahead = sellable.grants?.valid?.firstDay;
+      const most = ahead ? read(ahead.slice("item.".length)) : null;
+      const today = localDay(now, await businessZone());
+      const last = localDay(now, await businessZone(), Number(most ?? 0)).date;
+      if (most === null) {
+        refuseLine("first_day", index, "Its first day is not chosen when it is bought");
+      }
+      if (!parseLocalDate(line.firstDay) || line.firstDay < today.date || line.firstDay > last) {
+        refuseLine("first_day", index, "Choose a first day from the days offered", {
+          from: today.date,
+          until: last,
+        });
+      }
+    }
     let deposit: PricedLine["deposit"] = null;
     if (sellable.deposit) {
       const amount = toMinorUnits(read(sellable.deposit.amount), currency);
@@ -539,9 +575,17 @@ export async function priceLines(
       sellable.goods || sellable.delivery
         ? await goodsFactsOf(db, object, sellable, row, currency)
         : {};
+    const { payDay, leaving } = sellable.recurring ?? {};
+    const settings =
+      (payDay || leaving) && object.extension
+        ? await extensionSettingValues(db, object.extension)
+        : {};
+    const startWithin = Number(settings[leaving?.settings.startWithin ?? ""] ?? 0);
     const shared = {
       ...facts,
-      ...(onceFlag === 1 || onceFlag === true ? { once: true } : {}),
+      ...(onceFlag === 1 || onceFlag === true
+        ? { once: true, onceEvery: onceEveryOf(object, read) }
+        : {}),
       ...(sellable.recurring && !upfront
         ? {
             recurring: {
@@ -550,19 +594,29 @@ export async function priceLines(
               trialDays:
                 typeof trial === "number" && Number.isInteger(trial) && trial > 0 ? trial : null,
             },
-            payDay: sellable.recurring.payDay
-              ? payDayOf(
-                  object,
-                  read,
-                  object.extension ? await extensionSettingValues(db, object.extension) : {},
-                )
-              : null,
+            payDay: payDay ? payDayOf(object, read, settings) : null,
+            leaveTerms: leaveTermsOf(
+              leaving,
+              read,
+              settings,
+              { leaveAmount: price?.leaveAmount ?? null },
+              currency,
+              null,
+            ),
+            pauseTerms: pauseTermsOf(
+              sellable.recurring.pausing,
+              read,
+              price?.pause ?? null,
+              currency,
+            ),
+            startWithin: Number.isInteger(startWithin) ? Math.max(0, startWithin) : 0,
           }
         : {}),
       ...(price ? { price } : {}),
       ...(upfront && price?.id && price.length
         ? { upfront: { priceId: price.id, lasts: price.length } }
         : {}),
+      ...(line.firstDay ? { firstDay: line.firstDay } : {}),
       object: object.name,
       recordId: line.id,
       title: title == null || title === "" ? object.label : String(title),
@@ -841,17 +895,25 @@ export interface NewOrder {
    * dependant (`order.startHeld`). Left out, the order's Person.
    */
   participantId?: string | null;
+  /** What a record made in this same batch books, which cannot be read yet (`order.startHeld`). */
+  books?: readonly HeldThing[];
   /**
    * Who holds what it grants, when not the order's Person (ADR 2231): the child a parent buys it
    * for, already checked (`heldBy`). They are its participant too.
    */
   forPersonId?: string | null;
+  /** The location staff sold it at, when not the one it belongs to (ADR 2452). */
+  soldAt?: string | null | undefined;
   /** A visitor's acceptances, carried in the buying call (only `placedAs: "public"`). */
   agreements?: readonly GuestAcceptance[] | undefined;
   /** The age rules a person on the staff let the buyer past (ADR 2041). */
   agesPast?: readonly AgeRule[] | undefined;
   /** Let past who it is for, by a person on the staff (ADR 2300). */
   whoPast?: readonly string[] | undefined;
+  /** `person_on_hold`, when a person on the staff let them past it, with a reason (ADR 2060). */
+  heldPast?: readonly string[] | undefined;
+  /** The rules about an adult with a child, let past the same way (ADR 2270). */
+  adultPast?: readonly string[] | undefined;
   /** `people_limit`, when a person on the staff let them past how many one booking may have. */
   peoplePast?: readonly string[] | undefined;
   /** `needs`, when a person on the staff let them past it (ADR 2171). */
@@ -918,6 +980,107 @@ export interface StartedOrder {
   deal: Deal | null;
   /** Whether the code given applied (false: a better deal did); null when none was given. */
   codeApplied: boolean | null;
+}
+
+/**
+ * Every rule on who may have what is bought, asked before anything is written, whether they pay for
+ * it or take it free (`takeFree`). Returns the agreements' guards for the batch.
+ */
+export async function enforceBuying(
+  ctx: HandlerContext,
+  lines: readonly PricedLine[],
+  input: Pick<
+    NewOrder,
+    | "placedAs"
+    | "personId"
+    | "agreements"
+    | "books"
+    | "location"
+    | "agesPast"
+    | "whoPast"
+    | "needsPast"
+    | "adultPast"
+    | "heldPast"
+  > & { participant: string | null },
+) {
+  const { participant } = input;
+  const guest = input.placedAs === "public";
+  // Nobody the business said can't join again buys a pass (stage 180, ADR 2402).
+  await enforceMayJoin(
+    ctx,
+    lines.map((line) => line.object),
+    participant,
+    { visitor: guest },
+  );
+  // Nobody pays for what a health answer keeps them from (stage 177, ADR 2373): first, as a hold is
+  // wherever someone books. A visitor is judged by what they have just answered.
+  const health = (who: string | null, items: readonly { object: string; id: string }[]) =>
+    enforceHealthPurchase(ctx, items, {
+      guest,
+      personId: who,
+      agreements: input.agreements,
+      books: input.books,
+    });
+  if (guest) {
+    await health(
+      null,
+      lines.map((line) => ({ object: line.object, id: line.recordId })),
+    );
+  }
+  // Everybody it is for that the host knows is asked in turn (ADR 2433): each about what is on the
+  // order for them. Of a guest the host knows nothing yet, so what needs a plan, a proof or a level
+  // is refused for them, their age is asked at the door, and they sign for themselves once booked.
+  const asked = askedOf(lines, guest ? null : participant);
+  const priceItems = lines.flatMap((line) =>
+    line.upfront ? priceItem(line.object, line.upfront.priceId) : [],
+  );
+  for (const { personId: who, known, items } of asked) {
+    const objects = items.map((item) => item.object);
+    if (known && !guest) {
+      await health(who, items);
+      // Nor books a place at something while they are on hold or suspended (ADR 2060).
+      await enforceHoldPurchase(ctx, objects, who, input.heldPast);
+    }
+    // Nobody buys what is not for their age (stage 144, ADR 2041), before anything they must agree
+    // to. A visitor is nobody the host knows, whoever the address matches: they sign in first.
+    if (known) {
+      await enforceAgesPurchase(ctx, items, who, input.agesPast, { child: who !== input.personId });
+    }
+    // Nor a place for a young child with no adult coming (ADR 2270).
+    if (known && who) {
+      await enforceAdultPurchase(ctx, lines, who, {
+        personId: input.personId,
+        past: input.adultPast,
+      });
+    }
+    // Nor what is for other people (stage 170, ADR 2300): new people, locals, people with proof.
+    await enforceWhoPurchase(ctx, [...items, ...priceItems], who, input.whoPast);
+    // Nor without the level or skill it needs first (ADR 2171).
+    await enforceNeedsPurchase(ctx, items, who, [
+      ...(input.agesPast ?? []),
+      ...(input.needsPast ?? []),
+    ]);
+    if (!known) continue;
+    // Nor before a parent or guardian signed that they may join (ADR 2232), where that is on.
+    await enforceSignedPurchase(ctx, objects, who);
+    // Nor before the emergency contact the business needs (ADR 2383), a child's as their own.
+    await enforceContactPurchase(ctx, objects, who);
+  }
+  // Nobody pays without the agreements they need (stage 44 step 3, ADR 0644): asked at the points
+  // the bought objects declare, before anything is written, with the guard in this batch. A
+  // visitor's acceptances in the call are checked now and recorded after the order (below).
+  const points = pointsOfObjects(lines.map((line) => line.object));
+  const agree = (who: string | null) =>
+    enforcePurchase(
+      ctx,
+      points,
+      { guest, participant: who, payer: input.personId, location: input.location },
+      input.agreements,
+    );
+  const coming = guest ? [] : asked.filter((one) => one.known).map((one) => one.personId);
+  const agreed = await agree(coming.length ? (coming[0] ?? null) : participant);
+  for (const who of coming.slice(1)) ctx.write(...(await agree(who)).guards);
+  return agreed;
 }
 
 /**
@@ -1055,48 +1218,8 @@ export async function createOrder(ctx: HandlerContext, input: NewOrder): Promise
   }
 
   const id = input.id ?? newId("order");
-  // Everybody it is for that the host knows is asked in turn (ADR 2433): each about what is on the
-  // order for them. Of a guest the host knows nothing yet, so what needs a plan, a proof or a level
-  // is refused for them, their age is asked at the door, and they sign for themselves once booked.
   const guest = input.placedAs === "public";
-  const asked = askedOf(lines, guest ? null : participant);
-  const priceItems = lines.flatMap((line) =>
-    line.upfront ? priceItem(line.object, line.upfront.priceId) : [],
-  );
-  for (const { personId: who, known, items } of asked) {
-    // Nobody buys what is not for their age (stage 144, ADR 2041), before anything they must agree
-    // to. A visitor is nobody the host knows, whoever the address matches: they sign in first.
-    if (known) await enforceAgesPurchase(ctx, items, who, input.agesPast);
-    // Nor what is for other people (stage 170, ADR 2300): new people, locals, people with proof.
-    await enforceWhoPurchase(ctx, [...items, ...priceItems], who, input.whoPast);
-    // Nor without the level or skill it needs first (ADR 2171).
-    await enforceNeedsPurchase(ctx, items, who, [
-      ...(input.agesPast ?? []),
-      ...(input.needsPast ?? []),
-    ]);
-    // Nor before a parent or guardian signed that they may join (ADR 2232), where that is on.
-    if (known) {
-      await enforceSignedPurchase(
-        ctx,
-        items.map((item) => item.object),
-        who,
-      );
-    }
-  }
-  // Nobody pays without the agreements they need (stage 44 step 3, ADR 0644): asked at the points
-  // the bought objects declare, before anything is written, with the guard in this batch. A
-  // visitor's acceptances in the call are checked now and recorded after the order (below).
-  const points = pointsOfObjects(lines.map((line) => line.object));
-  const agree = (who: string | null) =>
-    enforcePurchase(
-      ctx,
-      points,
-      { guest, participant: who, payer: input.personId },
-      input.agreements,
-    );
-  const coming = guest ? [] : asked.filter((one) => one.known).map((one) => one.personId);
-  const agreed = await agree(coming.length ? (coming[0] ?? null) : participant);
-  for (const who of coming.slice(1)) ctx.write(...(await agree(who)).guards);
+  const agreed = await enforceBuying(ctx, lines, { ...input, participant });
   // A visitor's order always has its address; only an invoice's (staff's) may have none.
   const guestRows = await agreed.guestRows({ orderId: id, email: input.email ?? "" });
 
@@ -1144,6 +1267,7 @@ export async function createOrder(ctx: HandlerContext, input: NewOrder): Promise
     invoice_id: invoice?.id ?? null,
     credited: 0,
     location: input.location ?? null,
+    sold_at: input.soldAt ?? null,
     for_person_id: forPersonId,
   };
   // The host creates the order: its first history row is the host's, whoever is buying.
@@ -1192,6 +1316,7 @@ export async function createOrder(ctx: HandlerContext, input: NewOrder): Promise
               lasts: line.upfront.lasts.count,
             }
           : {}),
+        ...(line.firstDay ? { first_day: line.firstDay } : {}),
       }),
     ),
     ...outcome.history,
@@ -1264,6 +1389,7 @@ export async function createOrder(ctx: HandlerContext, input: NewOrder): Promise
         recordId: line.recordId,
         quantity: line.quantity,
         position: line.position,
+        every: line.onceEvery ?? null,
       })),
     { personId: participant, placedAs: input.placedAs },
   );

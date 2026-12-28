@@ -512,7 +512,7 @@ describe("a member", () => {
   it("offers no PDF of a certificate a PDF can't show, on the website or in the app", async () => {
     const certificate = {
       business: "Kestrel Lane Gym",
-      name: "李小龙",
+      name: "测试学员",
       says: "has reached",
       what: "Yellow belt",
       on: "Tue 23 Feb 2027",
@@ -536,7 +536,7 @@ describe("a member", () => {
       [<CertificateView key="web" {...web} />, "Print this page"],
     ] as const) {
       await mount(screen);
-      expect(words()).toContain("李小龙");
+      expect(words()).toContain("测试学员");
       expect(words()).toContain(how);
       expect(words()).not.toContain("Save the certificate");
       await act(async () => root?.unmount());

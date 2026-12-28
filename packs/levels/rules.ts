@@ -29,6 +29,8 @@ export interface Skill {
   /** Classes attended that tick it by themselves. Null: a person ticks it. */
   autoClasses: number | null;
   autoTypes: readonly string[];
+  /** Done once they came to the one to one they get it in. */
+  autoOneToOne: boolean;
   /** Where people get it. Null: they ask. */
   from: SkillFrom | null;
 }

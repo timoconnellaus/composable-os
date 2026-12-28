@@ -1,12 +1,19 @@
-// Command palette, shortcut sheet and the approval policy page.
+// Search, shortcut sheet and the approval policy page.
 import { expect, test } from "@playwright/test";
-import { createPerson, expectNoHorizontalScroll, open, pressUntil, unique } from "./helpers.ts";
+import {
+  createPerson,
+  expectNoHorizontalScroll,
+  open,
+  openSearch,
+  pressUntil,
+  unique,
+} from "./helpers.ts";
 
 test("Cmd-K navigates, creates and finds people", async ({ page }) => {
   const token = unique("cmdk");
   await open(page, "/");
 
-  const palette = page.getByRole("dialog", { name: "Command palette" });
+  const palette = page.getByRole("dialog", { name: "Search" });
   await pressUntil(page, "ControlOrMeta+k", palette);
   await page.keyboard.type("organisations");
   await page.keyboard.press("Enter");
@@ -14,9 +21,9 @@ test("Cmd-K navigates, creates and finds people", async ({ page }) => {
   await expect(page).toHaveURL(/\/organisations$/);
   await expect(page.getByRole("heading", { level: 1, name: "Organisations" })).toBeVisible();
 
-  // The header button opens it too; "New person" opens the create dialog.
-  await page.getByTestId("open-palette").click();
-  await page.keyboard.type("new person");
+  // The header button opens it too; "Add customer" opens the create dialog.
+  await openSearch(page);
+  await page.keyboard.type("new customer");
   await page.keyboard.press("Enter");
   await expect(page.getByRole("dialog", { name: "New person" })).toBeVisible();
   await page.keyboard.press("Escape");

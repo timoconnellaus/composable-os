@@ -20,7 +20,7 @@ export function CoachWords({
   const [said, setSaid] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
   if (read.error) return <CouldNotLoad onAgain={() => void read.refetch?.()} />;
-  if (!read.data) return <Loading />;
+  if (!read.data) return <Loading shape="form" />;
   const { name, words, waiting, certificates, shown } = read.data.page;
 
   async function answer(show: boolean) {

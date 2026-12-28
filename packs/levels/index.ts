@@ -13,7 +13,12 @@
 //   - a grading only the invited can book is the event's own `needs`, and an invitation is what
 //     answers it (ADR 2350). An invited person, or their parent, may say not this time.
 import { defineExtension } from "@composable-os/sdk";
-import { afterAClass, everyMorning, everyMorningWithClasses } from "./automations.ts";
+import {
+  afterAClass,
+  afterAOneToOne,
+  everyMorning,
+  everyMorningWithClasses,
+} from "./automations.ts";
 import { grade, undoGrade } from "./grade.ts";
 import {
   eventChanged,
@@ -626,6 +631,7 @@ export default defineExtension({
           label: "Grading",
           block: "levels-grading",
           export: "GradingDay",
+          skeleton: "list",
           width: "standard",
           opens: ["grading", "grade"],
           uses: ["ticketing"],
@@ -651,7 +657,13 @@ export default defineExtension({
         "class's people by level.",
       needs: ["bookings"],
       permissions: {
-        read: ["bookings.booking", "bookings.class", "bookings.classtype", "bookings.service"],
+        read: [
+          "bookings.booking",
+          "bookings.class",
+          "bookings.classtype",
+          "bookings.service",
+          "bookings.appointment",
+        ],
         // What each class type needs, for the classes a new level opens.
         operations: ["needs.check"],
       },
@@ -718,16 +730,23 @@ export default defineExtension({
             to: "bookings.service",
             description: "Empty, with no class type either: they ask.",
           },
+          autoOneToOne: {
+            type: "boolean",
+            label: "Done by itself after that one to one",
+            readWith: ["signedIn"],
+            description: "Once they came to it (a first assessment). Off: a person ticks it.",
+          },
         },
       },
       tools: { classLevels, nextClasses },
-      automations: { afterAClass, everyMorningWithClasses },
+      automations: { afterAClass, afterAOneToOne, everyMorningWithClasses },
       screens: {
         classLevels: {
           label: "Levels",
           block: "levels-class",
           export: "ClassLevels",
           width: "wide",
+          skeleton: "table",
           opens: ["classLevels", "move"],
           uses: ["bookings"],
           record: { object: "bookings.class", as: "classId", tab: "bookings", order: 5 },
@@ -742,6 +761,7 @@ export default defineExtension({
       block: "levels-setup",
       export: "LevelsSetup",
       width: "standard",
+      skeleton: "list",
       opens: ["save"],
       writes: [SET],
       page: { object: SET },
@@ -752,6 +772,7 @@ export default defineExtension({
       block: "levels-people",
       export: "LevelsPeople",
       width: "wide",
+      skeleton: "list",
       place: { key: "people", order: 40 },
       opens: ["people", "move"],
     },
@@ -760,6 +781,7 @@ export default defineExtension({
       block: "levels-person",
       export: "PersonLevels",
       width: "standard",
+      skeleton: "list",
       opens: ["person", "move"],
       record: { object: "person", as: "personId", tab: "training", order: 10 },
     },

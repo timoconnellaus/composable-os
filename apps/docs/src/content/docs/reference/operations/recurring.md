@@ -144,6 +144,32 @@ Platform use only: make one series' records that are due, up to its horizon, as 
 | --- | --- | --- | --- | --- |
 | `made` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 |   |
 | `more` | boolean | yes |   |   |
+| `records` | array of string | yes |   | Those made, where others go with each every time |
+
+## recurring.join
+
+Platform use only: give a record a series just made whoever else goes with it every time (who else gives a weekly class), as the host. Returns how many.
+
+|  |  |
+| --- | --- |
+| Permission | `records:write` |
+| Risk | `write` |
+| Audiences | `staff` |
+| Actors | `automation` |
+| Also | a host step: never queued for review when the host itself calls it (`hostStep`); not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `object` | string | yes | min length 1, max length 81 |   |
+| `id` | string | yes | min length 1, max length 64 |   |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `joined` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 |   |
 
 ## recurring.split
 

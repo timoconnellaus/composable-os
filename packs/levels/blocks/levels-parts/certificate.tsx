@@ -8,6 +8,7 @@ import { AwardIcon } from "lucide-react";
 import { useState } from "react";
 import { Button } from "../ui-button/button.tsx";
 import { FieldError } from "../ui-field/field.tsx";
+import { PageSkeleton } from "../ui-page-skeleton/page-skeleton.tsx";
 import { LevelMark } from "./parts.tsx";
 
 export type CertificateHooks = Pick<LevelsHooks, "useCertificate">;
@@ -29,7 +30,9 @@ export function CertificateView({
   const asked = levels.useCertificate(standingId);
   const [failed, setFailed] = useState(false);
   const [saving, setSaving] = useState(false);
-  if (asked.isPending) return <p aria-busy="true">{t("levels.loading")}</p>;
+  if (asked.isPending) {
+    return <PageSkeleton inPage shape="record" label={t("levels.certificate")} />;
+  }
   if (asked.error || !asked.data) {
     return <FieldError>{t("levels.certificateNotLoaded")}</FieldError>;
   }

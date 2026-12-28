@@ -1,6 +1,6 @@
 ---
 name: product-gym
-description: What the Gym product is - who it is for, its 16 packs, the gym's words, the side menu, the owner's slices and places and the coach's menu, the decisions behind them, the known gaps and where its files live. Read before any work that touches the Gym product (products/gym/, its packs, menu, words, setup, demo or scenarios), or a client that runs it.
+description: What the Gym product is - who it is for, its 19 packs, the gym's words, the side menu, the owner's slices and places and the coach's menu, the decisions behind them, the known gaps and where its files live. Read before any work that touches the Gym product (products/gym/, its packs, menu, words, setup, demo or scenarios), or a client that runs it.
 ---
 
 # The Gym product
@@ -19,14 +19,14 @@ The Gym is one definition, `products/gym/product.ts`, built once; every gym runs
 
 ## Packs
 
-The 16 packs in `product.ts`. Each is **general** (a business of another kind would install it
+The 19 packs in `product.ts`. Each is **general** (a business of another kind would install it
 unchanged) or **domain** (serves one kind of business); see
 [General pack and domain pack](../../CONTEXT.md).
 
 | Pack | Tier | What it gives a gym |
 | --- | --- | --- |
 | `bookings` | general | The timetable of classes from weekly series, rooms, coaches, and members' bookings |
-| `community` | general | What members and the gym post to each other: posts, comments, likes and groups, with what was reported to check (stage 149). Members' posts are off until the gym turns them on |
+| `community` | general | What members and the gym post to each other: posts, comments, likes, groups and their chats, with what was reported to check (stages 149 and 159), and challenges (stage 184). Members' posts and chats are off until the gym turns them on |
 | `content` | general | Blog posts and categories for the website |
 | `courses` | general | Video courses sold singly or in bundles, watched lesson by lesson |
 | `dailychecks` | general | Opening, closing and cleaning checklists, ticked off each day |
@@ -40,8 +40,9 @@ unchanged) or **domain** (serves one kind of business); see
 | `pipelines` | general | Boards of enquiries and members to win back: a card per person, the sources people arrive from, and follow-ups on each step |
 | `programs` | domain | The exercise bank, programs and logged training |
 | `rostering` | general | Who works when: duties, shifts, offers, time off |
-| `shop` | general | Things sold online or in person, stock, and shipments to send |
+| `shop` | general | Things sold online, in the app or at the desk, how many are left, gear and lockers to hire, and shipments to send |
 | `signage` | general | The screens on the gym's walls (its TV) |
+| `stockkeeping` | general | Counts at each location, for a gym with more than one. Its own screens are a trades business's, so a gym's menu leaves them out (stage 185) |
 | `ticketing` | general | Events, ticket types and tickets, booked by name, with check-in at the door |
 
 ## Words
@@ -79,8 +80,7 @@ a yes from somebody on file who did not sign in stays on the submission for staf
 
 ## Screens
 
-A gym whose switch is on (`COS_SIDE_MENU`, off for everyone; ADR 2700) has the one side menu the
-owner agreed on 2026-12-26 instead of what follows: `products/gym/side-menu.ts` has its areas and
+Every gym has the one side menu (ADR 2700) the owner agreed on 2026-12-26: `products/gym/side-menu.ts` has its areas and
 pages for the owner, the front desk (the `member` role), a manager and a coach. It opens the same pages by the
 same addresses. A screen or list added to a place goes on a page there too; the product check says
 when it is missing. A coach's Clients is listed for when a coach may write a client; today it may
@@ -92,15 +92,18 @@ Programs. `add` in the same file is what each role's Add lists, `bar` the four o
 foot of a phone, and `words` the old names a page is found by. A page's title is its name here, not
 its list's ("Suppliers" over the organisations), and its first tab is named for what it shows
 ("Calendar" on Timetable, "All" on Everyone). The gym's rules for it are U25 and U29.
-Website, Everyone, Equipment, Exercises, Rooms and One to ones are pages with views (ADR 2700,
-point 14): one name, and a button for each view under it. Website opens on its posts, forms and
-help pages in one list. A page's `holds` says what its views are.
+Overdue, Inbox, Website, Everyone, Equipment, Exercises, Rooms and One to ones are pages with views
+(ADR 2700, point 14): one name, and a button for each view under it. Website opens on its posts,
+forms and help pages in one list. Inbox opens on messages, texts, form answers and reported posts
+together, and Overdue on everyone who owes, with bookings not paid for, oldest first. Overdue also
+holds the memberships to sort. A page's `holds` says what its views are. Community opens on Your
+posts, where staff write to the member app's Home (stage 156), then Posts, Groups and Settings.
 
-With the switch off, the staff app is in slices (stage 86, ADR 1080): links across the top, the open slice's places as
-the sidebar with its settings link, then the places across the business. The owner's menu (the
-`admin` menu; `member` and `viewer` see the same menu, cut down by what they may open):
+Its pages open what the product's places hold. The places are filed in slices (stage 86, ADR 1080),
+which group Settings and which staff do not see as a menu. The owner's places (the `admin` menu;
+`member` and `viewer` have the same, cut down by what they may open):
 
-- **Today** (the landing place, first across the top, with the count of what waits for review):
+- **Today** (the landing place, with the count of what waits for review):
   today's page with its checklists, tasks, approvals ("Waiting for you") and the desk.
 - **Classes**: Timetable (the Bookings pack's staff week, `bookings/timetable`; a class opens a
   small card with its coach and bookings, and "Open class" its class list in a panel beside the
@@ -112,9 +115,10 @@ the sidebar with its settings link, then the places across the business. The own
   a day or more and opened again, one location is shown alone, and a phone has a strip of the
   week's days over one day's hours; a change that touches booked classes says how many bookings
   move or are cancelled first), One to ones (a coach's own day, `bookings/oneToOnes`: mark one done
-  or a no-show, then book the same client's next), Rooms (`bookings/roomDay`, stage 158: a day of the
+  or a no-show, then book the same client's next or keep them the same time every week, and see who is due
+  a review), Rooms (`bookings/roomDay`, stage 158: a day of the
   rooms side by side, book someone in, move, cancel, mark paid, keep a time for something else; the
-  desk's, not a coach's), Bookings, Room bookings (with what is still to pay), Appointments (everyone's, with what is
+  desk's, not a coach's), Bookings, Room bookings (with what is still to pay), One to ones (everyone's, with what is
   still to pay at the desk), Weekly
   classes ("New weekly class" takes a row for each time, each with its own days), Equipment (the
   register and faults); Class settings (Settings → Your business → Classes): the gym's usual rules as
@@ -122,7 +126,12 @@ the sidebar with its settings link, then the places across the business. The own
   them. Booking opens a number of days before, at the class's time or a time of day; a plan, a pass
   type or people paying per class may have their own days; limits (at once, in a day, at the same
   time, in a row) are off until set. A new gym starts with two classes at the same time not allowed
-  (`products/gym/setup.ts`); one running before stage 153 keeps them allowed. A class type's page
+  (`products/gym/setup.ts`); one running before stage 153 keeps them allowed. **Waitlist** (stage 165,
+  ADRs 2250 to 2253): a free place goes to the next person (the start), is offered to the next person,
+  or goes to the first to say yes; time to say yes (1 hour), quiet hours (9 pm to 7 am), when it stops
+  (2 hours before), the most waiting (a new gym: 10) and extra time to cancel a late place for free (a new
+  gym: 30 minutes). Staff offer a place or move someone to the front from a class's list. Say "2nd in
+  line", "a place came free", "went to someone else"; a bell is "Tell me if a place opens". A class type's page
   shows only the rules that differ. Staff are told what a booking passes and may book anyway.
   A member may have a class every week and change a booking to another time (stage 166): both are
   switches in the Booking section, on to begin with, with the places weekly bookings may take. The
@@ -130,11 +139,13 @@ the sidebar with its settings link, then the places across the business. The own
   **One to ones** (`bookings/oneToOneSetup`, stage 152) is a page of the same settings and sets each one up beside a
   member's phone: lengths and prices, who gives it, cancelling, what pays. A service is no longer a
   list there; its photo is on its own page, linked from the screen. A gym already running keeps its
-  services for the desk until it opens one.
+  services for the desk until it opens one. Since stage 174 it also says, as sentences, up to three cancel
+  steps, when moving stops being free, a free one when the gym cancels late, for two, weekly times, a
+  regular review and by video.
   **Rooms** (`bookings/roomSetup`, stage 158, ADRs 2180 to 2183) is the next page there: each room opened
   for members to book, whole or by the place, its hours, lengths, prices (members, others, an extra
   person, chosen days and times), limits, when it is free to change, ages and the plans that include it,
-  beside a member's phone. Off for every room until the gym opens it. A pass does not include a room.
+  beside a member's phone. Off for every room until the gym opens it. A pass type can include rooms.
   A paid or included room booking opens the door for the person it is for, and nobody extra.
 - **Programs**: Programs (the Programs pack's builder, `programs/builder`: the list, and a
   program opens in it to be edited where it stands; there is no generic list of programs), the
@@ -147,7 +158,10 @@ the sidebar with its settings link, then the places across the business. The own
   week, each one's sales page with "Sold on its own" and its price, and the members' reviews
   shown or hidden there), and Progressions (their list until the library screen is drawn;
   each person's levels and level changes are left out of the menu, and so are the gym's phases and
-  saved warm-ups, kept in the class program builder). Program settings holds what members may record themselves (stage 143). The builder is "the sheet" (the owner,
+  saved warm-ups, kept in the class program builder). Program settings holds what members may record themselves (stage 143). **Weekly updates**
+  (`programs/updates`, stage 176) is a coach's page: answers to read and reply to beside last time's, who has missed
+  several, who is still to send one, and what each client is asked. It is off until the gym turns it on in Program
+  settings, and Today shows who has missed several and how many there are to read. The builder is "the sheet" (the owner,
   2026-12-12): a block is a letter in the margin with a line down it, an exercise a flat row whose
   sets are a grid of cells typed into, a progression a ladder of levels each with its own sets, a
   week's sessions tabs (a class's by day, one person's numbered). One person's program shows where
@@ -163,17 +177,34 @@ the sidebar with its settings link, then the places across the business. The own
   settings. **Community** (stage 149, ADR 2090; mock-ups `.kim/mockups/gym/community/`) holds To
   check (what members reported, for admins and whoever they give `community:check` to, and photos
   someone in them wants down, for whoever holds `photos:check` too; it also shows on Today while
-  something waits), Posts, Groups and Settings. Members' posts ship off, and
+  something waits), Challenges, Posts, Groups, Chats and Settings. Members' posts ship off, and
   its settings say to have a lawyer look first: the age people join in from, and who answers for
-  what members post. They also hold the host's switch for children sharing photos, off. The member app's feed is the pack's `community-native-feed`; no tab of the
-  member app holds it yet. The Inbox has three tabs: Conversations, **Texts** (everyone the gym has texts with;
+  what members post. They also hold the host's switch for children sharing photos, off. The gym posts
+  from **Your posts** (now or at a time, pinned until a day). The
+  member app's Home is the pack's `community-native-feed` (stage 156, ADRs 2160 to 2162; mock-ups
+  `.kim/mockups/gym/home-feed/`): the Content pack's News, the gym's posts and members' in one list,
+  under the next booking. **What others see**, in Account, has a member's three switches, all off to
+  start; a class shows **who's going**, only of those who turned on class lists, unless the gym hides
+  it in Class settings. **Chats** (stage 159, ADRs 2190 to 2194; mock-ups
+  `.kim/mockups/gym/chats/`): a group's chat, which the gym turns on group by group once "Chat in
+  groups" is on (it ships off, for a lawyer to look at the age people chat from). A children's
+  class's chat holds parents and coaches, and no child is ever in a group: staff who look for a child
+  to add are offered the parents. Members open Chats from Home; there they also message the gym
+  (staff answer in Inbox, under the person's conversations) and their coach, in private, while that
+  coach looks after them. An admin opens a private chat only for a reason both people read. Message
+  the gym and private chats have their switches in Settings, Inbox. **Challenges** (stage 184, ADRs 2440 to 2443; mock-ups
+  `.kim/mockups/gym/challenges/`) are on whether or not members' posts are: "20 classes in 8 weeks",
+  one card on Home, one press to join, a count nobody keeps by hand and a board of those who said yes.
+  Never body weight or body fat, never anyone under 18 on a board, and no message that someone is
+  behind. Staff press Give for a prize. The Inbox has three tabs: Conversations, **Texts** (everyone the gym has texts with;
   a person opens their whole text history as a chat, with the shared message writer under it) and
   **Saved messages** (the texts the gym keeps to use again). Texts are read and sent by admins
   and members; a coach may read the texts of the people they look after and sends none (the
   owner, 2026-12-22; no coach screen shows them yet) (stage 98, ADR 1320; mock-ups
   `.kim/mockups/messages/`).
 - **Events**: events and their tickets; Event settings.
-- **Shop**: what to send, items, stock, suppliers.
+- **Shop**: Sell (the desk's basket), Gear and hire (what's out, what to hand out), what to send, items,
+  Count, stock, suppliers. Hire and lockers are set up in Settings, Shop.
 - **Online**: Courses (courses, bundles, students).
 - **Team**: Team home, roster, time off, pay, procedures, patterns, qualifications, certificates, checklists,
   read status, check history.
@@ -189,6 +220,7 @@ the bar that scrolls sideways. Why the slices are these, and what the design dra
 built (a slice's Home, the Door), is in `docs/design/decisions.md` (2026-12-11).
 
 The coach's menu (`staffmember`): Today, then **Classes** (Timetable, My page), **Programs**, **Members**
+(Everyone, and Community's Chats: every group's, and their own private ones)
 and **Team** (**My shifts**: their shifts, shifts on offer, time off, certificates, calendar; **To read**:
 procedures they must read). My shifts and To read are in no owner's menu.
 
@@ -208,6 +240,16 @@ parent or guardian signs first. A member's page shows their date of birth and ag
 age only. The desk is warned in orange and has "Book anyway". A gym with no ages set is never asked
 for anyone's date. The demo gym has Junior Movers (6 to 12), Barbell Basics (16 and over), a Kids
 plan and two families (`demo/family.ts` and `demo/ages.ts`).
+
+**An adult with a child** (stage 167, ADRs 2270 to 2272): under an age the gym picks, an adult must be
+with a child who books. Ages and families holds the age (none to begin with), how many children one
+adult brings (2) and whether the adult just stays or needs a place too; a class type and a room can
+have their own. Whoever books is asked who is staying: Me, the other parent, or someone else by name.
+Staff read "Leo, with Priya" on the class list and can book anyway. A class type's Details also hold
+the gym's own words to tick before booking (Toilet trained) and what it says to people who want to
+watch. Not under 13, an adult at 13 to 15 and a signature at 16 and 17 are three settings: the ages the
+class is for, the adult's age and the signing age. In the demo gym Junior Movers wants an adult with
+under 8s, and Priya stays with Ava.
 
 **Parents and children** (stage 163, ADRs 2230 to 2234): a parent adds a child, buys plans and
 passes for them, books, pauses and cancels, all from their own account. Every booking, plan and pass
@@ -235,22 +277,79 @@ suggest, emailed once three days before the pass ends. A gym starts with no offe
 demo: Student and Senior, a student price on Two a week, five offers, and three people who just joined
 (`demo/offers.ts`). Say "offer", never discount or promotion, and never "free" without what follows it.
 
+**Passes and make-up classes** (stage 182, ADRs 2420 to 2424): a pass type says when its days start (the day
+it's bought or a first day the buyer picks, the first booking, the first visit, or the day we start it), how many
+days in a row, what it covers (classes, one to ones, rooms) and how many each thing takes. It ends at midnight on
+its last day. A pass that hasn't started says what starts it. Staff start one, move its days with a reason, and
+give another to follow it, from the member's Payments tab. **Make-up classes** are off until a gym turns them on in
+Class settings: which class types, how long before, the most one person has, and the last day to use one
+(end of next month, end of term, or so many days). A make-up is that person's alone: never a brother's or
+sister's. When a pass would outlast a make-up the class goes back on the pass instead. In the demo:
+a 3-day pass, a 21-day starter, Foundations, two day passes (one for people on a plan) and a make-up for Leo
+(`demo/passes.ts`). Say "make-up class", never credit or token; "last day", never expiry.
+
 **On hold** (stage 146, ADRs 2060 to 2063): from a member's Bookings tab, staff with `people:hold`
 put them on hold (a page that shows what it does first, with the email they get) or limit what they
 can book. An orange line at the top of their page says until when. The desk, a move and the waitlist
 warn staff and offer "Book anyway" with a reason, and class lists say "On hold" beside a name. Every
-later rule that stops a member (health, suspension, missed classes, the door) adds a reason to the
+later rule that stops a member (health, suspension, the door) adds a reason to the
 same answer, never its own refusal. Money owed stops bookings after the days set in Settings → Orders.
-Say "on hold", never blocked, stopped or suspended.
+Say "on hold", never blocked or stopped; "suspended" only for a hold a warning made.
+
+**Warnings, suspensions and set fees** (stage 180, ADRs 2400 to 2402; mock-ups
+`.kim/mockups/gym/running/#warning-1`): from a member's Overview, staff with `people:hold` give a warning
+(which house rule, what happened, a photo), and the gym's steps pick what follows: a warning, a warning,
+then 2 weeks off. A suspension says first which bookings go, that the door won't open and that payments
+stop; the message is written ready. The member reads it in Account, under Warnings, and answers there (a
+child's goes to their parent); taking it back books again what still has a place. Set fees (a lost fob)
+go on the next payment. Settings → Warnings and fees holds the steps, the months, who can suspend (an
+owner to start) and the fees, which start empty: they, and charging someone who is suspended, wait for a
+lawyer. In the demo two members were warned and one is suspended. A coach sees "On hold", never why.
+Not built: one location only, texts and phone alerts for it. Say "fee", never fine or penalty.
+
+**Health answers that hold** (stage 177, ADRs 2370 to 2374; off in every gym until a lawyer has looked,
+issue #1155): Settings → Health and waivers says what a yes on each health question does: tells the
+people who read answers (as before), holds until they have read it, holds until a doctor's letter, or
+holds for a number of days; and what it holds, everything or only some kinds of class, one to ones and
+rooms. The page opens with a warning to have a lawyer look, and stays that way. A member always
+finishes joining; their first payment waits for the day they can train. They send the letter from
+Account, Your health, in the phone app, and only they (or a child's parent) read why they can't book:
+everyone else hears "On hold". The people the gym names read answers and letters, and every opening is
+recorded. They press OK to train, OK with limits (a line coaches read under the name on a class list,
+beside **Health note**) or Ask for more. What waits is on Today under Health forms to read, oldest first, and one that waits
+more than a day goes to the owner. Staff start the same thing for somebody hurt at the gym from the
+person's page. Nobody books past a health hold. The demo gym has a health form to look at, not published,
+with holding off. Never put a health answer in a message, a report or an example.
 
 **Joining fees and late payments** (stage 160, ADRs 2200 to 2203): a plan has joining fees
 (`memberships.fee`, in the plan editor under Joining), taken with the first payment and never again on a
 move without a break. Staff add an amount to someone's next payment from their Payments tab; a pack's rule
-does it with `charge.add` and an occasion (a late cancel's fee should come this way), never by asking the
+does it with `charge.add` and an occasion, never by asking the
 payment provider itself. "Owes money" (`/owing`, a tab of Payments, for `subscriptions:manage`) lists who
 owes, how long and how often the card was tried. A new gym starts with bookings on hold after 7 days and
 staff told after 14 (`setup.ts`), no fee and children not held; all of it is in Settings → Orders. Not run
 against a real Stripe account yet, and the fee for a failed payment waits for a lawyer.
+
+**Late cancels and no-shows** (stage 164, ADRs 2240 to 2242): Settings → Classes, Cancelling, says until
+when a cancel is free (a new gym starts at 4 hours; early classes can have a time the night before), what
+happens after, the fees, the free ones a year and when too many stop somebody booking ahead. Fees and
+stops start off, and **the fees wait for a lawyer: leave them off and keep the warning beside them**.
+Members see the cost before they confirm, and "1 of 2 free late cancels used this year" in Account. Staff
+with the front desk see every miss in **Missed and late** (under Timetable), on the class's list and on the member's Bookings
+tab, and **Let off** gives the fee, the visit and the count back. Say "late cancel", "no-show", "free one"
+and "let off", never strike, penalty or policy.
+
+**On the day** (stage 173, ADRs 2330 to 2336): Settings → Classes, On the day. When check-in opens (1 hour
+before) and closes (a new gym: 15 minutes after the start); giving away the place of somebody not checked
+in by a set time (off; never in the first 5 minutes after check-in opens), and whether that is a no-show; a class with too few people, cancelled by itself or
+asked about on Today (off); so many places for each coach (a class with no coach yet takes nobody), with a number of their own for
+younger children;
+places kept for staff (none); walk-ins (on); and who has stopped coming (a new gym: 10 days, on Today).
+"Just turn up" is under "Who can book" on a class type. A coach's list shows first time, birthday (never a
+child's), owes money and the health note, and works with no signal once opened. A second coach goes on from
+the class's card, this one only or every week. Say "place", never "spot"; "give the place away", "call it
+off", "walk-in", "Let in". A gym already running connects the "Place given away" message before it turns
+that on.
 
 The members' phone app opens on **Home** and has five tabs along the foot, always these (ADR 2010),
 on the platform's app shell (ADR 1790): **Home** (the next booking, pressed to open it, then the
@@ -271,6 +370,20 @@ a weekly goal. Only they and the coach they are with now can read one; an admin 
 own workouts or own exercises off, and picks the goal members begin with, in Program settings.
 Recording is in the phone app; the website shows them in History and Progress. The demo gym has none,
 because staff cannot make one.
+**Progress** is Lifts, Tests, Scans and Goals (stage 172, ADRs 2321 and 2322). The gym keeps a list of
+tests (2 km row, 12 weeks until the next) and members or only coaches add results; a workout done for time or
+rounds keeps its result, the weight and "As written" or "Changed". A set at 70% shows in kilos, rounded to the
+gym's plates. Body scans are off until the gym turns them on in Program settings, and must stay off for a real gym
+until a lawyer has looked (issue #1155); a scan or a goal is seen by the member and the coach they
+are with now, nobody else. Never add a target weight, a good or bad colour, or a message about a body
+number: the owner's rule. The demo gym has tests with results; it has no scans or goals, because only a
+member and their coach can add one.
+A coach's **weekly update** is on Training too (stage 176, ADR 2364): a card on the day it's due, one
+question a screen, "Sent to Tess", and the replies. Say "Weekly update", never "check-in", which means
+arriving. Nobody under 18 is asked. Only the member and the coach it was sent to read the answers, so never put one in a list, a
+report, a message or anything an assistant reads, and never score or colour how someone feels. Under the
+last question there is always the crisis line of the gym's country, and nobody is told it was pressed.
+The demo gym asks three clients and has no answers.
 A class or a session takes the whole phone, with its own button along the foot. Each gym
 publishes its own branded app; the exercise video and the buzz after a rest or a timed set are
 that app's to give. What a member must agree to before a class is asked for on the way from
@@ -281,6 +394,16 @@ again. With nobody linked it asks the gym to link one. The parent agrees in Acco
 words that name the child ("Does Mia have an injury that is still healing?"), which the gym writes
 beside each health question; only that parent and staff who read health forms see the answers (ADR
 1900).
+
+**One to one extras** (stage 174, ADRs 2340 to 2347): what a cancel costs is up to three steps on each one to
+one (the session, a share, a set amount, or only moving). A coach keeps a client the same time every
+week; it is booked as booking opens, and a week the coach is away is left out and told. **Cover a coach**
+(a tab of Team, Time off, and on Today) hands a coach's one to ones to somebody free who gives them; the
+client may say no for free. Classes keep Rostering's cover. A person's page says who their coach is; what
+members ask about a coach is on Today for a manager, never for that coach. A coach's profile may say
+clients pay them directly. A video link is in the booking from 15 minutes before and never in an email. In
+the demo, personal training has a price for two and two cancel steps, and the assessment is a review
+every 5 weeks for the Unlimited plan.
 
 **Paying in the app** (stage 171, ADRs 2310 to 2312): a room, a one to one, a class, a pass and a plan are
 paid for by card on the gym's own payment page, opened over the app, or with one press on the card the
@@ -299,7 +422,7 @@ Account has "Keep my phone calendar up to date", the private link. In the demo, 
 `absorbs`: Bookings' suggested place is the Timetable.
 
 `without`: a gym has no Suggested contacts (the companies a business emails with, grouped by
-domain, read from a connected mailbox). It is in no place and the command palette does not offer
+domain, read from a connected mailbox). It is in no place and search does not offer
 it. The CRM stays: people, organisations (the shop's suppliers), the inbox, notes, tasks,
 duplicates and recent activity.
 
@@ -332,12 +455,31 @@ Settings → Getting in holds the code, the reminder to change it (8 weeks), who
 on (18 and over to start), the after-hours number, where the defibrillator is, and when each plan gets
 in (any time, staffed hours, off-peak hours, only for bookings). A pass starts at "only for their
 bookings". A waiver for the door, or an extra one for training alone, is attached in Agreements.
+**Waivers, photos and emergencies** (stage 178, ADRs 2380 to 2383). Settings → Waivers and photos holds, for
+each waiver, how long it lasts, who signs and whether staff witness it, and for the gym the two photo
+questions, the emergency contact (off, asked, needed) and the kind of note an accident is written as. A new
+waiver starts at 12 months, for members, visitors and guests; a new gym asks about photos and a contact and has
+the note kind "Accident or near miss". A running gym has none of it until it turns it on. Members answer in
+Account, "Photos and emergencies", a parent for each child. The class list shows a crossed-out camera, what is
+still to sign, and "In an emergency", which a coach's account opens on the day of the class only. Staff send a
+guest a link to sign from the person's page. Off until a lawyer has looked: extra words by location, and a
+parent signing for a child. The demo gym has answers and contacts (`demo/care.ts`) and no waiver, because the
+words are the gym's to write.
 **Who's in now**, under Today, checks someone in, with a reason when the door would stop them, and
 lists the last three hours. A coach's account does not have it. A check-in tablet is a device enrolled
 for Check-in in Settings → Devices; it says "Welcome" and a first name, or "Please see the desk".
 Whatever counts how often a member comes reads visits, never class ticks. Members are never told how
-busy it is. The demo gym has a code, an off-peak plan and members checked in (`demo/door.ts`). No real
-door opens: a linked door, fobs and guests are later pieces.
+busy it is. The demo gym has a code, an off-peak plan and members checked in (`demo/door.ts`). Guests are a
+later piece.
+**Linked doors** (stage 190, ADRs 2500 to 2504) are the third way in on Getting in, once a lock company is
+connected. Only a made-up company exists: no real lock has been tried. Settings → Getting in → Doors turns
+each door on, after someone ticks that people can always get out, and says who it is for. Members press "Open
+the door" near it, or use a card, a fob or a code of their own. A card is given and stopped under Getting in
+on their page (the first free, the next $25). Staff open a door from Who's in now. More than one person for
+one entry is on Today; it warns nobody. A new reason to stop a member goes in `mayComeIn`, and every door has
+it within a minute: health holds, suspensions, pauses and waivers that ran out are in it. A young child's
+card opens a door only once the adult with them is in. An AI can't open a door. The phone app needs `mobile.app.doors` in `product.ts`; the Gym
+product doesn't set it yet, because a new store build and a real lock come first.
 
 ## Theme
 
@@ -380,8 +522,20 @@ The reasons are written elsewhere; read them, do not copy them here.
   several prices, each paid every week, 2 weeks, 4 weeks, month, 3 months or year, or once upfront,
   with a contract or none; what a member agreed stays on their membership; one payment day for all;
   a hidden price reads "Contact us". The plan editor (mock-ups in `.kim/mockups/gym/plan-prices/`)
-  is the only way to make a plan, and it owns the page: ages and joining fees are in it, and notice, pausing
-  and locations are parts to add. Saving a plan needs `memberships:plans`. Not run against a real Stripe account yet.
+  is the only way to make a plan, and it owns the page: ages, joining fees, pausing and leaving are in it, and
+  locations are a part to add. Saving a plan needs `memberships:plans`. Not run against a real Stripe account yet.
+- [ADRs 2210 to 2215](../../docs/adr/2210-what-leaving-takes-is-kept-on-the-subscription.md) (stage 161):
+  a plan's notice, contract and leaving fee, kept on the member's subscription as they were when they
+  joined. Members cancel on the website and in the phone app, and read the last day, every payment and the
+  fee first; staff answer the ones who ask ("To sort") and end one on a day they choose
+  (Subscriptions). Notice and leaving fees are off (`leavingOn`) until a lawyer has read them:
+  leave them off, and keep the warning on the setting. Not run against a real Stripe account yet.
+- [ADRs 2220 to 2224](../../docs/adr/2220-what-pausing-takes-is-kept-on-the-subscription.md) (stage 162):
+  members pause their own plan inside the gym's rules (length, a yearly limit, notice, a fee), on the website
+  and in the phone app, and read the fee, the day back and the next payment first. A plan already on sale stays
+  staff only until the gym changes it. Pregnancy, illness and the gym's other reasons (`memberships.pausereason`)
+  are asked for and staff answer ("To sort"); the reason is about health, so only staff who manage
+  subscriptions read it. Not run against a real Stripe account: charge for no pause until runbook part 12 is run.
 - [ADR 1290](../../docs/adr/1290-class-programs-follow-the-timetable.md): a class program's
   sessions are numbered 1, 2, 3 (no weekday); each class in the timetable runs one of them, set on
   its series, and a class type runs a queue of programs from a start week. Amended 2026-12-22
@@ -400,7 +554,7 @@ The reasons are written elsewhere; read them, do not copy them here.
   desk; the class list says "3 to borrow, 1 to buy"; the reminder says only what is still needed. A
   number written `{free cancel time}` follows its setting, except in a signed paper, which staff are
   told needs a new version. The demo gym asks for grip socks and offers a towel in Mobility. Not
-  built: counting what is borrowed, gear on event tickets, putting desk money for gear through the till.
+  built: gear on event tickets, putting desk money for gear through the till.
 - [Stage 183](../../docs/stages/183-events-for-members.md) (ADRs 2430 to 2434): a ticket, a casual
   visit or a one to one has one member price field, for any plan or chosen plans, and it needs
   a live plan on the day of booking. An event is booked by name: a member, their children and up to
@@ -408,8 +562,16 @@ The reasons are written elsewhere; read them, do not copy them here.
   six a booking, five guests, money back until 7 days before, credit until 48 hours, then nothing;
   one made before keeps no limits and no steps until the gym sets them. "Who's coming" on an event's
   page ticks people in, sends one line to everyone and calls it off, and the refunds wait for a yes.
-  "Tell me" keeps no place. The demo gym has a barbecue free for members. Not built: gear on
-  tickets, a chat for an event and its card in the Home feed (both wait for those pieces).
+  "Tell me" keeps no place. A hold, a health answer, an emergency contact and an adult with a young
+  child are asked of the buyer and each child, never of a guest. A group chat can be for an event, and
+  the next event has a card on Home. The demo gym has a barbecue free for members. Not built: gear on
+  tickets.
+- [Stage 185](../../docs/stages/185-shop-hire-and-lockers.md) (ADRs 2450 to 2454): counting is on or off
+  for each version of a product and starts off; "Tell me when it's back"; gear and lockers people hire, for
+  a visit, some days, or a locker by the week or month on the plan's payment until it is given up. A late one is told
+  once, and only a person charges for one not brought back. Borrow while booking keeps one for the class.
+  Members buy in the app under Account and collect at the desk. The demo gym has towels, belts, gloves and
+  24 lockers. Not built: giving money back for a return, bundles, pre-orders, food with extras.
 - [ADR 1350](../../docs/adr/1350-streams-group-classes.md): a stream groups classes ("Strength",
   "Mobility") and gives them a colour and icon; a class type is in one at most; members see the
   stream's name with a class; a class is added inside its stream, a weekly class for each time;
@@ -419,6 +581,10 @@ The reasons are written elsewhere; read them, do not copy them here.
   [ADR 2041](../../docs/adr/2041-ages-checked-wherever-someone-books-or-buys.md): a date of birth is
   kept apart, seen by the person, their parent and staff in person, never by the assistant; ages are
   checked by the host wherever someone books or buys.
+- [ADR 2270](../../docs/adr/2270-an-adult-with-a-child.md),
+  [2271](../../docs/adr/2271-the-adults-place-is-made-with-the-childs.md) and
+  [2272](../../docs/adr/2272-words-to-tick-and-people-who-watch.md): an adult with a child, the place
+  made with the child's, and the gym's own words to tick.
 - [ADR 1300](../../docs/adr/1300-the-class-program-builder.md): the class program builder: the
   gym's phases (Base, Build, Peak, Deload, Test), kinds of block, the set table, a coach's note no
   member sees, saved warm-ups.
@@ -433,6 +599,11 @@ The reasons are written elsewhere; read them, do not copy them here.
 - [ADR 2030](../../docs/adr/2030-records-only-their-customer-and-their-coach-read.md) and
   [ADR 2032](../../docs/adr/2032-a-members-own-workouts.md): a member's own workouts, read by them and
   their coach alone.
+- [ADR 2321](../../docs/adr/2321-body-scans.md) and
+  [ADR 2322](../../docs/adr/2322-tests-results-and-goals.md): body scans, tests, results and goals.
+- [ADR 2364](../../docs/adr/2364-weekly-updates.md) and
+  [ADR 2360](../../docs/adr/2360-a-private-record-sent-to-someone-who-may-answer.md): weekly updates, read by the
+  client and the coach they were sent to.
 - [ADR 2080](../../docs/adr/2080-alerts-to-the-businesss-own-app.md) and
   [2082](../../docs/adr/2082-the-ways-a-message-goes.md): alerts on members' phones from the gym's own
   app, with the gym's own keys. Settings, Messages ticks App, Email and Text for each kind and sets
@@ -516,6 +687,17 @@ phone parts (`blocks/native-photos`) are built, and the posts, chats and letters
 the other pieces of the gym app plan. Children's accounts may not share photos until an admin turns
 it on, and a lawyer looks first: leave it off, and keep its warning wherever the switch is shown.
 
+## Free class and the first weeks (stage 187)
+
+- A new gym starts with the free class off, and its Enquiries board taking a card from the website's enquiry form
+  and from a first chat. A gym already running keeps the board it has.
+- A starter course is set up from what exists: a pass, a skill done by itself after so many classes, and the class
+  types that need the skill. Don't build a course object.
+- First weeks is a pipeline a gym makes and reads before anything is sent (days 1, 7 and 30). "Not seen in 10
+  days" is Bookings' "has stopped coming" (stage 173), not a list of its own.
+- "Feedback or a complaint" is a draft form. Opened, it shows in Account, and each answer is a task until done.
+- The free class page needs the site's Turnstile key, as every public form does.
+
 ## Where things live
 
 - Alerts on the phone (stage 148) are built against a fake sender and not tried on a real phone: that
@@ -523,8 +705,8 @@ it on, and a lawyer looks first: leave it off, and keep its warning wherever the
   until then.
 - `products/gym/product.ts`: packs, menu, glossary (its words), `words` for what a pack names neutrally, theme.
 - `products/gym/setup.ts` also holds what a gym's Pipelines start from (ADR 1370 as amended
-  2026-12-22): six moves (what moves a card, each naming Bookings' or Memberships' journey
-  signals), four pipelines to start from (Enquiries, Online coaching, Win back, Member check-in)
+  2026-12-22): the moves (what moves a card, each naming Bookings' or Memberships' journey
+  signals), five pipelines to start from (Enquiries, Online coaching, Win back, Member check-in, First weeks)
   with their follow-ups, and six sources. They are ordinary records the gym changes or removes
   in Pipeline settings; each is an `upgrade` entry with a `find`, so a gym already running gets
   them once and one it already has is left alone. The Pipelines pack itself names nothing of a

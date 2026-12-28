@@ -60,6 +60,7 @@ import {
 } from "../ui-field/field.tsx";
 import { useForgetOnLeave } from "../ui-hooks/use-forget-on-leave.ts";
 import { Input } from "../ui-input/input.tsx";
+import { PageSkeleton } from "../ui-page-skeleton/page-skeleton.tsx";
 import { RadioGroup, RadioGroupItem } from "../ui-radio-group/radio-group.tsx";
 import { GuestAgreementStep, MemberAgreementStep } from "../web-agree/agreement-step.tsx";
 import { BirthDateStep } from "../web-birth-date/birth-date-step.tsx";
@@ -115,7 +116,7 @@ function Member({
   const [leaving, setLeaving] = useState(false);
   const [said, setSaid] = useState<string | null>(null);
   if (coming.error) return <FieldError>{t("event.notLoaded")}</FieldError>;
-  if (coming.isPending) return <p aria-busy="true">Loading…</p>;
+  if (coming.isPending) return <PageSkeleton inPage shape="form" label={t("event.who")} />;
   const places = (coming.data?.people ?? []).filter((one) => one.state === "going");
   const status = said ? <p role="status">{said}</p> : null;
   if (!places.length || more) {

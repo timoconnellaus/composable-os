@@ -22,7 +22,7 @@ import type { ObjectDefinition } from "../fields/types.ts";
 import { newId } from "../ids.ts";
 import type { HandlerContext } from "../operation.ts";
 import { viewColumnOf } from "../records/columns.ts";
-import { type MoveHook, onRecordMove } from "../records/lifecycle.ts";
+import { type MoveHook, onRecordMove } from "../records/move-hooks.ts";
 import { pathReader, UNREADABLE } from "../records/windows.ts";
 import { linkGuardStatement } from "../visibility/guardians.ts";
 import { orgReader, visibleSource } from "../visibility/index.ts";
@@ -232,6 +232,13 @@ async function limitsOf(db: Kysely<CoreDatabase>, object: ObjectDefinition, reco
     others: await most(spec.others),
   };
 }
+
+/** What a named place's limits count over: a ticket type's event. */
+export const bookedAt = async (
+  db: Kysely<CoreDatabase>,
+  object: ObjectDefinition,
+  recordId: string,
+) => (await limitsOf(db, object, recordId)).of;
 
 export const bookedBy = (buyer: { personId: string | null; email: string | null }) =>
   buyer.personId ?? `email:${buyer.email ?? ""}`;

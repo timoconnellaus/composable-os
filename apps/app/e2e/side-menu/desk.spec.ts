@@ -1,7 +1,6 @@
-// The one side menu on a computer, switched on (ADR 2700, U25, U29): one journey for each role, and
-// the keyboard's. The server is the fixture product's; what each role's menu holds is proven at the
-// host (packages/core/test/side-menu.test.ts), and with the switch off every other spec draws the
-// slices.
+// The one side menu on a computer (ADR 2700, U25, U29): one journey for each role, and the
+// keyboard's. The server is the fixture product's; what each role's menu holds is proven at the host
+// (packages/core/test/side-menu.test.ts).
 import { expect, test } from "@playwright/test";
 import {
   createPerson,
@@ -21,7 +20,6 @@ test("an owner moves round by one menu that stays put", async ({ page }) => {
   const areas = menu.locator('[data-cos^="part:side-area-"]');
   await expect(areas).toHaveCount(side.areas.length);
   expect(await words(areas)).toEqual(side.areas.map((a) => expect.stringContaining(a.label)));
-  await expect(page.getByTestId("slice-links")).toHaveCount(0);
 
   // An arrow shows an area's pages and goes nowhere, and hides them again.
   const arrow = menu.getByRole("button", { name: "Show what is in Money" });
@@ -108,6 +106,26 @@ test("a page made of several has one name and a button for each view", async ({ 
   await expect(byName(page, "part:side-page-allBookings")).toHaveAttribute("aria-current", "page");
 });
 
+test("who owes and the memberships to sort are one page", async ({ page }) => {
+  await open(page, "/");
+  const title = page.locator("main [data-page-title]:visible");
+  const views = byName(page, "part:page-views");
+  await byName(page, "part:side-area-money").click();
+  await byName(page, "part:side-page-overdue").click();
+  await expect(page).toHaveURL(/\/page\/overdue/);
+  await expect(title).toHaveText("Overdue");
+  await expect(views.getByRole("link", { name: "Owed" })).toHaveAttribute("aria-current", "page");
+  // Who owes is this list itself: it has no button of its own.
+  await expect(views.getByRole("link")).toHaveCount(2);
+  await expectReadable(page, "#main");
+  await views.getByRole("link", { name: "To sort" }).click();
+  await expect(page).toHaveURL(/\/s\/memberships\/queue/);
+  // Loaded, the screen draws its own heading: that too goes by the page's name.
+  await expect(page.getByRole("button", { name: "Sign someone up" }).first()).toBeVisible();
+  await expect(title).toHaveText("Overdue");
+  await expect(byName(page, "part:side-page-overdue")).toHaveAttribute("aria-current", "page");
+});
+
 test("the settings of an area are one press away, and one press back", async ({ page }) => {
   await open(page, "/people");
   const menu = byName(page, "part:side-menu");
@@ -135,7 +153,8 @@ test("a record's way back names the page it was opened from", async ({ page }) =
   await createPerson(page, { given: other });
   await open(page, "/people");
   const id = await createPerson(page, { given });
-  await open(page, "/people");
+  // Newest first: late in a shard the list by name is longer than its first page.
+  await open(page, "/people?sort=createdAt.desc");
   await page.getByRole("link", { name: given }).first().click();
   await expect(page).toHaveURL(new RegExp(id));
   const back = page.getByTestId("record-page").getByRole("link", { name: "Everyone" });

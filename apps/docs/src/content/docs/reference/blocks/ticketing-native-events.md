@@ -1,10 +1,10 @@
 ---
 title: "ticketing-native-events"
-description: "The events coming up, as cards on a tab of the app (a gym's Home): a wide picture, the name, when it is, and \"You're going\" once a place is booked."
+description: "The next event, as a card on Home among the posts (ADR 2160): a wide picture, the name, when it is, and \"You're going\" once a place is booked."
 editUrl: false
 ---
 
-The events coming up, as cards on a tab of the app (a gym's Home): a wide picture, the name, when it is, and "You're going" once a place is booked. The whole card opens the event over the tab. A business with nothing on sale has no cards. Follows the owner's drawing (.kim/mockups/gym/community/member-app.html#home). home: [eventsPart({ ticketing, pay, agreements }), newsPart({ … })]
+The next event, as a card on Home among the posts (ADR 2160): a wide picture, the name, when it is, and "You're going" once a place is booked. The whole card opens the event over the tab. A business with nothing on sale has no card; the events after it are in the calendar. Follows the owner's drawing (.kim/mockups/gym/community/member-app.html#home). const events = useEventCard({ ticketing, pay, agreements }); home: [communityPart({ …, cards: events })]
 
 <img class="cos-screen cos-screen-native" src="/screens/ticketing-native-events.png" alt="ticketing-native-events, drawn with dummy data" width="390" height="844" loading="lazy" decoding="async" />
 

@@ -28,6 +28,7 @@
     "ui-field",
     "ui-hooks",
     "ui-input",
+    "ui-page-skeleton",
     "ui-radio-group",
     "web-agree",
     "web-birth-date",

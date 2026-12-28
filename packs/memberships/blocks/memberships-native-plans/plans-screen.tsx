@@ -24,15 +24,21 @@ import type { MembershipsHooks, PassType, Plan } from "@composable-os/pack-membe
 import {
   afterWords,
   allowsWords,
+  cancelWords,
+  comesWithWords,
   everyOf,
   feeRows,
   formatPrice,
+  isFreePass,
+  joinRows,
   leadPrice,
   leadPriceWords,
   lengthWords,
   needOf,
   needsLineOf,
   offered,
+  oneEachWords,
+  openPrice,
   paymentRows,
   planOffer,
   plansShown,
@@ -53,6 +59,7 @@ import { ItemRow } from "../native-base/item-row.tsx";
 import { List } from "../native-base/list.tsx";
 import { Banner } from "../native-base/notice.tsx";
 import { OptionRow } from "../native-base/option-row.tsx";
+import { PageSkeleton } from "../native-base/page-skeleton.tsx";
 import { Screen } from "../native-base/screen.tsx";
 import { Text } from "../native-base/text.tsx";
 import { WhoFor } from "../native-family/who-for.tsx";
@@ -66,7 +73,10 @@ import { SellInApp, type SellProps } from "./sell-in-app.tsx";
  */
 type Hooks = Pick<MembershipsHooks, "usePlans" | "useQuote"> &
   Partial<
-    Pick<MembershipsHooks, "useFamily" | "useSendProof" | "useGivePostcode" | "usePassTypes">
+    Pick<
+      MembershipsHooks,
+      "useFamily" | "useSendProof" | "useGivePostcode" | "usePassTypes" | "useTakePass"
+    >
   > &
   Partial<SellProps["memberships"]>;
 type WhoCanPhotos = Parameters<typeof WhoCanStep>[0]["photos"];
@@ -91,6 +101,7 @@ const NO_PASSES: MembershipsHooks["usePassTypes"] = () => ({
 const linesOf = (plan: Plan) =>
   [
     plan.summary ?? allowsWords(plan),
+    comesWithWords(plan),
     forWords(plan.who),
     plan.ages,
     needsLineOf(plan),
@@ -112,7 +123,7 @@ export function PlansScreen({
 }: {
   memberships: Hooks;
   /** Paying by card in the app. Without it a plan is joined on the website. */
-  pay?: SellProps["pay"];
+  pay?: NonNullable<SellProps["pay"]>;
   /** For what must be agreed to before joining or buying. */
   agreements?: SellProps["agreements"];
   /** The way back, where this is opened from another screen: "Account". */
@@ -204,11 +215,7 @@ export function PlansScreen({
       {onBack ? <BackHeader back={back ?? ""} onBack={onBack} title={title} line={null} /> : null}
       {said ? <Banner message={said} /> : null}
       {who}
-      {isPending ? (
-        <Text tone="muted" accessibilityRole="progressbar">
-          {t("gym.memberships.plans.loading")}
-        </Text>
-      ) : null}
+      {isPending ? <PageSkeleton shape="cards" label="the plans" /> : null}
       {error ? <Text accessibilityRole="alert">{t("gym.memberships.plans.notLoaded")}</Text> : null}
       {data && !shown.length && !passes.length ? (
         <List empty={t("gym.memberships.plans.noneOnSale")}>{[]}</List>
@@ -294,9 +301,11 @@ const passLine = (p: PassType): string =>
 
 /** What a pass costs them now: the offer's price where one takes something off. */
 const passPrice = (p: PassType, currency: string | null): string =>
-  p.offer && p.offer.amount < p.offer.usual
-    ? formatMinor(p.offer.amount, currency)
-    : formatPrice(p.price, currency);
+  isFreePass(p)
+    ? t("gym.memberships.passes.free")
+    : p.offer && p.offer.amount < p.offer.usual
+      ? formatMinor(p.offer.amount, currency)
+      : formatPrice(p.price, currency);
 
 /** One pass: what it gives, how long it lasts, and paying for it where that is done in the app. */
 function PassPage({
@@ -362,7 +371,7 @@ function PassPage({
           }
         />
       </List>
-      {pass.onePerPerson ? <Text tone="muted">{t("gym.memberships.app.oneEach")}</Text> : null}
+      {pass.onePerPerson ? <Text tone="muted">{oneEachWords(pass)}</Text> : null}
       {button}
     </Screen>
   );
@@ -372,13 +381,17 @@ function PassPage({
   if (pass.needs?.met === false) {
     return page(null, <Text>{pass.needs.message ?? pass.needs.words}</Text>);
   }
-  if (!sells) {
+  // One that costs nothing is taken here whether or not the app takes cards (ADR 2471).
+  const free = isFreePass(pass) && Boolean(memberships.useTakePass);
+  const selling = sells ?? (free ? { pay: null, memberships: memberships } : null);
+  if (!selling) {
     return page(null, <Text tone="muted">{t("gym.memberships.plans.buyOnWebsiteSays")}</Text>);
   }
   return (
     <SellInApp
-      {...sells}
+      {...selling}
       what={{
+        free,
         object: PASSTYPE,
         id: pass.id,
         once: true,
@@ -393,7 +406,9 @@ function PassPage({
           problem,
           <Button
             size="large"
-            label={t("gym.memberships.app.pay", { price })}
+            label={
+              free ? t("gym.memberships.passes.getFree") : t("gym.memberships.app.pay", { price })
+            }
             busy={busy}
             onPress={press}
           />,
@@ -508,8 +523,14 @@ function PlanPage({
   const quote = memberships.useQuote(
     plan.id,
     price && !need ? { id: price.id, once: price.unit === "once" } : null,
-    child?.personId,
+    { forPersonId: child?.personId },
   );
+  // The notice is the plan's: the price with no length says it, whichever price is chosen.
+  const open = memberships.useQuote(
+    plan.id,
+    openPrice(plan.prices.filter((p) => !needOf(plan, p))),
+  );
+  const cancel = open.data ? cancelWords(open.data.leaving) : "";
   const comes = quote.data && quote.data.priceId === price?.id ? quote.data : null;
   const rows = comes ? paymentRows(comes) : [];
   const then = comes ? thenWords(comes) : null;
@@ -537,7 +558,9 @@ function PlanPage({
                   selected={p.id === price.id}
                   title={`${lengthWords(p)}, ${shown.amount} ${shown.per}`}
                   detail={[
-                    [forWords(p.who), afterWords(p, p.next, currency)].filter(Boolean).join(" · "),
+                    [forWords(p.who), afterWords(p, p.next, currency, cancel)]
+                      .filter(Boolean)
+                      .join(" · "),
                     offer?.cheaper ? `${offer.title}: ${offer.now}` : null,
                     offer?.gift ? `Free with it: ${offer.gift}` : null,
                     openWords(p.who.needs),
@@ -590,14 +613,9 @@ function PlanPage({
                   value={formatDay(comes.freeUntil)}
                 />
               ) : null}
-              {comes.committedUntil ? (
-                <Fact
-                  label={t("gym.memberships.plans.contract")}
-                  value={t("gym.memberships.plans.contractToDay", {
-                    day: formatDay(comes.committedUntil),
-                  })}
-                />
-              ) : null}
+              {joinRows(comes).map((row) => (
+                <Fact key={row.label} label={row.label} value={row.value} />
+              ))}
               {comes.endsAt ? (
                 <Fact label={t("gym.memberships.plans.endsOn")} value={formatDay(comes.endsAt)} />
               ) : null}

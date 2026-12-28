@@ -55,7 +55,7 @@ Something tickets are sold for: a camp, a workshop, a night.
 | `offReason` | `text` | Why it was called off |   | read-only |   |
 | `offRefunds` | `boolean` | Money goes back |   | read-only | Set by calling the event off: everything paid goes back. |
 | `goodToKnow` | `document` | Good to know |   |   | Short lines people read before they book and in their reminder. A line may have a time: No shaving in the 12 hours before, Arrive 10 minutes early. |
-| `needs` | `document` | Needs |   | a person's to change | What someone must have first: levels (this or higher, or no higher than `upTo`) and skills, all of them or any one (`match`), for everyone or only people under an age (`under`). needs.choices lists what can be asked for. Empty: nothing. |
+| `needs` | `document` | Needs |   | a person's to change | What someone must have first: levels (this or higher, or no higher than `upTo`) and skills, all of them or any one (`match`), for everyone or only people under an age (`under`) or new since a day (`since`). needs.choices lists what can be asked for. Empty: nothing. |
 
 ### Behaviour declarations
 
@@ -202,7 +202,10 @@ One kind of ticket for an event, with its own price and places: a package, a roo
 | `agesFrom` | `number` | Ages from |   | min 0; max 120; a person's to change | The youngest it is for. Empty: no youngest. |
 | `agesTo` | `number` | Ages to |   | min 0; max 120; a person's to change | The oldest it is for, included. Empty: no oldest. |
 | `agesIn` | `select` | Ages in |   | one of `years`, `months`; a person's to change | Years, or months for little ones. Empty: years. |
-| `needs` | `document` | Needs |   | a person's to change | What someone must have first: levels (this or higher, or no higher than `upTo`) and skills, all of them or any one (`match`), for everyone or only people under an age (`under`). needs.choices lists what can be asked for. Empty: nothing. |
+| `adultUnder` | `number` | An adult with them under |   | min 0; max 18; a person's to change | Under this age an adult must be with them. 0: nobody needs one. Empty: the organisation's setting (Settings, Ages and families). |
+| `adultMost` | `number` | Children for each adult |   | min 1; max 20; a person's to change | The most children one adult can bring. Empty: the organisation's setting. |
+| `adultPlace` | `select` | The adult |   | one of `stays`, `place`; a person's to change | Whether the adult takes a place of their own. Empty: the organisation's setting. |
+| `needs` | `document` | Needs |   | a person's to change | What someone must have first: levels (this or higher, or no higher than `upTo`) and skills, all of them or any one (`match`), for everyone or only people under an age (`under`) or new since a day (`since`). needs.choices lists what can be asked for. Empty: nothing. |
 | `whoCan` | `multiSelect` | Who can have it |   | one of `new`, `returning`, `locals`, `proof`, `families`, `members`; a person's to change | Empty: anyone. The host asks when someone buys, wherever they buy. |
 | `whoAway` | `number` | Months away |   | min 1; max 120; a person's to change | For Coming back: no plan or pass in this many months. Empty: 1. |
 | `whoPostcodes` | `text` | Postcodes |   | a person's to change | For Locals: 2261, 2260, 2250. |
@@ -238,7 +241,12 @@ One kind of ticket for an event, with its own price and places: a package, a roo
   "ages": {
     "from": "agesFrom",
     "to": "agesTo",
-    "in": "agesIn"
+    "in": "agesIn",
+    "adult": {
+      "under": "adultUnder",
+      "most": "adultMost",
+      "place": "adultPlace"
+    }
   },
   "needs": {
     "field": "needs",

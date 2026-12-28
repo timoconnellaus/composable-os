@@ -74,7 +74,7 @@ describe("a certificate", () => {
 
   it("is not made of a name it would write as question marks", () => {
     expect(certificateFits({ ...certificate, name: "Zoë Nguyễn", by: null })).toBe(true);
-    for (const over of [{ name: "李小龙" }, { what: "Μαύρη ζώνη" }, { by: "محمد" }]) {
+    for (const over of [{ name: "测试学员" }, { what: "Μαύρη ζώνη" }, { by: "محمد" }]) {
       expect(certificateFits({ ...certificate, ...over })).toBe(false);
       expect(() => certificatePdf({ ...certificate, ...over })).toThrow(
         "letters a PDF cannot show",

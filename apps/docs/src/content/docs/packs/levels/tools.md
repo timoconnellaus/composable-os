@@ -59,6 +59,7 @@ No fields.
 | `sets[].levels[].skills[].from` | object or null | yes |   | The class type or one to one people get it in. Null: they ask. Needs Bookings |
 | `sets[].levels[].skills[].from.kind` | `"class"`, `"oneToOne"` | yes |   |   |
 | `sets[].levels[].skills[].from.id` | string | yes | min length 1, max length 64 |   |
+| `sets[].levels[].skills[].afterOneToOne` | boolean | yes |   | With a one to one in `from`: ticked by itself once they came to it |
 | `sets[].skill` | object or null | yes |   |   |
 | `sets[].skill.id` | string | yes | min length 1, max length 64 | Left out: a new one |
 | `sets[].skill.name` | string | yes | min length 1, max length 120 |   |
@@ -70,6 +71,7 @@ No fields.
 | `sets[].skill.from` | object or null | yes |   | The class type or one to one people get it in. Null: they ask. Needs Bookings |
 | `sets[].skill.from.kind` | `"class"`, `"oneToOne"` | yes |   |   |
 | `sets[].skill.from.id` | string | yes | min length 1, max length 64 |   |
+| `sets[].skill.afterOneToOne` | boolean | yes |   | With a one to one in `from`: ticked by itself once they came to it |
 | `classTypes` | array of object or null | yes |   | Null: the business has no classes here, so nothing can count them |
 | `classTypes.id` | string | yes |   |   |
 | `classTypes.name` | string | yes |   |   |
@@ -122,6 +124,7 @@ Set up levels in order (belts, swim levels) or one skill on its own (an inductio
 | `levels[].skills[].from` | object or null |   |   | The class type or one to one people get it in. Null: they ask. Needs Bookings |
 | `levels[].skills[].from.kind` | `"class"`, `"oneToOne"` | yes |   |   |
 | `levels[].skills[].from.id` | string | yes | min length 1, max length 64 |   |
+| `levels[].skills[].afterOneToOne` | boolean |   |   | With a one to one in `from`: ticked by itself once they came to it |
 | `skill` | object or null |   |   | For one skill: the skill |
 | `skill.id` | string |   | min length 1, max length 64 | Left out: a new one |
 | `skill.name` | string | yes | min length 1, max length 120 |   |
@@ -133,6 +136,7 @@ Set up levels in order (belts, swim levels) or one skill on its own (an inductio
 | `skill.from` | object or null |   |   | The class type or one to one people get it in. Null: they ask. Needs Bookings |
 | `skill.from.kind` | `"class"`, `"oneToOne"` | yes |   |   |
 | `skill.from.id` | string | yes | min length 1, max length 64 |   |
+| `skill.afterOneToOne` | boolean |   |   | With a one to one in `from`: ticked by itself once they came to it |
 | `remove` | object |   | default `{"levels":[],"skills":[]}` |   |
 | `remove.levels` | array of string |   | at most 30, default `[]` |   |
 | `remove.skills` | array of string |   | at most 200, default `[]` |   |
@@ -1022,6 +1026,15 @@ No fields.
 | --- | --- |
 | Trigger | fieldChanged on bookings.booking, field state |
 | Steps | `settle` Tick skills and move them up |
+
+### afterAOneToOne
+
+**Skills after a one to one.** When a customer came to a one to one that a skill is done by itself after (a first assessment), ticks that skill. Does nothing for the skills a person ticks.
+
+|  |  |
+| --- | --- |
+| Trigger | fieldChanged on bookings.appointment, field state |
+| Steps | `tick` Tick the skill |
 
 ### everyMorningWithClasses
 

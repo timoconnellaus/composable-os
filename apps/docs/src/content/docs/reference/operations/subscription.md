@@ -8,7 +8,7 @@ editUrl: false
 
 ## subscription.cancel
 
-End a subscription when its current paid period (or trial) ends: nothing more is charged, and what it gives lasts until then. A signed-in customer cancels their own; staff any, with the subscriptions:manage permission. Nothing is refunded (a period's refund is order.refund). It can be undone until the period ends (subscription.resume). Asked of the payment provider: the subscription shows it once the provider confirms. Staff can instead end it at once (`now: true`): nothing more is charged, nothing is refunded and what it gives stops when the provider confirms; a customer cannot. A person decides, not an AI assistant.
+Leave a subscription. The host works out the last day: when what is paid (or the trial) runs out, or after the notice agreed to at joining; until then it carries on and is charged as usual, the last payment only for the days used. Leaving inside a contract may cost what was agreed (`subscription.leaving` says the last day, every payment to come and the fee first). A signed-in customer cancels their own, whatever the business has set: when only staff can end the contract, or for a reason that makes it free (`freeReason`, with a photo as `proof`), it is sent to staff as a request and nothing is charged for leaving meanwhile. Staff cancel any, with subscriptions:manage: on a day they choose (`endsOn`), without the fee (`leaveOutFee`), or at once (`now`), when nothing more is charged and nothing refunded. Ending one that is paused ends the pause. Bookings it pays for after the last day are cancelled. It can be undone until the last day (subscription.resume). Asked of the payment provider: the subscription shows it once the provider confirms. A person decides, not an AI assistant.
 
 |  |  |
 | --- | --- |
@@ -17,23 +17,34 @@ End a subscription when its current paid period (or trial) ends: nothing more is
 | Audiences | `staff`, `customer` |
 | Actors | `human` |
 | Also | host-internal (`hostInternal`); not offered to MCP clients (`mcp.expose: false`) |
-| Staff-only input | `now` |
+| Staff-only input | `now`, `endsOn`, `leaveOutFee` |
 
 ### Input
 
 | Field | Type | Required | Limits | Description |
 | --- | --- | --- | --- | --- |
 | `id` | string | yes | min length 1, max length 64 | Subscription id (sbs_…) |
-| `reason` | string |   | min length 1, max length 500, default `"Cancelled by the payer"` | Why |
+| `reason` | string |   | min length 1, max length 500 | Why, in the person's words |
+| `how` | `"notice"`, `"contract"` |   |   | notice (the default): after the notice; contract: when the contract ends, no fee |
+| `freeReason` | string |   | min length 1, max length 60 | One of the plan's reasons that make leaving free |
+| `proof` | string |   | min length 1, max length 64 | The private file that proves it, from photo.upload |
+| `seen` | object |   |   | What the person was shown: refused when it is no longer what it comes to |
+| `seen.lastDay` | string | yes | pattern `^\d{4}-\d{2}-\d{2}$` | The last day, in the business's calendar |
+| `seen.total` | integer | yes | ≥ 0, ≤ 9007199254740991 |   |
 | `now` | boolean |   | default `false` | Staff only: end it now instead of when its period ends |
+| `endsOn` | string |   | pattern `^\d{4}-\d{2}-\d{2}$` | Staff only: the last day, on or after the paid period's end |
+| `leaveOutFee` | boolean |   |   | Staff only: no leaving fee for this person |
 
 ### Output
 
 | Field | Type | Required | Limits | Description |
 | --- | --- | --- | --- | --- |
 | `id` | string | yes |   |   |
-| `asked` | `"sent"`, `"pending"`, `"unknown"` | yes |   | Whether the payment provider was asked: sent, waiting for approval, or no clear answer (it may have been sent). A refusal is an error and changes nothing |
 | `requested` | `true` | yes |   | Asked of the provider; the subscription shows it once the provider confirms |
+| `state` | `"asked"`, `"leaving"`, `"ended"` |   |   | asked: staff answer first; leaving: it ends on lastDay; ended: at once |
+| `lastDay` | string or null |   |   |   |
+| `fee` | number |   |   | The leaving fee, in minor units |
+| `asked` | `"sent"`, `"pending"`, `"unknown"`, `"refused"` or null | yes |   | Whether the payment provider has the last day: sent; pending: it waits for approval; refused, or unknown (no clear answer): the host asks again every hour; null: not asked yet |
 
 ## subscription.change
 
@@ -56,8 +67,8 @@ Move a subscription to another plan of the same kind (a membership from 3 a week
 | `planId` | string | yes | min length 1, max length 64 | The plan to move to (a record of the same object) |
 | `priceId` | string |   | min length 1, max length 64 | Which of that plan's prices; needed when it has several |
 | `reason` | string |   | min length 1, max length 500, default `"Changed by the payer"` | Why |
-| `anyway` | object |   |   | Go ahead although a rule says no (their age, no date of birth, without what it needs first, on hold, outside what they can book, not who it is for, before booking opens or after it closes, or past a limit on how much one person books or how many one booking has: on hold and outside what they can book need a reason). Only a person on the staff, after being shown the rule; kept with the reason. |
-| `anyway.rules` | array of `"ages"`, `"birth_date_needed"`, `"needs"`, `"person_on_hold"`, `"person_limited"`, `"who_can"`, `"not_open"`, `"closed"`, `"overlap"`, `"in_row"`, `"most_in_day"`, `"most_at_once"`, `"people_limit"` | yes | at least 1, at most 13 | The rules you were shown: each refusal's code. Any other rule still refuses |
+| `anyway` | object |   |   | Go ahead although a rule says no (their age, no date of birth, no adult with a child, without what it needs first, on hold, outside what they can book, not who it is for, before booking opens or after it closes, or past a limit on how much one person books or how many one booking has: on hold and outside what they can book need a reason). Only a person on the staff, after being shown the rule; kept with the reason. |
+| `anyway.rules` | array of `"ages"`, `"birth_date_needed"`, `"adult_needed"`, `"adult_full"`, `"adult_place"`, `"tick_needed"`, `"needs"`, `"person_on_hold"`, `"person_limited"`, `"who_can"`, `"not_open"`, `"closed"`, `"overlap"`, `"in_row"`, `"most_in_day"`, `"most_at_once"`, `"people_limit"` | yes | at least 1, at most 17 | The rules you were shown: each refusal's code. Any other rule still refuses |
 | `anyway.reason` | string |   | max length 300 | Why, in your words |
 
 ### Output
@@ -131,6 +142,7 @@ Whether each subscription may be ended in its cooling-off period for a full refu
 | `items[].until` | string or null | yes |   | The last day of the window (YYYY-MM-DD, the business's time zone) |
 | `items[].endsAt` | string or null | yes |   | The moment the window closes |
 | `items[].refund` | number | yes |   | What a cooling off asked now owes back, not yet refunded, in minor units |
+| `items[].kept` | number | yes |   | Joining fees the business keeps, in minor units: not given back |
 | `items[].currency` | string | yes |   |   |
 | `items[].coolOff` | object or null | yes |   | A cooling off asked for, and how far it has got |
 | `items[].coolOff.state` | `"asked"`, `"ended"`, `"lapsed"` | yes |   | asked: open until its deadline (any end of the subscription by then is its end); ended: it ended (or staff finished it) and its refunds are owed; lapsed: its deadline passed (or its waiting cancel was turned down, or the end was not its): nothing owed as cooled off, and the ordinary cancel works again |
@@ -325,7 +337,7 @@ Get one subscription: its plan, price per period, state (trial, active, past due
 
 ## subscription.inAppState
 
-How a plan the signed-in customer started in the phone app stands: `to_pay` (its page is still open), `paying` (the payment provider has it and the host is waiting to hear), `paid` (the plan is theirs) or `gone` (the page was closed for good). Read-only.
+How a plan the signed-in customer started in the phone app stands: `to_pay` (its page is still open), `paying` (the payment provider has it and the host is waiting to hear), `paid` (the plan is theirs) or `gone` (the page was closed for good). With `waits`, nothing is charged until its holder can train (a health answer). Read-only.
 
 |  |  |
 | --- | --- |
@@ -346,6 +358,169 @@ How a plan the signed-in customer started in the phone app stands: `to_pay` (its
 | Field | Type | Required | Limits | Description |
 | --- | --- | --- | --- | --- |
 | `state` | `"to_pay"`, `"paying"`, `"paid"`, `"gone"` | yes |   |   |
+| `waits` | boolean | yes |   | The first payment starts when its holder can train |
+
+## subscription.leaving
+
+What leaving a subscription takes, before anybody asks: the notice and fee agreed to at joining, the last day if they left today, every payment until then by date, the leaving fee, the reasons that make it free and the bookings that would be cancelled; and for somebody already leaving, their last day and what is still to pay. A signed-in customer reads their own. Why they leave, their proof and staff's answer are for staff with subscriptions:manage. Read-only.
+
+|  |  |
+| --- | --- |
+| Permission | `records:read` |
+| Risk | `read` |
+| Audiences | `staff`, `customer` |
+| Also | host-internal (`hostInternal`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `ids` | array of string | yes | at least 1, at most 20 |   |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `items` | array of object | yes |   |   |
+| `items[].id` | string | yes |   |   |
+| `items[].terms` | object or null | yes |   | What they agreed to when they joined, whatever the plan says now |
+| `items[].terms.notice` | object or null | yes |   |   |
+| `items[].terms.notice.unit` | `"days"`, `"weeks"`, `"months"`, `"payments"` | yes |   |   |
+| `items[].terms.notice.count` | number | yes |   |   |
+| `items[].terms.early` | object or null | yes |   | Leaving inside the contract; null: nothing is asked |
+| `items[].terms.early.how` | `"staff"`, `"free"`, `"amount"`, `"share"` | yes |   |   |
+| `items[].terms.early.amount` | number |   |   | Minor units, or what is left if that is less |
+| `items[].terms.early.percent` | number |   |   | Of what is left to pay |
+| `items[].terms.reasons` | array of string | yes |   | What makes it free, with proof |
+| `items[].committedUntil` | string or null | yes |   | The contract's last moment; null when it is over or there is none |
+| `items[].stopsAt` | string or null | yes |   | It stops by itself then |
+| `items[].startsAt` | string or null | yes |   | It starts then: nothing is given or taken before |
+| `items[].left` | object or null | yes |   | Payments left on the contract, and how many it had |
+| `items[].left.payments` | number | yes |   |   |
+| `items[].left.of` | number or null | yes |   |   |
+| `items[].options` | array of object | yes |   | The ways to leave now; none when it is over or leaving already |
+| `items[].options[].how` | `"notice"`, `"contract"` | yes |   |   |
+| `items[].options[].lastDay` | string | yes | pattern `^\d{4}-\d{2}-\d{2}$` | The last day, in the business's calendar |
+| `items[].options[].endsAt` | string | yes |   |   |
+| `items[].options[].payments` | array of object | yes |   |   |
+| `items[].options[].payments[].at` | string | yes |   | When it is taken |
+| `items[].options[].payments[].amount` | number | yes |   |   |
+| `items[].options[].payments[].part` | boolean | yes |   | Only a part of a period: the days up to the last one |
+| `items[].options[].fee` | number | yes |   |   |
+| `items[].options[].total` | number | yes |   | Everything still to pay, `charges` with it |
+| `items[].options[].needsStaff` | boolean | yes |   | Sent to staff as a request |
+| `items[].options[].bookings` | array of object |   |   | Bookings after the last day, which are cancelled. Only when one id is asked |
+| `items[].options[].bookings[].title` | string | yes |   |   |
+| `items[].options[].bookings[].startsAt` | string | yes |   |   |
+| `items[].charges` | array of object | yes |   | Amounts already waiting for the next payment |
+| `items[].charges[].title` | string | yes |   |   |
+| `items[].charges[].amount` | number | yes |   |   |
+| `items[].endsPause` | boolean | yes |   | It is paused: leaving ends the pause, and payments start again |
+| `items[].leaving` | object or null | yes |   | Leaving, or waiting for staff's answer |
+| `items[].leaving.id` | string | yes |   |   |
+| `items[].leaving.state` | `"asked"`, `"leaving"` | yes |   |   |
+| `items[].leaving.how` | `"notice"`, `"contract"`, `"date"`, `"stops"` | yes |   |   |
+| `items[].leaving.askedAt` | string | yes |   |   |
+| `items[].leaving.lastDay` | string or null | yes |   |   |
+| `items[].leaving.fee` | number | yes |   |   |
+| `items[].leaving.freeReason` | string or null | yes |   | As why |
+| `items[].leaving.payments` | array of object | yes |   |   |
+| `items[].leaving.payments[].at` | string | yes |   | When it is taken |
+| `items[].leaving.payments[].amount` | number | yes |   |   |
+| `items[].leaving.payments[].part` | boolean | yes |   | Only a part of a period: the days up to the last one |
+| `items[].leaving.stayingCosts` | number | yes |   | Taken at once on staying: the rest of a last period already cut short |
+| `items[].leaving.why` | string or null | yes |   | Null for staff without subscriptions:manage, whatever was said |
+| `items[].leaving.proof` | string or null | yes |   | As why. The private file; open it with photo.open |
+| `items[].leaving.asked` | `"sent"`, `"pending"`, `"unknown"`, `"refused"` or null | yes |   | Whether the payment provider has the last day: sent; pending: it waits for approval; refused, or unknown (no clear answer): the host asks again every hour; null: not asked yet |
+| `items[].answered` | object or null | yes |   | The last request staff said no to, while nothing has been asked since |
+| `items[].answered.at` | string | yes |   |   |
+| `items[].answered.answer` | string or null | yes |   |   |
+
+## subscription.leavingAnswer
+
+Say yes or no to somebody who asked to leave (subscription.leavingRequests). Yes: it ends after the notice, counted from the day they asked, or on a day you choose (`endsOn`), with no leaving fee. No: their subscription carries on, and they read your `answer`. They are emailed either way. A person decides, not an AI assistant.
+
+|  |  |
+| --- | --- |
+| Permission | `subscriptions:manage` |
+| Risk | `write` |
+| Audiences | `staff` |
+| Actors | `human` |
+| Also | not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `id` | string | yes | min length 1, max length 64 | The request (sbl_…) |
+| `allow` | boolean | yes |   |   |
+| `endsOn` | string |   | pattern `^\d{4}-\d{2}-\d{2}$` | The last day, in the business's calendar |
+| `answer` | string |   | min length 1, max length 500 | What they are told |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `id` | string | yes |   |   |
+| `state` | `"leaving"`, `"declined"` | yes |   |   |
+| `lastDay` | string or null | yes |   |   |
+| `asked` | `"sent"`, `"pending"`, `"unknown"`, `"refused"` or null | yes |   | Whether the payment provider has the last day: sent; pending: it waits for approval; refused, or unknown (no clear answer): the host asks again every hour; null: not asked yet |
+
+## subscription.leavingRequests
+
+The people waiting for an answer about leaving: the plan, the reason they gave and its proof, what leaving would have cost, and their last day if you say yes. Read-only.
+
+|  |  |
+| --- | --- |
+| Permission | `subscriptions:manage` |
+| Risk | `read` |
+| Audiences | `staff` |
+
+### Input
+
+No fields.
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `items` | array of object | yes |   |   |
+| `items[].id` | string | yes |   | The request, for subscription.leavingAnswer |
+| `items[].subscriptionId` | string | yes |   |   |
+| `items[].personId` | string or null | yes |   |   |
+| `items[].personName` | string or null | yes |   |   |
+| `items[].planTitle` | string | yes |   |   |
+| `items[].currency` | string | yes |   |   |
+| `items[].askedAt` | string | yes |   |   |
+| `items[].freeReason` | string or null | yes |   |   |
+| `items[].why` | string or null | yes |   |   |
+| `items[].proof` | string or null | yes |   | The private file; open it with photo.open |
+| `items[].lastDay` | string or null | yes |   | If you say yes |
+| `items[].fee` | number | yes |   | What leaving would cost without a reason |
+
+## subscription.leavingSweep
+
+The host's step for people who are leaving: asks the payment provider again for a last day it has not shown, puts a leaving fee on the last payment, ends plans that stop with their contract, and tells people their contract is about to end. Bounded; nothing when nothing is due. The host's own cron only.
+
+|  |  |
+| --- | --- |
+| Permission | `subscriptions:manage` |
+| Risk | `write` |
+| Audiences | `staff` |
+| Actors | `automation` |
+| Also | a host step: never queued for review when the host itself calls it (`hostStep`); not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+No fields.
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `asked` | number | yes |   |   |
+| `fees` | number | yes |   |   |
+| `told` | number | yes |   |   |
 
 ## subscription.list
 
@@ -622,7 +797,52 @@ Withdraw a continuation offer that has not been taken, with a reason: it can no 
 
 ## subscription.pause
 
-Pause a subscription for a set time (a membership frozen for an injury or travel): from now or a later moment until a moment, within the plan's shortest and longest pause. While it is paused the payment provider charges nothing, and what the subscription gives stops (no classes, no access); on the end date the provider resumes it and charges a new period, less the unused time of the period it was paused in. Only an active subscription not set to end, past its first shared payment day when it has one, on a plan that allows pauses, with no other change waiting. Staff only, with subscriptions:manage; a customer asks staff. Asked of the payment provider: the subscription shows it paused once the provider confirms. A person decides, not an AI assistant.
+Pause a subscription for a set time (a membership, for travel or an injury), by its rules (subscription.pausing says them, and what it comes to): from `startsOn` (today when left out) until `backOn`. While it is paused the payment provider charges nothing of the price, and what the subscription gives stops (no classes, no access); on the day they are back the provider charges a new period, less the unused time of the one it was paused in. A fee, when the rules have one, goes on that payment, or at each usual payment date in a longer pause. Bookings inside it are cancelled. A signed-in customer pauses their own, where its rules let them; staff any, with subscriptions:manage, and may give a special reason, no set end for one that allows it, no fee, an exact moment, or go past a rule (`anyway`). Asked of the payment provider: the subscription shows it paused once the provider confirms. A person decides, not an AI assistant.
+
+|  |  |
+| --- | --- |
+| Permission | `subscriptions:manage` |
+| Risk | `write` |
+| Audiences | `staff`, `customer` |
+| Actors | `human` |
+| Also | host-internal (`hostInternal`); not offered to MCP clients (`mcp.expose: false`) |
+| Staff-only input | `from`, `until`, `reason`, `special`, `noEnd`, `free`, `anyway` |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `id` | string | yes | min length 1, max length 64 | Subscription id (sbs_…) |
+| `startsOn` | string |   | pattern `^\d{4}-\d{2}-\d{2}$` | The day it starts; left out: now |
+| `backOn` | string |   | pattern `^\d{4}-\d{2}-\d{2}$` | The day they are back, and charged again |
+| `seen` | object |   |   | What the person was shown before confirming (minor units). Refused, `figures_changed`, when it is no longer what it comes to |
+| `seen.backOn` | string |   | pattern `^\d{4}-\d{2}-\d{2}$` |   |
+| `seen.fee` | integer | yes | ≥ 0, ≤ 9007199254740991 |   |
+| `seen.nextPayment` | integer | yes | ≥ 0, ≤ 9007199254740991 |   |
+| `from` | string |   | max length 40 | Instead of startsOn, an exact moment later than now (ISO 8601) |
+| `until` | string |   | min length 1, max length 40 | Instead of backOn, an exact moment |
+| `reason` | string |   | min length 1, max length 500, default `"They paused it themselves"` | Why |
+| `special` | string |   | min length 1, max length 64 | One of the special reasons (its id) |
+| `noEnd` | boolean |   |   | No set end, for a special reason that has none |
+| `free` | boolean |   |   | No fee |
+| `anyway` | object |   |   | Pause although the plan's rules say no: too long, too often, too soon, without enough notice, or while money is owed. Only a person on the staff, after being shown the rule; kept with the reason. |
+| `anyway.rules` | array of `"no_pause"`, `"pause_special"`, `"pause_owes"`, `"pause_first"`, `"pause_notice"`, `"pause_day"`, `"pause_length"`, `"pause_times"`, `"pause_limit"` | yes | at least 1, at most 9 | The rules you were shown: each refusal's code. Any other rule still refuses |
+| `anyway.reason` | string | yes | min length 1, max length 300 | Why, in your words |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `id` | string | yes |   |   |
+| `changeId` | string | yes |   |   |
+| `from` | string or null | yes |   |   |
+| `until` | string | yes |   |   |
+| `asked` | `"sent"`, `"pending"`, `"unknown"` | yes |   | Whether the payment provider was asked: sent; pending: it waits for approval; unknown: it may or may not have been (its next event decides) |
+| `requested` | `true` | yes |   |   |
+
+## subscription.pauseAnswer
+
+Say yes or no to somebody who asked to pause (subscription.pauseAsks). Yes: it is paused for the days they asked for, or the ones you choose. No: it carries on, and they read your `answer`. They are emailed either way. A person decides, not an AI assistant.
 
 |  |  |
 | --- | --- |
@@ -636,10 +856,169 @@ Pause a subscription for a set time (a membership frozen for an injury or travel
 
 | Field | Type | Required | Limits | Description |
 | --- | --- | --- | --- | --- |
+| `id` | string | yes | min length 1, max length 64 | The ask (sbk_…) |
+| `allow` | boolean | yes |   |   |
+| `startsOn` | string |   | pattern `^\d{4}-\d{2}-\d{2}$` |   |
+| `backOn` | string |   | pattern `^\d{4}-\d{2}-\d{2}$` |   |
+| `noEnd` | boolean |   |   | No set end, for a special reason that has none |
+| `free` | boolean |   |   | No fee |
+| `answer` | string |   | min length 1, max length 500 | What they are told |
+| `anyway` | object |   |   | Pause although the plan's rules say no: too long, too often, too soon, without enough notice, or while money is owed. Only a person on the staff, after being shown the rule; kept with the reason. |
+| `anyway.rules` | array of `"no_pause"`, `"pause_special"`, `"pause_owes"`, `"pause_first"`, `"pause_notice"`, `"pause_day"`, `"pause_length"`, `"pause_times"`, `"pause_limit"` | yes | at least 1, at most 9 | The rules you were shown: each refusal's code. Any other rule still refuses |
+| `anyway.reason` | string | yes | min length 1, max length 300 | Why, in your words |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `id` | string | yes |   |   |
+| `state` | `"agreed"`, `"declined"` | yes |   |   |
+| `startsOn` | string or null | yes |   |   |
+| `backOn` | string or null | yes |   |   |
+| `asked` | `"sent"`, `"pending"`, `"unknown"` or null | yes |   |   |
+
+## subscription.pauseAsk
+
+Ask staff to pause your own subscription: for one of the business's special reasons (subscription.pausing lists them; some need a photo of the proof), or on a plan where staff agree to every pause. It carries on until they answer. `takeBack` withdraws what you asked.
+
+|  |  |
+| --- | --- |
+| Permission | `records:read` |
+| Risk | `write` |
+| Audiences | `customer` |
+| Actors | `human` |
+| Also | host-internal (`hostInternal`); not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
 | `id` | string | yes | min length 1, max length 64 | Subscription id (sbs_…) |
-| `from` | string |   | max length 40 | When the pause starts (ISO 8601, later than now); left out: now |
-| `until` | string | yes | min length 1, max length 40 | When it ends and charging starts again (ISO 8601) |
-| `reason` | string | yes | min length 1, max length 500 | Why (an injury, travel) |
+| `special` | string |   | min length 1, max length 64 | The special reason's id |
+| `why` | string |   | min length 1, max length 500 | Anything they should know |
+| `proof` | string |   | min length 1, max length 64 | A private photo you added |
+| `startsOn` | string |   | pattern `^\d{4}-\d{2}-\d{2}$` | The day you'd like it to start; left out: today |
+| `backOn` | string |   | pattern `^\d{4}-\d{2}-\d{2}$` | The day you'd like to be back |
+| `takeBack` | boolean |   |   |   |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `id` | string | yes |   |   |
+| `askId` | string | yes |   |   |
+| `state` | `"asked"`, `"withdrawn"` | yes |   |   |
+
+## subscription.pauseAsks
+
+The people waiting for an answer about pausing: the plan, the special reason they gave and its proof, and the days they would like. Read-only.
+
+|  |  |
+| --- | --- |
+| Permission | `subscriptions:manage` |
+| Risk | `read` |
+| Audiences | `staff` |
+
+### Input
+
+No fields.
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `items` | array of object | yes |   |   |
+| `items[].id` | string | yes |   | The ask, for subscription.pauseAnswer |
+| `items[].subscriptionId` | string | yes |   |   |
+| `items[].personId` | string or null | yes |   |   |
+| `items[].personName` | string or null | yes |   |   |
+| `items[].planTitle` | string | yes |   |   |
+| `items[].currency` | string | yes |   |   |
+| `items[].askedAt` | string | yes |   |   |
+| `items[].special` | string or null | yes |   |   |
+| `items[].why` | string or null | yes |   |   |
+| `items[].proof` | string or null | yes |   | The private file; open it with photo.open |
+| `items[].startsOn` | string or null | yes |   |   |
+| `items[].backOn` | string or null | yes |   |   |
+| `items[].longer` | boolean | yes |   | It is paused already, and they ask for longer |
+
+## subscription.pauseRelease
+
+The host's follow-up for a pause the payment provider has: cancels the next bookings inside it that the subscription pays for, as the business's, until none is left. The host's own cron only.
+
+|  |  |
+| --- | --- |
+| Permission | `subscriptions:manage` |
+| Risk | `write` |
+| Audiences | `staff` |
+| Actors | `automation` |
+| Also | a host step: never queued for review when the host itself calls it (`hostStep`); not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `id` | string | yes | min length 1, max length 64 | The pause (its changeId) |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `released` | number | yes |   |   |
+| `left` | boolean | yes |   |   |
+
+## subscription.pauseSweep
+
+The host's step for subscriptions that are paused: charges what a pause has cost at each usual payment date, puts the rest on the payment that starts it again, and keeps a pause with no set end going at the payment provider. Bounded; nothing when nothing is due. The host's own cron only.
+
+|  |  |
+| --- | --- |
+| Permission | `subscriptions:manage` |
+| Risk | `write` |
+| Audiences | `staff` |
+| Actors | `automation` |
+| Also | a host step: never queued for review when the host itself calls it (`hostStep`); not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+No fields.
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `fees` | number | yes |   |   |
+| `charged` | number | yes |   |   |
+| `renewed` | number | yes |   |   |
+
+## subscription.pauseUntil
+
+Give the pause a subscription is in another end: longer, or shorter and still ahead (to end it today, subscription.unpause). It is judged by the same rules as one pause of its whole length, and nothing is charged for it now. Bookings inside the longer pause are cancelled. A signed-in customer changes their own, but for a pause staff gave for a special reason; staff any, with subscriptions:manage, past a rule with `anyway`. A person decides, not an AI assistant.
+
+|  |  |
+| --- | --- |
+| Permission | `subscriptions:manage` |
+| Risk | `write` |
+| Audiences | `staff`, `customer` |
+| Actors | `human` |
+| Also | host-internal (`hostInternal`); not offered to MCP clients (`mcp.expose: false`) |
+| Staff-only input | `until`, `noEnd`, `anyway` |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `id` | string | yes | min length 1, max length 64 | Subscription id (sbs_…) |
+| `backOn` | string |   | pattern `^\d{4}-\d{2}-\d{2}$` | The day they are back |
+| `seen` | object |   |   | What the person was shown before confirming (minor units). Refused, `figures_changed`, when it is no longer what it comes to |
+| `seen.backOn` | string |   | pattern `^\d{4}-\d{2}-\d{2}$` |   |
+| `seen.fee` | integer | yes | ≥ 0, ≤ 9007199254740991 |   |
+| `seen.nextPayment` | integer | yes | ≥ 0, ≤ 9007199254740991 |   |
+| `until` | string |   | min length 1, max length 40 | Instead of backOn, an exact moment |
+| `noEnd` | boolean |   |   | No set end, for a special reason that has none |
+| `anyway` | object |   |   | Pause although the plan's rules say no: too long, too often, too soon, without enough notice, or while money is owed. Only a person on the staff, after being shown the rule; kept with the reason. |
+| `anyway.rules` | array of `"no_pause"`, `"pause_special"`, `"pause_owes"`, `"pause_first"`, `"pause_notice"`, `"pause_day"`, `"pause_length"`, `"pause_times"`, `"pause_limit"` | yes | at least 1, at most 9 | The rules you were shown: each refusal's code. Any other rule still refuses |
+| `anyway.reason` | string | yes | min length 1, max length 300 | Why, in your words |
 
 ### Output
 
@@ -647,10 +1026,200 @@ Pause a subscription for a set time (a membership frozen for an injury or travel
 | --- | --- | --- | --- | --- |
 | `id` | string | yes |   |   |
 | `changeId` | string | yes |   |   |
-| `from` | string or null | yes |   |   |
-| `until` | string | yes |   |   |
-| `asked` | `"sent"`, `"pending"`, `"unknown"` | yes |   |   |
+| `backOn` | string | yes | pattern `^\d{4}-\d{2}-\d{2}$` |   |
+| `asked` | `"sent"`, `"pending"`, `"unknown"` | yes |   | Whether the payment provider was asked: sent; pending: it waits for approval; unknown: it may or may not have been (its next event decides) |
 | `requested` | `true` | yes |   |   |
+
+## subscription.pausing
+
+What pausing a subscription takes, before anybody asks: whether it can be paused, the rule that stops it and the day that lifts, every length allowed from a day with its fee, the day they are back, the next payment, what is left of the yearly limit, the contract's new end and the bookings that would be cancelled; and for one that is paused, what coming back now or later comes to. A signed-in customer reads their own. The special reason, why and the proof are for the person and staff with subscriptions:manage. Read-only.
+
+|  |  |
+| --- | --- |
+| Permission | `records:read` |
+| Risk | `read` |
+| Audiences | `staff`, `customer` |
+| Also | host-internal (`hostInternal`) |
+| Staff-only input | `special`, `free` |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `ids` | array of string | yes | at least 1, at most 20 |   |
+| `startsOn` | string |   | pattern `^\d{4}-\d{2}-\d{2}$` | The day it would start; left out: the soonest allowed |
+| `backOn` | string |   | pattern `^\d{4}-\d{2}-\d{2}$` | A day to be back, whatever the rules allow: answered in chosen. While paused, a new end |
+| `special` | string |   | min length 1, max length 64 | Judged for this special reason |
+| `free` | boolean |   |   | Worked out with no fee |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `items` | array of object | yes |   |   |
+| `items[].id` | string | yes |   |   |
+| `items[].terms` | object or null | yes |   | The rules they agreed to when they joined; null: a plan nobody pauses |
+| `items[].terms.who` | `"members"`, `"ask"`, `"special"`, `"staff"` | yes |   |   |
+| `items[].terms.allowed` | boolean | yes |   | False: its price has no pausing |
+| `items[].terms.unit` | `"weeks"`, `"months"`, `"days"` | yes |   |   |
+| `items[].terms.min` | number | yes |   |   |
+| `items[].terms.max` | number | yes |   |   |
+| `items[].terms.step` | number or null | yes |   |   |
+| `items[].terms.most` | object or null | yes |   |   |
+| `items[].terms.most.in` | `"year"`, `"rolling"` | yes |   |   |
+| `items[].terms.most.length` | number or null | yes |   |   |
+| `items[].terms.most.times` | number or null | yes |   |   |
+| `items[].terms.noticeDays` | number | yes |   |   |
+| `items[].terms.fee` | object or null | yes |   |   |
+| `items[].terms.fee.how` | `"free"`, `"once"`, `"week"`, `"month"`, `"share"` | yes |   |   |
+| `items[].terms.fee.amount` | number |   |   | Minor units |
+| `items[].terms.fee.percent` | number |   |   | Of the price |
+| `items[].terms.fee.unit` | `"weeks"`, `"months"` |   |   |   |
+| `items[].terms.starts` | `"any"`, `"payment"` | yes |   |   |
+| `items[].terms.notFirst` | object or null | yes |   |   |
+| `items[].terms.notFirst.unit` | `"weeks"`, `"months"`, `"contract"` | yes |   |   |
+| `items[].terms.notFirst.count` | number |   |   |   |
+| `items[].terms.adds` | boolean | yes |   |   |
+| `items[].can` | boolean | yes |   | Whether the caller can pause it now, on `startsOn` |
+| `items[].refusal` | object or null | yes |   | What stops them, and when it lifts |
+| `items[].refusal.rule` | `"no_pause"`, `"pause_special"`, `"pause_owes"`, `"pause_first"`, `"pause_notice"`, `"pause_day"`, `"pause_length"`, `"pause_times"`, `"pause_limit"`, `"pause_staff"`, `"pause_not_started"`, `"ending"`, `"change_open"`, `"paused_already"`, `"suspended"`, `"over"` | yes |   |   |
+| `items[].refusal.message` | string | yes |   | The rule, said to the person |
+| `items[].refusal.liftsOn` | string or null | yes |   | The first day the same pause could start |
+| `items[].refusal.owed` | object or null | yes |   |   |
+| `items[].refusal.owed.amount` | number | yes |   |   |
+| `items[].refusal.owed.currency` | string | yes |   |   |
+| `items[].reasons` | array of object | yes |   | The special reasons, given by staff |
+| `items[].reasons[].id` | string | yes |   |   |
+| `items[].reasons[].name` | string | yes |   |   |
+| `items[].reasons[].longest` | object or null | yes |   |   |
+| `items[].reasons[].longest.unit` | `"weeks"`, `"months"` | yes |   |   |
+| `items[].reasons[].longest.count` | number | yes |   |   |
+| `items[].reasons[].free` | boolean | yes |   |   |
+| `items[].reasons[].proof` | boolean | yes |   | A photo of the proof is needed to ask |
+| `items[].canAsk` | boolean | yes |   | Whether the person can ask staff: subscription.pauseAsk |
+| `items[].soonest` | string | yes | pattern `^\d{4}-\d{2}-\d{2}$` | The first day a pause may start |
+| `items[].soonestWhy` | string or null | yes |   | The rule that makes it later than today, in words |
+| `items[].latest` | string | yes | pattern `^\d{4}-\d{2}-\d{2}$` | The last day one may be planned for |
+| `items[].paymentDays` | array of string | yes |   | Days a payment is taken: where the rules are payment days only |
+| `items[].startsOn` | string | yes | pattern `^\d{4}-\d{2}-\d{2}$` | The day the lengths below start |
+| `items[].lengths` | array of object | yes |   | Every length allowed from that day, shortest first |
+| `items[].lengths[].backOn` | string | yes | pattern `^\d{4}-\d{2}-\d{2}$` |   |
+| `items[].lengths[].until` | string | yes |   |   |
+| `items[].lengths[].length` | number | yes |   | In the rules' unit: 1.43 for 10 days counted in weeks |
+| `items[].lengths[].fee` | number | yes |   | All of its fee, minor units; part weeks count as whole ones |
+| `items[].lengths[].feeAt` | array of object | yes |   | What of the fee is taken at usual payment dates inside it, on the card on file |
+| `items[].lengths[].feeAt[].at` | string | yes |   |   |
+| `items[].lengths[].feeAt[].amount` | number | yes |   |   |
+| `items[].lengths[].nextPayment` | object | yes |   | The payment that starts them again: the price less what was paid for and not used, with the rest of the fee |
+| `items[].lengths[].nextPayment.at` | string | yes |   |   |
+| `items[].lengths[].nextPayment.amount` | number | yes |   |   |
+| `items[].lengths[].nextPayment.fee` | number | yes |   |   |
+| `items[].lengths[].contractEndsOn` | string or null | yes |   | The contract's end with it added; null: not moved |
+| `items[].lengths[].left` | object or null | yes |   | Whole weeks or months, and pauses, left of the most allowed; null: there is no limit |
+| `items[].lengths[].left.length` | number or null | yes |   |   |
+| `items[].lengths[].left.times` | number or null | yes |   |   |
+| `items[].lengths[].count` | number or null | yes |   | Whole weeks, months or days; null: a part of one |
+| `items[].chosen` | object or null | yes |   | What `backOn` comes to, whether the rules allow it or not |
+| `items[].chosen.backOn` | string | yes | pattern `^\d{4}-\d{2}-\d{2}$` |   |
+| `items[].chosen.until` | string | yes |   |   |
+| `items[].chosen.length` | number | yes |   | In the rules' unit: 1.43 for 10 days counted in weeks |
+| `items[].chosen.fee` | number | yes |   | All of its fee, minor units; part weeks count as whole ones |
+| `items[].chosen.feeAt` | array of object | yes |   | What of the fee is taken at usual payment dates inside it, on the card on file |
+| `items[].chosen.feeAt[].at` | string | yes |   |   |
+| `items[].chosen.feeAt[].amount` | number | yes |   |   |
+| `items[].chosen.nextPayment` | object | yes |   | The payment that starts them again: the price less what was paid for and not used, with the rest of the fee |
+| `items[].chosen.nextPayment.at` | string | yes |   |   |
+| `items[].chosen.nextPayment.amount` | number | yes |   |   |
+| `items[].chosen.nextPayment.fee` | number | yes |   |   |
+| `items[].chosen.contractEndsOn` | string or null | yes |   | The contract's end with it added; null: not moved |
+| `items[].chosen.left` | object or null | yes |   | Whole weeks or months, and pauses, left of the most allowed; null: there is no limit |
+| `items[].chosen.left.length` | number or null | yes |   |   |
+| `items[].chosen.left.times` | number or null | yes |   |   |
+| `items[].chosen.refusals` | array of object | yes |   | Every rule these days break |
+| `items[].chosen.refusals[].rule` | `"no_pause"`, `"pause_special"`, `"pause_owes"`, `"pause_first"`, `"pause_notice"`, `"pause_day"`, `"pause_length"`, `"pause_times"`, `"pause_limit"`, `"pause_staff"`, `"pause_not_started"`, `"ending"`, `"change_open"`, `"paused_already"`, `"suspended"`, `"over"` | yes |   |   |
+| `items[].chosen.refusals[].message` | string | yes |   | The rule, said to the person |
+| `items[].chosen.refusals[].liftsOn` | string or null | yes |   | The first day the same pause could start |
+| `items[].chosen.refusals[].owed` | object or null | yes |   |   |
+| `items[].chosen.refusals[].owed.amount` | number | yes |   |   |
+| `items[].chosen.refusals[].owed.currency` | string | yes |   |   |
+| `items[].left` | object or null | yes |   | Whole weeks or months, and pauses, left of the most allowed; null: there is no limit |
+| `items[].left.length` | number or null | yes |   |   |
+| `items[].left.times` | number or null | yes |   |   |
+| `items[].bookings` | array of object | yes |   | Bookings up to the end of the longest: those before the day they are back are cancelled. While paused, those after it. Only when one id is asked |
+| `items[].bookings[].title` | string | yes |   |   |
+| `items[].bookings[].startsAt` | string | yes |   |   |
+| `items[].pause` | object or null | yes |   |   |
+| `items[].pause.changeId` | string | yes |   |   |
+| `items[].pause.state` | `"planned"`, `"paused"` | yes |   |   |
+| `items[].pause.startsOn` | string | yes | pattern `^\d{4}-\d{2}-\d{2}$` |   |
+| `items[].pause.suspended` | boolean | yes |   | A suspension keeps it paused: nobody ends it or moves its end until that is over |
+| `items[].pause.backOn` | string or null | yes |   | Null: no set end, or the suspension's |
+| `items[].pause.special` | string or null | yes |   | The special reason, for the person and staff with subscriptions:manage |
+| `items[].pause.pastRules` | object or null | yes |   | What staff went past for it, and why |
+| `items[].pause.pastRules.rules` | array of string | yes |   |   |
+| `items[].pause.pastRules.reason` | string | yes |   |   |
+| `items[].pause.asked` | `"sent"`, `"pending"`, `"unknown"`, `"refused"` or null | yes |   | What came of the last thing asked of the payment provider about it |
+| `items[].pause.atEnd` | object or null | yes |   | What it comes to on the day they are back, while paused |
+| `items[].pause.atEnd.backOn` | string | yes | pattern `^\d{4}-\d{2}-\d{2}$` |   |
+| `items[].pause.atEnd.until` | string | yes |   |   |
+| `items[].pause.atEnd.length` | number | yes |   | In the rules' unit: 1.43 for 10 days counted in weeks |
+| `items[].pause.atEnd.fee` | number | yes |   | All of its fee, minor units; part weeks count as whole ones |
+| `items[].pause.atEnd.feeAt` | array of object | yes |   | What of the fee is taken at usual payment dates inside it, on the card on file |
+| `items[].pause.atEnd.feeAt[].at` | string | yes |   |   |
+| `items[].pause.atEnd.feeAt[].amount` | number | yes |   |   |
+| `items[].pause.atEnd.nextPayment` | object | yes |   | The payment that starts them again: the price less what was paid for and not used, with the rest of the fee |
+| `items[].pause.atEnd.nextPayment.at` | string | yes |   |   |
+| `items[].pause.atEnd.nextPayment.amount` | number | yes |   |   |
+| `items[].pause.atEnd.nextPayment.fee` | number | yes |   |   |
+| `items[].pause.atEnd.contractEndsOn` | string or null | yes |   | The contract's end with it added; null: not moved |
+| `items[].pause.atEnd.left` | object or null | yes |   | Whole weeks or months, and pauses, left of the most allowed; null: there is no limit |
+| `items[].pause.atEnd.left.length` | number or null | yes |   |   |
+| `items[].pause.atEnd.left.times` | number or null | yes |   |   |
+| `items[].pause.endNow` | object or null | yes |   | Coming back today, before anybody confirms it |
+| `items[].pause.endNow.backOn` | string | yes | pattern `^\d{4}-\d{2}-\d{2}$` |   |
+| `items[].pause.endNow.until` | string | yes |   |   |
+| `items[].pause.endNow.length` | number | yes |   | In the rules' unit: 1.43 for 10 days counted in weeks |
+| `items[].pause.endNow.fee` | number | yes |   | All of its fee, minor units; part weeks count as whole ones |
+| `items[].pause.endNow.feeAt` | array of object | yes |   | What of the fee is taken at usual payment dates inside it, on the card on file |
+| `items[].pause.endNow.feeAt[].at` | string | yes |   |   |
+| `items[].pause.endNow.feeAt[].amount` | number | yes |   |   |
+| `items[].pause.endNow.nextPayment` | object | yes |   | The payment that starts them again: the price less what was paid for and not used, with the rest of the fee |
+| `items[].pause.endNow.nextPayment.at` | string | yes |   |   |
+| `items[].pause.endNow.nextPayment.amount` | number | yes |   |   |
+| `items[].pause.endNow.nextPayment.fee` | number | yes |   |   |
+| `items[].pause.endNow.contractEndsOn` | string or null | yes |   | The contract's end with it added; null: not moved |
+| `items[].pause.endNow.left` | object or null | yes |   | Whole weeks or months, and pauses, left of the most allowed; null: there is no limit |
+| `items[].pause.endNow.left.length` | number or null | yes |   |   |
+| `items[].pause.endNow.left.times` | number or null | yes |   |   |
+| `items[].pause.canEnd` | boolean | yes |   | Whether the caller may end it, or take it back |
+| `items[].pause.longer` | array of object | yes |   | Every later end the rules allow |
+| `items[].pause.longer[].backOn` | string | yes | pattern `^\d{4}-\d{2}-\d{2}$` |   |
+| `items[].pause.longer[].until` | string | yes |   |   |
+| `items[].pause.longer[].length` | number | yes |   | In the rules' unit: 1.43 for 10 days counted in weeks |
+| `items[].pause.longer[].fee` | number | yes |   | All of its fee, minor units; part weeks count as whole ones |
+| `items[].pause.longer[].feeAt` | array of object | yes |   | What of the fee is taken at usual payment dates inside it, on the card on file |
+| `items[].pause.longer[].feeAt[].at` | string | yes |   |   |
+| `items[].pause.longer[].feeAt[].amount` | number | yes |   |   |
+| `items[].pause.longer[].nextPayment` | object | yes |   | The payment that starts them again: the price less what was paid for and not used, with the rest of the fee |
+| `items[].pause.longer[].nextPayment.at` | string | yes |   |   |
+| `items[].pause.longer[].nextPayment.amount` | number | yes |   |   |
+| `items[].pause.longer[].nextPayment.fee` | number | yes |   |   |
+| `items[].pause.longer[].contractEndsOn` | string or null | yes |   | The contract's end with it added; null: not moved |
+| `items[].pause.longer[].left` | object or null | yes |   | Whole weeks or months, and pauses, left of the most allowed; null: there is no limit |
+| `items[].pause.longer[].left.length` | number or null | yes |   |   |
+| `items[].pause.longer[].left.times` | number or null | yes |   |   |
+| `items[].pause.longer[].count` | number or null | yes |   | Whole weeks, months or days; null: a part of one |
+| `items[].ask` | object or null | yes |   | Waiting for staff's answer |
+| `items[].ask.id` | string | yes |   |   |
+| `items[].ask.askedAt` | string | yes |   |   |
+| `items[].ask.special` | string or null | yes |   |   |
+| `items[].ask.why` | string or null | yes |   |   |
+| `items[].ask.proof` | string or null | yes |   | The private file; open it with photo.open |
+| `items[].ask.startsOn` | string or null | yes |   |   |
+| `items[].ask.backOn` | string or null | yes |   |   |
+| `items[].answered` | object or null | yes |   | The last ask staff said no to, while nothing has been asked since |
+| `items[].answered.at` | string | yes |   |   |
+| `items[].answered.answer` | string or null | yes |   |   |
 
 ## subscription.payments
 
@@ -734,6 +1303,7 @@ What a plan costs at one of its prices, before anyone pays: what is taken today,
 | `once` | boolean |   | default `false` | The price is one paid once, upfront |
 | `code` | string |   | min length 1, max length 64 | A promo code to try |
 | `personId` | string |   | min length 1, max length 64 | Who would hold it, whose offers and trial are counted: for staff, anyone; for a signed-in customer, a child on their account. Someone already on such a plan pays no joining fee. |
+| `startsOn` | string |   | pattern `^\d{4}-\d{2}-\d{2}$` | Start on a later day than today, within the days the business allows (`startChoice` of the quote): joining fees are taken now, and the first payment on that day |
 
 ### Output
 
@@ -763,6 +1333,21 @@ What a plan costs at one of its prices, before anyone pays: what is taken today,
 | `payments[].times` | number or null | yes |   | How many; null: until the customer leaves |
 | `committedUntil` | string or null | yes |   | The contract's last moment; null with no contract |
 | `movesAt` | string or null | yes |   | When the price moves to the next one |
+| `stopsAt` | string or null | yes |   | It stops by itself with its contract, then |
+| `leaving` | object or null | yes |   | What leaving takes for somebody who joins now, kept as it is when they join |
+| `leaving.notice` | object or null | yes |   |   |
+| `leaving.notice.unit` | `"days"`, `"weeks"`, `"months"`, `"payments"` | yes |   |   |
+| `leaving.notice.count` | number | yes |   |   |
+| `leaving.early` | object or null | yes |   | What leaving before the contract ends takes |
+| `leaving.early.how` | `"staff"`, `"free"`, `"amount"`, `"share"` | yes |   |   |
+| `leaving.early.amount` | number |   |   |   |
+| `leaving.early.percent` | number |   |   |   |
+| `leaving.reasons` | array of string | yes |   | What makes leaving free, with proof |
+| `leaving.payments` | number or null | yes |   | Payments the contract comes to |
+| `startChoice` | object or null | yes |   | The first and last later day they may start on; null: it starts today |
+| `startChoice.from` | string | yes |   |   |
+| `startChoice.to` | string | yes |   |   |
+| `startsOn` | string or null | yes |   | The day it starts, when one was chosen |
 | `endsAt` | string or null | yes |   | When a plan paid once ends by itself |
 | `offer` | object or null | yes |   | What makes this cheaper than the usual price; null: nothing does |
 | `offer.title` | string | yes |   | The offer, or the price for some people |
@@ -779,7 +1364,7 @@ What a plan costs at one of its prices, before anyone pays: what is taken today,
 
 ## subscription.resume
 
-Keep a subscription going that was set to end when its period does, before that happens: the provider charges the next period as usual. A signed-in customer resumes their own; staff any, with the subscriptions:manage permission. An end date set at the provider another way is refused: staff change it there. One ending because its holder gets too old for the plan carries on when staff resume it; a customer chooses another plan instead (me.family.tooOldAnswer). Asked of the payment provider: the subscription shows it once the provider confirms. A person decides, not an AI assistant.
+Keep a subscription going that somebody is leaving, before its last day, or take back a request to leave: payments carry on as they were. Staying in a last period that was cut short takes the rest of that period at once; a leaving fee not taken yet is not charged. A signed-in customer resumes their own; staff any, with the subscriptions:manage permission. An end date set at the provider another way is refused: staff change it there. One ending because its holder gets too old for the plan carries on when staff resume it; a customer chooses another plan instead (me.family.tooOldAnswer). Asked of the payment provider: the subscription shows it once the provider confirms. A person decides, not an AI assistant.
 
 |  |  |
 | --- | --- |
@@ -800,7 +1385,7 @@ Keep a subscription going that was set to end when its period does, before that 
 | Field | Type | Required | Limits | Description |
 | --- | --- | --- | --- | --- |
 | `id` | string | yes |   |   |
-| `asked` | `"sent"`, `"pending"`, `"unknown"` | yes |   | Whether the payment provider was asked: sent, waiting for approval, or no clear answer (it may have been sent). A refusal is an error and changes nothing |
+| `asked` | `"sent"`, `"pending"`, `"unknown"` or null | yes |   | Whether the payment provider was asked: sent, waiting for approval, or no clear answer (it may have been sent); null: there was nothing to ask. A refusal is an error and changes nothing |
 | `requested` | `true` | yes |   | Asked of the provider; the subscription shows it once the provider confirms |
 
 ## subscription.start
@@ -840,10 +1425,11 @@ Start a subscription to a plan (a record of an object sold every week, month or 
 | `agreements[].answers[].yes` | boolean | yes |   |   |
 | `agreements[].answers[].note` | string |   | max length 1000 |   |
 | `code` | string |   | min length 1, max length 64 | A promo code: refused when it does not apply to this plan for this person |
-| `anyway` | object |   |   | Go ahead although a rule says no (their age, no date of birth, without what it needs first, on hold, outside what they can book, not who it is for, before booking opens or after it closes, or past a limit on how much one person books or how many one booking has: on hold and outside what they can book need a reason). Only a person on the staff, after being shown the rule; kept with the reason. |
-| `anyway.rules` | array of `"ages"`, `"birth_date_needed"`, `"needs"`, `"person_on_hold"`, `"person_limited"`, `"who_can"`, `"not_open"`, `"closed"`, `"overlap"`, `"in_row"`, `"most_in_day"`, `"most_at_once"`, `"people_limit"` | yes | at least 1, at most 13 | The rules you were shown: each refusal's code. Any other rule still refuses |
+| `anyway` | object |   |   | Go ahead although a rule says no (their age, no date of birth, no adult with a child, without what it needs first, on hold, outside what they can book, not who it is for, before booking opens or after it closes, or past a limit on how much one person books or how many one booking has: on hold and outside what they can book need a reason). Only a person on the staff, after being shown the rule; kept with the reason. |
+| `anyway.rules` | array of `"ages"`, `"birth_date_needed"`, `"adult_needed"`, `"adult_full"`, `"adult_place"`, `"tick_needed"`, `"needs"`, `"person_on_hold"`, `"person_limited"`, `"who_can"`, `"not_open"`, `"closed"`, `"overlap"`, `"in_row"`, `"most_in_day"`, `"most_at_once"`, `"people_limit"` | yes | at least 1, at most 17 | The rules you were shown: each refusal's code. Any other rule still refuses |
 | `anyway.reason` | string |   | max length 300 | Why, in your words |
 | `leaveOutFees` | array of string |   | at most 10 | Staff only: joining fees not charged to this person, by id |
+| `startsOn` | string |   | pattern `^\d{4}-\d{2}-\d{2}$` | Start on a later day than today, within the days the business allows (`startChoice` of the quote): joining fees are taken now, and the first payment on that day |
 
 ### Output
 
@@ -863,7 +1449,9 @@ Start a subscription to a plan (a record of an object sold every week, month or 
 | `committedUntil` | string or null | yes |   | The contract's last moment, or null |
 | `trialDays` | number or null | yes |   | The free days given; null: charged from the start |
 | `freeUntil` | string or null | yes |   | Free until this moment (a continuation offer taken), then charged; else null |
+| `startsOn` | string or null | yes |   | The day it starts, when one was chosen |
 | `noTrial` | `"sign_in"`, `"used"`, `"permission"`, `"held"`, `"unconfirmed"`, `"continuation"` or null | yes |   | Why the plan's trial was not given: sign_in (a guest: only a signed-in customer gets a trial), used (one trial per person per plan, had already), permission (staff without subscriptions:manage), held (another page with the trial is open for this person), unconfirmed (the payment provider could not say whether an earlier page was completed; try again later for the trial), continuation (this person has an open continuation offer on this plan, or a subscription from one still running: no trial on top of it). Null otherwise |
+| `waits` | boolean | yes |   | Nothing is charged yet: their bookings are on hold, and the first payment starts once that is over |
 | `expiresAt` | string or null | yes |   |   |
 
 ## subscription.startInApp
@@ -890,6 +1478,7 @@ Start a plan from the phone app, as the signed-in customer: as subscription.star
 | `offerId` | string |   | min length 1, max length 64 | Take your continuation offer (subscription.offer.mine): free until its date, then charged. A signed-in customer's own offer only. |
 | `holderPersonId` | string |   | min length 1, max length 64 | The Person who holds what it gives, when not the payer: a child whose parent pays. A signed-in customer names a child linked to them; staff anyone. The payer is billed; the trial and access are the holder's. |
 | `code` | string |   | min length 1, max length 64 | A promo code: refused when it does not apply to this plan for this person |
+| `startsOn` | string |   | pattern `^\d{4}-\d{2}-\d{2}$` | Start on a later day than today, within the days the business allows (`startChoice` of the quote): joining fees are taken now, and the first payment on that day |
 
 ### Output
 
@@ -909,26 +1498,33 @@ Start a plan from the phone app, as the signed-in customer: as subscription.star
 | `committedUntil` | string or null | yes |   | The contract's last moment, or null |
 | `trialDays` | number or null | yes |   | The free days given; null: charged from the start |
 | `freeUntil` | string or null | yes |   | Free until this moment (a continuation offer taken), then charged; else null |
+| `startsOn` | string or null | yes |   | The day it starts, when one was chosen |
 | `noTrial` | `"sign_in"`, `"used"`, `"permission"`, `"held"`, `"unconfirmed"`, `"continuation"` or null | yes |   | Why the plan's trial was not given: sign_in (a guest: only a signed-in customer gets a trial), used (one trial per person per plan, had already), permission (staff without subscriptions:manage), held (another page with the trial is open for this person), unconfirmed (the payment provider could not say whether an earlier page was completed; try again later for the trial), continuation (this person has an open continuation offer on this plan, or a subscription from one still running: no trial on top of it). Null otherwise |
+| `waits` | boolean | yes |   | Nothing is charged yet: their bookings are on hold, and the first payment starts once that is over |
 | `expiresAt` | string or null | yes |   |   |
 
 ## subscription.unpause
 
-End a subscription's pause now, before its date: the payment provider resumes it and charges a new period from today, and what it gives starts again once the provider confirms. Or withdraw a pause asked for later that has not started. Staff only, with subscriptions:manage. A person decides, not an AI assistant.
+End a subscription's pause now, before its date: the payment provider resumes it and charges a new period from today, less what was paid for and not used, with the fee for the days it was paused; what it gives starts again once the provider confirms. Or withdraw a pause that has not started. Refused while a suspension stops their payments. A signed-in customer ends their own; staff any, with subscriptions:manage. A person decides, not an AI assistant.
 
 |  |  |
 | --- | --- |
 | Permission | `subscriptions:manage` |
 | Risk | `write` |
-| Audiences | `staff` |
+| Audiences | `staff`, `customer` |
 | Actors | `human` |
-| Also | not offered to MCP clients (`mcp.expose: false`) |
+| Also | host-internal (`hostInternal`); not offered to MCP clients (`mcp.expose: false`) |
+| Staff-only input | `reason` |
 
 ### Input
 
 | Field | Type | Required | Limits | Description |
 | --- | --- | --- | --- | --- |
 | `id` | string | yes | min length 1, max length 64 | Subscription id (sbs_…) |
+| `seen` | object |   |   | What the person was shown before confirming (minor units). Refused, `figures_changed`, when it is no longer what it comes to |
+| `seen.backOn` | string |   | pattern `^\d{4}-\d{2}-\d{2}$` |   |
+| `seen.fee` | integer | yes | ≥ 0, ≤ 9007199254740991 |   |
+| `seen.nextPayment` | integer | yes | ≥ 0, ≤ 9007199254740991 |   |
 | `reason` | string |   | min length 1, max length 500, default `"Back early"` | Why |
 
 ### Output
@@ -936,5 +1532,5 @@ End a subscription's pause now, before its date: the payment provider resumes it
 | Field | Type | Required | Limits | Description |
 | --- | --- | --- | --- | --- |
 | `id` | string | yes |   |   |
-| `asked` | `"sent"`, `"pending"`, `"unknown"` | yes |   | unknown: it may or may not have reached the provider; ask again if it stays paused |
+| `asked` | `"sent"`, `"pending"`, `"unknown"` | yes |   | Whether the payment provider was asked: sent; pending: it waits for approval; unknown: it may or may not have been (its next event decides) |
 | `requested` | `true` | yes |   |   |

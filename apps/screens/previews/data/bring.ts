@@ -113,6 +113,7 @@ const setup: Out<"x.bookings.bringSetup"> = {
       start: "none",
       buyId: "var_socks",
       freeWith: [],
+      lendId: null,
     },
     {
       id: "gear_towel",
@@ -123,8 +124,10 @@ const setup: Out<"x.bookings.bringSetup"> = {
       start: "none",
       buyId: null,
       freeWith: ["pln_unlimited"],
+      lendId: null,
     },
   ],
+  hires: [],
   places: [
     { kind: "classType", id: "ct_bodyweight", name: "Bodyweight", gearIds: [], know: [] },
     {

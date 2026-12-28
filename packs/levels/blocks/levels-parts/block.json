@@ -32,6 +32,7 @@
     "ui-field",
     "ui-input",
     "ui-item",
+    "ui-page-skeleton",
     "ui-select",
     "ui-setting-sentence",
     "ui-utils"

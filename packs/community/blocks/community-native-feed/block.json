@@ -23,12 +23,14 @@
     "feed-screen.tsx",
     "feed-view.tsx",
     "post-card.tsx",
+    "photos.tsx",
     "new-post-view.tsx",
     "groups-view.tsx",
     "LICENSE"
   ],
-  "dependsOn": ["native-base"],
+  "dependsOn": ["native-base", "native-photos"],
   "packages": {
+    "@composable-os/client": "*",
     "@composable-os/pack-community": "*"
   },
   "noPurchase": true

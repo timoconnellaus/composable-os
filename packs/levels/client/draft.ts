@@ -16,6 +16,8 @@ export interface SkillForm {
   autoTypes: string[];
   /** Where people get it, as `class:<id>` or `oneToOne:<id>`. Empty: they ask. */
   from: string;
+  /** With a one to one in `from`: done by itself once they came to it. */
+  afterOneToOne: boolean;
 }
 
 export interface LevelForm {
@@ -66,6 +68,7 @@ export const newSkill = (name = ""): SkillForm => ({
   autoClasses: "",
   autoTypes: [],
   from: "",
+  afterOneToOne: false,
 });
 
 export const newLevel = (name: string, color: string): LevelForm => ({
@@ -105,6 +108,7 @@ const skillOf = (skill: NonNullable<OneSet["skill"]>): SkillForm => ({
   autoClasses: skill.auto ? String(skill.auto.classes) : "",
   autoTypes: [...(skill.auto?.classTypes ?? [])],
   from: skill.from ? `${skill.from.kind}:${skill.from.id}` : "",
+  afterOneToOne: skill.afterOneToOne === true,
 });
 
 /** One already there, to change. */
@@ -191,6 +195,7 @@ export function inputOf(form: SetForm): { input: SaveInput } | { problem: Proble
       runsOutAfter: skill.runsOutAfter,
       auto: typeof auto === "number" ? { classes: auto, classTypes: skill.autoTypes } : null,
       from: fromOf(skill.from),
+      afterOneToOne: skill.afterOneToOne,
     };
   };
 

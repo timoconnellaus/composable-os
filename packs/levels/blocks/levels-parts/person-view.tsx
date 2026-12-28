@@ -26,6 +26,7 @@ import { Button } from "../ui-button/button.tsx";
 import { Checkbox } from "../ui-checkbox/checkbox.tsx";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "../ui-dialog/dialog.tsx";
 import { Field, FieldDescription, FieldError, FieldLabel } from "../ui-field/field.tsx";
+import { PageSkeleton } from "../ui-page-skeleton/page-skeleton.tsx";
 import {
   Select,
   SelectContent,
@@ -126,7 +127,7 @@ export function PersonLevelsView({
   const [elsewhere, setElsewhere] = useState(false);
   const [busy, setBusy] = useState(false);
 
-  if (asked.isPending) return <p aria-busy="true">{t("levels.loading")}</p>;
+  if (asked.isPending) return <PageSkeleton inPage shape="list" label={t("levels.levels")} />;
   if (asked.error || !asked.data) return <FieldError>{t("levels.notLoaded")}</FieldError>;
   const { person } = asked.data;
   const name = person.name || t("levels.noName");

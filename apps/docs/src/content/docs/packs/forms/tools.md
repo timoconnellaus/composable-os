@@ -41,6 +41,27 @@ A form by its address, as the caller may answer it now: its version, title, ques
 | `turnstile` | boolean | yes |   | A Turnstile token must be sent with the answers |
 | `shown` | string or null | yes |   | Send back as `shown` with the answers |
 
+### accountForms
+
+The forms the business shows in Account that the signed-in customer may answer now (feedback, a complaint), each by its address: open one with `form` and answer it with `submit`. Read-only.
+
+|  |  |
+| --- | --- |
+| Risk | `read` |
+| Audiences | `customer` |
+
+#### Input
+
+No fields.
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `items` | array of object | yes |   |   |
+| `items[].slug` | string | yes |   |   |
+| `items[].title` | string | yes |   |   |
+
 ### submit
 
 Send answers to a form the caller may answer (from `form`). The host checks the form is still open to them, a visitor's Turnstile token and when the form was shown, the caps and the answers against the version shown, then keeps them in the business's inbox, linked to the sender's person by the email answered. Answers that break the form are refused naming the question's key; a form published again since it was shown is refused with 'load it again'; too many answers just now is 'try again later'. Kept, kept as spam or dropped, the answer is the same. By a personal link (`link`, as `form` opened it; signed in, `submitLinked`), the answers are the link's person's, once: no Turnstile token or shown time is needed, and a link that cannot be used is one answer.
@@ -235,6 +256,24 @@ Take a submission out of Spam: it is back in the inbox as new. A person's act: t
 | Trigger | record on forms.submission (created) |
 | Steps | `tell` Tell the owner, or the admins |
 
+### answerTask
+
+**Make a task of an answer.** When answers arrive to a form set to make a task of each, makes one for whoever is told of its answers, so it stays on their list until they mark it done. Answers kept as spam make none.
+
+|  |  |
+| --- | --- |
+| Trigger | record on forms.submission (created) |
+| Steps | `task` Make the task |
+
+### notSpamTask
+
+**Make a task of an answer that isn't spam.** When a person says answers kept as spam aren't spam, makes the task their form asks for, unless they have one.
+
+|  |  |
+| --- | --- |
+| Trigger | fieldChanged on forms.submission, field status |
+| Steps | `task` Make the task |
+
 ### receipt
 
 **Send a receipt.** When answers arrive to a form whose receipt is on, emails whoever sent them a short receipt naming the form. The host decides who it goes to and refuses it for answers kept as spam, entered by staff or sent anonymously, and after three to one address in a day. Routine email: Receipts.
@@ -250,6 +289,7 @@ Take a submission out of Spam: it is back in the inbox as new. A person's act: t
 The operations its code may call through `ctx.ops`, as its manifest asks for them.
 
 - [`intake.open`](/reference/operations/intake/#intakeopen)
+- [`intake.account`](/reference/operations/intake/#intakeaccount)
 - [`intake.submit`](/reference/operations/intake/#intakesubmit)
 - [`notification.send`](/reference/operations/notification/#notificationsend)
 

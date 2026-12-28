@@ -12,6 +12,7 @@ import {
   AGREEMENTS_HOOKS_CALL,
   type AgreementsOperations,
   type AgreementVersion,
+  type CareView,
   createAccountHooks,
   createAgreementsHooks,
   type DeletePreview,
@@ -24,7 +25,7 @@ import {
   type MembershipsOperations,
 } from "@composable-os/pack-memberships/client";
 import { at, dayAfter, fakeClient, react } from "../../src/fake.ts";
-import { forAnyone } from "./memberships.ts";
+import { forAnyone, leavingItem } from "./memberships.ts";
 
 type Out<N extends keyof AccountOperations> = AccountOperations[N]["output"];
 type AgreementsOut<N extends keyof AgreementsOperations> = AgreementsOperations[N]["output"];
@@ -53,6 +54,37 @@ export const family: AccountFamily = {
     { personId: "per_maya", name: "Maya Okafor" },
   ],
   guardians: [],
+};
+
+/** What she told the gym: yes to the app, no to ads, and for Leo what his coach needs to know. */
+export const careView: CareView = {
+  asks: { photos: true, emergency: "asked" },
+  people: [
+    {
+      personId: HANNAH,
+      firstName: "Hannah",
+      self: true,
+      child: false,
+      mayChange: true,
+      photos: { app: true, ads: false },
+      contact: null,
+      details: null,
+    },
+    {
+      personId: LEO,
+      firstName: "Leo",
+      self: false,
+      child: true,
+      mayChange: true,
+      photos: { app: true, ads: null },
+      contact: { firstName: "Sam", lastName: "Okafor", relation: "Father", phone: "07700 900127" },
+      details: {
+        allergies: "Peanuts. His adrenaline pen is in the front of his bag.",
+        medicine: null,
+        collect: "Sam, or his grandmother Ruth",
+      },
+    },
+  ],
 };
 
 const NO_SIGN_IN = { may: false, has: false, email: null, from: 13 };
@@ -203,7 +235,16 @@ export const portal: AccountPortal = {
     },
     { key: "orders", pack: null, label: "Orders", order: 60, web: null, native: null },
     { key: "credit", pack: null, label: "Gym credit", order: 65, web: null, native: null },
+    { key: "warnings", pack: null, label: "Warnings", order: 67, web: null, native: null },
     { key: "agreements", pack: null, label: "Agreements", order: 70, web: null, native: null },
+    {
+      key: "care",
+      pack: null,
+      label: "Photos and emergencies",
+      order: 75,
+      web: null,
+      native: null,
+    },
     { key: "family", pack: null, label: "Family", order: 80, web: null, native: null },
     { key: "payment", pack: null, label: "Payment method", order: 85, web: null, native: null },
     { key: "details", pack: null, label: "Your details", order: 90, web: null, native: null },
@@ -642,6 +683,11 @@ export const memberships: {
         weekdays: [],
         fromMinute: null,
         untilMinute: null,
+        covers: [],
+        sessionUses: null,
+        days: null,
+        waits: null,
+        startBy: null,
         worksAt: "every",
         locations: [],
         locationNames: null,
@@ -667,6 +713,11 @@ export const memberships: {
         weekdays: [],
         fromMinute: null,
         untilMinute: null,
+        covers: [],
+        sessionUses: null,
+        days: null,
+        waits: null,
+        startBy: null,
         worksAt: "every",
         locations: [],
         locationNames: null,
@@ -694,6 +745,8 @@ export const memberships: {
             count: 1,
             lengthUnit: "none",
             length: null,
+            contract: false,
+            stops: false,
             next: null,
             ...forAnyone,
           },
@@ -705,6 +758,7 @@ export const memberships: {
         needs: null,
         per: null,
         trialDays: 7,
+        comesWith: null,
         classTypes: [],
         weekdays: ["1", "2", "3", "4", "5"],
         fromMinute: null,
@@ -730,6 +784,8 @@ export const memberships: {
             count: 1,
             lengthUnit: "none",
             length: null,
+            contract: false,
+            stops: false,
             next: null,
             ...forAnyone,
           },
@@ -741,6 +797,7 @@ export const memberships: {
         needs: null,
         per: null,
         trialDays: 7,
+        comesWith: null,
         classTypes: [],
         weekdays: [],
         fromMinute: null,
@@ -765,6 +822,7 @@ export const memberships: {
         until: "2025-10-12",
         endsAt: null,
         refund: 0,
+        kept: 0,
         currency: "GBP",
         coolOff: null,
       },
@@ -917,6 +975,7 @@ export function accountHooks(current: "browser" | "device") {
       "me.contact.choices": contactChoices,
       "me.family": family,
       "me.family.view": familyView,
+      "me.care.view": careView,
       "me.family.tooOldOptions": { options: tooOldOptions, currency: "GBP" },
       "me.family.statement": ({ personId }) => ({
         statement: `I'm ${personId === LEO ? "Leo" : "Maya"}'s parent or guardian and I agree for them to join.`,
@@ -958,6 +1017,28 @@ export const membershipsClient = fakeClient<MembershipsOperations>(MEMBERSHIPS_H
   "me.family": family,
   "subscription.list": memberships.subscriptions,
   "subscription.coolingOff": memberships.coolingOff,
+  "subscription.pausing": { items: [] },
+  // No notice asked for: the last day is the end of what is paid.
+  "subscription.leaving": {
+    items: [
+      {
+        ...leavingItem,
+        id: "sub_unlimited",
+        terms: null,
+        options: [
+          {
+            how: "notice",
+            lastDay: "2026-03-28",
+            endsAt: at("23:59", "2026-03-28"),
+            payments: [],
+            fee: 0,
+            total: 0,
+            needsStaff: false,
+          },
+        ],
+      },
+    ],
+  },
 });
 
 /** The app's sign-in, never asked for in a picture: the host answered without `sign_in_again`. */

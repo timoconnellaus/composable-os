@@ -16,4 +16,6 @@ Routine mail is email about this pack's records that the host sends without a pe
 
 ## Journey signals
 
-This pack declares no journey signals.
+| Signal | Label | Object | State |
+| --- | --- | --- | --- |
+| `enquired` | Enquiry sent | `submission` |   |

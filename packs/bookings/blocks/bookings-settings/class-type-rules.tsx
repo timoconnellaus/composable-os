@@ -3,14 +3,22 @@
 // for the rest. Choosing "as usual" takes a rule away: the class type then follows Class settings.
 // Above them, "Who can book" (stage 157; the same mock-up's desk side): who books it, its ages, and
 // what somebody needs first.
+
 import type { ScreenLinks } from "@composable-os/client";
+import { formatDay, todayIn } from "@composable-os/client";
 import {
+  ADULT_ANY,
+  ADULT_UNDER,
+  adultMostWords,
+  adultUnderWords,
   type BookingsHooks,
   CLASS_TYPE_RULES,
   type ClassTypeRule,
+  choicesOf,
   needsIn,
   needsStored,
   numberOf,
+  wayOf,
 } from "@composable-os/pack-bookings/client";
 import { t } from "@composable-os/pack-bookings/messages";
 import { PlusIcon } from "lucide-react";
@@ -26,19 +34,35 @@ import {
 } from "../ui-dropdown-menu/dropdown-menu.tsx";
 import { FieldError } from "../ui-field/field.tsx";
 import { NeedsPick } from "../ui-needs-pick/needs-pick.tsx";
+import { PageSkeleton } from "../ui-page-skeleton/page-skeleton.tsx";
 import { SelectItem } from "../ui-select/select.tsx";
 import { SettingChoice, SettingLine } from "../ui-setting-sentence/setting-sentence.tsx";
 import { type AtLocations, type LocationHooks, RulesAt, useAtLocations } from "./at-locations.tsx";
+import { AfterLine, FeePick, FeeWarning, NightLine } from "./cancel-rules.tsx";
 import {
+  CheckInLine,
+  GiveAwayLine,
+  PerCoachLine,
+  SmallClassLine,
+  StaffPlacesLine,
+  type WordRule,
+  YoungLine,
+} from "./on-the-day.tsx";
+import { RulePick, WordPick } from "./rule-choice.tsx";
+import {
+  AnswerLine,
   BeforePick,
   beforeWord,
   CancelLine,
+  MostWaitingLine,
   type NumberRule,
   OpensAtPick,
   OpensPick,
   PriceLine,
   ReminderLine,
-  WaitlistLine,
+  StopsAt,
+  StopsPick,
+  WayPick,
 } from "./rule-lines.tsx";
 
 type Hooks = Pick<
@@ -59,14 +83,44 @@ const closesPick = (rule: NumberRule, label: string) => (
   </>
 );
 
+/** The rules that stand in another's sentence, by that other: added and taken away with it. */
+const WITH = {
+  nightBeforeMinute: ["nightCutoffMinute"],
+  checkInOpensMinutes: ["checkInClosesMinutes"],
+  smallClassFewer: ["smallClassMinutes", "smallClassThen"],
+  youngUnder: ["youngCoachPlaces"],
+  staffPlaces: ["staffPlacesMinutes"],
+} as const satisfies Partial<Record<ClassTypeRule, readonly ClassTypeRule[]>>;
+type Second = (typeof WITH)[keyof typeof WITH][number];
+type Sentence = Exclude<ClassTypeRule, Second>;
+
+const withOf = (name: Sentence): readonly ClassTypeRule[] =>
+  name in WITH ? WITH[name as keyof typeof WITH] : [];
+const SECOND = new Set<ClassTypeRule>(Object.values(WITH).flat());
+const SENTENCES = CLASS_TYPE_RULES.filter((name): name is Sentence => !SECOND.has(name));
+
 function Rule({
   name,
   rule,
+  ruleOf,
+  then,
+  after,
+  place,
+  lastFee,
   at,
   currency,
 }: {
-  name: ClassTypeRule;
+  name: Exclude<Sentence, "waitlistWay">;
   rule: NumberRule;
+  /** Another number its sentence holds too: the time the night before, when check-in closes. */
+  ruleOf: (name: Second) => NumberRule;
+  /** What is done with a class that has too few people. */
+  then: WordRule;
+  /** The last fee shown, which the warning stands under. */
+  lastFee: boolean;
+  after: { value: string | null; onPick: (value: string | null) => void };
+  /** Whether the adult with a child needs a place: a word too. */
+  place: { value: string | null; onPick: (value: string) => void };
   at: AtLocations;
   currency: string | null;
 }) {
@@ -129,10 +183,134 @@ function Rule({
       );
     case "lateMinutes":
       return <CancelLine rule={rule} at={at} />;
+    case "nightBeforeMinute":
+      return <NightLine before={rule} at={ruleOf("nightCutoffMinute")} />;
+    case "afterFree":
+      return (
+        <AfterLine
+          value={after.value}
+          none={t("gym.classSettings.asUsual")}
+          onPick={after.onPick}
+        />
+      );
+    case "lateFee":
+    case "noShowFee": {
+      const words =
+        name === "lateFee" ? "gym.classSettings.fee.late" : "gym.classSettings.fee.noShowAlone";
+      const label =
+        name === "lateFee"
+          ? "gym.classSettings.fee.lateLabel"
+          : "gym.classSettings.fee.noShowLabel";
+      return (
+        <>
+          <SettingLine>
+            <span>{t(words)}</span>
+            <FeePick label={t(label)} rule={rule} currency={currency} />
+          </SettingLine>
+          {lastFee && <FeeWarning />}
+        </>
+      );
+    }
+    case "answerMinutes":
+      return <AnswerLine rule={rule} before={t("gym.classSettings.waitlist.answerAlone")} />;
     case "promotionMinutes":
-      return <WaitlistLine rule={rule} at={at} />;
+      return (
+        <>
+          <SettingLine>
+            <span>{t("gym.classSettings.waitlist.runs")}</span>
+            <StopsPick rule={rule} />
+          </SettingLine>
+          <StopsAt rule={rule} at={at} />
+        </>
+      );
+    case "waitlistMost":
+      return <MostWaitingLine rule={rule} />;
     case "reminderMinutes":
       return <ReminderLine rule={rule} at={at} />;
+    case "checkInOpensMinutes":
+      return (
+        <CheckInLine
+          at={at}
+          rules={{
+            checkInOpensMinutes: rule,
+            checkInClosesMinutes: ruleOf("checkInClosesMinutes"),
+          }}
+        />
+      );
+    case "giveAwayMinutes":
+      return <GiveAwayLine own at={at} rules={{ giveAwayMinutes: rule }} />;
+    case "smallClassFewer":
+      return (
+        <SmallClassLine
+          own
+          at={at}
+          then={then}
+          rules={{ smallClassFewer: rule, smallClassMinutes: ruleOf("smallClassMinutes") }}
+        />
+      );
+    case "coachPlaces":
+      return <PerCoachLine own at={at} rules={{ coachPlaces: rule }} />;
+    case "youngUnder":
+      return (
+        <YoungLine
+          at={at}
+          rules={{ youngUnder: rule, youngCoachPlaces: ruleOf("youngCoachPlaces") }}
+        />
+      );
+    case "staffPlaces":
+      return (
+        <StaffPlacesLine
+          own
+          at={at}
+          rules={{ staffPlaces: rule, staffPlacesMinutes: ruleOf("staffPlacesMinutes") }}
+        />
+      );
+    case "adultUnder":
+      return (
+        <SettingLine>
+          <span>{t("gym.adult.rule.under")}</span>
+          <RulePick
+            label={t("gym.classType.rule.adultUnder")}
+            value={rule.value}
+            choices={choicesOf([0, ...ADULT_UNDER], rule.value, adultUnderWords)}
+            none={t("gym.adult.rule.usualAge")}
+            noneLast
+            onPick={rule.onPick}
+          />
+          <span>{t("gym.adult.rule.underAfter")}</span>
+        </SettingLine>
+      );
+    case "adultMost":
+      return (
+        <SettingLine>
+          <span>{t("gym.adult.rule.most")}</span>
+          <RulePick
+            label={t("gym.classType.rule.adultMost")}
+            value={rule.value}
+            choices={choicesOf([1, 2, 3, 4, ADULT_ANY], rule.value, adultMostWords)}
+            none={t("gym.adult.rule.usualMost")}
+            noneLast
+            onPick={rule.onPick}
+          />
+          <span>{t("gym.adult.rule.mostAfter")}</span>
+        </SettingLine>
+      );
+    case "adultPlace":
+      return (
+        <SettingLine>
+          <span>{t("gym.adult.rule.place")}</span>
+          <WordPick
+            label={t("gym.classType.rule.adultPlace")}
+            value={place.value}
+            choices={[
+              { value: "stays", label: t("gym.adult.rule.justStays") },
+              { value: "place", label: t("gym.adult.rule.needsPlace") },
+            ]}
+            none={t("gym.adult.rule.placeUsual")}
+            onPick={place.onPick}
+          />
+        </SettingLine>
+      );
     default:
       return <PriceLine rule={rule} at={at} currency={currency} />;
   }
@@ -158,14 +336,20 @@ function Rules({ bookings, classTypeId }: { bookings: Hooks; classTypeId: string
   const [added, setAdded] = useState<readonly ClassTypeRule[]>([]);
   const [picked, setPicked] = useState<Record<string, unknown>>({});
   const id = useId();
-  if (type.isPending) return <p aria-busy="true">{t("gym.classSettings.loading")}</p>;
+  if (type.isPending) return <PageSkeleton inPage shape="form" />;
   if (!type.data) return <FieldError>{t("gym.classSettings.notRead")}</FieldError>;
   const values: Record<string, unknown> = { ...type.data.values, ...picked };
-  const shown = CLASS_TYPE_RULES.filter(
+  // A choice of words taken away is held as an empty one.
+  const has = (name: ClassTypeRule) => (values[name] ?? "") !== "";
+  const shown = SENTENCES.filter(
     (name) =>
-      numberOf(values[name]) !== null || added.includes(name) || Object.keys(at.own(name)).length,
+      has(name) ||
+      withOf(name).some(has) ||
+      added.includes(name) ||
+      [name, ...withOf(name)].some((one) => Object.keys(at.own(one)).length > 0),
   );
-  const left = CLASS_TYPE_RULES.filter((name) => !shown.includes(name));
+  const lastFee = shown.filter((name) => name === "lateFee" || name === "noShowFee").at(-1);
+  const left = SENTENCES.filter((name) => !shown.includes(name));
   const store = async (changes: Record<string, unknown>) => {
     try {
       await save.mutateAsync({ object: "bookings.classtype", id: classTypeId, values: changes });
@@ -176,7 +360,7 @@ function Rules({ bookings, classTypeId }: { bookings: Hooks; classTypeId: string
       return false;
     }
   };
-  const pick = async (name: ClassTypeRule, value: number | null) => {
+  const pick = async (name: ClassTypeRule, value: number | string | null) => {
     if ((await store({ [name]: value })) && value === null) {
       setAdded((all) => all.filter((one) => one !== name));
     }
@@ -191,19 +375,51 @@ function Rules({ bookings, classTypeId }: { bookings: Hooks; classTypeId: string
         {shown.length === 0 && (
           <p className="py-1.5 text-sm text-muted-foreground">{t("gym.classType.usual")}</p>
         )}
-        {shown.map((name) => (
-          <Rule
-            key={name}
-            name={name}
-            at={at}
-            currency={currency.data?.baseCurrency ?? null}
-            rule={{
-              value: numberOf(values[name]),
-              none: t("gym.classSettings.asUsual"),
-              onPick: (value) => void pick(name, value),
-            }}
-          />
-        ))}
+        {shown.map((name) =>
+          name === "waitlistWay" ? (
+            <SettingLine key={name}>
+              <span>{t("gym.classSettings.waitlist.freed")}</span>
+              <WayPick
+                rule={{
+                  value: wayOf(values.waitlistWay),
+                  none: t("gym.classSettings.asUsual"),
+                  onPick: (value) => void pick(name, value),
+                }}
+              />
+            </SettingLine>
+          ) : (
+            <Rule
+              key={name}
+              name={name}
+              at={at}
+              lastFee={name === lastFee}
+              currency={currency.data?.baseCurrency ?? null}
+              rule={{
+                value: numberOf(values[name]),
+                none: t("gym.classSettings.asUsual"),
+                onPick: (value) => void pick(name, value),
+              }}
+              ruleOf={(second) => ({
+                value: numberOf(values[second]),
+                none: t("gym.classSettings.asUsual"),
+                onPick: (value) => void pick(second, value),
+              })}
+              then={{
+                value: typeof values.smallClassThen === "string" ? values.smallClassThen : null,
+                none: t("gym.classSettings.asUsual"),
+                onPick: (value) => void pick("smallClassThen", value),
+              }}
+              after={{
+                value: typeof values.afterFree === "string" ? values.afterFree || null : null,
+                onPick: (value) => void pick("afterFree", value),
+              }}
+              place={{
+                value: typeof values.adultPlace === "string" ? values.adultPlace || null : null,
+                onPick: (value) => void pick("adultPlace", value || null),
+              }}
+            />
+          ),
+        )}
         {save.error || at.error ? <FieldError>{t("gym.classSettings.notSaved")}</FieldError> : null}
         {left.length > 0 && (
           <DropdownMenu>
@@ -247,7 +463,14 @@ function WhoCanBook({
   const id = useId();
   const from = numberOf(values.agesFrom);
   const to = numberOf(values.agesTo);
-  const booksIt = values.staffOnly === true ? "staff" : values.askFirst === true ? "ask" : "all";
+  const booksIt =
+    values.turnUp === true
+      ? "nobody"
+      : values.staffOnly === true
+        ? "staff"
+        : values.askFirst === true
+          ? "ask"
+          : "all";
   return (
     <Card className="gap-1 px-4.5 py-4 shadow-none" role="group" aria-labelledby={id}>
       <h2 id={id} className="text-base font-semibold">
@@ -260,16 +483,24 @@ function WhoCanBook({
           value={booksIt}
           {...(busy ? { disabled: true } : {})}
           onValueChange={(picked) =>
-            void onChange({ staffOnly: picked === "staff", askFirst: picked === "ask" })
+            void onChange({
+              staffOnly: picked === "staff",
+              askFirst: picked === "ask",
+              turnUp: picked === "nobody",
+            })
           }
         >
           <SelectItem value="all">{t("gym.classType.who.all")}</SelectItem>
           <SelectItem value="staff">{t("gym.classType.who.staff")}</SelectItem>
           <SelectItem value="ask">{t("gym.classType.who.ask")}</SelectItem>
+          <SelectItem value="nobody">{t("gym.classType.who.nobody")}</SelectItem>
         </SettingChoice>
       </SettingLine>
       {booksIt === "ask" ? (
         <p className="pb-1.5 text-sm text-muted-foreground">{t("gym.classType.who.askLine")}</p>
+      ) : null}
+      {booksIt === "nobody" ? (
+        <p className="pb-1.5 text-sm text-muted-foreground">{t("gym.classType.who.nobodyLine")}</p>
       ) : null}
       <AgesPick
         className="-ml-3 has-[[role=combobox]]:ml-0"
@@ -289,6 +520,7 @@ function WhoCanBook({
       />
       {choices.data ? (
         <NeedsPick
+          days={{ today: todayIn(), words: (day) => formatDay(day) }}
           lists={choices.data.lists}
           value={needsIn(values.needs)}
           disabled={busy}

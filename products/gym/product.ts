@@ -1,9 +1,9 @@
 // The gym product (stage 81, ADR 1002): what a gym or studio runs. Its menu is the one the owner
 // agreed on 2026-11-30 (stage 79, ADR 1000's table, the spec's answers and the mockups in
 // `.kim/mockups/`), grouped into slices (stage 86, ADR 1080) as the gym's design draws them: Today,
-// then Classes, Programs and Members across the top, with Events, Shop, Online, Team and Website
+// then Classes, Programs and Members, with Events, Shop, Online, Team and Website
 // from ADR 1080, and People, Payments, Reports and Settings across every slice
-// (docs/design/decisions.md, 2026-12-11). It holds only screens and lists that exist; a tab the
+// (docs/design/decisions.md, 2026-12-11). Staff see them as the side menu (side-menu.ts, ADR 2700). It holds only screens and lists that exist; a tab the
 // mockups drew with nothing behind it yet (Mine and Unassigned in Inbox,
 // Reports' own pages) is stage 80's, and the design's slice homes and the door are not built yet.
 import { defineProduct } from "../src/product.ts";
@@ -75,6 +75,9 @@ export const gym = defineProduct({
     "rostering",
     "shop",
     "signage",
+    // Counts at each location (stage 185): a thing the shop counts in two places is kept there. Its
+    // own screens are a trades business's, so a gym's menu leaves them out.
+    "stockkeeping",
     "ticketing",
   ],
   menu: {
@@ -92,7 +95,7 @@ export const gym = defineProduct({
           { screen: "core/desk" },
         ],
       },
-      // Classes (the design's menu: Timetable, Bookings, Appointments, Weekly classes, then Class
+      // Classes (the design's menu: Timetable, Bookings, One to ones, Weekly classes, then Class
       // settings), with Equipment: the gym floor's (the owner's answer 1 to stage 86).
       {
         key: "timetable",
@@ -115,17 +118,21 @@ export const gym = defineProduct({
         icon: "ticket",
         holds: [
           { list: "bookings.booking" },
+          // Late cancels and no-shows, to let someone off (stage 164).
+          { screen: "bookings/toSort" },
           { list: "bookings.roombooking" },
           { list: "bookings.roombooking", view: "roomsToPay" },
         ],
       },
       {
         key: "appointments",
-        label: "Appointments",
+        label: "One to ones",
         icon: "calendar-clock",
         holds: [
-          { list: "bookings.appointment" },
+          { list: "bookings.appointment", label: "One to ones" },
           { list: "bookings.appointment", view: "appointmentsToPay" },
+          // Those booked with a coach who is away (stage 174).
+          { screen: "bookings/cover" },
         ],
       },
       {
@@ -158,6 +165,8 @@ export const gym = defineProduct({
           { screen: "programs/bank" },
           // A coach's clients and each one's program (stage 101), where "Who has what" was.
           { screen: "programs/clients" },
+          // What clients answer each week, and who has missed a few (stage 176).
+          { screen: "programs/updates" },
           // The gym's online programs: when people start and who is on each (stage 101).
           { screen: "programs/online" },
           // Until the Progressions library is drawn and agreed (stage 93 step 2), its list.
@@ -192,8 +201,11 @@ export const gym = defineProduct({
         icon: "message-circle",
         holds: [
           { screen: "community/check" },
+          { screen: "community/challenges" },
+          { screen: "community/posts" },
           { list: "community.post", label: "Posts" },
           { list: "community.group", label: "Groups" },
+          { screen: "community/chats" },
           { screen: "community/settings", label: "Settings" },
         ],
       },
@@ -208,9 +220,12 @@ export const gym = defineProduct({
         label: "Shop",
         icon: "shopping-bag",
         holds: [
+          { screen: "shop/sell" },
           { list: "shop.shipment", view: "toPack", label: "To send" },
           { list: "shop.item" },
+          { screen: "shop/count" },
           { list: "shop.variant", view: "stock", label: "Stock" },
+          { screen: "shop/gear" },
           { core: "organisations", label: "Suppliers" },
         ],
       },
@@ -316,8 +331,9 @@ export const gym = defineProduct({
       member: OWNER,
       viewer: OWNER,
       // A coach (`staffmember`): a pack role's small shell holds screens, never a list, so its
-      // Classes is the timetable and Team its own shifts and reading.
-      staffmember: ["today", "timetable", "programs", "members", "myShifts", "toRead"],
+      // Classes is the timetable, Community the chats of the groups it can answer in (stage 159)
+      // and Team its own shifts and reading.
+      staffmember: ["today", "timetable", "programs", "members", "community", "myShifts", "toRead"],
     },
     // Slices (stage 86, ADR 1080): the gym design's Classes, Programs and Members, with Events,
     // Shop, Online, Team and Website after them (docs/design/decisions.md, 2026-12-11).
@@ -357,7 +373,7 @@ export const gym = defineProduct({
       { key: "website", label: "Website", icon: "globe", places: ["website", "screens"] },
     ],
     across: ["people", "payments", "reports", "settings"],
-    // The one side menu (ADR 2700), for a gym whose switch is on; the menu above until then.
+    // The menu staff see (ADR 2700). What is above says where each list is and what a role may open.
     sideMenu,
     absorbs: { bookings: "timetable" },
     // What a gym does not have (ADR 1440): Suggested contacts, the companies a business emails
@@ -373,18 +389,19 @@ export const gym = defineProduct({
           "bookings.classtype",
           "bookings.staffmember",
           "bookings.closure",
+          "bookings.term",
           "levels.set",
         ],
         screens: ["bookings/oneToOneSetup", "bookings/bringSetup", "bookings/roomSetup"],
       },
       members: {
         packs: ["memberships", "community"],
-        lists: ["memberships.passtype"],
+        lists: ["memberships.passtype", "memberships.pausereason"],
       },
-      programs: { packs: ["programs"] },
+      programs: { packs: ["programs"], lists: ["programs.test", "programs.bodynumber"] },
       online: { lists: ["courses.plan", "courses.theme", "courses.progress"] },
       events: { packs: ["ticketing"], lists: ["ticketing.tickettype", "ticketing.ask"] },
-      shop: { packs: ["shop"], lists: ["shop.delivery"] },
+      shop: { packs: ["shop"], lists: ["shop.delivery"], screens: ["shop/hireSetup"] },
       team: {
         packs: ["rostering"],
         lists: ["rostering.duty", "knowledge.section"],
@@ -396,6 +413,10 @@ export const gym = defineProduct({
     leaves: [
       // Who has a class every week is on the class's page and the person's (stage 166).
       "bookings.repeat",
+      // Who else gives a class is on its card, and who has stopped coming is on Today (stage 173).
+      "bookings.classcoach",
+      "bookings.stopped",
+      "bookings.makeup",
       // Plans and passes is the way in to plans, which only its editor makes (ADR 2110).
       "memberships.plan",
       // Offers is a screen, with its editor; a code is made and seen on its offer (stage 170).
@@ -420,8 +441,14 @@ export const gym = defineProduct({
       // Clients has its own screen, which reads who is on what (stage 101).
       "programs.client",
       "programs.assignment",
+      // Weekly updates has its own screen, and only the two people in one read its answers.
+      "programs.update",
+      "programs.updatedue",
+      "programs.updateanswer",
       // A date kept for a person is set where it is used: the Online screen.
       "programs.keydate",
+      // A result is read in the person's training, beside what it is a result of (stage 172).
+      "programs.result",
       "rostering.shift",
       "rostering.dutyseries",
       "bookings.class",
@@ -451,6 +478,14 @@ export const gym = defineProduct({
       // Team settings is the trades' page for Rostering's settings and duties; a gym sets them on
       // Settings, under Team.
       "rostering/settings",
+      // The shop's Count screen counts what a gym sells (stage 185). Vans, parts, transfers and
+      // stocktakes are a trades business's.
+      "stockkeeping.place",
+      "stockkeeping.holder",
+      "stockkeeping.part",
+      "stockkeeping/stock",
+      "stockkeeping/transfers",
+      "stockkeeping/stocktakes",
       // Hours is for a business whose people work the same hours every week (ADR 1389); a gym
       // fills shifts on the Roster.
       "rostering/hours",

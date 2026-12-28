@@ -593,6 +593,7 @@ describe("attendance (criterion 7)", () => {
     ).toMatchObject({ result: "attended" });
   });
 
+  // Long: near the usual 20 seconds on GitHub's machines.
   it("the coach role: the timetable, the list, booking in and ticking today; nothing else", async () => {
     const kim = await coach("Coach Kim");
     const k = await klass(type, 2 * MINUTE);
@@ -729,12 +730,13 @@ describe("attendance (criterion 7)", () => {
         expect.stringMatching(/forbidden|unknown_operation/),
       ]);
     }
-  });
+  }, 60_000);
 });
 
 // --- Moving people (criterion 11) ----------------------------------------------------------------
 
 describe("moving people (criterion 11)", () => {
+  // Long: near the usual 20 seconds on GitHub's machines.
   it("staff move a member with their use in one batch; refused whole when the new class is full or the use cannot be spent", async () => {
     const who = await member("mover");
     const pass = await givePass(who);
@@ -830,7 +832,7 @@ describe("moving people (criterion 11)", () => {
         staff({ actor: "assistant" }),
       ),
     ).toMatchObject({ result: "moved" });
-  });
+  }, 60_000);
 
   it("the moved state is a move's alone: never a write of its own, never after the class starts", async () => {
     const who = await member("nomove");

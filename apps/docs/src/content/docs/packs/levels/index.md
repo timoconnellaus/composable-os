@@ -30,7 +30,7 @@ It requires no other pack. Beside Bookings it also counts the classes a person a
   a grading, or nobody, because it happens by itself.
 - **Skill** (`levels.skill`): something a person can do, in a level or as the one skill of its set.
   It may have a video, may run out after a number of months and, beside Bookings, may be done by
-  itself after a number of classes. Beside Bookings it says where people get it: a class type, a
+  itself after a number of classes, or after the one to one that gives it (an assessment). Beside Bookings it says where people get it: a class type, a
   one to one, or, with neither, they ask at the desk.
 - **Standing** (`levels.standing`): that a person reached a level, since when and by whom. A
   person's level is the highest one they hold.
@@ -100,6 +100,9 @@ It requires no other pack. Beside Bookings it also counts the classes a person a
 The eight objects, the staff screens (set-up, a class's levels, everyone at a level, one person with
 their history, an event's Grading tab), My account's section on the web and in the app with a part
 for an app's Training tab, and the tools and automations listed on this page.
+
+A starter course needs nothing of its own: a skill done by itself after so many classes, which the group classes
+need, and a pass that pays for the starter classes (stage 187).
 
 The set says who invites people (staff to start, or by itself as soon as they are ready) and whether
 there is a certificate (off to start). Judges and scores, and results over a season, are not built.

@@ -15,6 +15,7 @@ import {
   DialogTitle,
 } from "../ui-dialog/dialog.tsx";
 import { Field, FieldError, FieldLabel } from "../ui-field/field.tsx";
+import { Skeleton } from "../ui-skeleton/skeleton.tsx";
 
 /** The question, open while it is drawn. */
 export function PullOut({
@@ -44,8 +45,11 @@ export function PullOut({
         <DialogHeader>
           <DialogTitle>{t(several ? "event.pullOutTitle" : "event.cantMakeIt")}</DialogTitle>
           <DialogDescription aria-live="polite" className="text-foreground">
-            {out.words ?? "Loading…"}
+            {out.words}
           </DialogDescription>
+          {out.words ? null : (
+            <Skeleton role="status" aria-label={t("event.cantMakeIt")} className="h-5 w-3/4" />
+          )}
         </DialogHeader>
         {several && out.places ? (
           <ul>

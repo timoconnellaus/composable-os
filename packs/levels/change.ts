@@ -10,6 +10,7 @@ import {
   is,
   marksOf,
   RESULT,
+  recordsOf,
   STANDING,
   setsOf,
   todayOf,
@@ -159,6 +160,27 @@ export async function settle(
     }
   }
   return { ticked, moved };
+}
+
+/** Ticks the skills that are done by coming to this one to one, for someone without them. */
+export async function afterOneToOne(ctx: Ctx, personId: string, serviceId: string) {
+  const sets = (await setsOf(ctx)).filter((set) =>
+    set.skills.some((skill) => skill.autoOneToOne && skill.from?.id === serviceId),
+  );
+  if (!sets.length) return { ticked: 0 };
+  const today = await todayOf(ctx);
+  const { done } = await recordsOf(ctx, "record.list", {
+    people: [personId],
+    sets: sets.map((set) => set.id),
+  });
+  let ticked = 0;
+  for (const skill of sets.flatMap((set) => set.skills)) {
+    if (!skill.autoOneToOne || skill.from?.id !== serviceId) continue;
+    const held = done.find((d) => d.skillId === skill.id);
+    if (held && counts(held, today)) continue;
+    if (await tick(ctx, skill, personId, { on: today, how: "itself", held })) ticked += 1;
+  }
+  return { ticked };
 }
 
 /**

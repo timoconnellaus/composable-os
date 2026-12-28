@@ -26,6 +26,7 @@
     "ui-field",
     "ui-item",
     "ui-page-layout",
+    "ui-page-skeleton",
     "ui-select",
     "ui-side-dock"
   ],

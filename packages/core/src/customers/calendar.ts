@@ -42,6 +42,8 @@ export interface CalendarItem {
   who: string | null;
   /** Whose it is: the customer (`self`, no name), or a child they act for, by first name. */
   person: { id: string; self: boolean; name: string | null };
+  /** Who comes with them, the adult with a child: the customer (`self`) or another, by first name. */
+  with: { self: boolean; name: string } | null;
   state: CalendarWord;
   /** The section of My account where its pack shows it (`me.portal`), or null. */
   section: string | null;
@@ -119,6 +121,7 @@ export async function customerCalendar(
       // Something ending at midnight is not on the day that begins then.
       const last = new Date(Math.max(Date.parse(startsAt), Date.parse(endsAt) - 1));
       if (dateIn(startsAt, timeZone) > asked.until || dateIn(last, timeZone) < asked.from) continue;
+      const by = compiled.with ? shown(compiled.with.field, row.with_name) : null;
       entries.push({
         kind: object.name,
         label,
@@ -130,6 +133,7 @@ export async function customerCalendar(
         place: compiled.place ? shown(compiled.place.field, row.place) : null,
         who: compiled.who ? shown(compiled.who.field, row.who) : null,
         person: { id: row.owner, self, name },
+        with: by ? { self: row.with_person === principal.personId, name: by } : null,
         state,
         section: section ? `${section.pack}.${section.key}` : null,
       });

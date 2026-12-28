@@ -23,5 +23,8 @@ export function healthListOf(name: string) {
       ? viewColumnOf(who)
       : null;
   if (!parent || !listColumn || !personColumn) return null;
-  return { object, parent, listColumn, personColumn };
+  const state = object.fields.find((f) => f.name === object.states?.field);
+  /** The states somebody is on the list in, where the pack says so. */
+  const on = declared.states && state ? { column: viewColumnOf(state), in: declared.states } : null;
+  return { object, parent, listColumn, personColumn, on };
 }

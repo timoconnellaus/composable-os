@@ -14,6 +14,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@composable-os/ui/components/dropdown-menu";
+import { Skeleton } from "@composable-os/ui/components/skeleton";
 import { MoreHorizontalIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { useOp } from "#/lib/query";
@@ -41,7 +42,11 @@ export function BuildUsageMenu({ phoneItems }: { phoneItems?: ReactNode }) {
         <DropdownMenuSeparator />
         <div className="space-y-1 px-2 py-1.5 text-sm" data-testid="build-usage">
           {!data ? (
-            <p className="text-muted-foreground">Loading…</p>
+            <Skeleton
+              role="status"
+              aria-label="Loading what the builder has used"
+              className="h-5 w-40"
+            />
           ) : data.limitUsd === null ? (
             <p>{usd(data.usedUsd)} used. No monthly limit.</p>
           ) : (

@@ -1,0 +1,42 @@
+{
+  "name": "Inbox and Overdue, one page each",
+  "description": "The owner opens Inbox with everything in one list, then the form answers, then Overdue with everyone who owes.",
+  "size": "1280x800",
+  "url": "http://localhost:5290/sign-in",
+  "before": [
+    {
+      "click": "css:[data-testid=dev-quick-sign-in] button"
+    },
+    {
+      "wait": "css:[data-cos='part:side-areas']"
+    },
+    {
+      "wait": 3000
+    }
+  ],
+  "steps": [
+    {
+      "wait": 1200
+    },
+    {
+      "click": "css:[data-cos='part:side-area-inbox']",
+      "pause": 2800
+    },
+    {
+      "click": "css:[data-cos='part:page-views'] a[href*='/x/forms.submission']",
+      "pause": 2300
+    },
+    {
+      "click": "css:[data-cos='part:side-area-money']",
+      "pause": 2600
+    }
+  ],
+  "video": {
+    "seconds": 14.6,
+    "w": 1728,
+    "h": 1080,
+    "recordedAt": "2026-12-26T22:34:22.238Z",
+    "flow": "7491d15e55e4a6dbba8eb4aa4ab08fa7bbb1301ba0fb4e23409a9bc7d04c7101",
+    "files": {}
+  }
+}

@@ -298,7 +298,7 @@ describe("a one to one", () => {
         pay={given.pay}
       />,
     );
-    await press("Personal training");
+    await press("Personal training30");
     await press("See times");
     await press("Tue3");
     await press("9:15");

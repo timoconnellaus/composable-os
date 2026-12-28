@@ -1,4 +1,4 @@
-// Data hooks for the approval queue UI: the pending count behind the sidebar badge, record names
+// Data hooks for the approval queue UI: the pending count behind the menu's badge, record names
 // and objects' words for diff previews, and approve/reject as mutations that refresh everything they can change.
 import { useQueries, useQueryClient } from "@tanstack/react-query";
 import { useMemo } from "react";

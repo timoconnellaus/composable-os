@@ -113,6 +113,7 @@ interface HostOptions {
     name: string;
     must: boolean;
     ways: { way: z.infer<typeof way>; price: number; free: boolean }[];
+    gone?: z.infer<typeof way>[];
     said: z.infer<typeof way> | null;
     start: z.infer<typeof way> | null;
     last: boolean;
@@ -147,6 +148,10 @@ export const whatToBring = defineTool({
         name: z.string(),
         must: z.boolean(),
         ways: z.array(z.object({ way, price: z.number(), free: z.boolean() })),
+        gone: z
+          .array(way)
+          .optional()
+          .describe("Ways usually offered that there are none left for: all lent, or sold out"),
         said: way.nullable(),
         start: way.nullable(),
         last: z.boolean().describe("The start is what they said last time"),
@@ -405,6 +410,11 @@ const setupGear = z.object({
   start: z.enum(["none", "borrow", "buy"]).describe("What everybody starts on until they say"),
   buyId: z.string().nullable().describe("The shop product they can buy"),
   freeWith: z.array(z.string()).describe("The plans it is free with"),
+  lendId: z
+    .string()
+    .nullable()
+    .default(null)
+    .describe("The shop's hire it is borrowed from, so none is offered once they are all out"),
 });
 
 /** A list another pack holds, where it is installed; null where it is not. */
@@ -456,6 +466,10 @@ export const bringSetup = defineTool({
     products: z
       .array(z.object({ id: z.string(), name: z.string(), price: z.number().nullable() }))
       .nullable(),
+    hires: z
+      .array(z.object({ id: z.string(), name: z.string() }))
+      .nullable()
+      .describe("What the shop lends, which borrowed gear can be taken from"),
     plans: z.array(z.object({ id: z.string(), name: z.string() })).nullable(),
     numbers: z.array(z.object({ name: z.string(), words: z.string(), label: z.string() })),
   }),
@@ -469,20 +483,22 @@ export const bringSetup = defineTool({
           limit: 200,
         })
       ).items;
-    const [rules, gear, types, services, rooms, variants, items, plans, said] = await Promise.all([
-      list(RULE, "order"),
-      list(GEAR, "name"),
-      list(CLASS_TYPE, "name"),
-      list(SERVICE, "title"),
-      list(ROOM, "name"),
-      ifInstalled(ctx, "shop.variant", "name"),
-      ifInstalled(ctx, "shop.item", "name"),
-      ifInstalled(ctx, "memberships.plan", "title"),
-      ctx.ops.call<{ numbers: { name: string; words: string; label: string }[] }>(
-        "wording.numbers",
-        {},
-      ),
-    ]);
+    const [rules, gear, types, services, rooms, variants, items, hires, plans, said] =
+      await Promise.all([
+        list(RULE, "order"),
+        list(GEAR, "name"),
+        list(CLASS_TYPE, "name"),
+        list(SERVICE, "title"),
+        list(ROOM, "name"),
+        ifInstalled(ctx, "shop.variant", "name"),
+        ifInstalled(ctx, "shop.item", "name"),
+        ifInstalled(ctx, "shop.hire", "name"),
+        ifInstalled(ctx, "memberships.plan", "title"),
+        ctx.ops.call<{ numbers: { name: string; words: string; label: string }[] }>(
+          "wording.numbers",
+          {},
+        ),
+      ]);
     const places = [
       ...types.map((r) => ({ kind: "classType" as const, r, name: text(r.values.name) })),
       ...services.map((r) => ({ kind: "service" as const, r, name: text(r.values.title) })),
@@ -506,6 +522,7 @@ export const bringSetup = defineTool({
         start: (text(v.start) ?? "none") as z.infer<typeof setupGear>["start"],
         buyId: text(v.buy),
         freeWith: listIn(v.freeWith),
+        lendId: text(v.lend),
       })),
       places: places.map(({ kind: k, r, name }) => ({
         kind: k,
@@ -524,6 +541,10 @@ export const bringSetup = defineTool({
             price: num(v.values.price),
           };
         }) ?? null,
+      hires:
+        hires
+          ?.filter((h) => h.values.state !== "retired")
+          .map((h) => ({ id: h.id, name: text(h.values.name) ?? "" })) ?? null,
       plans:
         plans?.map((p) => ({
           id: p.id,
@@ -605,7 +626,7 @@ export const gearSave = defineTool({
   humanOnly: true,
   // A permission of its own, so a price set here is the person's own act (ADR 0513).
   permission: "bookings:gear",
-  async handler({ gearId, buyId, freeWith, ...rest }, ctx) {
+  async handler({ gearId, buyId, lendId, freeWith, ...rest }, ctx) {
     if (rest.start === "borrow" && !rest.borrow) {
       throw new OpsCallError("invalid_input", "Let people borrow it, or start them on nothing.");
     }
@@ -619,6 +640,7 @@ export const gearSave = defineTool({
     const values = {
       ...rest,
       ...(buyId || text(existing.buy) ? { buy: buyId } : {}),
+      ...(lendId || text(existing.lend) ? { lend: rest.borrow ? lendId : null } : {}),
       ...(freeWith.length || listIn(existing.freeWith).length ? { freeWith } : {}),
     };
     if (gearId) {

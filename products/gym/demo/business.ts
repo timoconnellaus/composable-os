@@ -248,7 +248,17 @@ export function shopSteps(o: DemoOptions): DemoStep[] {
     ),
   );
   for (const v of variants) {
-    if (!v.stock) continue;
+    if (!v.stock) {
+      // Counted, with none there: sold out, not a thing nobody counts.
+      steps.push({
+        key: `stock:${v.key}`,
+        op: "stock.count",
+        input: { object: "shop.variant", id: ref(v.key), counted: true, onHand: 0 },
+        at,
+        tolerate: ["conflict"],
+      });
+      continue;
+    }
     steps.push({
       key: `stock:${v.key}`,
       op: "stock.opening",
@@ -827,12 +837,33 @@ export function appointmentSteps(o: DemoOptions, r: Random, list: Member[]): Dem
         title,
         description,
         lengths: [
-          { minutes, price },
+          { minutes, price, ...(key === "pt" ? { each: 55 } : {}) },
           ...(key === "pt" ? [{ id: ref("length:pt90"), minutes: 90, price: 120, uses: 2 }] : []),
         ],
         staff: [{ staffMemberId: ref("coach:me") }],
         payThere: true,
         online: true,
+        // What the extras for one to ones look like in use (stage 174): two together at $55 each,
+        // half the price from a day before and the session from 4 hours before, and an assessment
+        // again every 5 weeks for people on Unlimited.
+        ...(key === "pt"
+          ? {
+              forTwo: "may",
+              pairSplit: true,
+              freeOnUs: true,
+              cancel: {
+                at: null,
+                days: null,
+                costs: "share",
+                share: 50,
+                amount: null,
+                steps: [
+                  { minutes: 240, at: null, days: null, costs: "uses", share: null, amount: null },
+                ],
+                moveMinutes: null,
+              },
+            }
+          : { reviewWeeks: 5, reviewPlans: [ref("plan:unlimited")] }),
       },
     })),
   ];
@@ -854,6 +885,14 @@ export function appointmentSteps(o: DemoOptions, r: Random, list: Member[]): Dem
     });
   }
   const clients = list.filter((m) => m.habit === "regular").slice(20, 26);
+  // Whose coach some of them have, as staff set it on their page.
+  for (const m of clients.slice(0, 3)) {
+    steps.push({
+      key: `theircoach:${m.n}`,
+      op: "x.bookings.personCoachSave",
+      input: { personId: ref(m.key), staffMemberId: ref("coach:me") },
+    });
+  }
   for (const [i, m] of clients.entries()) {
     const day = i < 3 ? -r.int(2, 13) : r.int(1, 12);
     const startsAt = localInstant(

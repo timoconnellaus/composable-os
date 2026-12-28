@@ -7,6 +7,9 @@ ADRs [0404](0404-behaviours-are-the-vocabulary.md) (behaviours are the vocabular
 [0502](0502-declared-uniqueness.md) (declared uniqueness). Amends
 [ADR 0414](0414-pack-tools-run-as-the-customer.md) (a staff operation may be tool-only).
 
+Amended 2026-12-26 by [ADR 2192](2192-alerts-for-a-chat.md): a tool-only staff operation may say
+`automationsToo`, and then a step of a pack's automation reaches it as well as a tool.
+
 ## Context
 Stage 45 rosters people onto shifts: a coach on each class, a cleaner on a duty, later a coach on an
 appointment (31b). Decision 9 of its interview: warn about the rest, but **refuse one person on two

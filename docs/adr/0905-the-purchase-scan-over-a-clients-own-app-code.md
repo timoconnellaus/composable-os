@@ -47,3 +47,6 @@ own page. The scan still refuses the website's buying operations and every billi
 (`order.startInApp`, `order.payInApp`, `order.chargeSavedCard`, `subscription.startInApp`) pass it: the
 host refuses anything used online by each of them. A `noPurchase` block may not name them or the pay step.
 `purchases: "none"` means that nothing goes through the stores' payment, and is still the only value.
+
+## Amended 2026-12-27 (stage 162, [ADR 2221](2221-a-member-pauses-by-themselves-inside-the-rules.md))
+A native block may pause a subscription, end a pause and make one longer. None of them buys anything.

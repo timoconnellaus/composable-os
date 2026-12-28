@@ -14,6 +14,7 @@ import {
   type ActingUser,
   loadOrderRow,
   memoryEventSink,
+  newId,
   runRefundsDue,
   sendFamilyMail,
 } from "../src/index.ts";
@@ -318,6 +319,129 @@ describe("who is coming", () => {
   });
 });
 
+describe("what is asked of each person", () => {
+  const rule = async (going: Promise<unknown>) => (await refusal(going)).details;
+  const guest = { name: "Sam" };
+
+  it("refuses the buyer, or the child, who is suspended, and lets staff past with a reason", async () => {
+    const { type } = await onSale();
+    const buyer = await createBuyer(admin, unique("held"));
+    const leo = await childOf(buyer, 9);
+    const day = inHours(240).slice(0, 10);
+    const suspend = (personId: string) =>
+      run(
+        "warning.give",
+        { personId, does: "suspend", about: "Fixture reason", until: day, message: "Told." },
+        staff(),
+      );
+    await suspend(leo);
+    expect(await rule(start(as(buyer), type, { people: [{}, { personId: leo }] }))).toMatchObject({
+      rule: "person_on_hold",
+    });
+    // Nobody else on the same booking is.
+    expect((await start(as(buyer), type, { people: [{}, guest] })).total).toBe(3000);
+    const other_ = await onSale();
+    const past = (reason?: string) =>
+      start(
+        staff(),
+        other_.type,
+        { people: [{ personId: leo }] },
+        {
+          email: buyer.email,
+          anyway: { rules: ["person_on_hold"], ...(reason ? { reason } : {}) },
+        },
+      );
+    expect(await rule(past())).toMatchObject({ rule: "anyway_reason" });
+    expect((await past("Their parent rang")).lines).toHaveLength(1);
+    await suspend(buyer.principal.personId);
+    const third = await onSale();
+    expect(await rule(start(as(buyer), third.type, { people: [{}] }))).toMatchObject({
+      rule: "person_on_hold",
+    });
+  });
+
+  it("holds the one with a health answer to sort out, not who books for others", async () => {
+    const buyer = await createBuyer(admin, unique("health"));
+    const leo = await childOf(buyer, 9);
+    const { type } = await onSale();
+    await run("health.settings.set", { on: true }, staff());
+    try {
+      await rawSql.run(
+        `INSERT INTO core_health_check (id, person_id, source, need, state, opened_at)
+         VALUES (?, ?, 'hurt', 'letter', 'open', ?)`,
+        newId("healthCheck"),
+        leo,
+        START,
+      );
+      expect(
+        (await refusal(start(as(buyer), type, { people: [{ personId: leo }] }))).details.rule,
+      ).toBe("person_on_hold");
+      expect((await start(as(buyer), type, { people: [{}] })).total).toBe(1500);
+    } finally {
+      await run("health.settings.set", { on: false }, staff());
+    }
+  });
+
+  it("asks an adult with a young child: who stays, who needs a place, and how many", async () => {
+    const buyer = await createBuyer(admin, unique("adult"));
+    const [leo, ava, kit] = [
+      await childOf(buyer, 9),
+      await childOf(buyer, 6),
+      await childOf(buyer, 7),
+    ];
+    const of = (...ids: string[]) => ids.map((personId) => ({ personId }));
+    const stays = await onSale({ adultUnder: 13, adultMost: 2 });
+    expect(await rule(start(as(buyer), stays.type, { people: of(leo, ava, kit) }))).toMatchObject({
+      rule: "adult_full",
+      most: 2,
+    });
+    await start(as(buyer), stays.type, { people: of(leo, ava) });
+    // Over every booking they have at it.
+    expect(await rule(start(as(buyer), stays.type, { people: of(kit) }))).toMatchObject({
+      rule: "adult_full",
+    });
+    // Another adult comes too.
+    await start(as(buyer), stays.type, { people: [...of(kit), guest] });
+
+    const place = await onSale({ adultUnder: 13, adultPlace: "place" });
+    const said = await refusal(start(as(buyer), place.type, { people: of(leo) }));
+    expect(said.details).toMatchObject({ rule: "adult_place" });
+    expect(said.message).toBe("Leo is 9. An adult must come with them. Add one to this booking.");
+    const order = await book(buyer, place.type, { people: [{}, ...of(leo)] });
+    const [mine, leos] = await ticketsOf(as(buyer), order.id);
+    // The adult's place isn't given up while the child has theirs.
+    expect(await rule(giveUp(buyer, mine as string))).toMatchObject({
+      rule: "adult_has_children",
+    });
+    await giveUp(buyer, leos as string);
+    await giveUp(buyer, mine as string);
+  });
+
+  it("two children booked at once never pass what one adult can bring", async () => {
+    const buyer = await createBuyer(admin, unique("adult"));
+    const children = [await childOf(buyer, 9), await childOf(buyer, 6)];
+    const { type } = await onSale({ adultUnder: 13, adultMost: 1, places: 9 });
+    const both = await Promise.allSettled(
+      children.map((personId) => start(as(buyer), type, { people: [{ personId }] })),
+    );
+    expect(both.filter((one) => one.status === "fulfilled")).toHaveLength(1);
+  });
+
+  it("asks who to call for the buyer and each child, and nothing of a guest", async () => {
+    const buyer = await createBuyer(admin, unique("contact"));
+    const { type } = await onSale();
+    await run("care.updateSettings", { emergency: "needed" }, staff());
+    try {
+      expect(await rule(start(as(buyer), type, { people: [{}] }))).toMatchObject({
+        rule: "emergency_contact_needed",
+      });
+      expect((await start(as(buyer), type, { people: [guest] })).total).toBe(1500);
+    } finally {
+      await run("care.updateSettings", { emergency: "off" }, staff());
+    }
+  });
+});
+
 describe("the most there may be", () => {
   it("for one person, one booking and one group, over every order", async () => {
     const { type } = await onSale({}, { mostFamily: 4, mostGuests: 2 });
@@ -431,13 +555,16 @@ describe("a group of six", () => {
           open,
           visitor(),
         );
+        // One page signs for every kind of link (ADRs 2381 and 2433).
+        expect(url.pathname).toBe(`/waiver/${open.id}`);
         expect(page.documents.map((d) => d.id)).toEqual([waiver.versionId]);
         await run(
           "guest.sign",
           {
             ...open,
             adult: true,
-            agreements: [{ versionId: waiver.versionId, typedName: page.name }],
+            typedName: page.name,
+            agreements: [{ versionId: waiver.versionId }],
           },
           visitor(),
         );
@@ -460,6 +587,19 @@ describe("a group of six", () => {
       // A link stops with the place, and a wrong one is not found.
       const url = new URL(links[1] as string);
       const open = { id: url.pathname.split("/").at(-1), token: url.searchParams.get("token") };
+      // A child never signs for themselves, on any link.
+      const { person_id: bo } = (await rawSql.first<{ person_id: string }>(
+        "SELECT person_id FROM core_order_person WHERE id = ?",
+        list[2]?.id as string,
+      )) as { person_id: string };
+      await run(
+        "person.birthDate.set",
+        { personId: bo, birthDate: `${Number(START.slice(0, 4)) - 12}-01-01` },
+        staff(),
+      );
+      expect(await refusal(run("guest.view", open, visitor()))).toMatchObject({
+        details: { rule: "agreement_minor" },
+      });
       await giveUp(other, list[2]?.record?.id as string);
       expect(await refusal(run("guest.view", open, visitor()))).toMatchObject({
         code: "not_found",

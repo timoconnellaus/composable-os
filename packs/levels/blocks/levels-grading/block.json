@@ -19,6 +19,7 @@
     "ui-dialog",
     "ui-empty-state",
     "ui-field",
+    "ui-page-skeleton",
     "ui-select",
     "ui-setting-sentence",
     "ui-textarea",

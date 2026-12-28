@@ -85,6 +85,33 @@ export interface TimedMove {
   /** Minutes after `at` the move is due (0 to 10,080). */
   minutesAfter?: number;
   /**
+   * Minutes before `at` it is due instead (stage 173, ADR 2330), worked out for each record: a class
+   * type's own number, else the business's setting. While it is empty, or 0, the move is never made. At
+   * most `TIMED_MOVE_AHEAD_MINUTES`. Needs `lateBy`.
+   */
+  minutesBefore?: WindowNumberFrom;
+  /**
+   * How late the host may still make a move with `minutesBefore` (1 to 60 minutes): past it the
+   * record stays as it is, because what people were told would no longer be true.
+   */
+  lateBy?: number;
+  /**
+   * Only a record that was in its state before the moment (ADR 2331): somebody booked after places
+   * were given away keeps theirs.
+   */
+  sinceBefore?: boolean;
+  /** Only while each holds: the field's own value, else the setting's, is one of `in`. */
+  when?: readonly TimedMoveChoice[];
+  /** Never while one of these booleans, each named as a window's `at` is, is true. */
+  unless?: readonly string[];
+  /**
+   * Only while fewer than so many records of `object` point here through `on` in one of `states`
+   * (ADR 2332): a class with too few people. While the number is empty the move is never made.
+   */
+  ifFewer?: { object: string; on: string; states: readonly string[]; than: WindowNumberFrom };
+  /** Text fields the host fills as it makes the move, each with words of the declaration's own. */
+  sets?: Readonly<Record<string, string>>;
+  /**
    * Only while another live record of this object pointing at the same record (through `at`'s
    * relation) is in one of these states: a class whose attendance was taken has someone ticked.
    */
@@ -105,6 +132,16 @@ export interface TimedMove {
   ifFree?: { of: string; in?: readonly string[] };
 }
 
+/** A choice a timed move asks about (ADR 2330): the record's own answer, else the business's. */
+export interface TimedMoveChoice {
+  field?: string;
+  setting?: string;
+  in: readonly (string | boolean)[];
+}
+
+/** The furthest before its moment a timed move may be due: a week. */
+export const TIMED_MOVE_AHEAD_MINUTES = 10_080;
+
 /**
  * A number a window is worked out from (ADR 0505): a number; a number field named as a window's
  * `at` is; or `{ field?, setting? }`, the field's value and, when it is empty, this extension's
@@ -116,6 +153,12 @@ export type WindowNumber = number | string | WindowNumberFrom;
 
 /** A window's number read from a field, a setting, or what the Person holds (see WindowNumber). */
 export interface WindowNumberFrom {
+  /**
+   * A number field read before `field`: while it has a value, that is the number (stage 174, ADR
+   * 2340). For a rule with something in place of a field that can differ by location: `field` is
+   * then read as it is at the location, which a formula over it is not.
+   */
+  first?: string;
   field?: string;
   setting?: string;
   /**
@@ -128,6 +171,12 @@ export interface WindowNumberFrom {
   held?: string;
   /** With `held`: the setting for someone holding nothing that covers it; empty, `setting`'s. */
   unheld?: string;
+  /**
+   * Never more than this other number, less `less` (stage 173, ADR 2331): a place is not given away
+   * until check-in has been open five minutes, whatever either number is set to. With no room for
+   * it the number is 0. An empty other number is no limit.
+   */
+  within?: { field?: string; setting?: string; less: number };
 }
 
 /**
@@ -142,13 +191,32 @@ export interface WindowNumberFrom {
  * for `{ at }`. When any of them has no value the window cannot be worked out, and a customer's
  * move is refused. Every field a path passes through is this extension's own: a field of its
  * objects, or one it adds to another extension's object (`fields: { "deals.deal": … }`).
+ *
+ * `orLater` (stage 165, ADR 2253) is a datetime field, named as `at` is: when it has a value later
+ * than the moment worked out, it is the moment. Somebody moved in from a waitlist close to a class
+ * is given until then to cancel for free. Empty, it changes nothing.
+ *
+ * `nightBefore` is for something early in the day (stage 164, ADR 2241): what starts before
+ * `startsBefore` (minutes from local midnight) has its moment at `at` the evening before, in place
+ * of `minutesBefore`. Both numbers must have a value, from `field` or from `setting`. While the
+ * number at `unless` has a value of its own, the settings do not apply: only the fields do.
  */
 export interface WindowBound {
   at: string;
   daysBefore?: WindowNumber;
   atMinute?: WindowNumber;
   minutesBefore?: WindowNumber;
+  /** Minutes after `at` (stage 173, ADR 2331): check-in closes 15 minutes after the start. */
+  minutesAfter?: WindowNumber;
+  nightBefore?: { startsBefore: NightNumber; at: NightNumber; unless?: string };
   zone?: string;
+  orLater?: string;
+}
+
+/** A clock time of `nightBefore`: the record's own field, else the extension's setting. */
+export interface NightNumber {
+  field?: string;
+  setting?: string;
 }
 
 /** A window on a move or a create (ADR 0503). */
@@ -198,6 +266,12 @@ export interface StatesSpec {
      * later (erasing the Person keeps the record for the business's books, ADR 0320).
      */
     requires?: readonly string[];
+    /**
+     * At least one of `fields` is given by every create while `when` is true (ADR 2342): a session
+     * for two only names who comes with them. A boolean named as `staffOnly` is; everyone's, the
+     * host included. A record that replaces another (a move) carries its own.
+     */
+    requiresOne?: { when: string; fields: readonly string[] };
   };
   /**
    * Moves a caller asks for by name, resolved by the host (ADR 0503): writing the name (`cancel`)
@@ -237,20 +311,43 @@ export interface StatesSpec {
 const fieldName = z.string().max(40);
 const stateValue = z.string().min(1).max(100);
 const fieldPath = z.string().min(1).max(122);
-const windowNumber = (number: z.ZodNumber) =>
+const withinNumber = z
+  .object({
+    field: fieldPath.optional(),
+    setting: z.string().min(1).max(40).optional(),
+    less: z.number().int().min(0).max(10_080),
+  })
+  .strict()
+  .refine((n) => n.field !== undefined || n.setting !== undefined, "Name a field or a setting");
+export const windowNumber = (number: z.ZodNumber) =>
   z.union([
     number,
     fieldPath,
     z
       .object({
+        first: fieldPath.optional(),
         field: fieldPath.optional(),
         setting: z.string().min(1).max(40).optional(),
         held: z.string().min(1).max(40).optional(),
         unheld: z.string().min(1).max(40).optional(),
+        within: withinNumber.optional(),
       })
       .strict()
       .refine((n) => n.field !== undefined || n.setting !== undefined, "Name a field or a setting"),
   ]);
+/** A window's number that is read, never written in the declaration. */
+export const windowNumberFrom = z
+  .object({
+    field: fieldPath.optional(),
+    setting: z.string().min(1).max(40).optional(),
+    within: withinNumber.optional(),
+  })
+  .strict()
+  .refine((n) => n.field !== undefined || n.setting !== undefined, "Name a field or a setting");
+const nightNumber = z
+  .object({ field: fieldPath.optional(), setting: z.string().min(1).max(40).optional() })
+  .strict()
+  .refine((n) => n.field !== undefined || n.setting !== undefined, "Name a field or a setting");
 export const windowBoundSchema = z.union([
   fieldPath,
   z
@@ -259,7 +356,13 @@ export const windowBoundSchema = z.union([
       daysBefore: windowNumber(z.number().min(-366).max(366)).optional(),
       atMinute: windowNumber(z.number().int().min(0).max(1439)).optional(),
       minutesBefore: windowNumber(z.number().int().min(-527_040).max(527_040)).optional(),
+      minutesAfter: windowNumber(z.number().int().min(0).max(527_040)).optional(),
+      nightBefore: z
+        .object({ startsBefore: nightNumber, at: nightNumber, unless: fieldPath.optional() })
+        .strict()
+        .optional(),
       zone: fieldPath.optional(),
+      orLater: fieldPath.optional(),
     })
     .strict(),
 ]);
@@ -299,6 +402,10 @@ export const statesManifestSchema = z.object({
       staffOnly: staffOnlyPaths.optional(),
       closed: staffOnlyPaths.optional(),
       requires: z.array(fieldName).min(1).max(20).optional(),
+      requiresOne: z
+        .object({ when: fieldPath, fields: z.array(fieldName).min(1).max(5) })
+        .strict()
+        .optional(),
     })
     .strict()
     .optional(),
@@ -327,6 +434,43 @@ export const statesManifestSchema = z.object({
           minutesAfter: z.number().int().min(0).max(10_080).optional(),
           ifAnyIn: z.array(stateValue).min(1).max(20).optional(),
           ifSet: z.array(fieldName).min(1).max(5).optional(),
+          minutesBefore: windowNumberFrom.optional(),
+          lateBy: z.number().int().min(1).max(60).optional(),
+          sinceBefore: z.boolean().optional(),
+          when: z
+            .array(
+              z
+                .object({
+                  field: fieldPath.optional(),
+                  setting: z.string().min(1).max(40).optional(),
+                  in: z
+                    .array(z.union([stateValue, z.boolean()]))
+                    .min(1)
+                    .max(20),
+                })
+                .strict()
+                .refine(
+                  (n) => n.field !== undefined || n.setting !== undefined,
+                  "Name a field or a setting",
+                ),
+            )
+            .min(1)
+            .max(4)
+            .optional(),
+          unless: z.array(fieldPath).min(1).max(4).optional(),
+          ifFewer: z
+            .object({
+              object: z.string().min(1).max(81),
+              on: fieldName,
+              states: z.array(stateValue).min(1).max(20),
+              than: windowNumberFrom,
+            })
+            .strict()
+            .optional(),
+          sets: z
+            .record(fieldName, z.string().min(1).max(200))
+            .refine((r) => Object.keys(r).length <= 3, "At most 3 fields")
+            .optional(),
           ifFree: z
             .object({ of: fieldName, in: z.array(stateValue).min(1).max(20).optional() })
             .strict()
@@ -563,6 +707,15 @@ export function checkObjectStates(
         contract(`${sp}.create.requires`, `"${required}" is not a field of ${name}`);
       }
     }
+    const one = states.create.requiresOne;
+    if (one) {
+      checkPath(one.when, `${sp}.create.requiresOne.when`, "boolean");
+      for (const local of one.fields) {
+        if (!fieldOf(local)) {
+          contract(`${sp}.create.requiresOne`, `"${local}" is not a field of ${name}`);
+        }
+      }
+    }
   }
   if (states.holds !== undefined) {
     const held = fieldOf(states.holds);
@@ -683,6 +836,7 @@ export function checkObjectStates(
     for (const f of rule.ifSet ?? []) {
       if (!fieldOf(f)) contract(`${tp}.ifSet`, `"${f}" is not a field of ${name}`);
     }
+    checkTimedConditions(m, name, object, rule, tp, contract);
     if (rule.ifFree) {
       const of = fieldOf(rule.ifFree.of);
       const thing =
@@ -727,6 +881,76 @@ export function checkObjectStates(
   }
 }
 
+/** What a timed move asks before it is made (stage 173, ADR 2330), and what it fills. */
+function checkTimedConditions(
+  m: ExtensionManifest,
+  name: string,
+  object: ObjectManifest,
+  rule: NonNullable<StatesManifest["after"]>[number],
+  tp: string,
+  contract: (path: string, message: string) => void,
+): void {
+  const { checkPath, checkNumber } = windowChecks(m, object, name, contract);
+  if ((rule.minutesBefore === undefined) !== (rule.lateBy === undefined)) {
+    contract(`${tp}.lateBy`, "minutesBefore needs lateBy: how late the move may still be made");
+  }
+  if (rule.minutesBefore !== undefined && rule.minutesAfter !== undefined) {
+    contract(`${tp}.minutesBefore`, "A move is due before its moment or after it, not both");
+  }
+  checkNumber(rule.minutesBefore, `${tp}.minutesBefore`);
+  for (const p of rule.unless ?? []) checkPath(p, `${tp}.unless`, "boolean");
+  const settings = m.settings ?? {};
+  (rule.when ?? []).forEach((choice, i) => {
+    const at = `${tp}.when.${i}`;
+    const sources = [
+      ...(choice.field === undefined
+        ? []
+        : [{ at: `${at}.field`, spec: resolveFieldPath(m, object, choice.field) }]),
+      ...(choice.setting === undefined
+        ? []
+        : [
+            {
+              at: `${at}.setting`,
+              spec: Object.hasOwn(settings, choice.setting) ? settings[choice.setting] : undefined,
+            },
+          ]),
+    ];
+    for (const { at: where, spec } of sources) {
+      const values = (spec?.options ?? []).map((o) => o.value);
+      const fits = choice.in.every((v) =>
+        typeof v === "boolean" ? spec?.type === "boolean" : values.includes(v),
+      );
+      if (!fits) contract(where, "Each of in must be an answer of the field or setting named");
+    }
+  });
+  if (rule.ifFewer) {
+    const { object: ref, on, than, states } = rule.ifFewer;
+    const local = ref.startsWith(`${m.id}.`) ? ref.slice(m.id.length + 1) : ref;
+    const other = Object.hasOwn(m.objects, local) ? m.objects[local] : undefined;
+    const to = other?.fields[on]?.to;
+    if (!other?.states || (to !== name && to !== `${m.id}.${name}`)) {
+      contract(
+        `${tp}.ifFewer`,
+        `"${ref}" must be an object of this extension with states whose "${on}" points to ${name}`,
+      );
+    } else {
+      const values = (other.fields[other.states.field]?.options ?? []).map((o) => o.value);
+      for (const state of states) {
+        if (!values.includes(state)) {
+          contract(`${tp}.ifFewer.states`, `"${state}" is not a state of ${ref}`);
+        }
+      }
+    }
+    checkNumber(than, `${tp}.ifFewer.than`);
+  }
+  for (const [field, words] of Object.entries(rule.sets ?? {})) {
+    const spec = object.fields[field];
+    if ((spec?.type !== "text" && spec?.type !== "longText") || !words) {
+      contract(`${tp}.sets`, `"${field}" must be a text field of ${name}`);
+    }
+  }
+}
+
 /**
  * The checks of window paths and numbers (ADRs 0503 and 0505): for a `states` declaration, and
  * for any other declaration that names a moment the same way (a waitlist's cut-off, ADR 0520).
@@ -739,8 +963,8 @@ export function windowChecks(
 ) {
   const checkPath = (at: string, path: string, type: string) => {
     const field = resolveFieldPath(m, object, at);
-    // A staff-only rule may read a formula: the host computes it in the view (a boolean one).
-    const formulaOk = type === "boolean" && field?.type === "formula";
+    // A staff-only rule, or a window's number, may read a formula: the host computes it in the view.
+    const formulaOk = (type === "boolean" || type === "number") && field?.type === "formula";
     if ((field?.type !== type && !formulaOk) || field?.many) {
       contract(
         path,
@@ -751,7 +975,10 @@ export function windowChecks(
   const checkNumber = (value: WindowNumber | undefined, path: string) => {
     if (typeof value === "string") checkPath(value, path, "number");
     else if (typeof value === "object") {
-      if (value.field !== undefined) checkPath(value.field, `${path}.field`, "number");
+      for (const key of ["first", "field"] as const) {
+        const named = value[key];
+        if (named !== undefined) checkPath(named, `${path}.${key}`, "number");
+      }
       for (const key of ["setting", "unheld"] as const) {
         const named = value[key];
         if (named === undefined) continue;
@@ -760,6 +987,10 @@ export function windowChecks(
         if (setting?.type !== "number") {
           contract(`${path}.${key}`, `"${named}" must be a number setting of ${m.id}`);
         }
+      }
+      if (value.within) {
+        const { less: _less, ...other } = value.within;
+        checkNumber(other, `${path}.within`);
       }
       if (value.held !== undefined && !(object.allowance && "spends" in object.allowance)) {
         contract(`${path}.held`, `${name} spends nothing (allowance.spends): nothing held pays`);
@@ -772,13 +1003,24 @@ export function windowChecks(
   const checkBound = (bound: string | WindowBound, path: string) => {
     const b = typeof bound === "string" ? { at: bound } : bound;
     checkPath(b.at, `${path}.at`, "datetime");
-    for (const key of ["daysBefore", "atMinute", "minutesBefore"] as const) {
+    for (const key of ["daysBefore", "atMinute", "minutesBefore", "minutesAfter"] as const) {
       checkNumber(b[key], `${path}.${key}`);
+    }
+    if (b.nightBefore) {
+      checkNumber(b.nightBefore.startsBefore, `${path}.nightBefore.startsBefore`);
+      checkNumber(b.nightBefore.at, `${path}.nightBefore.at`);
+      if (b.nightBefore.unless !== undefined) {
+        checkPath(b.nightBefore.unless, `${path}.nightBefore.unless`, "number");
+      }
+    }
+    if (typeof b.atMinute === "object" && b.atMinute.first !== undefined) {
+      contract(`${path}.atMinute.first`, "first is for days and minutes, not a time of day");
     }
     if (typeof b.atMinute === "object" && b.atMinute.held !== undefined) {
       contract(`${path}.atMinute.held`, "What a person holds gives days and minutes, not a time");
     }
     if (b.zone !== undefined) checkPath(b.zone, `${path}.zone`, "timezone");
+    if (b.orLater !== undefined) checkPath(b.orLater, `${path}.orLater`, "datetime");
   };
   const checkWindow = (window: MoveWindow | undefined, path: string) => {
     for (const end of ["from", "until"] as const) {

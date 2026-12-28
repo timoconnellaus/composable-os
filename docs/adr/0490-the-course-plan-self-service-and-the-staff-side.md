@@ -86,3 +86,6 @@ subscription link to its page.
 - **What is used in person may be paid for in the app**, plans with no online courses in them included. A
   course, and a plan that includes one, is sold on the website only: the host refuses it in the app. No
   native block cancels or changes a subscription.
+
+## Amended 2026-12-27 (stage 162, [ADR 2221](2221-a-member-pauses-by-themselves-inside-the-rules.md))
+A native block may pause a subscription, end a pause and make one longer. None of them buys anything.

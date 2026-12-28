@@ -2,9 +2,24 @@
   "name": "bookings-one-to-one-parts",
   "pack": "bookings",
   "skin": "web",
-  "operations": [],
-  "files": ["parts.tsx", "what-to-bring.tsx", "class-gear.tsx", "LICENSE"],
-  "dependsOn": ["ui-button", "ui-field", "ui-radio-group", "ui-toggle-group"],
+  "operations": ["x.bookings.careOf"],
+  "files": [
+    "parts.tsx",
+    "what-to-bring.tsx",
+    "class-gear.tsx",
+    "class-care.tsx",
+    "weekly-times.tsx",
+    "LICENSE"
+  ],
+  "dependsOn": [
+    "ui-badge",
+    "ui-button",
+    "ui-dialog",
+    "ui-field",
+    "ui-page-skeleton",
+    "ui-radio-group",
+    "ui-toggle-group"
+  ],
   "packages": {
     "@composable-os/client": "*",
     "@composable-os/pack-bookings": "*",

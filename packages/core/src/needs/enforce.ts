@@ -26,6 +26,7 @@ import type { HandlerContext } from "../operation.ts";
 import { entryAsked, idIn } from "../records/entry-asked.ts";
 import { callerOf, type Mover } from "../records/transitions.ts";
 import { pathReader, UNREADABLE } from "../records/windows.ts";
+import { wasHereBefore } from "../who-can/facts.ts";
 import {
   answerItem,
   askedItems,
@@ -88,6 +89,10 @@ export async function refusalFor(
   const { needs, title, who, past } = asked;
   const answers = askedItems(needs).map((item) => answerItem(facts, item, who.personId));
   if (enough(needs, answers) || past?.has(NEEDS_RULE)) return null;
+  // Whoever was here before the day it was asked from is known already (ADR 2473).
+  if (needs.since && who.personId) {
+    if (await wasHereBefore(ctx.db, who.personId, needs.since, ctx.now)) return null;
+  }
   const caller = callerOf(ctx);
   const staff = caller.kind === "staff" && !asked.toThem;
   const missing = answers.filter((answer) => answer.why !== "has");

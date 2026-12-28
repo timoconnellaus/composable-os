@@ -126,7 +126,8 @@ describe("prices are the host's (criterion 3)", () => {
     // `leaveOutFees` names joining fees staff leave out (stage 160), each priced by the host.
     // `anyway` a member of staff letting someone past an age (stage 144), `forPersonId` the child
     // it is for (stage 163),
-    // `location` a buyer's home location when they have none yet (stage 168): no amount anywhere in any.
+    // `location` a buyer's home location when they have none yet (stage 168), and
+    // `personId` and `soldAt` who staff sell to and where (stage 185): no amount anywhere in any.
     expect((schema.properties.code as { type?: string }).type).toBe("string");
     expect(Object.keys(schema.properties).sort()).toEqual([
       "agreements",
@@ -139,6 +140,8 @@ describe("prices are the host's (criterion 3)", () => {
       "lines",
       "location",
       "pay",
+      "personId",
+      "soldAt",
     ]);
     const delivery = schema.properties.delivery as {
       properties: Record<string, { properties?: Record<string, unknown> }>;
@@ -157,8 +160,10 @@ describe("prices are the host's (criterion 3)", () => {
     const line = schema.properties.lines?.items?.properties ?? {};
     // Stage 183: `people` is who is coming (ADR 2433). `amount` and `gift` are what the buyer
     // says they pay (ADR 2432), refused by every record that does not ask for one.
+    // `firstDay` is the first day of a pass that lets its buyer pick one (stage 182, ADR 2420).
     expect(Object.keys(line).sort()).toEqual([
       "amount",
+      "firstDay",
       "gift",
       "id",
       "object",

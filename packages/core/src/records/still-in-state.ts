@@ -34,6 +34,26 @@ export function stillInStateGuard(
   );
 }
 
+/**
+ * The statement that fails the write's batch at commit when a moment the record holds is no longer
+ * `value`, the one its rule was judged by (until when a locker is paid): the second of two writes
+ * that both read it looks again. As above, a guard that can never hold.
+ */
+export function sameMomentGuard(
+  ctx: Pick<HandlerContext, "db">,
+  object: ObjectDefinition,
+  id: string,
+  field: string,
+  value: string | null,
+): CompiledQuery | null {
+  const table = objectTableOf(object.name);
+  const column = fieldStorage(object.name, field)?.column;
+  if (!table || !column) return null;
+  return sql`INSERT INTO core_write_guard (kind, object_type, record_id, expected) SELECT 'unmoved', CAST(${object.name} AS text), CAST(${id} AS text), -1 WHERE NOT EXISTS (SELECT 1 FROM ${sql.table(table)} WHERE id = ${id} AND CAST(${sql.ref(column)} AS timestamptz) IS NOT DISTINCT FROM CAST(${value} AS timestamptz))`.compile(
+    ctx.db,
+  );
+}
+
 /** Queues `stillInStateGuard` when there is one. */
 export function queueStillInState(
   ctx: Pick<HandlerContext, "db" | "write">,
@@ -43,4 +63,25 @@ export function queueStillInState(
 ): void {
   const guard = stillInStateGuard(ctx, object, id, state);
   if (guard) ctx.write(guard);
+}
+
+/**
+ * Fails the batch at commit when the record has been written, or put in the Trash, since `updatedAt`
+ * (`record.update { unchangedSince }`, ADR 0865 amended). It takes the row by writing its stamp
+ * back as it was, and only where that is still the stamp: of two such writes made at once, the
+ * second waits for the first, then finds the stamp it left. Nothing of the record is read.
+ */
+export function queueUnchangedSince(
+  ctx: Pick<HandlerContext, "db" | "write">,
+  object: ObjectDefinition,
+  id: string,
+  updatedAt: string,
+): void {
+  const table = objectTableOf(object.name);
+  if (!table) return;
+  ctx.write(
+    sql`WITH same AS (UPDATE ${sql.table(table)} SET updated_at = updated_at WHERE id = ${id} AND updated_at = ${updatedAt} AND deleted_at IS NULL RETURNING id) INSERT INTO core_write_guard (kind, object_type, record_id, expected) SELECT 'unmoved', CAST(${object.name} AS text), CAST(${id} AS text), -1 WHERE NOT EXISTS (SELECT 1 FROM same)`.compile(
+      ctx.db,
+    ),
+  );
 }

@@ -1,6 +1,6 @@
-// App-wide commands any screen can trigger: the Cmd-K palette, the `?` shortcut sheet and the
+// App-wide commands any screen can trigger: search (Cmd-K), the `?` shortcut sheet and the
 // global create dialogs. The signed-in layout mounts the provider (and the dialogs it controls),
-// so pages and the palette share one "New person", one "New organisation" and one "New task"
+// so pages, search and Add share one "New person", one "New organisation" and one "New task"
 // dialog.
 import { createContext, type ReactNode, useContext, useMemo, useState } from "react";
 
@@ -20,15 +20,15 @@ export interface CreateOptions {
 }
 
 export interface AppCommands {
-  openPalette: () => void;
+  openSearch: () => void;
   openShortcuts: () => void;
   /** Opens the create dialog for an object. */
   create: (kind: CreateKind, options?: CreateOptions) => void;
 }
 
 interface AppCommandsState extends AppCommands {
-  palette: boolean;
-  setPalette: (open: boolean) => void;
+  search: boolean;
+  setSearch: (open: boolean) => void;
   shortcuts: boolean;
   setShortcuts: (open: boolean) => void;
   creating: CreateKind | null;
@@ -39,28 +39,28 @@ interface AppCommandsState extends AppCommands {
 const AppCommandsContext = createContext<AppCommandsState | null>(null);
 
 export function AppCommandsProvider({ children }: { children: ReactNode }) {
-  const [palette, setPalette] = useState(false);
+  const [search, setSearch] = useState(false);
   const [shortcuts, setShortcuts] = useState(false);
   const [creating, setCreating] = useState<CreateKind | null>(null);
   const [createOptions, setCreateOptions] = useState<CreateOptions>({});
   const value = useMemo<AppCommandsState>(
     () => ({
-      palette,
-      setPalette,
+      search,
+      setSearch,
       shortcuts,
       setShortcuts,
       creating,
       createOptions,
       setCreating,
-      openPalette: () => setPalette(true),
+      openSearch: () => setSearch(true),
       openShortcuts: () => setShortcuts(true),
       create: (kind, options = {}) => {
-        setPalette(false);
+        setSearch(false);
         setCreateOptions(options);
         setCreating(kind);
       },
     }),
-    [palette, shortcuts, creating, createOptions],
+    [search, shortcuts, creating, createOptions],
   );
   return <AppCommandsContext.Provider value={value}>{children}</AppCommandsContext.Provider>;
 }

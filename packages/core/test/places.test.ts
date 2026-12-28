@@ -138,6 +138,18 @@ afterAll(() => {
   setDeployedProduct(null);
 });
 
+/** Today's page: Bookings' classes, and what waits on the desk about them (stages 157 and 173). */
+const TODAY = [
+  "today",
+  "bookings/small",
+  "bookings/asks",
+  "bookings/coachAsks",
+  "bookings/todayCover",
+  "bookings/todayReviews",
+  "bookings/today",
+  "bookings/stopped",
+];
+
 describe("places.mine with the fixture's menu and packs", () => {
   it("gives an admin the product's places in order, each entry once, and no machinery", async () => {
     const answer = await placesOf(await account("admin"));
@@ -158,7 +170,7 @@ describe("places.mine with the fixture's menu and packs", () => {
     ]);
     expect(tabsOf(answer, "today")).toEqual(["Today", "Tasks", "Waiting for you"]);
     // Today's page from what packs declare (ADR 1410): Bookings' classes are a part of it.
-    expect(todayParts(answer)).toEqual(["today", "bookings/asks", "bookings/today"]);
+    expect(todayParts(answer)).toEqual(TODAY);
     // Slices (stage 86 Part B): Today first, the four slices across the top, the rest across.
     expect(answer.landing).toBe("today");
     expect(answer.slices.map((s) => [s.label, s.places])).toEqual([
@@ -240,6 +252,7 @@ describe("places.mine with the fixture's menu and packs", () => {
       "bookings.service",
       "bookings.staffmember",
       "bookings.stream",
+      "bookings.term",
     ]);
     expect(bookings?.entries.every((e) => e.mayChange)).toBe(true);
     // Bookings' own settings (the booking window) are edited on Your business → Bookings, never
@@ -250,6 +263,7 @@ describe("places.mine with the fixture's menu and packs", () => {
     expect(answer.settings.find((s) => s.place === "members")?.entries.map((e) => e.ref)).toEqual([
       "memberships",
       "memberships.passtype",
+      "memberships.pausereason",
     ]);
     // Core's own set-up pages are the business's rules, under the place each is about: the
     // business as a whole first (General), orders under Payments, the inbox's categories under
@@ -330,7 +344,7 @@ describe("places.mine with the fixture's menu and packs", () => {
     expect(answer.role).toBe("staffmember");
     // Step 12: the coach's places, and nothing that would refuse them (U3).
     expect(labels(answer)).toEqual(["Today", "People", "Bookings"]);
-    // One slice, Bookings: the coach gets no links across the top (U29).
+    // One slice, Bookings: the coach has the one.
     expect(answer.slices.map((s) => s.key)).toEqual(["bookings"]);
     expect(answer.landing).toBe("today");
     expect(answer.across).toEqual(["people"]);
@@ -342,7 +356,7 @@ describe("places.mine with the fixture's menu and packs", () => {
     expect(tabsOf(answer, "people")).toEqual(["People"]);
     expect(answer.settings).toEqual([]);
     // The coach reads the day, so today's classes are on their Today too.
-    expect(todayParts(answer)).toEqual(["today", "bookings/today"]);
+    expect(todayParts(answer)).toEqual(["today", "bookings/todayReviews", "bookings/today"]);
   });
 
   it("gives a crew account, which the product gives no menu, the places holding what it passes", async () => {
@@ -459,7 +473,7 @@ describe("places.mine with no preset", () => {
     expect(new Set(all).size).toBe(all.length);
     expect(all).toEqual(expect.arrayContaining(["bookings/desk", "bookings.class", "jobs.job"]));
     // Today's page has the packs' parts with no product either.
-    expect(todayParts(answer)).toEqual(["today", "bookings/asks", "bookings/today"]);
+    expect(todayParts(answer)).toEqual(TODAY);
   });
 });
 

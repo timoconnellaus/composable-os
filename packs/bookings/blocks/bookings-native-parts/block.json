@@ -4,6 +4,7 @@
   "skin": "native",
   "operations": [],
   "files": [
+    "adult-step.tsx",
     "check-in-code.tsx",
     "kiosk.tsx",
     "what-to-bring.tsx",

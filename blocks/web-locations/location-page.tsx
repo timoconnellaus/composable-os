@@ -20,6 +20,7 @@ import type { ReactNode } from "react";
 import { Badge } from "../ui-badge/badge.tsx";
 import { Button } from "../ui-button/button.tsx";
 import { FieldError } from "../ui-field/field.tsx";
+import { PageSkeleton } from "../ui-page-skeleton/page-skeleton.tsx";
 
 /** Every location, each a link to its page. Nothing with one location. */
 export function Locations({
@@ -62,7 +63,7 @@ export function LocationPage({
   const l = page.data;
   if (!l) {
     return page.isPending ? (
-      <p aria-busy="true">Loading this location…</p>
+      <PageSkeleton inPage shape="record" label="this location" />
     ) : (
       <FieldError>We could not load this location. Try again in a moment.</FieldError>
     );

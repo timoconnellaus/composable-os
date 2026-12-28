@@ -9,6 +9,7 @@
 //                                                     (me.agreements.pdf) or staff, by the session
 //   GET /api/agreements/versions/<agv_…>.pdf          staff: agreement.version.pdf (a blank form)
 //   GET /api/v1/agreements/versions/<agv_…>.pdf
+//   GET /api/v1/health/letter-form/<hck_…>.pdf        a customer: me.health.letterForm (stage 177)
 //
 //   GET /api/certificates/<object>/<id>.pdf           a record's certificate (stage 175, ADR 2351):
 //   GET /api/v1/certificates/<object>/<id>.pdf        record.certificate, for staff or a customer
@@ -28,17 +29,23 @@ import {
   agreementPdf,
   type CertificatePdf,
   certificatePdf,
+  type DoctorForm,
+  doctorFormPdf,
   readPicture,
 } from "@composable-os/pdf";
 
 const ACCEPTANCE = /^\/api(?:\/v1)?\/agreements\/acceptances\/(aga_[A-Za-z0-9_-]{1,60})\.pdf$/;
+const DOCTOR = /^\/api\/v1\/health\/letter-form\/(hck_[A-Za-z0-9_-]{1,60})\.pdf$/;
 const VERSION = /^\/api(?:\/v1)?\/agreements\/versions\/(agv_[A-Za-z0-9_-]{1,60})\.pdf$/;
 const CERTIFICATE =
   /^\/api(?:\/v1)?\/certificates\/([a-z][A-Za-z0-9_.-]{1,80})\/([A-Za-z0-9_-]{1,64})\.pdf$/;
 
 /** Whether `pathname` is one of the download routes' (either prefix). */
 export function isAgreementPdfPath(pathname: string): boolean {
-  return /^\/api(?:\/v1)?\/(?:agreements|certificates)\//.test(pathname);
+  return (
+    /^\/api(?:\/v1)?\/(?:agreements|certificates)\//.test(pathname) ||
+    pathname.startsWith("/api/v1/health/")
+  );
 }
 
 function failure(error: unknown): Response {
@@ -87,8 +94,9 @@ async function serve(request: Request, options: PdfOptions): Promise<Response> {
   const { pathname } = new URL(request.url);
   const acceptance = ACCEPTANCE.exec(pathname)?.[1];
   const version = VERSION.exec(pathname)?.[1];
+  const doctor = DOCTOR.exec(pathname)?.[1];
   const [, object, record] = CERTIFICATE.exec(pathname) ?? [];
-  if (!acceptance && !version && !(object && record)) return notFound();
+  if (!acceptance && !version && !doctor && !(object && record)) return notFound();
   if (request.method !== "GET") {
     return new Response(JSON.stringify({ error: { code: "invalid_input", message: "Use GET" } }), {
       status: 405,
@@ -100,7 +108,11 @@ async function serve(request: Request, options: PdfOptions): Promise<Response> {
     const staff = ctx.principal === undefined;
     let name: string;
     let input: Record<string, string>;
-    if (object && record) {
+    if (doctor) {
+      if (ctx.principal?.kind !== "customer") return notFound();
+      name = "me.health.letterForm";
+      input = { checkId: doctor };
+    } else if (object && record) {
       if (!staff && ctx.principal?.kind !== "customer") return notFound();
       name = "record.certificate";
       input = { object, id: record };
@@ -121,6 +133,7 @@ async function serve(request: Request, options: PdfOptions): Promise<Response> {
     const result = (await coreInvoker.invokeByName(name, input, ctx)) as {
       filename: string;
       document: AgreementPdf;
+      form?: DoctorForm;
       certificate?: CertificatePdf;
       pdf?: boolean;
       logo?: string | null;
@@ -131,9 +144,12 @@ async function serve(request: Request, options: PdfOptions): Promise<Response> {
         "This certificate has letters that can't be written in a PDF. Print the page it is on instead.",
       );
     }
-    const bytes = result.certificate
-      ? certificatePdf(result.certificate, result.logo ? await readPicture(result.logo) : null)
-      : agreementPdf(result.document);
+    let bytes: ReturnType<typeof agreementPdf>;
+    if (result.form) bytes = doctorFormPdf(result.form);
+    else if (result.certificate) {
+      const logo = result.logo ? await readPicture(result.logo) : null;
+      bytes = certificatePdf(result.certificate, logo);
+    } else bytes = agreementPdf(result.document);
     const filename = result.filename.replace(/[^A-Za-z0-9._-]/g, "-");
     return new Response(bytes, {
       status: 200,

@@ -37,6 +37,7 @@ const skill = (id: string, levelId: string | null, more: Partial<Skill> = {}): S
   runsOutAfter: null,
   autoClasses: null,
   autoTypes: [],
+  autoOneToOne: false,
   from: null,
   ...more,
 });

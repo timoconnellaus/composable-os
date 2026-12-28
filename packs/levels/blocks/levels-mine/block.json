@@ -10,7 +10,15 @@
     "record.certificate"
   ],
   "files": ["my-levels.tsx", "LICENSE"],
-  "dependsOn": ["levels-parts", "ui-badge", "ui-button", "ui-card", "ui-dialog", "ui-field"],
+  "dependsOn": [
+    "levels-parts",
+    "ui-badge",
+    "ui-button",
+    "ui-card",
+    "ui-dialog",
+    "ui-field",
+    "ui-page-skeleton"
+  ],
   "packages": {
     "@composable-os/pack-levels": "*",
     "lucide-react": "1.67.0"

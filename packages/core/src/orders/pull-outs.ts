@@ -26,6 +26,7 @@ import { viewColumnOf } from "../records/columns.ts";
 import { pathReader, UNREADABLE } from "../records/windows.ts";
 import { SYSTEM_USER } from "../users.ts";
 import { type AnyRow, orgReader, visibleSource } from "../visibility/index.ts";
+import { adultGivesUp } from "./adults.ts";
 import { GIFT_LINE } from "./gifts.ts";
 import { voidGranted } from "./grants.ts";
 import { ORDER_CLAIM_TYPE } from "./holds.ts";
@@ -221,6 +222,9 @@ export async function pullOut(
       rule: "pull_out_deposit",
       order: order.id,
     });
+  }
+  if (choice.why !== "called_off") {
+    await adultGivesUp(ctx, { object: granted.name, id: recordId });
   }
   const going = await ctx.db
     .selectFrom("core_order_person")

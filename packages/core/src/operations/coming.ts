@@ -5,12 +5,10 @@
 //   order.pullOutQuote, .pullOut  give one place up: what comes back, and doing it (ADR 2434)
 //   guest.view, .sign the holder of a guest's link (public, reviewed: ADR 0402)
 import { z } from "zod";
-import { planAcceptance } from "../agreements/accept.ts";
-import { dueForChild } from "../agreements/ask.ts";
-import { answersSchema, signatureSchema, typedNameSchema } from "../agreements/capture.ts";
 import { sendCopiesNow } from "../agreements/copy.ts";
+import { waiverUrl } from "../agreements/waiver-mail.ts";
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "../errors.ts";
-import { guestUrl, sendFamilyMailNow } from "../family/mail.ts";
+import { sendFamilyMailNow } from "../family/mail.ts";
 import { defineOperation, type HandlerContext } from "../operation.ts";
 import {
   countGuestLink,
@@ -22,7 +20,8 @@ import { bookedWords, placeTitle } from "../orders/guest-words.ts";
 import type { OrderPersonRow } from "../orders/people.ts";
 import { loadPlace, pullOut } from "../orders/pull-outs.ts";
 import { holdsPermission } from "../principals.ts";
-import { versionOut, versionsById } from "./agreement-acceptance.ts";
+import { versionOut } from "./agreement-acceptance.ts";
+import { documentsOn, linkInput, onLink, signedOnLink, signOnLink } from "./link-signing.ts";
 
 const id = (what: string) => z.string().min(1).max(64).describe(what);
 
@@ -207,7 +206,7 @@ export const orderGuestLink = defineOperation({
     }
     const origin = await integrations?.appOrigin?.();
     if (!origin) throw new ConflictError("Links can't be made here yet.", { rule: "no_origin" });
-    return { url: guestUrl(origin, row.id, await newGuestLink(ctx, row)), emailed: false };
+    return { url: waiverUrl(origin, row.id, await newGuestLink(ctx, row)), emailed: false };
   },
 });
 
@@ -350,31 +349,10 @@ export const orderPullOut = defineOperation({
 
 // --- The guest's page -----------------------------------------------------------------------------
 
-const linkInput = {
-  id: id("The place's id (opn_…), from the link"),
-  token: z.string().min(1).max(128).describe("The token from the link"),
-};
-const onLink = {
-  audiences: ["staff", "customer", "public"] as ["staff", "customer", "public"],
-  actors: ["human"] as ["human"],
-  hostInternal: true,
-  mcp: { expose: false },
-  redact: ["token", "typedName", "agreements"],
-};
-
 async function openPlace(ctx: HandlerContext, input: { id: string; token: string }) {
   const row = await placeForLink(ctx, input.id, input.token);
   if (!row?.person_id) throw new NotFoundError("place", input.id);
   return { row, personId: row.person_id };
-}
-
-async function documentsFor(ctx: HandlerContext, personId: string) {
-  const due = await dueForChild(ctx.db, personId, ctx.now);
-  const versions = await versionsById(
-    ctx,
-    due.map((d) => d.version.id),
-  );
-  return [...versions.values()];
 }
 
 export const guestView = defineOperation({
@@ -385,7 +363,7 @@ export const guestView = defineOperation({
     "booked it, and the documents the business asks you to sign. The link opens this one page, " +
     "until the place is given up or 60 days are over. A wrong id, a wrong token and an old link " +
     "are all not found. Read-only.",
-  input: z.object(linkInput).strict(),
+  input: z.object(linkInput("The place's id (opn_…), from the link")).strict(),
   output: z.object({
     business: z.string(),
     name: z.string().describe("The name the buyer gave"),
@@ -407,7 +385,7 @@ export const guestView = defineOperation({
       bookedBy: booker,
       title: await placeTitle(ctx.db, row),
       signed: row.signed_at !== null,
-      documents: await documentsFor(ctx, personId),
+      documents: await documentsOn(ctx, personId, "guests"),
     };
   },
 });
@@ -421,21 +399,9 @@ export const guestSign = defineOperation({
     "Nobody under 18 signs for themselves: their parent or guardian books them.",
   input: z
     .object({
-      ...linkInput,
+      ...linkInput("The place's id (opn_…), from the link"),
       adult: z.literal(true).describe("They said they are 18 or over"),
-      agreements: z
-        .array(
-          z
-            .object({
-              versionId: id("The version read (agv_…)"),
-              typedName: typedNameSchema,
-              signature: signatureSchema.optional(),
-              answers: answersSchema.optional(),
-            })
-            .strict(),
-        )
-        .min(1)
-        .max(20),
+      ...signedOnLink,
     })
     .strict(),
   output: z.object({ signed: z.literal(true) }),
@@ -445,37 +411,8 @@ export const guestSign = defineOperation({
   auditSummary: (output) => output,
   async handler(input, ctx) {
     const { row, personId } = await openPlace(ctx, input);
-    const due = await documentsFor(ctx, personId);
-    if (!due.length) throw new ConflictError("There is nothing to sign.", { rule: "guest_signed" });
-    const missing = due.find((d) => !input.agreements.some((a) => a.versionId === d.id));
-    if (missing) {
-      throw new ValidationError(`Read and agree to ${missing.title} too.`, {
-        rule: "agreements_due",
-        versionId: missing.id,
-      });
-    }
-    const copies: string[] = [];
-    for (const document of due) {
-      const agreed = input.agreements.find((a) => a.versionId === document.id);
-      if (!agreed) continue;
-      const planned = await planAcceptance(
-        ctx.db,
-        {
-          versionId: agreed.versionId,
-          personId,
-          by: "self",
-          accountId: null,
-          email: row.email,
-          channel: "link",
-          typedName: agreed.typedName,
-          signature: agreed.signature,
-          answers: agreed.answers,
-        },
-        ctx.now,
-      );
-      ctx.write(...planned.statements);
-      copies.push(planned.id);
-    }
+    const due = await documentsOn(ctx, personId, "guests");
+    const copies = await signOnLink(ctx, { personId, email: row.email }, due, input);
     ctx.write(
       ctx.db
         .updateTable("core_order_person")

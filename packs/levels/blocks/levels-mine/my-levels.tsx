@@ -27,6 +27,7 @@ import { Button } from "../ui-button/button.tsx";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../ui-card/card.tsx";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "../ui-dialog/dialog.tsx";
 import { FieldError } from "../ui-field/field.tsx";
+import { PageSkeleton } from "../ui-page-skeleton/page-skeleton.tsx";
 
 type GradingHooks = Pick<LevelsHooks, "useMyGradings" | "useAnswerInvitation">;
 export type MineHooks = Pick<LevelsHooks, "useMine"> &
@@ -299,7 +300,7 @@ export function MyLevels({
   onSave?: SaveFile;
 }) {
   const { data, isPending, error } = levels.useMine();
-  if (isPending) return <p aria-busy="true">{t("levels.mineLoading")}</p>;
+  if (isPending) return <PageSkeleton inPage shape="record" label={t("levels.mineTitle")} />;
   if (error || !data) return <FieldError>{t("levels.mineNotLoaded")}</FieldError>;
   return (
     <div className="grid gap-6">

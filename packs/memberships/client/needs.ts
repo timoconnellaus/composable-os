@@ -10,9 +10,13 @@ export { type Needs, needsIn, needsStored } from "@composable-os/sdk/needs-words
 export const needsLineOf = ({ needs }: Pick<Plan, "needs">): string | null =>
   needs && (needs.met ? t("gym.memberships.needs.have", { needs: needs.words }) : needs.words);
 
-/** The host's refusal of somebody without what is needed first; null when it is another. */
+/**
+ * The host's refusal of somebody who may not have it yet, in its words: without what is needed
+ * first, or on hold (a health answer, stage 177). Null when it is another.
+ */
 export function needsRefusalWords(error: unknown): string | null {
-  if (hostDetails(error)?.rule !== "needs") return null;
+  const rule = hostDetails(error)?.rule;
+  if (rule !== "needs" && rule !== "person_on_hold") return null;
   const { message } = (error ?? {}) as { message?: unknown };
   return typeof message === "string" && message ? message : null;
 }

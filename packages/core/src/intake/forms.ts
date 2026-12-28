@@ -163,6 +163,35 @@ function formAsOpen(
   };
 }
 
+/** The most forms a customer's Account lists. */
+const ACCOUNT_FORMS = 20;
+
+/**
+ * The forms of one form object listed in a signed-in customer's Account (`intake.account`, ADR
+ * 2476) that they may answer now, by title. The working record says it is listed; `openForms`
+ * judges everything else.
+ */
+export async function accountForms(
+  ctx: Pick<HandlerContext, "db" | "now">,
+  objectName: string,
+): Promise<OpenForm[]> {
+  const object = formObjectOf(getObject(objectName));
+  const field = object?.intake.account;
+  if (!object || !field) return [];
+  const listed = await listVisible(orgReader(ctx.db), object, {
+    filter: { field, op: "eq", value: true },
+    ...(object.titleField ? { sort: { field: object.titleField, direction: "asc" as const } } : {}),
+    limit: 50,
+  });
+  const open = await openForms(
+    ctx,
+    objectName,
+    listed.items.map((item) => item.id),
+    "customer",
+  );
+  return listed.items.flatMap((item) => open.get(item.id) ?? []).slice(0, ACCOUNT_FORMS);
+}
+
 /**
  * Several forms of one form object at once, as `openForm` judges each (`openForm`'s answer, by
  * id, for those that take answers): two reads whatever the number of ids (at most 50), for a list

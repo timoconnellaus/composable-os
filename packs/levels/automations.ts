@@ -2,8 +2,9 @@
 // each morning those whose time at a level is up move. Only sets that say so ("By itself", "Done
 // by itself after 3 classes") are touched. Nobody is told anything here.
 import { type AutomationContext, defineAutomation } from "@composable-os/sdk";
-import { settle } from "./change.ts";
+import { afterOneToOne, settle } from "./change.ts";
 import {
+  APPOINTMENT,
   BOOKING,
   CLASS,
   DONE,
@@ -44,6 +45,31 @@ export const afterAClass = defineAutomation({
     const personId = event.record?.data?.person;
     if (typeof personId !== "string") return { skipped: "no person" };
     return step.do("settle", () => settle(ctx, personId));
+  },
+});
+
+export const afterAOneToOne = defineAutomation({
+  label: "Skills after a one to one",
+  description:
+    "When a {term:customer} came to a one to one that a skill is done by itself after (a first " +
+    "assessment), ticks that skill. Does nothing for the skills a person ticks.",
+  trigger: { type: "fieldChanged", object: APPOINTMENT, field: "state", to: "attended" },
+  steps: [
+    {
+      name: "tick",
+      label: "Tick the skill",
+      reads: [SET, LEVEL, SKILL, DONE, APPOINTMENT],
+      calls: ["settings.timezone"],
+      writes: [
+        { object: DONE, action: "create", count: 10 },
+        { object: DONE, action: "update", count: 10 },
+      ],
+    },
+  ],
+  async run(event, step, ctx) {
+    const { person, service } = event.record?.data ?? {};
+    if (typeof person !== "string" || typeof service !== "string") return { skipped: "nobody" };
+    return step.do("tick", () => afterOneToOne(ctx, person, service));
   },
 });
 

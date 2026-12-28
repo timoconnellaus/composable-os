@@ -21,6 +21,7 @@ const skill = (name: string) => ({
   video: null,
   runsOutAfter: null,
   auto: null,
+  afterOneToOne: false,
   from: null,
 });
 

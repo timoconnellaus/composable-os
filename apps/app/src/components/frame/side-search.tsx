@@ -1,7 +1,8 @@
-// Search with the one side menu (ADR 2700, U16): one box over everything the person may open. What
+// Search (ADR 2700, U16): one box over everything the person may open. What
 // is found, in order: people and other records, pages, settings, then something to add and the
 // app's own pages no menu holds. A page is found by its name, its area and the names it had before.
-// Each result says where it lives. Empty, it lists what was opened lately on this page.
+// Each result says where it lives. Empty, it lists what was opened lately on this page. Records
+// related by meaning (search.hybrid) come last under their own heading, once typing pauses.
 //
 // The menu's own pages are the host's answer (`places.mine`), so nothing a role may not open is
 // found. Records are asked of the host only in the full shell: a fixed role is refused search, so
@@ -37,7 +38,8 @@ import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { moveState, openedLately } from "#/lib/back-trail";
 import { olderNames } from "#/lib/nav-unplaced";
 import { placeIcon } from "#/lib/places";
-import type { SearchAdapter, SearchHit } from "#/lib/search-adapter";
+import { usePreloadLit } from "#/lib/preload-href";
+import type { HighlightSegment, SearchAdapter, SearchHit } from "#/lib/search-adapter";
 import {
   areaAt,
   areaOfRecord,
@@ -51,11 +53,13 @@ import {
 } from "#/lib/side";
 import { useDebounced } from "#/lib/use-debounced";
 import type { CreateKind } from "../app-commands.tsx";
-import { Highlighted } from "../command-palette.tsx";
+import { Searching } from "../searching.tsx";
 
 /** As many as are shown; records leave room for a page of the same name. */
 const MAX_RESULTS = 8;
 const MAX_RECORDS_BESIDE_PAGES = 5;
+const RELATED_DELAY_MS = 400;
+const RELATED_MIN_CHARS = 3;
 
 const RECORD_ICON: Record<string, LucideIcon> = {
   person: UserIcon,
@@ -68,6 +72,28 @@ const people = (hits: readonly SearchHit[]) => [
   ...hits.filter((h) => h.object === "person"),
   ...hits.filter((h) => h.object !== "person"),
 ];
+
+/** Highlighted text from search segments: matching words in <mark>, never raw HTML. */
+function Highlighted({ segments }: { segments: HighlightSegment[] }) {
+  return (
+    <>
+      {segments.map((segment, i) =>
+        segment.match ? (
+          <mark
+            // biome-ignore lint/suspicious/noArrayIndexKey: segments are positional and static
+            key={i}
+            className="rounded-sm bg-warning-border/50 px-0.5 text-inherit"
+          >
+            {segment.text}
+          </mark>
+        ) : (
+          // biome-ignore lint/suspicious/noArrayIndexKey: segments are positional and static
+          <span key={i}>{segment.text}</span>
+        ),
+      )}
+    </>
+  );
+}
 
 function Row({
   value,
@@ -133,6 +159,15 @@ export function SideSearch({
     enabled: open && records !== null && debounced.length > 0,
     staleTime: 10_000,
   });
+  // Slower than the search by words, so asked for once typing pauses and never per keystroke.
+  const paused = useDebounced(typed, RELATED_DELAY_MS);
+  const related = useQuery({
+    queryKey: ["search-related", paused],
+    queryFn: () => records?.related?.(paused, { limit: MAX_RESULTS }) ?? [],
+    enabled: open && Boolean(records?.related) && paused.length >= RELATED_MIN_CHARS,
+    staleTime: 30_000,
+    retry: false,
+  });
   const known = useMemo(
     () => onePerAddress([...(side ? sideResults(side, olderNames) : []), ...others]),
     [side, others],
@@ -149,9 +184,33 @@ export function SideSearch({
     Math.max(MAX_RECORDS_BESIDE_PAGES, MAX_RESULTS - pages.length),
   );
   const shownPages = pages.slice(0, MAX_RESULTS - shownRecords.length);
+  const listed = new Set(found.map((hit) => `${hit.object}:${hit.id}`));
+  const shownRelated =
+    paused === typed && paused.length >= RELATED_MIN_CHARS
+      ? (related.data ?? []).filter((hit) => !listed.has(`${hit.object}:${hit.id}`))
+      : [];
   const lately = typed ? [] : openedLately();
-  const waiting = records !== null && typed !== "" && (hits.isFetching || debounced !== typed);
+  const waiting =
+    records !== null &&
+    typed !== "" &&
+    (hits.isFetching ||
+      related.isFetching ||
+      debounced !== typed ||
+      (Boolean(records.related) && typed.length >= RELATED_MIN_CHARS && paused !== typed));
   const count = shownRecords.length + shownPages.length;
+
+  const lit = usePreloadLit((value) => {
+    if (!open) return undefined;
+    const hit = [...shownRecords, ...shownRelated].find((h) => `${h.object}:${h.id}` === value);
+    if (hit) return hit.href;
+    const page = shownPages.find((p) => p.id === value);
+    // What Add makes in a dialog opens no page.
+    if (page)
+      return page.add?.create && onCreate
+        ? undefined
+        : (page.add?.route ?? page.route ?? undefined);
+    return lately.find((step) => `lately:${step.href}` === value)?.href;
+  });
 
   const go = (href: string) => {
     onOpenChange(false);
@@ -215,6 +274,7 @@ export function SideSearch({
           <DialogDescription>{placeholder}</DialogDescription>
         </DialogHeader>
         <Command
+          {...lit}
           shouldFilter={false}
           className="[&_[data-slot=command-input-wrapper]]:h-13 [&_[data-slot=command-input-wrapper]]:px-4 [&_[data-slot=command-input]]:h-13 [&_[data-slot=command-input]]:text-base"
         >
@@ -265,18 +325,24 @@ export function SideSearch({
                 ))}
               </CommandGroup>
             )}
+            {shownRelated.length > 0 && (
+              <CommandGroup heading="Related by meaning" {...named("part", "search-related")}>
+                {shownRelated.map(record)}
+              </CommandGroup>
+            )}
             {failed && (
               <p className="px-4 py-5 text-sm text-muted-foreground" role="status">
                 Couldn't search people and records. Try again.
               </p>
             )}
-            {typed !== "" && count === 0 && !failed && (
+            {typed !== "" && count === 0 && shownRelated.length === 0 && !failed && waiting && (
+              <Searching />
+            )}
+            {typed !== "" && count === 0 && shownRelated.length === 0 && !failed && !waiting && (
               <p className="px-4 py-5 text-sm text-muted-foreground" role="status">
-                {waiting
-                  ? "Searching…"
-                  : records
-                    ? "Nothing by that name. Try part of the name or a phone number."
-                    : "No page by that name."}
+                {records
+                  ? "Nothing by that name. Try part of the name or a phone number."
+                  : "No page by that name."}
               </p>
             )}
           </CommandList>

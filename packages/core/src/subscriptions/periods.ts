@@ -237,6 +237,7 @@ export async function recordPaidPeriod(
     invoice_id: null,
     credited: 0,
     location: null,
+    sold_at: null,
     for_person_id: sub.holder_person_id === sub.payer_person_id ? null : sub.holder_person_id,
   };
   const order = getObject("order") ?? orderObject;

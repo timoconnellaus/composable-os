@@ -445,6 +445,17 @@ _Avoid_: notification (that is a notice to staff)
 A staff-only `note` Activity on a **Conversation**, never sent and never shown to the person; it may
 mention staff, who are told. Not on the person's timeline.
 
+### Private chat
+
+(stage 159, ADRs 1070 and 2194)
+
+What one person and one staff account say to each other, open while that account looks after the
+person: a **Conversation** of the kind `direct`. Nobody else reads it, by any door. An admin may open
+one for a day, for a reason both people see. The person's chat with the business is another kind,
+`app`, which staff answer in the Inbox.
+_Avoid_: coach chat, direct message, **private conversation** (an inbox one only admins and whoever
+has it see)
+
 ### Private conversation
 
 A **Conversation** only admins and whoever has it see, with its messages and notes, in every read
@@ -562,23 +573,22 @@ A part of the business a product groups its places into (ADR 1080, stage 86): fo
 Programs, Members, Events, Shop, Online, Team and Website. A product's `menu.slices` lists each
 with its places (at most five), `landing` names the place before them (Today) and `across` the
 places that serve every slice (People, Payments, Reports, Settings); every place is in exactly one
-of them, and settings are filed by slice. The staff app shows the slices as links across the top,
-a dot on one where something waits, and the open slice's places as the sidebar; a person who sees
-one slice gets no links. The host gives each person their slices (`places.mine`).
+of them, and settings are filed by slice. Staff do not see slices: their menu is the side menu. A
+page's name for tests and tools starts with its slice (ADR 1331). The host gives each person their slices (`places.mine`).
 _Avoid_: section, module, area (a line of the side menu), app (a slice is not installed; packs are)
 
 ### Side menu
 
 (ADR 2700)
 
-The staff app's one menu down the side, for a business whose switch (`COS_SIDE_MENU`) is on, in
-place of the slices. It has areas, each with its pages (`menu.sideMenu`), rearranges what the
+The staff app's one menu, down the side of every page. A product that wrote none gets a plain one,
+an area for each of its places. It has areas, each with its pages (`menu.sideMenu`), rearranges what the
 places hold and opens nothing more. An **area** is one line of it (Classes, Money); a **page** is
 one line under an area, and shows tabs where it holds several things. A **view** is one way of
 seeing a page made of several lists, a button under the page's name. **Settings** is one entry at
 its foot with a menu of its own. **Add** lists what the role adds every day. The **foot bar** is the
 phone's row of up to five places along the bottom, the last of them **Menu**, which holds everything.
-_Avoid_: section, module, slice (what the places are grouped into while the switch is off)
+_Avoid_: section, module, slice (what the places are grouped into)
 
 ### Element name
 
@@ -2137,7 +2147,8 @@ half without a public exists; `recurring` (a series that makes dated records, we
 (ADR 0501, with waitlists, ADR 0520) and declared uniqueness (ADR 0502), which exist since stage
 31; `allowance` (ADR 0493), which exists since stage 32b; `staffed` (a shift and its time claim,
 ADR 0621), which exists since stage 45; `circle` (records people make for each other, ADR 2090),
-which exists since stage 149.
+which exists since stage 149; `counted` and `tally` (what a person did, and what it counts towards,
+ADR 2440), which exist since stage 184.
 _Avoid_: hook, trigger (a trigger starts an automation), plugin
 
 ### Circle
@@ -2147,8 +2158,30 @@ _Avoid_: hook, trigger (a trigger starts an automation), plugin
 One extension's records that customers make for each other to read: posts, the comments and likes
 on them, and the groups, reports, blocks and pauses that decide who reads what. A person **takes
 part** in one when they hold a live plan or pass (where the business asks for it) and are not a
-child. Community is a circle.
+child. Community is a circle. A post may be **pinned** (kept on top until a day) or **waiting**
+(written for later, and nobody's until then). A group in one may have a **group chat**
+(stage 159, ADR 2190): its messages have the readers of a post in that group. A child is never in a
+group: their parent is, for them (ADR 2191).
 _Avoid_: feed (the screen that lists one), forum, audience (who may call an operation)
+
+### Shown
+
+(stage 156, ADR 2160)
+
+A person is shown to others by their picture and short name ("Priya N"), only where they said yes:
+on class lists, on challenge boards, in shout-outs. **Who's going** is the people on a class who said
+yes, never everyone booked. Nobody under 18 is shown.
+_Avoid_: public, attendees, roster (staff's list of everyone booked)
+
+### Challenge
+
+(stage 184, ADR 2440)
+
+Something a business runs from a day to a day, with a target or as many as people can: 20 classes in
+8 weeks. Someone who joins has an **entry**. Their **count** is worked out by the host each time from
+what other packs say they did, and kept nowhere. The **board** is the people in it who said yes, in
+places or in **bands** ("20 or more").
+_Avoid_: leaderboard, competition, streak, points
 
 ### Pack
 
@@ -2314,8 +2347,8 @@ share), and a pack's settings name the place they are about (`settingsPlace`). A
 place is reached by links and search only. A business's preset decides its places and maps the
 keys to them; with no preset the menu has one place per suggested key, named by the key's words.
 A product may **leave out** one of the host's own pages its kind of business does not have
-(`menu.without`, ADR 1440: a gym has no Suggested contacts): it is in no place and the command
-palette does not offer it, and its operations and data are untouched.
+(`menu.without`, ADR 1440: a gym has no Suggested contacts): it is in no place and search does
+not offer it, and its operations and data are untouched.
 The host decides each person's menu: the places their role sees, holding only what they may open
 (`places.mine`).
 _Avoid_: section, group, nav group (a pack names no section of its own), module, the "Extensions"
@@ -2661,8 +2694,8 @@ _Avoid_: portal section, widget, tab
 ### Needs your attention
 
 The top of My account: what a customer, or a child they act for, has to do now, answered by the
-host (`me.attention`, ADR 0711) as items of nine kinds worked out in core from agreements, orders,
-subscriptions, allowances and personal links: a document to agree to, a card payment that failed,
+host (`me.attention`, ADR 0711) as items of ten kinds worked out in core from agreements, orders,
+subscriptions, allowances and personal links: a document to agree to, one about to run out, a card payment that failed,
 a payment to confirm with the bank, a deposit's balance, an unfinished held order, a pass expiring
 or used up, a free trial ending, a form to fill in. How far ahead it looks is
 `account.attentionDays` (default 7). The blocks (`*-account-attention`) say whose each item is and
@@ -3094,6 +3127,15 @@ years, or months for little ones; empty for everyone. The host checks them where
 or buys. Shown as "Ages 6 to 12", "16 and over".
 _Avoid_: age restriction, age gate
 
+### Adult with them
+
+(stage 167, ADR 2270)
+
+The adult who comes with a child under the age a business, a class type or a room wants one at: a
+person on file, or a name. The adult **just stays**, or **needs a place**, made and given back with the
+child's (ADR 2271). One adult brings so many children to a class. Shown as "Leo, with Priya".
+_Avoid_: chaperone, supervisor, guardian (the family link)
+
 ### Who can have it
 
 (stage 170, ADR 2300)
@@ -3239,6 +3281,33 @@ it that is bought and counted (the large black one), with its price, stock, reor
 supplier. An item with one version still has one variant. "Product" is not used for these: it is
 the platform's word for a composition (ADR 0400) (stage 37, ADR 0689). The Equipment pack's
 **item** is something owned and looked after, not sold (below).
+
+### Counted
+
+Whether the host keeps how many of a thing sold there are. A new variant is not counted: it is in stock
+with no number until staff start with `stock.count` (stage 185, ADR 2451). With several locations each
+has its own count, on a stock place at that location (ADR 2452).
+_Avoid_: tracked, managed (for stock)
+
+### Hire
+
+, **hire number** and **loan** (the Shop)
+
+A **hire** is something people bring back (belts, lockers): how long for and what it costs. A **hire
+number** is one numbered thing of it (Locker 12), or a pile of several alike. A **loan** is one of them with
+somebody, or kept for them: since when, due back, what it cost. The host picks, prices, dates and charges
+it (`lends`, stage 185, ADR 2453). Staff read "Gear and hire" and "What's out".
+_Avoid_: rental, checkout (an order's payment page), booking (for a loan)
+
+### Locker
+
+A numbered hire of kind `locker`: for a visit, or kept by the week or month with the person's payment
+until it is **given up**, when staff are told to clear it (stage 185).
+
+### Tell me when it's back
+
+What somebody asks about a thing sold out: `shop.wanted`, told once when there is one to be had. News,
+not a place kept (stage 185, ADR 2450). A place offered in turn is a **waitlist**.
 
 ### Shipment
 
@@ -3447,8 +3516,28 @@ The bookings of a full class that are `waiting`: they hold no place and spend no
 joins only while every place is held or taken and before the class type's **cut-off** ("waitlist
 stops", 2 hours before by default). Until the cut-off, a place given back while anyone waits is the
 waitlist's at once, in the same batch: a hold nobody booking directly can take (stage 31,
-ADR 0520). After it, a freed place goes to whoever books first.
+ADR 0520). After it, a freed place goes to whoever books first. A business chooses what happens to a
+place before the cut-off: the next person is booked in (**promotion**), the next person is
+**asked**, or everyone is told and the first yes gets it (ADR 2250).
 _Avoid_: queue, standby
+
+### Asked
+
+(a waitlist)
+
+A waiter who was offered a place that came free. It is kept for them until a set time, and they are
+still waiting until they say yes. No, or no answer in time, passes it to the next and they keep
+their place in line. Nobody is asked in **quiet hours**; staff may offer a place by hand (stage 165,
+ADRs 2250 and 2251).
+_Avoid_: offer (what a business sells, or a discount), invite
+
+### Bell
+
+(`bookings.placebell`)
+
+Somebody who only wants to be told when a place opens in a full class. They are not on its
+waitlist, have no place in line and are never booked in (stage 165, ADR 2250).
+_Avoid_: watcher, notify me
 
 ### Promotion
 
@@ -3461,13 +3550,48 @@ paused) is **passed over**: they stay waiting, first in line, with the reason re
 next is tried. A hold nobody can take goes back to everyone (ADR 0520).
 _Avoid_: upgrade, moving up
 
+### Given away
+
+(Bookings)
+
+A place whose person had not checked in by a set time before the class starts. It goes to the
+waitlist, or to anyone at the desk. It is a **no-show** only where the business says it counts
+(`no_show_given`); otherwise the class goes back on their plan (`given_away`; stage 173, ADR 2331).
+_Avoid_: released, forfeited, bumped
+
+### Kept places
+
+(a capacity's `keeps`)
+
+Places a class has that are not given out now: those past what its coaches can take, and those
+only staff give out until a set time. The host holds them on the counter, so what is left already
+leaves them out. A class with more people than it takes now is **over**; nobody loses a place
+(stage 173, ADR 2333).
+_Avoid_: reserved, buffer
+
+### Just turn up
+
+(a class type)
+
+A class type nobody books. Its classes are on the timetable with no button, and staff tick in
+whoever comes (stage 173).
+_Avoid_: drop-in (somebody who pays for one class), open class
+
+### Walk-in
+
+(Bookings)
+
+Somebody added to a class from its list with no booking, on file or new, and ticked in as they are
+added (stage 173).
+_Avoid_: drop-in
+
 ### Class list
 
 (Bookings)
 
 A class's bookings as its coach sees them (`roster`): each person's name, booked, **ticked**
-(attended), not come or waiting, and who marked it. A coach **ticks** a name from an hour before
-the class; of two ticks at once one is made and the other is told who was first. Nothing on it says
+(attended), not come or waiting, and who marked it. A coach **ticks** a name from when check-in
+opens (an hour before the class to begin with); of two ticks at once one is made and the other is told who was first. Nothing on it says
 what anyone paid with (stage 31, ADR 0553).
 _Avoid_: roll call, register, check-in (Ticketing's word)
 
@@ -3476,9 +3600,43 @@ _Avoid_: roll call, register, check-in (Ticketing's word)
 (Bookings)
 
 A booking still booked 30 minutes after its class ends, on a class whose list was taken (someone on
-it ticked or marked as not come): the host moves it to `no_show`. It keeps its place and its use;
-nothing else follows. A class whose list nobody took has no no-shows (stage 31, ADR 0550).
+it ticked or marked as not come): the host moves it to `no_show`. It keeps its place and its use, and
+costs what the business's **cancel rule** says. A class whose list nobody took has no no-shows (stage 31,
+ADR 0550).
 _Avoid_: absence, missed class
+
+### Cancel rule
+
+(stage 164)
+
+What cancelling late, and not turning up, costs for one kind of booking: until when it is free, then the
+visit, a fee, part of the price back, or that it can't be cancelled (`cancelRule`, ADR 2240). The host
+works it out, shows it before anyone confirms, and settles it once.
+_Avoid_: cancellation policy, penalty
+
+### Step
+
+(of a cancel rule, stage 174, ADR 2340)
+
+From a moment on, what cancelling costs: the visit, a **share** of the price, a **set amount**, or that it can
+only be moved. A share or a set amount takes the place of the visit, which goes back.
+_Avoid_: band, tier
+
+### Free one
+
+(stage 164)
+
+A late cancel or no-show that costs nothing because the business gives so many a year. The visit comes
+back. It still counts towards too many.
+_Avoid_: strike, grace, waiver (a document people agree to)
+
+### Let off
+
+(stage 164)
+
+A person on the staff takes back what a late cancel or no-show cost, with a reason: the fee, the visit and
+the count together (ADR 2242). In the pack's states it is **excused**.
+_Avoid_: waive, forgive, refund (money back on a card)
 
 ### Coach
 
@@ -3617,7 +3775,35 @@ A person who can't book, or can't come in, or neither, until a day or until staf
 `people:hold` read, what it covers, and who set and ended it. Several can be live, and the latest end
 wins. Money owed is the same thing worked out by the host, with no row. A held person can still open
 their account, pay and read messages. Staff may **book anyway**, with a reason kept on the booking.
-_Avoid_: blocked, banned, stopped, suspended, frozen (a membership is paused, which is about money)
+_Avoid_: blocked, banned, stopped, suspended (only where a warning made the hold), frozen (a membership
+is paused, which is about money)
+
+### Warning
+
+(stage 180, ADR 2400)
+
+A record of something a person did against a business's rules, and what the business did about it: only
+written down, warned, suspended, their membership ended, or a **set fee** added (`core_warning`). The
+business's **steps** say what follows the 1st time, the 2nd and so on, and a warning older than the
+business's months doesn't **count**. The person reads the message and can answer; what happened, as staff
+wrote it, is only for staff with `people:hold`. Staff can **take it back**, which undoes what it did.
+_Avoid_: strike, offence, penalty, violation, infraction
+
+### Suspended
+
+(stage 180)
+
+On hold because of a warning: can't book or get in until a day, or until staff end it. Their bookings in
+that time are given back, **lost** (cancelled, and what paid for them isn't returned) or kept.
+_Avoid_: banned; barred (a membership that was ended and "can't join again" is its own thing)
+
+### Set fee
+
+(stage 180)
+
+A fee on the business's own list, with a name and an amount, that staff add to a person with a note. It
+is a **waiting charge**, and the person is told first.
+_Avoid_: fine, penalty, surcharge
 
 ### Visit
 
@@ -3636,6 +3822,51 @@ The one code people press on a business's own keypad, one for each location. Kep
 only to someone who may come in now, and to an admin who asks. Never in a message, a log or an AI's
 answer. The button that shows it is **Get in**.
 _Avoid_: PIN (a Person's own), access code, tonight's code
+
+### Linked door
+
+(stage 190, ADRs 2500 and 2503)
+
+A door that opens by itself for a person who may come in (`core_linked_door`), through the business's lock
+company. It is at a location, may lead to a room, and is for everyone who can come in, some plans, people
+booked in its room, or people staff add. Off until a person says that people can always get out. The host
+can open one and can't lock one. Never opened by an AI.
+_Avoid_: smart lock, access point, turnstile, door (alone, in code: a sandbox's way in, above)
+
+### Door key
+
+(stage 190, ADR 2502)
+
+What a person holds that opens a linked door by itself (`core_door_key`): a card or fob, or a code of their
+own. People read "card", "fob" or "your own code". It is given, and **stopped** when it is lost or replaced.
+_Avoid_: credential, token, access card, key (alone, to a person)
+
+### Door list
+
+(stage 190, ADR 2501)
+
+What a linked door is told ahead: who may come in, when, with what (`core_door_entry`), so that it works
+with no internet. Worked out from "may they come in now", never by rules of its own.
+_Avoid_: access list, permissions, whitelist
+
+### Health check
+
+(stage 177)
+
+What a yes on a health question opens when the business chose that it holds (`core_health_check`, ADR
+2370): somebody on the staff has to read it, or a **doctor's letter**, before the person can book or come
+in; or it holds for a number of days. Staff also start one for somebody hurt there. It ends with a
+**decision**: OK to train, OK with limits, or ask for more. While it is open the person is on hold, and
+only they read why. Off until a human admin turns it on.
+_Avoid_: medical clearance, screening, review (the pack), health flag
+
+### Health note
+
+(stages 44 and 177)
+
+What a coach is told of somebody's health: a mark beside the name on a class list, and the **line for
+coaches** the people who read health answers wrote, such as "No jumping until 1 May". Never an answer.
+_Avoid_: medical note, condition
 
 ### Booking limit
 
@@ -3772,6 +4003,41 @@ and app, step 5): after sign-in on **Before you go on**, inline when the host re
 a booking with what is due (the **agreement step**), and from **My agreements**.
 _Avoid_: consent (stage 43's care link word, which becomes an acceptance), signature (one way to
 accept), sign-off
+
+### Lasts
+
+, **part** and **witness** (of an agreement document; stage 178)
+
+Rules kept beside a document, changed without a new version (ADR 2380). **Lasts** is how many months a
+signature counts for; the acceptance keeps its last day. A **part** is a document signed together with
+another, for a location's extra words. A **witness** is the staff account that saw somebody
+else sign; only what is signed after a business asks for one waits for it.
+_Avoid_: expiry (alone), addendum, countersign
+
+### Guest link
+
+(stage 178)
+
+An emailed link that lets one adult with no account read and sign what is due for them, once, within
+two weeks. Their acceptance is their own, on the `link` channel (ADR 2381).
+_Avoid_: magic link (that signs somebody in)
+
+### Photo answers
+
+(stage 178)
+
+Yes or no to photos of a person in the business's app, and to photos in ads and social media. Two
+questions, never part of a waiver; every answer is kept with its date (ADR 2382).
+_Avoid_: photo waiver, media release
+
+### Emergency contact
+
+and **care details** (stage 178)
+
+Whom to call for a person; and for a child, allergies, medicine and who can collect them, in the
+parent's words. Read one person at a time, each read recorded; care details by the staff of a class
+the child is on, and by staff with `agreements:health` (ADR 2383).
+_Avoid_: next of kin, medical notes (the health form's answers)
 
 ### Copy
 
@@ -4229,6 +4495,44 @@ only where the business says that service may be (**pay at the gym**, off until 
 Unlike **paid another way**, a customer may ask for it.
 _Avoid_: unpaid, on account, invoice
 
+### Weekly time
+
+(a one to one's, stage 174, ADR 2341)
+
+A day and time a coach keeps for one client every week (`bookings.weeklytime`): nobody else can book it, and
+each week is booked as its booking opens. A week that can't be is **left out**, and the client is told.
+_Avoid_: standing appointment, recurring booking, a **weekly booking** (a member's place in a class)
+
+### Free session
+
+(stage 174, ADR 2342)
+
+One session a client has because the business cancelled theirs late (`bookings.freesession`).
+_Avoid_: credit, make-up, **free one** (a late cancel that costs nothing)
+
+### Your coach
+
+(stage 174, ADR 2344)
+
+Who somebody mostly sees, set by staff (`bookings.clientcoach`). It shows the coach nothing more. A person may
+ask for one, or for a different one, which the coach asked about is never shown (`bookings.coachask`).
+_Avoid_: owner, assigned trainer, account manager
+
+### Stand-in
+
+(for a one to one, stage 174, ADR 2346)
+
+Somebody free then who gives that service and takes a booking for a coach who is away. The client may say no
+for free. For a class it is Rostering's **cover**.
+_Avoid_: substitute, replacement
+
+### Review
+
+(a one to one's, stage 174, ADR 2347)
+
+A one to one due every so many weeks for people on chosen plans.
+_Avoid_: check-in (at the door, or a coach's weekly questions), the **Reviews** pack's (what customers write)
+
 ### Offer
 
 and **Take** (stage 45, built in step 3: ADR 0623)
@@ -4557,6 +4861,31 @@ _Avoid_: tier, rate, option (a product's size or colour)
 The length someone agrees to when they join, kept as the subscription's last committed moment.
 _Avoid_: term, lock-in, agreement (a document someone signs, stage 44)
 
+### Notice
+
+(stage 161)
+
+How long somebody carries on after saying they are leaving, in days, weeks, months or payments. It is the
+one on their plan when they joined (ADR 2210).
+_Avoid_: cancellation period
+
+### Last day
+
+(stage 161)
+
+The day a subscription ends for somebody who is leaving: when their notice or what they paid for runs out,
+whichever is later. The host works it out and shows it with every payment still to come before they
+confirm (ADR 2212).
+_Avoid_: end date (staff's word for a contract's end), termination date
+
+### Leaving fee
+
+(stage 161)
+
+What leaving inside a contract costs, never more than what is left to pay. It is taken with the last
+payment.
+_Avoid_: exit fee, cancellation fee, penalty
+
 ### Payment day
 
 The day a plan is charged: the day each person joined, or one day shared by everybody (a weekday,
@@ -4650,12 +4979,19 @@ _Avoid_: switch, swap, migration
 
 ### Pause
 
-Staff stopping a subscription for a set time (stage 32b, ADR 0531): the provider's own pause (no
-invoices, status `paused`), within the shortest and longest pause its plan allows
-(`sellable.recurring.pause`); what it grants gives and spends nothing meanwhile; the provider
-resumes it on its date and charges a new period. Members ask staff. Never Stripe's
-`pause_collection`, which keeps a subscription active.
+Stopping a subscription for a set time (stage 32b, ADR 0531): the provider's own pause (no
+invoices, status `paused`); what it grants gives and spends nothing meanwhile; the provider
+resumes it on its date and charges a new period. The plan says who starts one (members, members who
+ask, or staff only), how long, how much of a year, and what it costs (stage 162, ADRs 2220 to 2222); staff
+may go past any rule with a reason. Never Stripe's `pause_collection`, which keeps a subscription active.
 _Avoid_: freeze (the gym's word for it; say pause), suspend, hold (a hold is capacity's)
+
+### Pause reason
+
+A reason on the business's own list (illness, pregnancy) that lets someone pause outside the yearly
+limit (stage 162, ADR 2224): its longest or no set end, free or not, with proof or not. A member asks and
+staff answer; only they, the payer and staff with `subscriptions:manage` read which reason it was.
+_Avoid_: medical pause (one of the reasons), exemption
 
 ### Pass
 
@@ -4665,6 +5001,11 @@ What a paid order line of a pass type grants (stage 32b, ADR 0511): a number of 
 the class types and times its type allows, valid from when it is bought for the type's days. A
 **drop-in** is a pass of one. A full refund of its order voids it; uses spent stay spent. Staff
 give one by hand, a person with `memberships:passes` only, with a reason.
+Its days **start** when it is bought, at the first booking, at the first visit, or the day staff start it
+(stage 182, ADR 2420); until then it has a last day to start, not a last day. A **day pass** is a pass type
+with days and no count: so many days in a row.
+A **free pass** costs nothing and is taken by its holder with no order (`order.takeFree`, ADR 2471), once each,
+or once in so many months. Taking one doesn't count as joining.
 _Avoid_: ticket (a ticket is a place at an event), credit
 
 ### Intro offer
@@ -4674,6 +5015,15 @@ A pass type a Person buys once, across every pass type marked so (`sellable.oneP
 start so two orders at once give one, used when it is paid, given back only when the unpaid order
 expires or is cancelled. "A Person" counts every Person sharing a **folded address** (ADR 0692).
 _Avoid_: trial (a subscription plan's free first days), coupon, discount
+
+### Free first class
+
+(stage 187, ADR 2470)
+
+One class a person books on the website before they have ever been, paying nothing and making no account.
+What is booked declares it (`freeFirst`); the host decides who has had theirs, by address, mobile, or name with
+date of birth.
+_Avoid_: trial class, free trial (a subscription plan's free first days)
 
 ### Folded address
 
@@ -5153,7 +5503,11 @@ _Avoid_: members (a gym's word), shared (alone, it says nothing about who)
 A record only its customer and the staff who look after them now read (ADR 2030): a workout a
 member recorded themselves, or, declared `"alone"`, its customer only. To all other staff, an admin
 included, it is in no list, search, dashboard or export; nor is it to an assistant or MCP client
-working for the staff who do read it. Its customer alone changes it.
+working for the staff who do read it. Its customer alone changes it, unless its object says the staff
+who look after them may as well (`teamWrites`, ADR 2320): a **body scan**, a goal.
+One can be **sent to** a member of staff (`customer.carers`, ADR 2360): of those who look after the customer,
+only the one it names reads it, and may answer it. One **for adults** (`customer.adults`) is never made for
+someone under 18.
 _Avoid_: hidden, secret, restricted (a **restricted** field's words are read with a permission)
 
 ### Document field
@@ -5443,7 +5797,16 @@ coach's certificate, which staff keep and which runs out (stage 186).
 
 What somebody must have before they book, join, buy or get in: a level or higher, or a skill. All of a
 list or any one, for everyone or for people under an age. Set on a class type, a one to one, a plan, a pass
-type or a location's door, and asked by the host. Shown as "Needs Reformer Intro".
+type or a location's door, and asked by the host. Shown as "Needs Reformer Intro". One may be only for people
+who are new since a day (`since`, ADR 2473).
+
+### Starter course
+
+(stage 187, ADR 2473)
+
+What a new person does before the group classes: a pass for so many sessions, and a skill that is done by itself
+after them, which those classes need. Not an object of its own.
+_Avoid_: on-ramp, foundations, course (an online course, the Courses pack)
 _Avoid_: prerequisite, requirement, eligibility
 
 ### Ask first
@@ -5953,6 +6316,41 @@ a second device) changes its row; a set **taken back** (un-ticked) goes to the T
 set (`source: import`) is one done before the platform, on an imported session.
 _Avoid_: entry, result
 
+### Test
+
+(Programs)
+
+Something a gym measures people on again and again (2 km row, max pull ups): how it is measured,
+whether higher or lower is better, and how many weeks until the next one (stage 172, ADR 2322).
+_Avoid_: assessment (stage 93's part of a program), benchmark
+
+### Result
+
+(Programs)
+
+How one person did in a test, or in a whole workout done for time or for rounds: one number, and for a
+workout the weight used and whether it was done "As written" or "Changed". A set is **logged**; a test or
+a workout has a result.
+_Avoid_: score, log
+
+### Body scan
+
+(Programs)
+
+The numbers a person reads off a body scanner's printout, on a day, perhaps with a picture of it. A
+**private record** of an adult, seen by them and the coach they are with now. Off until a gym turns it on
+(ADR 2321).
+_Avoid_: measurement, assessment
+
+### Goal
+
+(Programs; `programs.target`)
+
+What a member wants, in words or as a number in an exercise or a test, perhaps by a day: a **private
+record** the member or their coach sets. The **weekly goal** (`programs.goal`) is how many workouts a
+week they mean to do, and is another thing.
+_Avoid_: target (a set's planned reps or weight)
+
 ### Weekly goal
 
 (Programs)
@@ -5968,6 +6366,16 @@ _Avoid_: streak, target (a set's)
 
 A workout a member kept to do again: a name and its exercises with their sets, theirs alone.
 _Avoid_: template, routine
+
+### Weekly update
+
+(Programs; `programs.update`, `programs.updatedue`, `programs.updateanswer`)
+
+A few questions a coach asks a client every day, week, 2 weeks or month, due on a day by an hour. The
+client's answers and the coach's reply are a **private record** sent to that coach: the two of them read it.
+One not sent by its hour is **missed**, and can still be sent **late**; one that does not count (a paused
+membership, a coach on leave, the coach's word) is **excused**. Nobody under 18 is asked.
+_Avoid_: check-in (arriving at the business), survey, form
 
 ### Session log
 
@@ -5985,6 +6393,15 @@ what it may be spent on (a class type, a time of day), between its dates. Its re
 **holder**; a record that spends one (a booking) is a **spender**. The host keeps the count and the
 database refuses a use past it (ADRs 0493 and 0494). Unused uses do not carry over.
 _Avoid_: entitlement (a hosted plan's limits, ADR 0211), credit (account credit is money)
+
+### Make-up
+
+(stage 182, ADR 2422)
+
+One more class of the same kind, for someone who said in time that they can't come: an allowance holder of one
+use, with a last day, in place of the class it stands for. Only its own person can use it, never a brother or
+sister. Staff can add one or take one off, with a reason.
+_Avoid_: token, credit, catch-up
 
 ### Use
 
@@ -6042,7 +6459,7 @@ step): texts and staff tasks, each after a wait. A **follow-up** (`core_follow_u
 due for one person. A plan's texts are marketing unless a person marks the plan as about the
 person's own enquiry, quote or job; a marketing text goes only with a yes to **offers by text**. One not
 sent because nobody had asked goes when they say yes, if their card is still on the step.
-A reply stops the rest unless the plan says otherwise (stage 103, ADR 1370).
+A reply stops the rest unless the plan says otherwise (stage 103, ADR 1370). A wait is 90 days at most (ADR 2475).
 _Avoid_: sequence, drip, cadence
 
 ### Campaign
