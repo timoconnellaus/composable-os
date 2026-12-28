@@ -4,6 +4,7 @@ import { LayersIcon, PlusIcon } from "lucide-react";
 import type { PointerEvent, ReactNode } from "react";
 import { typeText } from "./block-types.ts";
 import { letterOf } from "./blocks.ts";
+import { InMark } from "./in-mark.tsx";
 import type { Saved, SavedKind } from "./saved.ts";
 import { exerciseNames } from "./workout-heading.tsx";
 
@@ -14,6 +15,7 @@ export function SavedList({
   found,
   searching,
   disabled,
+  countOf,
   onAdd,
   onDrag,
 }: {
@@ -22,6 +24,8 @@ export function SavedList({
   searching: boolean;
   /** There is no place for it yet, though it can be dragged to one. */
   disabled: boolean;
+  /** How many times it is there already. */
+  countOf: (saved: Saved) => number;
   onAdd: (saved: Saved) => void;
   onDrag: (e: PointerEvent<HTMLElement>, saved: Saved) => void;
 }) {
@@ -64,6 +68,7 @@ export function SavedList({
               </button>
               {kind === "block" ? <InBlock saved={saved} /> : <InWorkout saved={saved} />}
             </div>
+            <InMark count={countOf(saved)} />
           </div>
         </li>
       ))}

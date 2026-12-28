@@ -22,6 +22,8 @@ import {
   XIcon,
 } from "lucide-react";
 import { type PointerEvent, useContext, useEffect, useRef, useState } from "react";
+import { countId } from "./blocks.ts";
+import { InMark } from "./in-mark.tsx";
 import {
   byName,
   cueOf,
@@ -73,6 +75,8 @@ export function LibraryPanel({
   onTab,
   place,
   savedPlace,
+  counts,
+  savedCount,
   onSaved,
   where,
   onDrag,
@@ -87,6 +91,9 @@ export function LibraryPanel({
   place: LibraryPlace | undefined;
   /** Whether a saved block or workout has a place to go. */
   savedPlace: boolean;
+  /** What is in that workout already. */
+  counts: Map<string, number>;
+  savedCount: (name: string) => number;
   onSaved: (saved: Saved) => void;
   /** That place in words, for when it can't be seen. */
   where: string;
@@ -265,6 +272,7 @@ export function LibraryPanel({
             <Row
               key={idOf(item)}
               item={item}
+              count={phone ? counts.get(countId(item.name, !!item.progression)) : 0}
               disabled={!place}
               open={opened === idOf(item)}
               onOpen={(open) => setOpened(open ? idOf(item) : undefined)}
@@ -311,6 +319,7 @@ export function LibraryPanel({
           found={foundSaved}
           searching={!!typed.trim()}
           disabled={!savedPlace}
+          countOf={(one) => (phone ? savedCount(one.name) : 0)}
           onAdd={(one) => {
             onSaved(one);
             saySo(one.name);
@@ -322,7 +331,7 @@ export function LibraryPanel({
         <p
           aria-hidden
           data-said=""
-          className="pointer-events-none absolute inset-x-4 bottom-6 mx-auto hidden w-fit max-w-full items-center gap-2 rounded-full bg-foreground px-4 py-2.5 text-sm font-medium text-background shadow-lg transition-[opacity,translate] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] starting:translate-y-2 starting:opacity-0 motion-reduce:starting:translate-y-0 phone:flex"
+          className="pointer-events-none absolute inset-x-4 bottom-6 z-20 mx-auto hidden w-fit max-w-full items-center gap-2 rounded-full bg-foreground px-4 py-2.5 text-sm font-medium text-background shadow-lg transition-[opacity,translate] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] starting:translate-y-2 starting:opacity-0 motion-reduce:starting:translate-y-0 phone:flex"
         >
           <CheckIcon aria-hidden className="size-4 shrink-0" />
           <span className="truncate">{said.name} added</span>
@@ -360,6 +369,7 @@ export function LibraryPanel({
 
 function Row({
   item,
+  count,
   disabled,
   open,
   onOpen,
@@ -369,6 +379,8 @@ function Row({
   onSwap,
 }: {
   item: LibraryItem;
+  /** How many times it is in the workout. */
+  count: number | undefined;
   /** There is no place for it yet, though it can be dragged to one. */
   disabled: boolean;
   open: boolean;
@@ -442,6 +454,7 @@ function Row({
             <p className="text-sm text-muted-foreground phone:hidden">{TYPES[types[0]].name}</p>
           )}
         </div>
+        <InMark count={count} />
         <Button
           variant="ghost"
           size="icon"

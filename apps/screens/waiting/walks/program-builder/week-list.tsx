@@ -24,6 +24,7 @@ import {
   type Block,
   type ChangeWeek,
   copyOfWorkout,
+  countsIn,
   letterOf,
   moveBlock,
   moveWorkout,
@@ -48,7 +49,7 @@ import { type CardAction, StillCard } from "./exercise-card.tsx";
 import { useGlide } from "./glide.ts";
 import { LibraryContext, newItem } from "./library.ts";
 import { LibraryPanel, type LibraryTab } from "./library-panel.tsx";
-import { type LibraryPlace, Mark, PlaceContext } from "./library-place.tsx";
+import { type LibraryPlace, Mark, PlaceContext, WorkoutContext } from "./library-place.tsx";
 import type { ProgramExercise } from "./model.ts";
 import { leaveToast } from "./notes.tsx";
 import { ProgressionCard } from "./progression-card.tsx";
@@ -101,13 +102,15 @@ export function WeekList({
     onSelect: () => setTimeout(() => setSaving(next)),
   });
   const adder = (label: string, { block, beside }: NonNullable<typeof adding>) => (
-    <AddBox
-      label={label}
-      newType={blocks.find((b) => b.id === block)?.type ? "reps" : "weight-reps"}
-      progressions
-      onAdd={(x) => onWeek((now) => withNew(now, block, x, beside))}
-      onClose={() => setAdding(undefined)}
-    />
+    <WorkoutContext value={blocks.find((b) => b.id === block)?.workout}>
+      <AddBox
+        label={label}
+        newType={blocks.find((b) => b.id === block)?.type ? "reps" : "weight-reps"}
+        progressions
+        onAdd={(x) => onWeek((now) => withNew(now, block, x, beside))}
+        onClose={() => setAdding(undefined)}
+      />
+    </WorkoutContext>
   );
   /** Open once somebody browses, with what they had typed. */
   const [library, setLibrary] = useState<{ tab: LibraryTab; typed: string }>();
@@ -364,29 +367,31 @@ export function WeekList({
               corners={!tied ? "rounded-xl" : i === 0 ? "rounded-t-xl" : ""}
             />
           )}
-          <RoundContext value={round}>
-            {ghost ? (
-              <StillCard exercise={x} place="later" />
-            ) : x.levels ? (
-              <ProgressionCard
-                progression={x}
-                levels={x.levels}
-                onTakeOut={(key) => onGroups((all) => moveOut(all, key, g + 1, group.block))}
-                onChange={setExercise}
-                actions={actionsFor(g, x)}
-                place={place}
-                number={numbers.get(x.key)}
-              />
-            ) : (
-              <AnyExercise
-                exercise={x}
-                onChange={setExercise}
-                actions={actionsFor(g, x)}
-                place={place}
-                number={numbers.get(x.key)}
-              />
-            )}
-          </RoundContext>
+          <WorkoutContext value={blocks.find((b) => b.id === group.block)?.workout}>
+            <RoundContext value={round}>
+              {ghost ? (
+                <StillCard exercise={x} place="later" />
+              ) : x.levels ? (
+                <ProgressionCard
+                  progression={x}
+                  levels={x.levels}
+                  onTakeOut={(key) => onGroups((all) => moveOut(all, key, g + 1, group.block))}
+                  onChange={setExercise}
+                  actions={actionsFor(g, x)}
+                  place={place}
+                  number={numbers.get(x.key)}
+                />
+              ) : (
+                <AnyExercise
+                  exercise={x}
+                  onChange={setExercise}
+                  actions={actionsFor(g, x)}
+                  place={place}
+                  number={numbers.get(x.key)}
+                />
+              )}
+            </RoundContext>
+          </WorkoutContext>
         </div>,
       );
     });
@@ -571,6 +576,11 @@ export function WeekList({
     const letter = letterOf(blocks.filter((b) => b.workout === inBlock.workout).indexOf(inBlock));
     return `Adding to ${letter} ${inBlock.name}`.trim();
   };
+  /** How many times a saved one of this name is where the next one goes. */
+  const savedCount = (name: string) =>
+    savedPlace === "end"
+      ? workouts.filter((w) => w.name === name).length
+      : blocks.filter((b) => b.workout === savedPlace?.workout && b.name === name).length;
   const beside = document.getElementById("beside");
   return (
     <PlaceContext
@@ -657,6 +667,8 @@ export function WeekList({
               start={library.typed}
               tab={library.tab}
               onTab={toTab}
+              counts={countsIn(week, place?.current.workout)}
+              savedCount={savedCount}
               savedPlace={!!savedPlace}
               onSaved={addSaved}
               place={

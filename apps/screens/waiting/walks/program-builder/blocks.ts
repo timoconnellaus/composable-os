@@ -247,3 +247,25 @@ export function withBack(
     ),
   };
 }
+
+const inside = (x: ProgramExercise): ProgramExercise[] => [
+  // One with others in it is them, not one more.
+  ...(x.parts ? x.parts.exercises.flatMap(inside) : [x]),
+  ...(x.levels ?? []).flatMap(inside),
+];
+
+/** How many times each exercise is in a workout, by its name; a progression by its name and "levels". */
+export function countsIn({ blocks, groups }: Week, workout: string | undefined) {
+  const own = new Set(blocks.filter((b) => b.workout === workout).map((b) => b.id));
+  const counts = new Map<string, number>();
+  for (const x of groups
+    .filter((g) => own.has(g.block))
+    .flatMap((g) => g.exercises.flatMap(inside))) {
+    const id = countId(x.name, !!x.levels);
+    counts.set(id, (counts.get(id) ?? 0) + 1);
+  }
+  return counts;
+}
+
+export const countId = (name: string, levels: boolean) =>
+  `${name.trim().toLowerCase()}${levels ? " levels" : ""}`;

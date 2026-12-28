@@ -13,7 +13,12 @@ export interface LibraryPlace {
   onAdd: (exercise: ProgramExercise) => void;
   onClose: () => void;
   onSets: (key: string) => void;
+  /** The workout it is in. */
+  workout?: string | undefined;
 }
+
+/** The workout that what is drawn here is in. */
+export const WorkoutContext = createContext<string | undefined>(undefined);
 
 export const PlaceContext = createContext<{
   /** Whether the library is open. */
@@ -27,9 +32,11 @@ export const PlaceContext = createContext<{
 export function PlaceMark({ place, className }: { place: LibraryPlace; className?: string }) {
   const { onPlace } = useContext(PlaceContext);
   const [added, setAdded] = useState(0);
+  const workout = useContext(WorkoutContext);
   const now = useRef(place);
   now.current = {
     ...place,
+    workout,
     onAdd: (x) => {
       place.onAdd(x);
       setAdded((n) => n + 1);
