@@ -323,6 +323,7 @@ export const hiitRoster: Out<"x.bookings.roster"> = {
       promotedAt: null,
       healthNote: false,
       healthLine: null,
+      care: { photos: { app: null, ads: null }, sign: null, care: true },
       online: false,
       onHold: false,
       adult: null,
