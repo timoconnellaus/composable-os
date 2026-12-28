@@ -515,12 +515,16 @@ function outsideDeclarations(manifest: ExtensionManifest): CheckIssue[] {
       });
     }
     // A health mark is health information (stage 44, ADR 0643): only reviewed pack code asks.
-    if (operation === "agreement.listHealthNotes") {
+    if (
+      operation === "agreement.listHealthNotes" ||
+      operation === "care.listMarks" ||
+      operation === "person.careOnList"
+    ) {
       issues.push({
         stage: "contract",
         code: "outside_audience",
         path: `permissions.operations.${i}`,
-        message: `A runtime extension cannot read health notes (${operation}). ${why}`,
+        message: `A runtime extension cannot read health notes or care details (${operation}). ${why}`,
       });
     }
   });

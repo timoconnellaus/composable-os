@@ -21,6 +21,7 @@ import {
   wrapText,
 } from "@composable-os/sdk";
 import type { Insertable, Kysely } from "kysely";
+import { holderOf } from "../allowance/records.ts";
 import { bringSlot } from "../bring/mail.ts";
 import { type ContactDecision, contactDecision } from "../contact/decide.ts";
 import { type ChoicesInForce, choicesInForce } from "../contact/register.ts";
@@ -61,6 +62,7 @@ import {
   markKey,
   packValue,
   type Records,
+  staffName,
   text,
   type Values,
   walk,
@@ -176,10 +178,19 @@ export async function prepareRows(db: Db, p: Prepare): Promise<PreparedRoutineMa
       fill.values[name] = link;
     } else if ("each" in slot) {
       fill.values[name] = await eachSlot(db, records, p.extensionId, name, slot, p.record, fill);
+    } else if ("staff" in slot) {
+      fill.values[name] = await staffName(db, records, object, record, name, slot, fill);
     } else if ("bring" in slot) {
       const on = slot.setting === undefined || p.packSettings[slot.setting] !== false;
       if (on) await bringSlot(db, records, object, record, name, slot, fill);
       else fill.values[name] = null;
+    } else if ("setting" in slot) {
+      // A person's own words (`personApproves`), as the business's name is: no record's value.
+      const words = text(p.packSettings[slot.setting])?.trim() || null;
+      fill.values[name] = words;
+      const why = words ? unroutineText(words, slot.max ?? 120) : null;
+      if (!words) fill.problems.push({ slot: name, why: `${name} is empty` });
+      else if (why) fill.problems.push({ slot: name, why: `${name} holds ${why}` });
     } else if ("business" in slot) {
       // The business's name (ADR 0724): the one a human admin gave in Settings → Messages
       // (routineMail.settings.update, human only), never the general settings others may change.
@@ -216,7 +227,9 @@ export async function prepareRows(db: Db, p: Prepare): Promise<PreparedRoutineMa
         "each" in slot ||
         "formLink" in slot ||
         "bring" in slot ||
-        "business" in slot
+        "business" in slot ||
+        "staff" in slot ||
+        "setting" in slot
       )
         continue;
       if ("choice" in slot && p.values?.[name] === undefined && !said.has(name)) continue;
@@ -385,14 +398,18 @@ export async function prepareRows(db: Db, p: Prepare): Promise<PreparedRoutineMa
             ? own
               ? sender
               : ["person", "customer", "default", "host"]
-            : // The host's own sums, of numbers only a person sets (the contract checks of
-              // `waitlist` and `cancelRule`), written by nobody else: until when a place is kept
-              // and a cancel is free (ADR 2250), and what a late cancel cost (ADR 2242).
-              own &&
-                (waitlistTimes(definition?.claims).includes(field) ||
-                  (definition?.cancelRule && MISS_AMOUNTS.has(field)))
-              ? ["person", "default", "host"]
-              : ["person", "default"],
+            : // The last day of a pass or a make-up: the host's own sum (ADR 2420), of days only a
+              // person sets. An AI's stays an AI's.
+              own && definition && holderOf(definition)?.until === field
+              ? ["person", "customer", "default", "host"]
+              : // The host's own sums, of numbers only a person sets (the contract checks of
+                // `waitlist` and `cancelRule`), written by nobody else: until when a place is kept
+                // and a cancel is free (ADR 2250), and what a late cancel cost (ADR 2242).
+                own &&
+                  (waitlistTimes(definition?.claims).includes(field) ||
+                    (definition?.cancelRule && MISS_AMOUNTS.has(field)))
+                ? ["person", "default", "host"]
+                : ["person", "default"],
           `${source.object} ${source.id}'s ${field}`,
         );
       }

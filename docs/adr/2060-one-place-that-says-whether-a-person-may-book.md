@@ -84,6 +84,10 @@ ended as any other. A free place on the day may still be booked where the busine
 Needs (a level, a skill) come after ages and before agreements in the order of refusals. `needs` is a rule
 staff may pass with "Book anyway", with or without a reason, as ages are.
 
+Amended 2026-12-26 (stage 180, [ADR 2400](2400-a-warning-is-a-record-and-the-steps-are-the-businesss.md)):
+a hold of the kind `suspended` is made and ended by its warning, never by `person.hold.start` and
+`person.hold.end`.
+
 ## Note, 2026-12-25: a health check is a reason (stage 177)
 
 [ADR 2371](2371-a-health-check-holds-and-only-the-person-hears-why.md) adds a reason whose words are

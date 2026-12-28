@@ -215,6 +215,9 @@ export const Linking = {
   openURL: async (url: string) => {
     opened.push(url);
   },
+  openSettings: async () => {
+    opened.push("settings");
+  },
 };
 /** What the screen asked the phone to share, in order. */
 export const shared: string[] = [];

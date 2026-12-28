@@ -67,3 +67,8 @@ A booking made in place of another (`movedFrom`) does not count the one it repla
 
 The guard counts a week as well as a day (`in_week`, migration 2380). A room carries its own limits for
 room bookings, counted apart from the limits on classes.
+
+## Amended 2026-12-26 (stage 167, [ADR 2270](2270-an-adult-with-a-child.md))
+
+The guard's table also counts the children one adult brings to one class or room. An operation that
+loses the race for the last of a limit is run once more, so the person gets the words of the refusal.

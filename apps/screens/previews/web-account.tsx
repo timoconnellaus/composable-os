@@ -9,6 +9,7 @@ import { react } from "../src/fake.ts";
 import { accountHooks, agreementsHooks, membershipsClient, signIn } from "./data/account.ts";
 import { calendarHooks } from "./data/calendar.ts";
 import { creditHooks } from "./data/credit.ts";
+import { warningsHooks } from "./data/warnings.ts";
 
 const account = accountHooks("browser");
 const agreements = agreementsHooks();
@@ -34,6 +35,7 @@ export default function Preview() {
       account={account}
       agreements={agreements}
       credit={creditHooks}
+      warnings={warningsHooks}
       calendar={calendar}
       hostUrl="https://admin.example.com"
       sections={sections}

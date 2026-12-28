@@ -203,3 +203,13 @@ order keeps that location.
 
 A read of an object that shows the caller a price answers the currency too, though the object is not
 sellable: a one to one's price is told and paid on the day.
+
+## Amended 2026-12-26 (stage 183, ADRs [2430](2430-what-members-pay-is-a-price-on-the-thing.md) and [2431](2431-a-free-order-is-an-order-with-no-payment.md))
+
+`sellable` may name a member price and the plans it is for, say that the thing may be free, and open its
+sale window to members first.
+
+`sellable` may also name how many one person may book and for whom (ADR
+[2433](2433-a-place-is-booked-for-somebody-by-name.md)), what giving a place up gives back (ADR
+[2434](2434-one-place-is-given-up-at-a-time.md)), and that the buyer says the amount (ADR
+[2432](2432-the-buyer-says-the-amount-only-where-it-is-asked-for.md)).

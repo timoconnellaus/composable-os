@@ -247,6 +247,7 @@ describe("places.mine with the fixture's menu and packs", () => {
       "bookings.service",
       "bookings.staffmember",
       "bookings.stream",
+      "bookings.term",
     ]);
     expect(bookings?.entries.every((e) => e.mayChange)).toBe(true);
     // Bookings' own settings (the booking window) are edited on Your business → Bookings, never
@@ -257,6 +258,7 @@ describe("places.mine with the fixture's menu and packs", () => {
     expect(answer.settings.find((s) => s.place === "members")?.entries.map((e) => e.ref)).toEqual([
       "memberships",
       "memberships.passtype",
+      "memberships.pausereason",
     ]);
     // Core's own set-up pages are the business's rules, under the place each is about: the
     // business as a whole first (General), orders under Payments, the inbox's categories under

@@ -14,6 +14,8 @@ export interface GearOption {
   must: boolean;
   /** The ways offered. `own` is always one of them. */
   ways: { way: GearWay; price: number; free: boolean }[];
+  /** Ways usually offered that none are left for. */
+  gone?: GearWay[];
   /** What to start from: their last answer, else what the business starts everybody on. */
   start: GearWay | null;
   /** The start is what they said last time. */

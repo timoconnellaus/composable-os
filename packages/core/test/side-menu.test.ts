@@ -281,10 +281,15 @@ describe("the gym's menu, by role", () => {
     expect(drawn(answer)).toEqual({
       Today: ["Today"],
       Classes: ["Timetable", "One to ones", "My page"],
-      Members: ["Everyone"],
-      Programs: ["Class programs", "Exercises"],
+      // Community holds Chats alone for a coach (stage 159).
+      Members: ["Everyone", "Community"],
+      Programs: ["Class programs", "Weekly updates", "Exercises"],
       "My shifts": ["Shifts", "Time off", "To read", "My certificates"],
     });
+    const community = pagesOf(answer).find((page) => page.label === "Community");
+    expect(community?.tabs.flatMap((tab) => tab.parts.map((part) => part.route))).toEqual([
+      "/s/community/chats",
+    ]);
     expect(sideOf(answer)).toMatchObject({
       bar: ["today", "classes", "members", "programs", "myShifts"],
       more: false,
@@ -407,8 +412,8 @@ describe("the gym's Add", () => {
 
   it("differs by role", async () => {
     await use("gym");
-    expect(await said(ROLES[0])).toEqual(["Member", "Booking", "Class", "Task"]);
-    expect(await said(ROLES[1])).toEqual(["Member", "Booking", "Task"]);
+    expect(await said(ROLES[0])).toEqual(["Member", "Booking", "Class", "Sale", "Task"]);
+    expect(await said(ROLES[1])).toEqual(["Member", "Booking", "Sale", "Task"]);
     expect(await said(ROLES[3])).toEqual(["Booking", "Program"]);
     expect(await said(ROLES[4])).toEqual([]);
   });

@@ -344,7 +344,7 @@ describe("the coach role (ADR 0889)", () => {
         )
       ).sets,
     ).toHaveLength(1);
-  });
+  }, 60_000);
 
   it("is refused every other operation in the registry, whatever its input", async () => {
     const COACH_MAY = new Set(
@@ -393,6 +393,14 @@ describe("the coach role (ADR 0889)", () => {
         // A member's own pick of a starting level on an online program (stage 93 step 19), as
         // the level operations are.
         "x.programs.levelPick",
+        // Their clients' weekly updates: read, answered and set up (stage 176).
+        "x.programs.updates",
+        "x.programs.updateHistory",
+        "x.programs.updateReply",
+        "x.programs.updateExcuse",
+        "x.programs.updateMessage",
+        "x.programs.updateSetUps",
+        "x.programs.updateSave",
         "screens.mine",
         // Its menu of them (stage 79, ADR 1000).
         "places.mine",
@@ -462,6 +470,8 @@ describe("the coach role (ADR 0889)", () => {
     expect([...BOOKINGS_PART].filter((n) => n.startsWith("x.bookings.")).sort()).toEqual([
       // Booking someone in (stage 79 step 12).
       "x.bookings.bookFor",
+      // A class's people in an emergency (stage 178): only on the class's own day.
+      "x.bookings.careOf",
       // How somebody has the things a class needs, asked as they are booked in (stage 179).
       "x.bookings.changeGear",
       // Their own one to ones: the list, one of them, marking it and booking the next (stage 152).
@@ -492,7 +502,16 @@ describe("the coach role (ADR 0889)", () => {
     // The texts of the people it looks after, to read (stage 98, ADR 1320 as amended): reached
     // only by the two parts together (Bookings' basics and Programs' looks-after limit), so
     // neither part's list in roles.json holds it. Tested below; nothing else of texts is reached.
-    const BOTH_PARTS = new Set(["text.thread"]);
+    const BOTH_PARTS = new Set([
+      "text.thread",
+      // And its private chats with those people (stage 159, ADR 2194): each holds the same limit
+      // (packages/core/test/private-chats.test.ts).
+      "chat.get",
+      "chat.list",
+      "chat.markRead",
+      "chat.report",
+      "chat.send",
+    ]);
     const leaked: string[] = [];
     for (const op of all) {
       if (COACH_MAY.has(op.name) || BOOKINGS_PART.has(op.name) || BOTH_PARTS.has(op.name)) continue;

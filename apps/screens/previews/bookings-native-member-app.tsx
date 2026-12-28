@@ -34,12 +34,14 @@ import { justMe, myWeek, week } from "./data/bookings.ts";
 import { houseRules, reformerNeeds } from "./data/bring.ts";
 import { blocked, feed, groups } from "./data/community.ts";
 import { pictureUrl } from "./data/content.ts";
+import { makeUps } from "./data/make-ups.ts";
 import { newsAnswers } from "./data/news.ts";
 import { hoursNow } from "./data/opening-hours.ts";
 import { ownBank, ownTraining } from "./data/own-workouts.ts";
 import { photos } from "./data/photos.ts";
 import { listRead, progress, today } from "./data/programs.ts";
 import { resultsAnswers } from "./data/results.ts";
+import { noUpdates } from "./data/updates.ts";
 
 // The gym's app as it opens for a member signed in: Home, with their next class and the feed.
 const programs = createProgramsHooks(
@@ -50,6 +52,7 @@ const programs = createProgramsHooks(
     "x.programs.today": today,
     "x.programs.ownTraining": ownTraining,
     "x.programs.ownBank": ownBank,
+    "x.programs.updatesMine": noUpdates,
     "x.programs.startsMine": { today: "2027-01-13", waiting: [], later: [] },
     "x.programs.progress": progress,
     "my.list": listRead,
@@ -63,6 +66,7 @@ const bookings = createBookingsHooks(
     "x.bookings.timetable": week,
     "me.family": justMe,
     "x.bookings.mine": myWeek,
+    "x.bookings.makeUps": makeUps,
   }),
 );
 

@@ -49,8 +49,7 @@ when nobody is on (18); the help lines; and when each plan gets in.
 
 - **A photo of the member:** piece 10 was not on main. Its setting is not shown. The desk's list has no
   picture yet. (An induction as a reason was built in [stage 157](157-needs.md).)
-- **A linked door** ("The door opens when you're near"): piece 50. The setting offers two ways in,
-  not three.
+- **A linked door:** built in [stage 190](190-linked-doors.md), as a third way in.
 - **What one person may do at the door** (the drawing's screen 5): a hold can cover the door (stage
   146), and a plan has its hours. One person's own hours at the door are not built.
 - **More than one location:** settings, the button and Who's in now follow the location since stage

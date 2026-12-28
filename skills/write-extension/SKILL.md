@@ -320,6 +320,15 @@ extension declares it; it never implements it. Each behaviour the platform has i
   `anyway: "anywayRules"`, and take `anyway: anywaySchema` in your staff tool
   (it names the rules staff were shown; any other rule still refuses). See
   `packages/sdk/src/ages.ts` and `packages/sdk/src/anyway.ts`.
+  Where a child may need an adult with them, use `AGES_ADULT` with `adultFields()` as well, spread
+  `adultWithFields()` into the second object, and declare `agesOf.adult`: the fields for who comes, the
+  states that count, what they are the same in (the class) and, where the adult may need a place,
+  `as`, `copies` and `release`, so the host makes and gives back theirs with the child's. With gear
+  (`bringOf`), spread `adultGearField()` and name it in `gear`: how the adult has each thing. Take
+  `adult: adultInput` and `ticked: tickedInput` in every tool that books, write `adultValues(input)`,
+  and give the refusal back with `adultRefusalOf(error)` so a screen can ask who is coming. Read what
+  is asked before booking with `ages.adults`. Never make the adult's record yourself (ADRs 2270 to
+  2272).
 - **`needs`** on what somebody must have a level or a skill for first (ADR 2170): spread `needsField()`
   into its `fields`, declare `needs: NEEDS`, and put `needs.check` and `needs.choices` in `operations` when
   a tool or screen reads them. Where a record declares `agesOf`, the host asks it at the same moments, so
@@ -541,7 +550,8 @@ extension declares it; it never implements it. Each behaviour the platform has i
   (and a live dependant's in their guardian's), and in their own list, `me.calendar`, which the app's
   Calendar and My account draw. `says` is for that list: the word for each state, those outside `live`
   included; a state with no word is in no list. A record's page in the app is a block of yours, given to
-  `native-calendar` as an opener by its kind (`bookings-native-calendar` is one). Never put a name, note or price there that the
+  `native-calendar` as an opener by its kind (`bookings-native-calendar` is one). `with` and `withPerson` name who comes with a child (stage 167);
+  that list says it and the calendar link never does. Never put a name, note or price there that the
   customer cannot already read. See `CalendarEntrySpec` in `packages/sdk/src/calendar-entry.ts`
   and ADRs 0891 and 2020.
 - **`intake`** when the public or customers send answers (a form, its submissions, a record a
@@ -710,6 +720,15 @@ extension declares it; it never implements it. Each behaviour the platform has i
   and a tool asks `record.adultMayKeep` before it offers the form. A coach's body scan has both
   (`objects.scan`). See Programs:
   `objects.session`, `objects.log`, `objects.exercise`, `objects.goal`.
+  When the record is sent to one member of staff who answers it, add `carers: { named, write }`
+  (ADR 2360): `named` are your `user` fields, and only the account one of them names reads the record,
+  while it looks after the customer too; `write` are the fields that person may change through a
+  `humanOnly` tool (`reply`). Never beside `"alone"`. Keep what your automations need to know (that it was
+  sent, and when) on a second record with no answer on it, since no automation reads a private one. See
+  Programs: `objects.updateanswer` beside `objects.updatedue`.
+  `adults: true` beside `private` refuses one for someone under 18, whoever asks: use it where a parent
+  could not read what their child said. A tool asks `record.adultMayKeep` before it offers the form, and an
+  automation before it asks anyone.
 - **`customerVia`** on an object: what a customer reads of a record one of their own records
   points to (ADR 0439), `customerVia: { from: "<id>.<object>", field, read: [fields] }`. `from` is
   another of your objects that declares a `customer` (a ticket), `field` its relation to this one

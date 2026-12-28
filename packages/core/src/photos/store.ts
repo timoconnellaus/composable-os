@@ -89,6 +89,9 @@ export async function memberFile(
 /** What a picture of a card sent as proof is on (ADR 2301): `core_person_proof`, no pack's record. */
 const PROOF_CARD = { object: "personProof", field: "card" } as const;
 
+/** What a photo of what happened is on (ADR 2400): `core_warning`. */
+const WARNING_PHOTO = { object: "warning", field: "photo" } as const;
+
 /** The field of `object` that holds members' files of this use, by name. */
 function memberField(
   row: MemberFileRow,
@@ -127,13 +130,24 @@ export async function mayOpen(
     }
     return (await loadRecord(ctx, person, row.person_id)) !== null;
   }
-  if (row.use === "private" && row.object_type === LEAVING_PROOF) return mayOpenProof(ctx, row);
+  if (
+    row.use === "private" &&
+    (row.object_type === LEAVING_PROOF || row.object_type === PAUSE_PROOF)
+  )
+    return mayOpenProof(ctx, row);
   if (row.object_type === HEALTH_LETTER) return mayOpenLetter(ctx, row);
   if (row.object_type === PROOF_CARD.object) {
     const person = getObject("person");
     if (!row.person_id || !person) return false;
     if (caller.kind === "customer") return actsFor(ctx, row.person_id);
     const may = ctx.user.role === "admin" || (ctx.permissionGrants ?? []).includes("proof:check");
+    return may && (await loadRecord(ctx, person, row.person_id)) !== null;
+  }
+  // What happened is private to the staff who may put people on hold (ADR 2400): never the person.
+  if (row.object_type === WARNING_PHOTO.object) {
+    const person = getObject("person");
+    if (caller.kind !== "staff" || !row.person_id || !person) return false;
+    const may = holdsPermission(ctx.user, ctx.permissionGrants, "people:hold");
     return may && (await loadRecord(ctx, person, row.person_id)) !== null;
   }
   const at = memberField(row);
@@ -170,11 +184,15 @@ export async function mayOpen(
 
 /** Where a private file that proves why somebody leaves is kept (ADR 2212): a core row, no pack's. */
 export const LEAVING_PROOF = "subscription_leaving";
+/** And one that proves a special reason to pause (ADR 2224). */
+export const PAUSE_PROOF = "subscription_pause_ask";
 
 /** The rule for a proof: the person it belongs to, and staff who look after subscriptions. */
 async function mayOpenProof(ctx: HandlerContext, row: MemberFileRow): Promise<boolean> {
   const held = await ctx.db
-    .selectFrom("core_subscription_leaving")
+    .selectFrom(
+      row.object_type === PAUSE_PROOF ? "core_subscription_pause_ask" : "core_subscription_leaving",
+    )
     .select("id")
     .where("id", "=", row.record_id ?? "")
     .where("proof_file", "=", row.id)
@@ -186,11 +204,12 @@ async function mayOpenProof(ctx: HandlerContext, row: MemberFileRow): Promise<bo
   return holdsPermission(ctx.user, ctx.permissionGrants, "subscriptions:manage");
 }
 
-/** Puts a private file the caller sent on the leaving it proves, in the calling batch. */
+/** Puts a private file the caller sent on the leaving or the ask it proves, in the calling batch. */
 export async function attachProof(
   ctx: HandlerContext,
-  leavingId: string,
+  recordId: string,
   file: string,
+  object: typeof LEAVING_PROOF | typeof PAUSE_PROOF = LEAVING_PROOF,
 ): Promise<void> {
   const caller = ctx.principal;
   const mine =
@@ -218,8 +237,8 @@ export async function attachProof(
     ctx.db
       .updateTable("core_member_file")
       .set({
-        object_type: LEAVING_PROOF,
-        record_id: leavingId,
+        object_type: object,
+        record_id: recordId,
         field: "proof_file",
         attached_at: ctx.now,
       })
@@ -422,6 +441,41 @@ export async function attachProofCard(
     });
   }
   ctx.write(...placed.statements);
+}
+
+/** Puts a photo staff just added about `personId` on a warning, in the warning's batch. */
+export async function attachWarningPhoto(
+  ctx: HandlerContext,
+  file: string,
+  warning: { id: string; personId: string },
+): Promise<void> {
+  const placed = await placeFile(
+    ctx,
+    file,
+    sql`use = 'private' AND user_id = ${ctx.user.id} AND person_id = ${warning.personId}`,
+    { ...WARNING_PHOTO, id: warning.id },
+  );
+  if (!placed) {
+    throw new ValidationError("That photo isn't here any more. Add it again.", {
+      field: "photoId",
+      rule: "file_not_found",
+    });
+  }
+  ctx.write(...placed.statements);
+}
+
+/** The photo of what happened, for each warning that has one, by warning. */
+export async function warningPhotos(
+  db: Kysely<CoreDatabase>,
+  warningIds: readonly string[],
+): Promise<Map<string, string>> {
+  const rows = await db
+    .selectFrom("core_member_file")
+    .select(["id", "record_id"])
+    .where("object_type", "=", WARNING_PHOTO.object)
+    .where("record_id", "in", jsonList(warningIds))
+    .execute();
+  return new Map(rows.map((row) => [String(row.record_id), row.id]));
 }
 
 /** The picture of its card, for each proof that has one, by proof. */

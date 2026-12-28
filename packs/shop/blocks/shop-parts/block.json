@@ -1,0 +1,12 @@
+{
+  "name": "shop-parts",
+  "pack": "shop",
+  "skin": "web",
+  "operations": ["x.shop.findPeople", "location.list"],
+  "files": ["parts.tsx", "LICENSE"],
+  "dependsOn": ["ui-button", "ui-field", "ui-input", "ui-item", "ui-select"],
+  "packages": {
+    "@composable-os/client": "*",
+    "@composable-os/pack-shop": "*"
+  }
+}

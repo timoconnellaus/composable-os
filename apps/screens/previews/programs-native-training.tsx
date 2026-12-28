@@ -8,6 +8,7 @@ import { fakeClient, react } from "../src/fake.ts";
 import { ownBank, ownTraining } from "./data/own-workouts.ts";
 import { listRead, progress, today } from "./data/programs.ts";
 import { resultsAnswers } from "./data/results.ts";
+import { noUpdates } from "./data/updates.ts";
 
 const programs = createProgramsHooks(
   react,
@@ -17,6 +18,7 @@ const programs = createProgramsHooks(
     "x.programs.today": today,
     "x.programs.ownTraining": ownTraining,
     "x.programs.ownBank": ownBank,
+    "x.programs.updatesMine": noUpdates,
     "x.programs.startsMine": { today: "2027-01-13", waiting: [], later: [] },
     "x.programs.progress": progress,
     "my.list": listRead,

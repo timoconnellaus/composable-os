@@ -99,6 +99,7 @@ const setupLength = z.object({
   id: z.string().nullable(),
   minutes: z.number(),
   price: money,
+  memberPrice: money.describe("What someone on a plan pays; null: the same price"),
   uses: z.number(),
   each: money.describe("What each of two people pays; null: the same as for one"),
 });
@@ -323,7 +324,10 @@ export const oneToOneSetup = defineTool({
             .filter((e) => text(e.values.service) === s.id)
             .map((e) => [text(e.values.staffMember) ?? "", num(e.values.extra) ?? 0]),
         );
-        const own = lengthsOf(v, []);
+        const own = lengthsOf(v, []).map(({ usual: _usual, ...length }) => ({
+          ...length,
+          memberPrice: num(v.memberPrice),
+        }));
         return {
           id: s.id,
           title: text(v.title) ?? "",
@@ -338,6 +342,7 @@ export const oneToOneSetup = defineTool({
                 id: l.id,
                 minutes: num(l.values.minutes) ?? 0,
                 price: num(l.values.price),
+                memberPrice: num(l.values.memberPrice),
                 uses: num(l.values.uses) ?? 1,
                 each: num(l.values.pairPrice),
               })),
@@ -420,6 +425,12 @@ export const oneToOneSave = defineTool({
             .describe("One of its other lengths; null for the first or a new one"),
           minutes: minutesIn,
           price: z.number().min(0).nullable(),
+          memberPrice: z
+            .number()
+            .min(0.01)
+            .nullable()
+            .optional()
+            .describe("What someone on a plan pays; null: the same price. Left out, it stays"),
           uses: z.number().int().min(1).max(20).default(1),
           each: z
             .number()
@@ -481,6 +492,7 @@ export const oneToOneSave = defineTool({
       description: input.description,
       length: first.minutes,
       price: first.price,
+      ...(first.memberPrice === undefined ? {} : { memberPrice: first.memberPrice }),
       uses: first.uses,
       rooms: input.roomIds,
       bufferAfter: input.gapAfter,

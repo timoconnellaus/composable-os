@@ -1,10 +1,12 @@
 // Weekly times a coach keeps (stage 174, ADR 2341), as rules by themselves: whether two overlap, and
 // how the hourly run is shared out in steps. Booking a week for real is in
 // apps/runner/test/bookings-one-to-one-people.test.ts.
-import { createTestHost } from "@composable-os/sdk/testing";
-import { describe, expect, it } from "vitest";
+import { createTestHost, ExtensionToolError } from "@composable-os/sdk/testing";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import bookings from "../index.ts";
 import { type KeptTime, keptOverlap } from "../one-to-ones-weekly.ts";
+
+afterEach(() => vi.useRealTimers());
 
 /** Thursdays at 6:00 am for an hour, from 4 February 2027, with no end. */
 const kept = (values: Partial<KeptTime> = {}): KeptTime => ({
@@ -97,5 +99,92 @@ describe("weeklyTimesBooked", () => {
     const states = host.records.get("bookings.weeklytime");
     const still = ids.filter((id) => states?.get(id)?.state === "active");
     expect(still).toEqual(["wkt_03"]);
+  });
+
+  it("gives every one its turn when each step stops after the first it looks at", async () => {
+    const ids = Array.from({ length: 50 }, (_, i) => `wkt_${String(i).padStart(2, "0")}`);
+    const looked = new Set<string>();
+    vi.useFakeTimers({ toFake: ["Date"], now: Date.parse("2027-02-01T00:07:00.000Z") });
+    const host = createTestHost(bookings, {
+      records: {
+        "bookings.service": [{ id: "svc_pt", title: "Personal training", length: 60 }],
+        "bookings.weeklytime": ids.map((id) => ({
+          id,
+          state: "active",
+          person: id,
+          service: "svc_pt",
+          staffMember: "coach_a",
+          weekday: 4,
+          minute: 360,
+          minutes: 60,
+          from: "2027-01-07",
+          // Every week that is open is booked already.
+          through: "2028-02-03",
+          timezone: "Australia/Sydney",
+        })),
+      } as never,
+      operations: {
+        "location.values.at": () => {
+          // Reading is slow: one takes longer than a step may start another after.
+          vi.setSystemTime(Date.now() + 13_000);
+          return { items: [] };
+        },
+        "extensionSettings.list": () => ({ items: [] }),
+      },
+    });
+    for (let hour = 0; hour < 5; hour++) {
+      vi.setSystemTime(Date.parse("2027-02-01T00:07:00.000Z") + hour * 3_600_000);
+      const before = host.calls.length;
+      const run = await host.runAutomation("weeklyTimesBooked");
+      expect(run.value).toMatchObject({ failed: 0, left: 40 });
+      for (const { operation, input } of host.calls.slice(before)) {
+        const { object, id } = input as { object?: string; id?: string };
+        if (operation === "record.get" && object === "bookings.weeklytime")
+          looked.add(id as string);
+      }
+    }
+    expect([...looked].sort()).toEqual(ids);
+  });
+
+  it("a week inside a pause that is planned ends it, or is left out where it is kept", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: Date.parse("2027-02-01T00:07:00.000Z") });
+    const kept = (id: string, keepPaused: boolean) => ({
+      id,
+      state: "active",
+      person: "per_ann",
+      service: "svc_pt",
+      staffMember: "coach_a",
+      weekday: 4,
+      minute: 360,
+      minutes: 60,
+      from: "2027-02-04",
+      timezone: "Australia/Sydney",
+      holding: true,
+      keepPaused,
+    });
+    const host = createTestHost(bookings, {
+      records: {
+        "bookings.service": [{ id: "svc_pt", title: "Personal training", length: 60 }],
+        "bookings.staffmember": [{ id: "coach_a", name: "Ada" }],
+        "bookings.weeklytime": [kept("wkt_ends", false), kept("wkt_stays", true)],
+      } as never,
+      operations: {
+        "location.values.at": () => ({ items: [] }),
+        "extensionSettings.list": () => ({ items: [] }),
+        "staffing.free": () => ({ times: [{ startsAt: "x", providers: ["coach_a"] }] }),
+        "record.create": () => {
+          throw new ExtensionToolError("conflict", "Nothing pays", { rule: "allowance" });
+        },
+        "allowance.options": () => ({
+          uses: 1,
+          items: [{ object: "memberships.membership", id: "mem_1", reason: "paused" }],
+        }),
+      },
+    });
+    const run = await host.runAutomation("weeklyTimesBooked");
+    expect(run.value).toMatchObject({ failed: 0, missed: 0 });
+    const now = host.records.get("bookings.weeklytime");
+    expect(now?.get("wkt_ends")).toMatchObject({ state: "ended", endedFor: "paused" });
+    expect(now?.get("wkt_stays")).toMatchObject({ state: "active", holding: true });
   });
 });

@@ -69,17 +69,25 @@ describe("core registry", () => {
         // A person's holds, with why and the private note, and what one person can book, with
         // people:hold (stage 146, ADR 2060).
         // Who owes money, and the message to write to them, with subscriptions:manage (stage 160,
-        // ADR 2203), and who asked to leave (stage 161, ADR 2212). The door code is read with settings:manage (stage 169, ADR 2292).
+        // ADR 2203), who asked to leave (stage 161, ADR 2212) and who asked to pause (stage 162,
+        // ADR 2224). The door code is read with settings:manage (stage 169, ADR 2292).
         const readsByName: Record<string, string> = {
           "door.code.get": "settings:manage",
           "owing.list": "subscriptions:manage",
           "subscription.leavingRequests": "subscriptions:manage",
+          "subscription.pauseAsks": "subscriptions:manage",
           "owing.message": "subscriptions:manage",
           "savedReply.list": "inbox:work",
           "savedReply.fill": "inbox:work",
           "inbox.settings.get": "inbox:manage",
           // Who a campaign's text would go to is read by whoever may send it (ADR 1370).
           "campaign.check": "texts:send",
+          // A private chat is read by its two people, or by an admin who opened it (ADR 2194).
+          "chat.get": "chat:private",
+          "chat.list": "chat:private",
+          "chat.between": "chat:open",
+          "chat.readOpened": "chat:open",
+          "chat.reports": "chat:open",
         };
         if (op.risk === "read" && readsByName[op.name]) {
           expect(op.permission).toBe(readsByName[op.name]);

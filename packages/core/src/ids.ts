@@ -87,6 +87,8 @@ export const ID_PREFIXES = {
   /** Somebody leaving a subscription, and an email about its terms (stage 161, ADR 2212). */
   subscriptionLeaving: "sbl",
   subscriptionMail: "sbm",
+  /** Somebody asking staff for a pause (stage 162, ADR 2224). */
+  subscriptionPauseAsk: "sbk",
   /** A native app's signed-in session on the HTTP surface (stage 23, ADR 0419). */
   deviceSession: "dvs",
   /** A change of a customer account's sign-in address, waiting for its code (stage 48, ADR 0712). */
@@ -107,14 +109,24 @@ export const ID_PREFIXES = {
   media: "med",
   /** A family link: a guardian and a dependant (stage 31a, ADR 0540). */
   personLink: "pln",
+  /** Who one place on an order is for (stage 183). */
+  orderPerson: "opn",
   /** A hold on a Person, and one email of it (stage 146, ADR 2060). */
   personStop: "pst",
   personStopMail: "psm",
+  /** A warning, a message about it and an email of it (stage 180, ADR 2400). */
+  warning: "wrn",
+  warningMessage: "wms",
+  warningMail: "wml",
   /** What a parent asked of their family, a parent's signing, a birthday too old for a plan, and one email about them (stage 163). */
   familyRequest: "fmr",
   guardianSigning: "gsg",
   ageStep: "ags",
   familyMail: "fml",
+  /** A guest's link to sign, an email about a waiver, and an answer about photos (stage 178). */
+  agreementLink: "agl",
+  waiverMail: "wvm",
+  photoConsent: "phc",
   /** A yes on a health form to look at (stage 177, ADR 2370), what was sent, said and emailed. */
   healthCheck: "hck",
   healthSent: "hst",
@@ -127,6 +139,9 @@ export const ID_PREFIXES = {
   /** A time a Person came in, and what happened at the door (stage 169, ADR 2290). */
   visit: "vis",
   doorEvent: "dre",
+  linkedDoor: "drl",
+  doorKey: "drk",
+  linkedDoorEvent: "dle",
   // Stage 186 (ADR 2460): a certificate staff are asked for, and one a person holds.
   certificate: "crt",
   staffCertificate: "sct",
@@ -222,6 +237,8 @@ export const ID_PREFIXES = {
   accountingReadback: "acr",
   /** A conversation in the shared inbox (stage 36, ADR 0740). */
   conversation: "cnv",
+  chatOpening: "cho",
+  chatReport: "crp",
   /** A saved reply in the shared inbox, a staff member's own or shared (stage 36, ADR 0749). */
   savedReply: "svr",
   /** A journey: steps the host takes for one Person at a time (stage 53, ADR 0800). */

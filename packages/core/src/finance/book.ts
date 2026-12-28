@@ -26,6 +26,7 @@
 import { type CoreDatabase, jsonList } from "@composable-os/db";
 import { type Kysely, sql } from "kysely";
 import { listObjects } from "../fields/index.ts";
+import { GIFT_CATEGORY, GIFT_LINE } from "../orders/gifts.ts";
 import { loadOrderCurrency } from "../orders/settings.ts";
 import { splitInProportion } from "../orders/tax.ts";
 import { GIFT_CARD_LINE } from "../stored-value/pay.ts";
@@ -315,6 +316,8 @@ export async function categoryLabels(db: Db): Promise<{
     }
   }
   // Joining fees and amounts added to a payment (stage 160): the host's own lines.
+  byObject.set(GIFT_LINE, GIFT_CATEGORY.key);
+  declared.set(GIFT_CATEGORY.key, declared.get(GIFT_CATEGORY.key) ?? GIFT_CATEGORY.label);
   byObject.set(FEE_LINE, FEE_CATEGORY.key);
   declared.set(FEE_CATEGORY.key, declared.get(FEE_CATEGORY.key) ?? FEE_CATEGORY.label);
   return {

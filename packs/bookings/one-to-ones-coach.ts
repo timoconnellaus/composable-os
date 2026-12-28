@@ -26,6 +26,7 @@ import {
   minutesOf,
   no,
   type OptionsShape,
+  paysAsMember,
   paysThere,
   priceFor,
   type RecordShape,
@@ -461,7 +462,8 @@ export const coachBookNext = defineTool({
     ]);
     const service = here.items[0] ?? usual;
     // A new booking at the same location, so it lasts, costs and uses what that length does now.
-    const length = lengthsOf(service.values, others).find((l) => l.id === lengthId);
+    const member = await paysAsMember(ctx, service, others, person);
+    const length = lengthsOf(service.values, others, member).find((l) => l.id === lengthId);
     if (!length) {
       return no("not_offered", "That length is not offered any more. Ask the desk to book it.");
     }

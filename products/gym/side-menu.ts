@@ -174,6 +174,7 @@ export const sideMenu: SideMenu = {
             { screen: "community/posts" },
             { list: "community.post", label: "Posts" },
             { list: "community.group", label: "Groups" },
+            { screen: "community/chats", label: "Chats" },
             { screen: "community/settings", label: "Settings" },
           ],
         },
@@ -192,6 +193,13 @@ export const sideMenu: SideMenu = {
           words: ["programs", "plan"],
         },
         { key: "clients", label: "Clients", holds: [{ screen: "programs/clients" }] },
+        // What clients answer their coach each week, and who has missed a few (stage 176).
+        {
+          key: "weeklyUpdates",
+          label: "Weekly updates",
+          holds: [{ screen: "programs/updates" }],
+          words: ["questions", "answers", "missed"],
+        },
         {
           key: "onlinePrograms",
           label: "Online programs",
@@ -225,6 +233,7 @@ export const sideMenu: SideMenu = {
       icon: "shopping-bag",
       settings: { group: "shop", label: "Shop settings" },
       pages: [
+        { key: "sell", label: "Sell", holds: [{ screen: "shop/sell" }], words: ["sale", "till"] },
         {
           key: "ordersToSend",
           label: "Orders to send",
@@ -235,7 +244,14 @@ export const sideMenu: SideMenu = {
         {
           key: "stock",
           label: "Stock",
-          holds: [{ list: "shop.variant", view: "stock", label: "Stock" }],
+          holds: [{ screen: "shop/count" }, { list: "shop.variant", view: "stock", label: "All" }],
+          words: ["count", "how many"],
+        },
+        {
+          key: "gear",
+          label: "Gear and hire",
+          holds: [{ screen: "shop/gear" }],
+          words: ["lockers", "borrow", "lend"],
         },
         {
           key: "suppliers",
@@ -488,7 +504,7 @@ export const sideMenu: SideMenu = {
       ],
     },
   ],
-  // No line yet for a sale or an equipment fault: no page on the web takes one.
+  // No line yet for an equipment fault: no page on the web takes one.
   add: [
     { key: "member", label: "Member", icon: "user-plus", create: "person" },
     {
@@ -509,6 +525,7 @@ export const sideMenu: SideMenu = {
       icon: "dumbbell",
       opens: { screen: "programs/builder" },
     },
+    { key: "sale", label: "Sale", icon: "shopping-bag", opens: { screen: "shop/sell" } },
     { key: "task", label: "Task", icon: "check", create: "task" },
   ],
   roles: {
@@ -527,7 +544,7 @@ export const sideMenu: SideMenu = {
         "reports",
       ],
       bar: ["today", "inbox", "classes", "members"],
-      add: ["member", "booking", "class", "task"],
+      add: ["member", "booking", "class", "sale", "task"],
     },
     // The front desk: staff who are neither an admin nor a coach. What it leaves out they still
     // find by search, when they may open it.
@@ -537,12 +554,12 @@ export const sideMenu: SideMenu = {
         "inbox",
         "classes",
         { key: "members", pages: ["everyone", "enquiries", "plans"] },
-        { key: "shop", pages: ["ordersToSend", "items", "stock"] },
+        { key: "shop", pages: ["sell", "ordersToSend", "items", "stock", "gear"] },
         "equipment",
         "myShifts",
       ],
       bar: ["today", "classes", "members", "inbox"],
-      add: ["member", "booking", "task"],
+      add: ["member", "booking", "sale", "task"],
     },
     // The front desk's areas, with the roster, refunds and reports. Everybody's time off is in Team;
     // their own they find by search, since one name can't stand for both.
@@ -552,7 +569,7 @@ export const sideMenu: SideMenu = {
         "inbox",
         "classes",
         { key: "members", pages: ["everyone", "enquiries", "plans"] },
-        { key: "shop", pages: ["ordersToSend", "items", "stock"] },
+        { key: "shop", pages: ["sell", "ordersToSend", "items", "stock", "gear"] },
         "money",
         "team",
         "equipment",
@@ -560,14 +577,15 @@ export const sideMenu: SideMenu = {
         { key: "myShifts", pages: ["shifts", "toRead", "myCertificates"] },
       ],
       bar: ["today", "classes", "members", "team", "inbox"],
-      add: ["member", "booking", "class", "task"],
+      add: ["member", "booking", "class", "sale", "task"],
     },
     staffmember: {
       areas: [
         "today",
         { key: "classes", pages: ["timetable", "oneToOnes", "myPage"] },
-        { key: "members", pages: ["everyone"] },
-        { key: "programs", pages: ["classPrograms", "clients", "exercises"] },
+        // Of Community, a coach opens Chats alone: every group's, and their own private ones.
+        { key: "members", pages: ["everyone", "community"] },
+        { key: "programs", pages: ["classPrograms", "clients", "weeklyUpdates", "exercises"] },
         "myShifts",
       ],
       bar: ["today", "classes", "members", "programs", "myShifts"],
@@ -587,9 +605,18 @@ export const sideMenu: SideMenu = {
             words: ["closed", "holiday", "close early"],
           },
           { setting: "locations", label: "Locations", words: ["second gym", "branch", "site"] },
-          { setting: "gettingIn", label: "Getting in", words: ["door", "access"] },
+          {
+            setting: "gettingIn",
+            label: "Getting in",
+            words: ["doors", "lock", "access", "card", "fob"],
+          },
           { setting: "routineEmail", label: "Messages we send" },
           { setting: "agreements", label: "Agreements" },
+          {
+            setting: "waivers",
+            label: "Waivers and photos",
+            words: ["photo consent", "emergency contact", "witness", "accident"],
+          },
           {
             setting: "health",
             label: "Health and waivers",

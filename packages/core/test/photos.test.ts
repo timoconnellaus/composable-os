@@ -79,6 +79,8 @@ const NOTICE = `${id}.notice`;
 const SEAT = `${id}.seat`;
 const FORM = `${id}.form`;
 const HEALTH = `${id}:health`;
+const CARE = `${id}.care`;
+const UPDATE = `${id}.update`;
 const club = manifest(id, {
   tools: {
     readLetters: {
@@ -154,6 +156,36 @@ const club = manifest(id, {
         read: ["name", "letter"],
         write: ["name", "letter"],
         guardians: { write: true },
+      },
+    },
+    // Who looks after whom, and what a member sends to that person alone (ADR 2360).
+    care: {
+      label: "Care",
+      plural: "Care",
+      titleField: "name",
+      fields: {
+        name: { type: "text", label: "Name", required: true },
+        person: { type: "relation", label: "Person", to: "person" },
+        coach: { type: "user", label: "Coach", personApproves: true },
+      },
+      team: { person: "person", staff: ["coach"] },
+    },
+    update: {
+      label: "Update",
+      plural: "Updates",
+      titleField: "name",
+      fields: {
+        name: { type: "text", label: "Name", required: true },
+        person: { type: "relation", label: "Person", to: "person", required: true },
+        coach: { type: "user", label: "Sent to" },
+        photo: { type: "file", label: "Photo", members: "private" },
+      },
+      customer: {
+        field: "person",
+        read: ["name", "coach", "photo"],
+        write: ["name", "coach", "photo"],
+        private: true,
+        carers: { named: ["coach"] },
       },
     },
   },
@@ -522,6 +554,36 @@ describe("a private file", () => {
         })
       ).code,
     ).toBe("not_found");
+  });
+});
+
+describe("a private file on a private record", () => {
+  it("is opened by the coach it was sent to while they look after its person, and no other staff", async () => {
+    const values = { name: "Care", person: writer.personId, coach: coach.id };
+    const care = (await invoke("record.create", { object: CARE, values }, context(admin))).id;
+    const photo = await add(writer, "private");
+    await ok(
+      "fixture.myCreate",
+      { object: UPDATE, values: { name: "This week", coach: coach.id, photo } },
+      writer,
+    );
+    expect(await opens(writer, photo)).toBe(true);
+    expect(await opens(coach, photo)).toBe(true);
+    for (const who of [admin, nurse, mate]) expect(await opens(who, photo)).toBe(false);
+    // Nor by an assistant or an MCP client of that coach's.
+    for (const actor of ["assistant", "mcp"]) {
+      const answer = await run("photo.open", { ids: [photo] }, coach, { actor });
+      expect(answer.ok ? (answer.value as { items: unknown[] }).items : [], actor).toEqual([]);
+    }
+    const address = await addressOf(coach, photo);
+    expect((await fetchAs(coach, address)).status).toBe(200);
+    await invoke(
+      "record.update",
+      { object: CARE, id: care, values: { coach: nurse.id } },
+      context(admin),
+    );
+    expect((await fetchAs(coach, address)).status).toBe(404);
+    expect(await opens(nurse, photo)).toBe(false);
   });
 });
 

@@ -486,6 +486,13 @@ marked as one, and documents are compared with their keys in one order.
 A pack may declare up to 20 kinds of routine mail, up from 12. Bookings adds two: a room booked or
 moved, and one cancelled by the business. The minutes kept free after a booking are never in the email.
 
+## Amended 2026-12-26: the last day of a pass or a make-up (stage 182, [ADR 2420](2420-when-a-pass-starts.md))
+
+The last day the host works out for a record that holds an allowance (a pass, from the day its days
+start and how many there are; a make-up, from the business's rule) stands as the person who set those
+does, in an email about that record. Only the field the allowance names as its end counts, and an AI's
+stays an AI's. Without this every "your pass ends on" email waited for staff to approve it.
+
 ## Amended 2026-12-25: what a late cancel cost (stage 164, [ADR 2242](2242-settled-once-and-taken-back-whole.md))
 
 The fee and the credit the host writes on a late cancel or a no-show (`missFee`, `missCredit`) are routine
@@ -505,3 +512,9 @@ as before.
 A pack may declare up to 30 kinds of routine mail, up from 20. Bookings adds two: a one to one kept every
 week, and a week of it that was not booked. The day of such a week is worked out by the pack, so it is
 passed on as a moment, never read from the record: nobody stands behind a time the pack wrote there.
+
+## Amended 2026-12-26: a coach's name and a setting's words (stage 176, [ADR 2363](2363-a-staff-members-name-and-a-settings-words-in-routine-mail.md))
+
+A slot may be `{ staff: "<user field>" }`, the name of the account the field holds, or
+`{ setting: "<text setting>" }`, one of the pack's own settings that says `personApproves`. Both are read by
+the host and pass every check the other values do.

@@ -54,6 +54,9 @@ type Settings = Pick<
   | "backToBack"
   | "changeMinutes"
   | "payThere"
+  | "adultUnder"
+  | "adultMost"
+  | "adultPlace"
 >;
 
 export interface Draft extends Settings {
@@ -64,6 +67,8 @@ export interface Draft extends Settings {
   about: string;
   photo: string | null;
   ages: PickedAges;
+  /** The business's own words to tick before it is booked. */
+  tick: string;
   /** A level or a skill somebody has first; null: nothing. */
   needs: Needs | null;
   lengths: DraftLength[];
@@ -117,6 +122,10 @@ export const blankDraft = (location: string | null = null): Draft => ({
   changeMinutes: 240,
   payThere: true,
   ages: null,
+  adultUnder: null,
+  adultMost: null,
+  adultPlace: null,
+  tick: "",
   needs: null,
   lengths: [newLength(30), newLength(60)],
   times: [],
@@ -150,6 +159,10 @@ export const draftOf = (
     room.agesFrom === null && room.agesTo === null
       ? null
       : { from: room.agesFrom, to: room.agesTo, in: room.agesIn },
+  adultUnder: room.adultUnder,
+  adultMost: room.adultMost,
+  adultPlace: room.adultPlace,
+  tick: room.bookingTick ?? "",
   needs: needsIn(room.needs),
   lengths: room.lengths.map((l) => ({
     id: l.id,
@@ -246,6 +259,10 @@ export const saveOf = (draft: Draft): RoomSave => ({
   agesFrom: draft.ages?.from ?? null,
   agesTo: draft.ages?.to ?? null,
   agesIn: draft.ages?.in ?? "years",
+  adultUnder: draft.adultUnder,
+  adultMost: draft.adultMost,
+  adultPlace: draft.adultPlace,
+  bookingTick: draft.tick.trim() || null,
   needs: draft.needs,
   lengths: draft.lengths.map((l) => ({
     id: l.id,

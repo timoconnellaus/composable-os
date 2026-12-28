@@ -67,7 +67,7 @@ describe("the shipped products", () => {
     }
   });
 
-  it("give a gym owner the 20 places (ADR 1000's, Screens, and Classes and People split as the slices need) and a coach the 6, in order", () => {
+  it("give a gym owner the 20 places (ADR 1000's, Screens, and Classes and People split as the slices need) and a coach the 7, in order", () => {
     const label = (key: string) => gym.menu.places.find((p) => p.key === key)?.label;
     expect(gym.menu.menus.admin?.map(label)).toEqual([
       "Today",
@@ -96,6 +96,7 @@ describe("the shipped products", () => {
       "Timetable",
       "Programs",
       "Members",
+      "Community",
       "My shifts",
       "To read",
     ]);
@@ -294,11 +295,15 @@ describe("the check refuses", () => {
     p.menu.places.find((x) => x.key === "team")?.holds.push({ list: "shop.item" });
     p.menu.settings = {
       ...p.menu.settings,
-      shop: { packs: ["shop"], lists: ["shop.delivery", "shop.item"] },
+      shop: {
+        packs: ["shop"],
+        lists: ["shop.delivery", "shop.item"],
+        screens: ["shop/hireSetup"],
+      },
     };
     expect(messages(p)).toEqual([
-      "places.team.holds[11]: list shop.item is held twice: here and at places.shop.holds[1] (U2, one way in)",
-      "settings.shop: list shop.item is held twice: here and at places.shop.holds[1] (U2, one way in)",
+      "places.team.holds[11]: list shop.item is held twice: here and at places.shop.holds[2] (U2, one way in)",
+      "settings.shop: list shop.item is held twice: here and at places.shop.holds[2] (U2, one way in)",
     ]);
   });
 
@@ -359,6 +364,7 @@ describe("the check refuses", () => {
     p.menu.settings = { ...p.menu.settings, events: {} };
     expect(messages(p)).toEqual([
       "packs.ticketing: set-up list ticketing.tickettype has a place and the product neither holds nor leaves it",
+      "packs.ticketing: set-up list ticketing.ask has a place and the product neither holds nor leaves it",
       "packs.ticketing: list ticketing.ticket has a place and the product neither holds nor leaves it",
       "packs.ticketing: pack ticketing's settings sit under no place",
     ]);
@@ -500,6 +506,7 @@ describe("the product check (stage 81 step 2)", () => {
         "bookings.label",
         "bookings.staffmember",
         "bookings.closure",
+        "bookings.term",
       ].map(
         (list) =>
           `packs.bookings: set-up list ${list} has a place and the product neither holds nor leaves it`,

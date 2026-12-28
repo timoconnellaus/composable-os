@@ -6,10 +6,17 @@
 // and who marked it first when two coaches tick at once are the host's answers, shown as they
 // come. Nothing here shows what anyone paid with.
 import type { BookingsHooks, MarkResult } from "@composable-os/pack-bookings/client";
-import { classTime, gearToHandOver, missingLabel } from "@composable-os/pack-bookings/client";
+import {
+  classTime,
+  gearToHandOver,
+  missingLabel,
+  noPhotosLabel,
+  toSignLabel,
+  withAdultLine,
+} from "@composable-os/pack-bookings/client";
 import { t } from "@composable-os/pack-bookings/messages";
 import { useState } from "react";
-import { View } from "react-native";
+import { Linking, View } from "react-native";
 import { Button } from "../native-base/button.tsx";
 import { List } from "../native-base/list.tsx";
 import { PageSkeleton } from "../native-base/page-skeleton.tsx";
@@ -19,7 +26,7 @@ import { Text } from "../native-base/text.tsx";
 
 type Hooks = Pick<
   BookingsHooks,
-  "useDay" | "useRoster" | "useMarkAttended" | "useUndoAttended" | "useMarkNoShow"
+  "useDay" | "useRoster" | "useMarkAttended" | "useUndoAttended" | "useMarkNoShow" | "useCareOf"
 >;
 
 const STATE_LABEL: Record<string, string> = {
@@ -80,7 +87,7 @@ function ClassRoster({
   classId,
   onBack,
 }: {
-  bookings: Pick<Hooks, "useRoster" | "useMarkAttended" | "useUndoAttended" | "useMarkNoShow">;
+  bookings: Omit<Hooks, "useDay">;
   classId: string;
   onBack: () => void;
 }) {
@@ -88,7 +95,21 @@ function ClassRoster({
   const tick = bookings.useMarkAttended();
   const untick = bookings.useUndoAttended();
   const noShow = bookings.useMarkNoShow();
+  const care = bookings.useCareOf();
+  // Whose contact is open. One press asks the host (which records who read whose) and calls.
+  const [calling, setCalling] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+  const call = async (personId: string) => {
+    setMessage(null);
+    setCalling(personId);
+    care.reset?.();
+    try {
+      const { contact } = await care.mutateAsync({ classId, personId });
+      if (contact) await Linking.openURL(telOf(contact.phone));
+    } catch {
+      setMessage(t("gym.care.notLoaded"));
+    }
+  };
   const say = async (done: Promise<MarkResult>) => {
     setMessage(null);
     try {
@@ -120,16 +141,29 @@ function ClassRoster({
               .filter((b) => b.state && b.state in STATE_LABEL)
               .map((booking) => {
                 const name = booking.person?.name ?? "No name";
+                const personId = booking.person?.id ?? null;
+                const told = personId !== null && calling === personId ? care.data : undefined;
+                const marks = [noPhotosLabel(booking.care), toSignLabel(booking.care)];
                 return (
                   <View key={booking.id}>
                     <Row
-                      title={name}
-                      detail={`${STATE_LABEL[booking.state ?? ""]}${booking.markedBy ? ` (${booking.markedBy})` : ""}${booking.onHold ? " · On hold" : ""}${booking.missing ? ` · ${missingLabel(list.data?.needs, booking)}` : ""}${booking.healthNote ? ` · Health note${booking.healthLine ? `: ${booking.healthLine}` : ""}` : ""}${gearToHandOver(
-                        booking.gear,
-                      )
+                      title={withAdultLine(name, booking.adult)}
+                      detail={`${STATE_LABEL[booking.state ?? ""]}${booking.markedBy ? ` (${booking.markedBy})` : ""}${booking.onHold ? " · On hold" : ""}${booking.missing ? ` · ${missingLabel(list.data?.needs, booking)}` : ""}${booking.healthNote ? ` · Health note${booking.healthLine ? `: ${booking.healthLine}` : ""}` : ""}${marks
+                        .filter(Boolean)
+                        .map((mark) => ` · ${mark}`)
+                        .join("")}${gearToHandOver(booking.gear)
                         .map((line) => ` · ${line}`)
                         .join("")}`}
                     />
+                    {personId && booking.care?.care && booking.state !== "waiting" ? (
+                      <Button
+                        label={t("gym.care.callFor", { name })}
+                        quiet
+                        busy={care.isPending && calling === personId}
+                        onPress={() => void call(personId)}
+                      />
+                    ) : null}
+                    {told ? <Told told={told} /> : null}
                     {booking.state === "booked" || booking.state === "no_show" ? (
                       <Button
                         label={`Tick ${name}`}
@@ -160,5 +194,33 @@ function ClassRoster({
         </View>
       ) : null}
     </Screen>
+  );
+}
+
+const telOf = (phone: string) => `tel:${phone.replace(/[^\d+]/g, "")}`;
+
+/** Whom to call for one person, and a child's care details, in their parent's words. */
+function Told({ told }: { told: NonNullable<ReturnType<Hooks["useCareOf"]>["data"]> }) {
+  const { contact, details } = told;
+  const lines = [
+    { label: t("gym.care.allergies"), value: details?.allergies },
+    { label: t("gym.care.medicine"), value: details?.medicine },
+    { label: t("gym.care.collect"), value: details?.collect },
+  ].filter((line) => line.value);
+  return (
+    <View accessibilityLiveRegion="polite">
+      <Row
+        title={
+          contact
+            ? [contact.name, contact.relation].filter(Boolean).join(" · ")
+            : t("gym.care.nobody")
+        }
+        detail={contact?.phone ?? null}
+        {...(contact ? { onPress: () => void Linking.openURL(telOf(contact.phone)) } : {})}
+      />
+      {lines.map((line) => (
+        <Row key={line.label} title={line.value ?? ""} detail={line.label} />
+      ))}
+    </View>
   );
 }

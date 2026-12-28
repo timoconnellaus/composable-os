@@ -33,6 +33,7 @@ import {
   viewerTimeZone,
 } from "@composable-os/client";
 import type { z } from "@composable-os/sdk";
+import type { setAdult, withAdult } from "../adults.ts";
 import type { answerPlace, askPlace, placeAsks, takeBackAsk } from "../ask-tools.ts";
 import type {
   bringRemove,
@@ -53,6 +54,13 @@ import type {
   myCoachPage,
   myCoachPageSave,
 } from "../coach-pages.ts";
+import type {
+  makeUpClasses,
+  makeUpGive,
+  makeUps,
+  makeUpsFor,
+  makeUpTakeOff,
+} from "../make-up-tools.ts";
 import { t } from "../messages/en.ts";
 import type { letOff, missed, myMisses } from "../misses.ts";
 import type {
@@ -92,6 +100,7 @@ import type {
   weeklyTimeStop,
   weeklyTimesFor,
 } from "../one-to-ones-weekly.ts";
+import type { payWith } from "../pay-with.ts";
 import type {
   bookDates,
   change,
@@ -133,6 +142,7 @@ import type {
   cancel,
   cancelClass,
   cancelFor,
+  careOf,
   classAdd,
   classGet,
   classList,
@@ -169,6 +179,8 @@ import type { BringOf } from "./bring.ts";
 import type { ExtensionSettings, SettingChanges, ValueAt, ValuesOf } from "./settings.ts";
 
 export * from "./bring.ts";
+export * from "./care.ts";
+export * from "./make-ups.ts";
 export * from "./needs.ts";
 export * from "./settings.ts";
 
@@ -196,6 +208,13 @@ export type BookingsOperations = SigningOperations & {
   };
   "x.bookings.book": { kind: "mutation" } & Io<typeof book>;
   "x.bookings.cancel": { kind: "mutation" } & Io<typeof cancel>;
+  // Make-up classes (stage 182).
+  "x.bookings.makeUps": { kind: "query" } & Io<typeof makeUps>;
+  "x.bookings.payWith": { kind: "query" } & Io<typeof payWith>;
+  "x.bookings.makeUpClasses": { kind: "query" } & Io<typeof makeUpClasses>;
+  "x.bookings.makeUpsFor": { kind: "query" } & Io<typeof makeUpsFor>;
+  "x.bookings.makeUpGive": { kind: "mutation" } & Io<typeof makeUpGive>;
+  "x.bookings.makeUpTakeOff": { kind: "mutation" } & Io<typeof makeUpTakeOff>;
   // Read again each time it is asked for: the link is given only while it is open (stage 154).
   "x.bookings.going": { kind: "query" } & Io<typeof going>;
   "x.bookings.joinLink": { kind: "query" } & Io<typeof joinLink>;
@@ -241,6 +260,7 @@ export type BookingsOperations = SigningOperations & {
     output: { url: string };
   };
   "x.bookings.roster": { kind: "query" } & Io<typeof roster>;
+  "x.bookings.careOf": { kind: "query" } & Io<typeof careOf>;
   "x.bookings.markAttended": { kind: "mutation" } & Io<typeof markAttended>;
   "x.bookings.undoAttended": { kind: "mutation" } & Io<typeof undoAttended>;
   "x.bookings.markNoShow": { kind: "mutation" } & Io<typeof markNoShow>;
@@ -367,6 +387,9 @@ export type BookingsOperations = SigningOperations & {
   };
   "me.pin.set": { kind: "mutation"; input: { pin: string }; output: { set: true } };
   // A class every week, and changing to another time (stage 166): a member's own, and the desk's.
+  // Which adult comes with a child, and changing it (stage 167).
+  "x.bookings.withAdult": { kind: "query" } & Io<typeof withAdult>;
+  "x.bookings.setAdult": { kind: "mutation" } & Io<typeof setAdult>;
   "x.bookings.repeats": { kind: "query" } & Io<typeof repeats>;
   "x.bookings.repeatFor": { kind: "query" } & Io<typeof repeatFor>;
   "x.bookings.repeatSet": { kind: "mutation" } & Io<typeof repeatSet>;
@@ -523,6 +546,7 @@ export {
   streamHex,
   streamInk,
 } from "../streams.ts";
+export * from "./adults.ts";
 export * from "./coach-pages.ts";
 export * from "./finder.ts";
 export * from "./misses.ts";
@@ -947,6 +971,7 @@ export const BOOKINGS_HOOKS_CALL = {
   // Paying for one class (a drop-in): a purchase, so web only (native blocks are noPurchase).
   useBuy: ["x.bookings.buy", "order.checkout"],
   useRoster: ["x.bookings.roster"],
+  useCareOf: ["x.bookings.careOf"],
   useMarkAttended: ["x.bookings.markAttended"],
   useUndoAttended: ["x.bookings.undoAttended"],
   useMarkNoShow: ["x.bookings.markNoShow"],
@@ -985,6 +1010,8 @@ export const BOOKINGS_HOOKS_CALL = {
   useAges: ["person.ages"],
   useMyCode: ["me.code"],
   useSetPin: ["me.pin.set"],
+  useWithAdult: ["x.bookings.withAdult"],
+  useSetAdult: ["x.bookings.setAdult"],
   useRepeats: ["x.bookings.repeats"],
   useRepeatFor: ["x.bookings.repeatFor"],
   useRepeatSet: ["x.bookings.repeatSet"],
@@ -1063,6 +1090,14 @@ export const BOOKINGS_HOOKS_CALL = {
   useRoomSave: ["x.bookings.roomSave"],
   useRoomHours: ["openingHours.get"],
   useRoomHoursSave: ["openingHours.set"],
+  useClassTypes: ["record.list"],
+  useTerms: ["record.list"],
+  usePayWith: ["x.bookings.payWith"],
+  useMakeUps: ["x.bookings.makeUps"],
+  useMakeUpClasses: ["x.bookings.makeUpClasses"],
+  useMakeUpsFor: ["x.bookings.makeUpsFor"],
+  useMakeUpGive: ["x.bookings.makeUpGive"],
+  useMakeUpTakeOff: ["x.bookings.makeUpTakeOff"],
 } as const;
 
 /**
@@ -1245,6 +1280,18 @@ function allBookingsHooks(
     useRoster(input: In<"x.bookings.roster">) {
       return useQuery(api.query("x.bookings.roster", input));
     },
+    /**
+     * Whom to call for one person on a class, and a child's care details. A press, not a query: the
+     * host records every read, so nothing reads it again by itself, and `reset` forgets it.
+     */
+    useCareOf() {
+      return useMutation({
+        mutationKey: ["x.bookings.careOf"],
+        mutationFn: (input: In<"x.bookings.careOf">) =>
+          api.query("x.bookings.careOf", input).queryFn(),
+        gcTime: 0,
+      });
+    },
     /** A coach or staff: tick a name; the host says if someone ticked it first, and who. */
     useMarkAttended() {
       return useMutation(api.mutation("x.bookings.markAttended"));
@@ -1337,6 +1384,57 @@ function allBookingsHooks(
         }),
       );
     },
+    /** Staff: every class type, by name. */
+    useClassTypes() {
+      return useQuery(
+        api.query("record.list", {
+          object: "bookings.classtype",
+          sort: { field: "name", direction: "asc" },
+          limit: 200,
+        }),
+      );
+    },
+    /** Staff: the terms not over on a day, soonest first. */
+    useTerms(today: string) {
+      return useQuery(
+        api.query("record.list", {
+          object: "bookings.term",
+          filter: { field: "until", op: "gte", value: today },
+          sort: { field: "from", direction: "asc" },
+          limit: 20,
+        }),
+      );
+    },
+    /** The make-up classes the member and their children still have to use. */
+    useMakeUps() {
+      return useQuery(api.query("x.bookings.makeUps", {}));
+    },
+    /** What pays for a class, for them to change; not read until it is given (null). */
+    usePayWith(input: In<"x.bookings.payWith"> | null) {
+      return useQuery({
+        ...api.query("x.bookings.payWith", input ?? { classId: "none" }),
+        enabled: input !== null,
+      });
+    },
+    /** The classes that take one of their make-ups; not read until it is given (null). */
+    useMakeUpClasses(input: In<"x.bookings.makeUpClasses"> | null) {
+      return useQuery({
+        ...api.query("x.bookings.makeUpClasses", input ?? { makeUpId: "none" }),
+        enabled: input !== null,
+      });
+    },
+    /** Staff: one person's make-ups still to use, and the class types one can be given for. */
+    useMakeUpsFor(personId: string) {
+      return useQuery(api.query("x.bookings.makeUpsFor", { personId }));
+    },
+    /** Staff: give a person a make-up by hand, with the reason. */
+    useMakeUpGive() {
+      return useMutation(api.mutation("x.bookings.makeUpGive"));
+    },
+    /** Staff: take a make-up off a person, with the reason. */
+    useMakeUpTakeOff() {
+      return useMutation(api.mutation("x.bookings.makeUpTakeOff"));
+    },
     /** Staff: one class type, for the rules it has of its own. */
     useClassType(id: string) {
       return useQuery(api.query("record.get", { object: "bookings.classtype", id }));
@@ -1428,6 +1526,17 @@ function allBookingsHooks(
     /** Chooses the member's 4-digit PIN for the tablet at the door; the host refuses a common one. */
     useSetPin() {
       return useMutation({ ...api.mutation("me.pin.set"), gcTime: 0 });
+    },
+    /** Whether somebody needs an adult with them in a class, and who can come (null: not asked). */
+    useWithAdult(input: In<"x.bookings.withAdult"> | null) {
+      return useQuery({
+        ...api.query("x.bookings.withAdult", input ?? { classId: "none" }),
+        enabled: input !== null,
+      });
+    },
+    /** Changes which adult comes with a child on a booking made already. */
+    useSetAdult() {
+      return useMutation(api.mutation("x.bookings.setAdult"));
     },
     /** What the member, and the children they act for, have booked every week, with its weeks. */
     useRepeats(input: In<"x.bookings.repeats"> = {}) {

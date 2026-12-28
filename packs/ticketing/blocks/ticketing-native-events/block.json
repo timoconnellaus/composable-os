@@ -1,0 +1,55 @@
+{
+  "name": "ticketing-native-events",
+  "pack": "ticketing",
+  "skin": "native",
+  "screens": ["event"],
+  "operations": [
+    "x.ticketing.eventsOnSale",
+    "x.ticketing.myTickets",
+    "x.ticketing.tellMe",
+    "me.family",
+    "me.family.statement",
+    "me.family.sign",
+    "me.family.askToSign",
+    "me.birthDate.set",
+    "me.agreements.due",
+    "me.agreements.accept",
+    "me.agreements.asked",
+    "me.agreements.ask",
+    "me.agreements.askBusiness",
+    "order.prices",
+    "order.quote",
+    "order.people",
+    "order.guestLink",
+    "order.pullOutQuote",
+    "order.pullOut",
+    "order.inApp",
+    "order.inAppState",
+    "order.startInApp",
+    "order.toPay",
+    "order.payInApp",
+    "order.chargeSavedCard",
+    "order.letGo"
+  ],
+  "files": [
+    "events-part.tsx",
+    "event-page.tsx",
+    "whos-coming.tsx",
+    "book-in-app.tsx",
+    "pull-out-sheet.tsx",
+    "calendar-opener.tsx",
+    "LICENSE"
+  ],
+  "dependsOn": [
+    "native-agree",
+    "native-base",
+    "native-birth-date",
+    "native-calendar",
+    "native-family",
+    "native-pay"
+  ],
+  "packages": {
+    "@composable-os/client": "*",
+    "@composable-os/pack-ticketing": "*"
+  }
+}

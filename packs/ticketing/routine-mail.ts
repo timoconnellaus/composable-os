@@ -9,7 +9,19 @@
 // and pointless once the event has started. A push opens the ticket's screen in the app. The
 // tickets and the balance reminder go to an order's own address, which is not a Person's phone or
 // app: they stay email only.
-import type { RoutineMailSpec } from "@composable-os/sdk";
+import type { RoutineMailSpec, RoutineSlotSpec } from "@composable-os/sdk";
+
+/** An event, as each message about one names it. */
+const EVENT_SLOTS = {
+  event: { field: "event.name" },
+  when: {
+    field: "event.startsAt",
+    format: "datetime",
+    zone: "event.timezone",
+    optional: true,
+  },
+  short: { field: "event.name", max: 60 },
+} satisfies Record<string, RoutineSlotSpec>;
 
 export const ticketingRoutineMail = {
   tickets: {
@@ -130,6 +142,79 @@ export const ticketingRoutineMail = {
           title: "Tomorrow[ at {time}]",
           body: "{short}[, {place}]. Bring your {count} tickets.",
         },
+      },
+    },
+  },
+
+  // Stage 183: told once when a ticket can be had, a message to everyone going, and an event called
+  // off.
+  canBook: {
+    label: "Tickets to be had",
+    description:
+      "For somebody who asked to be told: once, when an event that was full has a place, or when " +
+      "it goes on sale to them. It keeps no place for them.",
+    about: "ask",
+    essential: false,
+    channels: ["email", "text", "push"],
+    until: "event.startsAt",
+    open: { screen: "event" },
+    slots: { ...EVENT_SLOTS },
+    messages: {
+      told: {
+        subject: "You can book {event}",
+        text: [
+          "You asked us to tell you: there are places at {event}[ on {when}].",
+          "We haven't kept one for you, so book soon if you'd like to come.",
+        ].join("\n"),
+        textMessage: "There are places at {short}. We haven't kept one for you, so book soon.",
+        push: { title: "You can book now", body: "There are places at {short}." },
+      },
+    },
+  },
+
+  eventMessage: {
+    label: "Messages to everyone going",
+    description:
+      "What staff write to everybody with a ticket to an event: the event, and their one line.",
+    about: "ticket",
+    essential: true,
+    channels: ["email", "text", "push"],
+    until: "event.endsAt",
+    open: { screen: "ticket" },
+    slots: { ...EVENT_SLOTS, message: { field: "event.message", max: 300 } },
+    messages: {
+      message: {
+        subject: "About {event}",
+        text: ["About {event}[ on {when}]:", "", "{message}"].join("\n"),
+        textMessage: "There's a message about {short}. It's in your email.",
+        push: { title: "About your event", body: "{short}: there's a message for you." },
+      },
+    },
+  },
+
+  eventOff: {
+    label: "Events called off",
+    description:
+      "When an event is called off: which one, why, and that what was paid goes back. To everybody " +
+      "who had a ticket.",
+    about: "ticket",
+    essential: true,
+    channels: ["email", "text", "push"],
+    until: "event.endsAt",
+    open: { screen: "ticket" },
+    slots: { ...EVENT_SLOTS, reason: { field: "event.offReason", max: 300 } },
+    messages: {
+      off: {
+        subject: "Called off: {event}",
+        text: [
+          "{event}[ on {when}] is off.",
+          "",
+          "{reason}",
+          "",
+          "You don't need to do anything. Anything paid goes back to whoever paid it.",
+        ].join("\n"),
+        textMessage: "{short} is off. Anything paid goes back to whoever paid it.",
+        push: { title: "Called off", body: "{short} is off." },
       },
     },
   },

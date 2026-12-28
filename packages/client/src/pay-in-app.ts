@@ -8,6 +8,7 @@ import type { ToPay } from "./credit.ts";
 import { formatClock, formatMinor } from "./display.ts";
 import type { ClientHolding, PackClient, UseMutation, UseQuery } from "./hooks.ts";
 import { packHooks } from "./hooks.ts";
+import type { OrderLineExtras } from "./who.ts";
 
 /** A card somebody has with the business already: its brand, as the provider names it, and its end. */
 export interface SavedCard {
@@ -68,8 +69,16 @@ export type PayInAppOperations = {
   };
   "order.startInApp": {
     kind: "mutation";
-    input: { lines: { object: string; id: string; quantity?: number; priceId?: string }[] };
-    output: { id: string; expiresAt: string | null };
+    input: {
+      lines: ({
+        object: string;
+        id: string;
+        quantity?: number;
+        priceId?: string;
+      } & OrderLineExtras)[];
+      forPersonId?: string;
+    };
+    output: { id: string; total: number; expiresAt: string | null };
   };
   "subscription.inAppState": {
     kind: "query";

@@ -28,6 +28,13 @@ Check a promo code against a basket before an order is started: whether it appli
 | `lines[].id` | string | yes | min length 1, max length 64 | The record to buy |
 | `lines[].quantity` | integer |   | ≥ 1, ≤ 1000, default `1` |   |
 | `lines[].priceId` | string |   | min length 1, max length 64 | A plan's price that is paid once, upfront: the plan's record is the line, one of it. What a subscription to the plan gives is given from the payment until the price's length is over. Any other plan is subscribed to (subscription.start) |
+| `lines[].amount` | integer |   | ≥ 0, ≤ 9007199254740991 | What the buyer pays for each, in the minor unit, for a thing sold for what they like to pay: at least its least. Refused on anything with a set price |
+| `lines[].gift` | integer |   | ≥ 1, ≤ 9007199254740991 | What they give on top to the thing's cause, in the minor unit: a line of its own |
+| `lines[].people` | array of object |   | at least 1, at most 1000 | Who is coming, for a thing booked by name (an event's ticket): {} is the buyer, { personId } a child of theirs, { name, email? } a guest. One place each, so `quantity` is not needed. Left out, the first is the buyer's and the rest are guests with no name |
+| `lines[].people[].personId` | string |   | min length 1, max length 64 | A child linked to the buyer. Left out with no name: the buyer |
+| `lines[].people[].name` | string |   | min length 1, max length 80 | A guest's name |
+| `lines[].people[].email` | string |   | max length 320 | The guest's address, which their own link is sent to |
+| `lines[].firstDay` | string |   | pattern `^\d{4}-\d{2}-\d{2}$` | The first day of a pass whose buyer picks it (YYYY-MM-DD): from today, up to as many days ahead as the pass allows. Left out: today |
 
 ### Output
 

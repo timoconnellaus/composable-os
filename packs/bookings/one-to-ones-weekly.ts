@@ -33,6 +33,7 @@ import {
   MINUTE,
   no,
   type OptionsShape,
+  paysAsMember,
   priceFor,
   type RecordShape,
   refused,
@@ -88,7 +89,7 @@ function reasonOf(error: unknown): MissReason {
     : "other";
 }
 
-/** Whether what would pay is a membership that is paused now, and nothing else pays. */
+/** Whether what would pay is a membership that is paused then, or now, and nothing else pays. */
 async function pausedNow(ctx: Ctx, values: Record<string, unknown>, personId: string) {
   const { items } = await ctx.ops.call<OptionsShape>("allowance.options", {
     object: APPOINTMENT,
@@ -96,6 +97,8 @@ async function pausedNow(ctx: Ctx, values: Record<string, unknown>, personId: st
     values,
   });
   if (items.some((o) => o.reason === null)) return false;
+  // A pause that has not begun yet, with this week inside it (ADR 2221).
+  if (items.some((o) => o.reason === "paused")) return true;
   for (const held of items.filter((o) => o.reason === "not_live")) {
     const found = await ctx.ops
       .call<RecordShape>("record.get", { object: held.object, id: held.id })
@@ -122,6 +125,8 @@ async function serviceAt(
   serviceId: string,
   lengthId: string | null,
   location: string | null,
+  /** Whose price it is, where people on a plan pay another (ADR 2430). */
+  personId: string,
 ): Promise<{ service: Record<string, unknown>; length: LengthOut } | null> {
   const [usual, lengths] = await Promise.all([
     ctx.ops.call<RecordShape>("record.get", { object: SERVICE, id: serviceId }).catch(() => null),
@@ -134,7 +139,8 @@ async function serviceAt(
     atLocation(ctx, LENGTH, lengths, where),
   ]);
   const service = here.items[0]?.values ?? usual.values;
-  const length = lengthsOf(service, others).find((l) => l.id === lengthId);
+  const member = await paysAsMember(ctx, { ...usual, values: service }, others, personId);
+  const length = lengthsOf(service, others, member).find((l) => l.id === lengthId);
   return length && !flag(service.notHere) ? { service, length } : null;
 }
 
@@ -220,7 +226,7 @@ export async function bookWeeks(
   const now = Date.now();
   const today = dateIn(new Date(now).toISOString(), zone);
   const until = text(w.until);
-  const found = await serviceAt(ctx, text(w.service) as string, lengthId, location);
+  const found = await serviceAt(ctx, text(w.service) as string, lengthId, location, personId);
   const change: Record<string, unknown> = {};
   const keep = async () => {
     const changed = Object.entries(change).filter(([field, value]) => w[field] !== value);
@@ -433,7 +439,7 @@ export const coachHoldWeekly = defineTool({
     const serviceId = text(v.service) as string;
     const staffMember = text(v.staffMember) as string;
     const [found, name, profiles] = await Promise.all([
-      serviceAt(ctx, serviceId, lengthId, location),
+      serviceAt(ctx, serviceId, lengthId, location, person),
       nameOf(ctx, person),
       byIds(ctx, "record.list", STAFF_MEMBER, [staffMember]),
     ]);
@@ -816,7 +822,13 @@ export const weeklyTimesBooked = defineAutomation({
       label: `Book each week that has opened, part ${i + 1} of ${GROUPS.length}`,
       reads: [SERVICE, LENGTH, STAFF_MEMBER, APPOINTMENT],
       writes: [{ object: APPOINTMENT }, { object: WEEKLY }, { object: WEEKLY_MISS }],
-      calls: ["staffing.free", "allowance.options", "extensionSettings.list", "location.values.at"],
+      calls: [
+        "staffing.free",
+        "allowance.options",
+        "extensionSettings.list",
+        "location.values.at",
+        "order.onPlan",
+      ],
     })),
   ],
   async run(_event, step, ctx) {
@@ -834,11 +846,10 @@ export const weeklyTimesBooked = defineAutomation({
         all.push(...page.items.map((w) => w.id));
         cursor = page.nextCursor;
       } while (cursor);
-      // More than one run takes: each hour starts further on, so all have their turn, whatever
-      // became of the run before.
-      const most = GROUP * GROUPS.length;
+      // Each hour starts further on, so all have their turn however many a run gets through: by
+      // as many as a run always looks at, one a step, so none is passed over in a slow hour.
       const hour = Math.floor(Date.now() / (60 * MINUTE));
-      const start = all.length > most ? (hour * most) % all.length : 0;
+      const start = all.length ? (hour * GROUPS.length) % all.length : 0;
       return [...all.slice(start), ...all.slice(0, start)];
     });
     const done = { booked: 0, missed: 0, failed: 0 };

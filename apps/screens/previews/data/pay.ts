@@ -36,7 +36,7 @@ export const payAnswers: Answers<PayInAppOperations> = {
   }),
   "order.chargeSavedCard": { status: "paid" },
   "order.letGo": (input) => ({ id: input.id }),
-  "order.startInApp": { id: "ord_new", expiresAt: null },
+  "order.startInApp": { id: "ord_new", total: 2_400, expiresAt: null },
   "subscription.startInApp": { subscriptionId: "sub_new", url: "https://pay.example/plan" },
   "subscription.inAppState": { state: "paid", waits: false },
 };

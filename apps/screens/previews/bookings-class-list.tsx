@@ -19,5 +19,10 @@ const bookings = createBookingsHooks(
 export const width = 390;
 
 export default function Preview() {
-  return <ClassList bookings={bookings} classId="cls_1" />;
+  // A coach's phone: the window here is a desk's, so the phone's layout is pinned.
+  return (
+    <div data-breakpoint="phone">
+      <ClassList bookings={bookings} classId="cls_1" />
+    </div>
+  );
 }

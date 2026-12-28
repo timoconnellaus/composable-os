@@ -32,6 +32,38 @@ export const setup = [
     key: "core:owing-tell-staff",
     call: { op: "owing.settings.update", input: { failedFee: null, tellStaffDays: 14 } },
   },
+  // Photos, emergencies and accidents (stage 178, ADRs 2382 and 2383): members are asked whether
+  // photos of them may be used and whom to call, and an accident has a kind of note of its own, for
+  // staff only. The gym changes them in Settings, Waivers and photos. A gym already running has none
+  // of them until it turns them on.
+  {
+    key: "core:accident-kind",
+    call: {
+      op: "note.kinds.save",
+      input: {
+        name: "Accident or near miss",
+        defaultLevel: "staff",
+        lowestLevel: "staff",
+        sections: [
+          { label: "What happened" },
+          { label: "Who was hurt, and where on the body" },
+          { label: "What was done at the time" },
+          { label: "Who saw it" },
+        ],
+      },
+    },
+  },
+  {
+    key: "core:photos-and-emergencies",
+    call: {
+      op: "care.updateSettings",
+      input: {
+        photos: true,
+        emergency: "asked",
+        accidentKind: { $ref: "core:accident-kind" },
+      },
+    },
+  },
   // Knowledge: the sections staff procedures are filed under.
   {
     key: "knowledge:section:safety",

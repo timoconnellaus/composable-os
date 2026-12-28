@@ -22,6 +22,7 @@ import { discountManifestSchema } from "../discount.ts";
 import { givesManifestSchema } from "../gives.ts";
 import { intakeManifestSchema } from "../intake.ts";
 import { keepsHoursManifestSchema } from "../keeps-hours.ts";
+import { lendsManifestSchema } from "../lends.ts";
 import { limitsManifestSchema } from "../limits.ts";
 import { agreeManifestSchema, locatedManifestSchema } from "../located.ts";
 import { neededManifestSchema, needsManifestSchema } from "../needs.ts";
@@ -206,6 +207,7 @@ export const objectManifestSchema = z.object({
   needed: neededManifestSchema.optional(),
   healthNotes: healthNotesManifestSchema.optional(),
   personRules: personRulesManifestSchema.optional(),
+  houseRules: z.literal(true).optional(),
   states: statesManifestSchema.optional(),
   claims: claimsManifestSchema.optional(),
   unique: uniqueManifestSchema.optional(),
@@ -219,6 +221,8 @@ export const objectManifestSchema = z.object({
   quoted: quotedManifestSchema.optional(),
   team: teamManifestSchema.optional(),
   occupies: occupiesManifestSchema.optional(),
+  /** A record that lends something brought back (stage 185, ADR 2453). */
+  lends: lendsManifestSchema.optional(),
   keepsHours: keepsHoursManifestSchema.optional(),
   located: locatedManifestSchema.optional(),
   worksAt: worksAtManifestSchema.optional(),
@@ -262,6 +266,14 @@ export const objectManifestSchema = z.object({
         .optional(),
       teamWrites: z.boolean().optional(),
       adults: z.boolean().optional(),
+      // What the staff who look after them may do with a private record (ADR 2360).
+      carers: z
+        .object({
+          named: z.array(z.string().max(40)).min(1).max(4).optional(),
+          write: z.array(z.string().max(40)).min(1).max(20).optional(),
+        })
+        .strict()
+        .optional(),
     })
     .strict()
     .optional(),

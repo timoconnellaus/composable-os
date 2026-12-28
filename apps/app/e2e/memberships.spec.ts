@@ -2,7 +2,8 @@
 // gatekeeper's fake provider and sees their classes left; a member buys a class pack and sees it;
 // the intro offer is refused the second time; staff put a plan with two prices on sale and a member
 // joins on its 12 month one; a member upgrades their plan on the web and holds the new plan once the
-// provider confirms; staff pause a membership from its subscription's page; a member reads an offer staff
+// provider confirms; staff pause a membership from its
+// subscription's page; a member pauses their own and comes back early; a member reads an offer staff
 // made, and joins at the student price once staff have seen their card. The blocks are the
 // pack's own web blocks, mounted
 // where they sit (`/blocks`, development only), calling the host's HTTP surface from the browser
@@ -238,7 +239,7 @@ test("a member buys a class pack and sees what it gives", async ({ page, browser
     await expect(
       memberPage
         .getByRole("region", { name: "My memberships" })
-        .getByText(/^Expires /)
+        .getByText(/^Use by /)
         .first(),
     ).toBeVisible();
     await member.close();
@@ -521,7 +522,8 @@ test("staff pause a membership from its subscription's page", async ({
     await page.getByRole("button", { name: "Pause" }).click();
     const until = new Date(Date.now() + 14 * 86_400_000).toISOString().slice(0, 10);
     const dialog = page.getByRole("dialog");
-    await dialog.getByLabel("Until").fill(until);
+    await dialog.getByLabel("Back on").fill(until);
+    await expect(dialog.getByText("Then taken")).toBeVisible();
     await dialog.getByLabel("Reason").fill("Injury");
     await dialog.getByRole("button", { name: "Pause" }).click();
     await expect
@@ -534,6 +536,68 @@ test("staff pause a membership from its subscription's page", async ({
       )
       .toContain("Paused");
     await expect(page.getByRole("button", { name: "End the pause now" })).toBeVisible();
+  } finally {
+    await resetSignUp(page);
+  }
+});
+
+test("a member pauses their own membership for 3 weeks, and comes back early", async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  test.setTimeout(300_000);
+  const origin = new URL(baseURL ?? "").origin;
+  await setUp(page, baseURL ?? "");
+  const title = unique("Away ");
+  await monthlyPlan(page.request, {
+    title,
+    price: 64,
+    pauseWho: "members",
+    pauseUnit: "weeks",
+    pauseMin: 1,
+    pauseMax: 8,
+    pauseMost: 8,
+    pauseFee: "week",
+    pauseFeeAmount: 5,
+    status: "on_sale",
+  });
+  try {
+    const member = await signInMember(page, browser, baseURL ?? "");
+    const memberPage = await member.newPage();
+    await joined(memberPage, origin, title);
+    const card = memberPage
+      .getByRole("region", { name: "My memberships" })
+      .locator("[data-slot=card]", { hasText: title })
+      .filter({ has: memberPage.getByTestId("subscription-status") });
+    const mine = block("memberships-mine", "MyMemberships", { returnUrl: `${origin}/blocks` });
+    /** Opens their memberships until the card has a button: the provider's word takes a moment. */
+    const button = async (name: string) => {
+      const found = card.getByRole("button", { name });
+      await expect(async () => {
+        await memberPage.goto(mine);
+        await expect(found).toBeVisible({ timeout: 10_000 });
+      }).toPass({ timeout: 60_000 });
+      return found;
+    };
+    await (await button("Pause membership")).click();
+    const main = memberPage.locator("body");
+    for (let press = 0; press < 2; press += 1) {
+      await main.getByRole("button", { name: "Longer" }).click();
+    }
+    // What it means, before the button: three weeks at $5.00.
+    await expect(main).toContainText("$5.00 a week, 3 weeks");
+    await expect(main).toContainText("$15.00");
+    await expect(main).toContainText("5 of 8 weeks left this year after this.");
+    await main
+      .getByRole("button", { name: /^Pause/ })
+      .last()
+      .click();
+    await (await button("Come back early")).click();
+    await expect(main).toContainText("To pay today");
+    await main.getByRole("button", { name: "Come back today" }).click();
+    await button("Pause membership");
+    await member.close();
   } finally {
     await resetSignUp(page);
   }

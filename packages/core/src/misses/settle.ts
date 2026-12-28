@@ -13,6 +13,7 @@ import type { CoreDatabase } from "@composable-os/db";
 import type { MissOutcome, MissReason } from "@composable-os/sdk";
 import { type Kysely, sql } from "kysely";
 import { firstNameOf } from "../agreements/copy.ts";
+import { makeUpOf } from "../allowance/make-ups.ts";
 import { rowValues } from "../allowance/records.ts";
 import { ConflictError, NotFoundError } from "../errors.ts";
 import type { ObjectDefinition } from "../fields/types.ts";
@@ -46,6 +47,7 @@ import {
   creditGiven,
   kindOf,
   major,
+  mayBeFree,
   numberOf,
   readBooked,
   refundsTo,
@@ -165,7 +167,7 @@ export async function settleMiss(
   // What they were told when they cancelled, whatever the business has changed since.
   const fee = currency ? toMinorUnits(numberOf(values.missFee), currency) : null;
   const free =
-    personId && booked.charged
+    personId && mayBeFree(booked, kind)
       ? await freeOnes(ctx, object, rule, settings, {
           personId,
           at: missedAt,
@@ -221,7 +223,8 @@ export async function settleMiss(
     }
     await save({ missOutcome: outcome, missFee: null }, false);
   }
-  if (personId) await stopIfTooMany(ctx, object, id, booked, personId);
+  if (personId && !(kind === "late" && booked.withChild))
+    await stopIfTooMany(ctx, object, id, booked, personId);
   return { id, outcome };
 }
 
@@ -355,6 +358,8 @@ export async function letOffMiss(
   }
   const back = kind === "late" ? rule.back.late : (rule.back.missed as string);
   const visit = !part && (state === rule.late || state === rule.missed);
+  // A make-up was given for it: they keep that, and the visit is not back as well (ADR 2422).
+  const instead = visit && (await makeUpOf(ctx, object, id)) !== null;
   await updateRecord(
     ctx,
     object,
@@ -371,5 +376,5 @@ export async function letOffMiss(
     },
     { by: "host", ...(visit ? { from: state as string } : {}) },
   );
-  return { id, fee: charged ? numberOf(values.missFee) : null, visit, lifted };
+  return { id, fee: charged ? numberOf(values.missFee) : null, visit: visit && !instead, lifted };
 }

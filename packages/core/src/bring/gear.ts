@@ -13,6 +13,7 @@ import type { Kysely } from "kysely";
 import { cannotPay, holdersOf, placesFor } from "../allowance/records.ts";
 import { getObject, listObjects } from "../fields/index.ts";
 import type { ObjectDefinition } from "../fields/types.ts";
+import { gearSource, lendable, onShelf, timeOf } from "../lends/booked.ts";
 import { recordAt } from "../locations/values.ts";
 import type { HandlerContext } from "../operation.ts";
 import { loadRecord } from "../operations/record-shape.ts";
@@ -29,7 +30,9 @@ import {
 type Values = Record<string, unknown>;
 
 /** One thing asked for, with every way it is offered and its price to this person. */
-export type AskedGear = Omit<GearOption, "start" | "last"> & {
+export type AskedGear = Omit<GearOption, "start" | "last" | "gone"> & {
+  /** Ways the business offers that it has none left for: said, never picked. */
+  gone: GearWay[];
   /** What the business starts everybody on; null: they pick. */
   first: GearWay | null;
 };
@@ -103,8 +106,8 @@ async function plansHeld(
     const plan = link ? text(holder.values[link.name]) : null;
     if (!plan) continue;
     // Good on the day is enough: a plan that covers no more classes this week still lends a towel.
-    const why = cannotPay(holder, object, values, at, places);
-    if (why === null || why === "not_covered") out.add(plan);
+    const why = cannotPay(holder, object, values, at, ctx.now, places);
+    if (why === null || why === "not_covered" || why === "too_early") out.add(plan);
   }
   return out;
 }
@@ -135,6 +138,8 @@ export async function gearAsked(
   object: ObjectDefinition,
   values: Values,
   sources?: readonly BringSource[],
+  /** What it is already: its own things are not in its way, nor those of the one it replaces. */
+  own?: { ids: readonly (string | null)[]; said?: ReadonlyMap<string, GearWay | null> },
 ): Promise<AskedGear[]> {
   const spec = object.bringOf;
   if (!spec || (spec.unless && truthy(values[spec.unless]))) return [];
@@ -146,6 +151,7 @@ export async function gearAsked(
   const held = new Map<string, Promise<Set<string>>>();
   const seen = new Set<string>();
   const out: AskedGear[] = [];
+  let time: Awaited<ReturnType<typeof timeOf>> | undefined;
   for (const source of from) {
     const field = source.object.fields.find((f) => f.name === source.object.bring?.gear);
     const target = getObject(field?.options?.to ?? "");
@@ -174,12 +180,27 @@ export async function gearAsked(
       }
       const cost = (full: number) => ({ price: free ? 0 : full, free: free && full > 0 });
       const ways: AskedGear["ways"] = [{ way: "own", price: 0, free: false }];
-      if (truthy(v[gear.borrow])) ways.push({ way: "borrow", ...cost(price(v[gear.borrowPrice])) });
+      const gone: GearWay[] = [];
+      const counted = gearSource(target, v);
+      if (truthy(v[gear.borrow])) {
+        let some = true;
+        if (counted.lend) {
+          if (time === undefined) time = await timeOf(ctx, object, values);
+          some = !time || (await lendable(ctx, object, counted.lend, time, own?.ids ?? []));
+        }
+        if (some) ways.push({ way: "borrow", ...cost(price(v[gear.borrowPrice])) });
+        else gone.push("borrow");
+      }
       const sold = relation(gear.buy);
       const product = sold ? text(v[sold.name]) : null;
       const soldFor =
         product && sold?.options?.to ? await priceSold(ctx.db, sold.options.to, product) : null;
-      if (soldFor !== null) ways.push({ way: "buy", ...cost(soldFor) });
+      if (soldFor !== null) {
+        const some =
+          !counted.buy || own?.said?.get(id) === "buy" || (await onShelf(ctx, counted.buy));
+        if (some) ways.push({ way: "buy", ...cost(soldFor) });
+        else gone.push("buy");
+      }
       const must = truthy(v[gear.must]);
       if (!must) ways.push({ way: "none", price: 0, free: false });
       const first = text(v[gear.start]) as GearWay | null;
@@ -188,6 +209,7 @@ export async function gearAsked(
         name: item.title ?? target.label,
         must,
         ways,
+        gone,
         first: first && first !== "none" && ways.some((w) => w.way === first) ? first : null,
       });
     }

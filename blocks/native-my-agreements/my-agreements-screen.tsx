@@ -16,9 +16,11 @@ import {
   agreementTime,
   childFirstName,
   copyWords,
+  countsWords,
   type DueDocument,
   type DuePerson,
   dueReasonWords,
+  endsSoonWords,
   forgetAfter,
   type RefusedDocument,
   wordedForChild,
@@ -229,6 +231,7 @@ function PersonSection({
   onChild: (item: DueDocument) => void;
   onAgreed: (said: string) => void;
 }) {
+  const soon = person.canAgree ? (person.soon ?? []) : [];
   return (
     <View style={styles.wrap}>
       <Text style={styles.title} accessibilityRole="header">
@@ -246,9 +249,21 @@ function PersonSection({
             onAgreed={onAgreed}
           />
         ))
-      ) : (
+      ) : soon.length ? null : (
         <Text style={styles.muted}>Nothing to agree to.</Text>
       )}
+      {soon.map((item) => (
+        <DueItem
+          key={item.documentId}
+          person={person}
+          item={item}
+          runsOut={endsSoonWords(item.endsOn)}
+          agreements={agreements}
+          onDrawing={onDrawing}
+          onChild={() => onChild(item)}
+          onAgreed={onAgreed}
+        />
+      ))}
       {items.map((acceptance) => (
         <AcceptanceItem
           key={acceptance.id}
@@ -265,6 +280,7 @@ function PersonSection({
 function DueItem({
   person,
   item,
+  runsOut,
   agreements,
   onDrawing,
   onChild,
@@ -272,6 +288,8 @@ function DueItem({
 }: {
   person: DuePerson;
   item: DueDocument;
+  /** It still counts and runs out soon: the words that say when. */
+  runsOut?: string;
   agreements: Pick<Hooks, "useAccept">;
   onDrawing: (drawing: boolean) => void;
   /** A child's: it is agreed to on a screen of its own. */
@@ -284,10 +302,16 @@ function DueItem({
   return (
     <View style={styles.card}>
       <Text style={[styles.body, styles.bold]}>{item.title}</Text>
-      <Text style={styles.body}>{because ?? "To read and agree to."}</Text>
+      <Text style={styles.body}>{runsOut ?? because ?? "To read and agree to."}</Text>
       {person.canAgree && !open ? (
         <Button
-          label={item.reason === "agree_again" ? "Read and agree again" : "Read and agree"}
+          label={
+            runsOut
+              ? "Sign it now"
+              : item.reason === "agree_again"
+                ? "Read and agree again"
+                : "Read and agree"
+          }
           onPress={() => (person.self ? setOpen(true) : onChild())}
         />
       ) : null}
@@ -295,7 +319,7 @@ function DueItem({
         <Agree
           key={item.version.id}
           version={item.version}
-          reason={item.reason}
+          {...(runsOut ? {} : { reason: item.reason })}
           secondary={{ label: "Close", onPress: () => setOpen(false) }}
           onDrawing={onDrawing}
           onAgree={async (input) => {
@@ -329,9 +353,7 @@ function AcceptanceItem({
       <Text style={styles.body}>
         {`${agreedByWords(acceptance, me)} · ${agreementTime(acceptance.acceptedAt)}`}
       </Text>
-      <Text style={styles.muted}>
-        {acceptance.counts ? "In effect" : "Replaced by a later agreement"}
-      </Text>
+      <Text style={styles.muted}>{countsWords(acceptance)}</Text>
       <Button quiet label={open ? "Hide" : "View"} onPress={() => setOpen(!open)} />
       {onDownload ? (
         <Button quiet label="Download PDF" onPress={() => onDownload(acceptance.id)} />

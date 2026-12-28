@@ -5,6 +5,8 @@
   "operations": [
     "me.getIn",
     "me.getIn.code",
+    "me.door.open",
+    "me.door.code",
     "me.agreements.due",
     "me.agreements.accept",
     "me.birthDate.set",

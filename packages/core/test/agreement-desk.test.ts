@@ -365,6 +365,8 @@ describe("starting a session (agreements:desk, a person)", () => {
       "agreement.desk.get",
       "agreement.desk.prepare",
       "agreement.desk.start",
+      "agreement.link.send",
+      "agreement.witness",
     ]);
   });
 });

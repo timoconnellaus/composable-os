@@ -29,6 +29,7 @@ import type { HandlerContext } from "../operation.ts";
 import { loadGeneralSettings } from "../settings.ts";
 import { localDaysBefore, localParts } from "../time/local.ts";
 import { type Reader, visibleSource } from "../visibility/index.ts";
+import { viewColumnOf } from "./columns.ts";
 
 /**
  * Reads the values a record's paths name: its own fields, or through up to two relations
@@ -101,9 +102,9 @@ export function pathReader(
       if (!stored) return null;
       const values: Record<string, unknown> = {};
       for (const field of target.fields) {
-        if (field.column && Object.hasOwn(stored, field.column)) {
-          values[field.name] = stored[field.column];
-        }
+        // A relation to many has no column of its own: its view gives the list.
+        const column = viewColumnOf(field);
+        if (column && Object.hasOwn(stored, column)) values[field.name] = stored[column];
       }
       return where ? recordAt(ctx.db, target, id, values, where) : values;
     })();

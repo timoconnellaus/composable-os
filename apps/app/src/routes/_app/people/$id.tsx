@@ -23,7 +23,14 @@ import {
   DropdownMenuTrigger,
 } from "@composable-os/ui/components/dropdown-menu";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { EllipsisIcon, PlusIcon, RotateCcwIcon, Trash2Icon, UserXIcon } from "lucide-react";
+import {
+  EllipsisIcon,
+  PlusIcon,
+  RotateCcwIcon,
+  Trash2Icon,
+  TriangleAlertIcon,
+  UserXIcon,
+} from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { PersonAgreements } from "#/components/agreements/person-agreements";
@@ -36,6 +43,7 @@ import {
   ManualAutomationButtons,
   useRecordRuns,
 } from "#/components/automations/record-automations";
+import { PersonCare } from "#/components/care/person-care";
 import { PersonCreditCard } from "#/components/credit/person-credit-card";
 import { PersonGettingIn } from "#/components/door/person-getting-in";
 import { EmptyState } from "#/components/empty-state";
@@ -43,6 +51,7 @@ import { ExtensionFieldsCards } from "#/components/fields/fields-card";
 import { PersonHealth } from "#/components/health/person-health";
 import { useInboxAccess } from "#/components/inbox/access";
 import { PersonConversations } from "#/components/inbox/person-conversations";
+import { PersonPrivateChats, usePrivateChatAccess } from "#/components/inbox/private-chats";
 import { useMergeAction } from "#/components/merge/merge-action";
 import { PersonOwingCard } from "#/components/owing/person-owing-card";
 import { BookingRules } from "#/components/people/booking-rules";
@@ -83,6 +92,7 @@ import {
 import { personSidePanels } from "#/components/record/side-panels";
 import { ActivityComposer, Timeline, TimelineFilter } from "#/components/record/timeline";
 import { PersonSubscriptionsCard } from "#/components/subscriptions/person-subscriptions-card";
+import { PersonWarnings } from "#/components/warnings/person-warnings";
 import { formatDate } from "#/lib/format";
 import { OperationCallError } from "#/lib/operations";
 import { opensWith, read, readDrawn, usePageComing } from "#/lib/page-reads";
@@ -158,16 +168,19 @@ function PersonPayments({
 function PersonPaperwork({
   personId,
   name,
+  givenName,
   readOnly = false,
 }: {
   personId: string;
   name: string;
+  givenName?: string | null;
   readOnly?: boolean;
 }) {
   return (
     <div className="grid gap-4">
       {readOnly ? null : <PersonHealth personId={personId} />}
       <PersonAgreements personId={personId} personName={name} readOnly={readOnly} />
+      <PersonCare personId={personId} name={givenName || name} readOnly={readOnly} />
     </div>
   );
 }
@@ -234,6 +247,7 @@ function PersonRecord({
   // customer.list is admins only: other users never see the customer account card.
   const { isAdmin } = Route.useRouteContext();
   const inbox = useInboxAccess();
+  const chats = usePrivateChatAccess();
   const { holds } = useHoldAccess();
   const firstName = person.givenName || person.displayName;
   // What there is to book here: nothing where no pack takes bookings, and the section is not shown.
@@ -367,20 +381,39 @@ function PersonRecord({
       holds && !deleted && canBook.data?.choices.length
         ? { content: <BookingRules personId={person.id} name={firstName} /> }
         : null,
+    warnings:
+      holds && !deleted
+        ? { titled: true, content: <PersonWarnings personId={person.id} name={firstName} /> }
+        : null,
     // Not on a page in the Trash: the host answers for nobody there.
     "getting-in": deleted
       ? null
       : { content: <PersonGettingIn personId={person.id} name={firstName} /> },
     timeline: { content: timelinePanel() },
     // The inbox's section, for an account that reads the inbox.
-    conversations: inbox.reads ? { content: <PersonConversations personId={person.id} /> } : null,
+    conversations:
+      inbox.reads || chats.own
+        ? {
+            content: (
+              <div className="grid gap-6">
+                {inbox.reads ? <PersonConversations personId={person.id} /> : null}
+                <PersonPrivateChats personId={person.id} name={person.displayName} />
+              </div>
+            ),
+          }
+        : null,
     subscriptions: {
       titled: true,
       content: <PersonPayments personId={person.id} name={person.displayName} readOnly={deleted} />,
     },
     agreements: {
       content: (
-        <PersonPaperwork personId={person.id} name={person.displayName} readOnly={deleted} />
+        <PersonPaperwork
+          personId={person.id}
+          name={person.displayName}
+          givenName={person.givenName}
+          readOnly={deleted}
+        />
       ),
     },
     history: {
@@ -555,6 +588,12 @@ function DeleteAction({ id, name }: { id: string; name: string }) {
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
           {merge.item}
+          <DropdownMenuItem asChild>
+            <Link to="/people/$id/accident" params={{ id }}>
+              <TriangleAlertIcon />
+              Write down an accident
+            </Link>
+          </DropdownMenuItem>
           <DropdownMenuItem variant="destructive" onSelect={() => setOpen(true)}>
             <Trash2Icon />
             Delete person

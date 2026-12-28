@@ -20,6 +20,7 @@ import {
   instantOf,
   kindOf,
   major,
+  mayBeFree,
   neverCounts,
   numberOf,
   readBooked,
@@ -93,7 +94,7 @@ async function isFreeOne(
   id: string,
   booked: Booked,
 ): Promise<boolean> {
-  if (!booked.charged || !booked.personId) return false;
+  if (!mayBeFree(booked, "late") || !booked.personId) return false;
   const free = await freeOnes(ctx, object, booked.rule, booked.settings, {
     personId: booked.personId,
     at: ctx.now,

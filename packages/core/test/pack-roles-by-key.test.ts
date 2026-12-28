@@ -85,7 +85,13 @@ describe("the release's roles (U13: one word, one meaning)", () => {
     // (one person counts both); the door and the team are their pack's own.
     const declaring = (key: string) =>
       manifests.filter((m) => Object.hasOwn(m.roles ?? {}, key)).map((m) => m.id);
-    expect(declaring("staffmember")).toEqual(["bookings", "levels", "programs", "rostering"]);
+    expect(declaring("staffmember")).toEqual([
+      "bookings",
+      "community",
+      "levels",
+      "programs",
+      "rostering",
+    ]);
     expect(declaring("stockroom")).toEqual(["shop", "stockkeeping"]);
     for (const key of ["door", "team"]) expect(declaring(key)).toHaveLength(1);
   });
@@ -148,6 +154,9 @@ describe("one role per key", () => {
       "programs.warmup",
       "programs.test",
       "programs.bodynumber",
+      // What a client is asked for, and whether each was sent: never an answer (stage 176, ADR 2364).
+      "programs.update",
+      "programs.updatedue",
     ]);
     expect(coach?.description).toMatch(/^Classes: .* Clients: .* Shifts: /);
     // Every label is listed once.

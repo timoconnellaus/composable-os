@@ -48,6 +48,9 @@ one answer, and the person must be told what to do about it.
   that opens the door still does, and staff may let them past.
 - A business with no door settings goes on as it did: staff let people in.
 
+- **2026-12-26 (stage 167, [ADR 2270](2270-an-adult-with-a-child.md)).** Somebody booked in with an adult on file gets in once that adult has:
+  `with_adult`, "Priya checks in first." An adult who has already come in today counts.
+
 ## Note (2026-12-25): with more than one location (stage 168)
 
 - A plan or pass that does not work at a location (ADR 2281) never opens its door: the answer is
@@ -61,3 +64,14 @@ one answer, and the person must be told what to do about it.
 A location may ask for a level or a skill before somebody gets in: an induction. It is the reason `needs`,
 said after what their plan says and before a time with nobody on. It is not asked of somebody booked in
 now. A photo of the member is still not a reason.
+
+## Amended 2026-12-26 (stage 190, [ADR 2501](2501-a-doors-list-is-worked-out-ahead.md))
+
+The same function is asked at later moments, to work out what a door that opens by itself is told ahead. A
+rule added here is in a door's list without more work. One that turns by the clock adds its moment in
+`door/moments.ts`, or the door hears of it up to six hours late.
+
+## Amended 2026-12-27 (stage 190)
+
+A pause planned ahead stops its plan opening the door from its first minute, as it stops the plan paying
+for a class then (ADR 2221), whether or not the payment provider has said that it began.

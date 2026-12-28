@@ -32,6 +32,7 @@ export interface OtherNumber {
   /** What it counts: `minutes` is asked in minutes, hours or days; `clock` is a time of day. */
   unit:
     | "days"
+    | "hours"
     | "minutes"
     | "classes"
     | "places"
@@ -101,6 +102,7 @@ function OtherDialog({
   const id = useId();
   const words = {
     days: t("gym.classSettings.other.days"),
+    hours: t("gym.classSettings.other.hours"),
     minutes: t("gym.classSettings.other.howLong"),
     classes: t("gym.classSettings.other.classes"),
     people: t("gym.classSettings.other.people"),

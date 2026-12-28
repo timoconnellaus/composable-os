@@ -11,6 +11,7 @@ export type { LeaveTerms } from "./leaving-terms.ts";
 export * from "./merge.ts";
 export * from "./moves.ts";
 export * from "./offers.ts";
+export * from "./pause-release.ts";
 export * from "./payments.ts";
 export * from "./periods.ts";
 export { MAX_PRICES, type PlanPrice, planPrices } from "./prices.ts";

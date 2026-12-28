@@ -21,6 +21,9 @@
 // A class for some ages needs a date of birth (stage 144): with none held, it is asked for on its
 // own screen, once, and the booking goes on.
 //
+// A child who needs an adult with them (stage 167) is asked which one is coming, and what the
+// business asks to be ticked is ticked, each on a screen of its own.
+//
 // A child may need a parent's signature before their first booking (stage 163, ADR 2232): the parent
 // signs on a screen of its own and the booking goes on; a child booking alone gives a parent's email.
 //
@@ -60,6 +63,7 @@ import {
   withAgreements,
 } from "@composable-os/client";
 import type {
+  AdultRefused,
   BookingsHooks,
   BookResult,
   CoachPageAt,
@@ -68,6 +72,9 @@ import type {
   TimetableClass,
 } from "@composable-os/pack-bookings/client";
 import {
+  type AdultAnswer,
+  adultAsk,
+  askToCancel,
   type Bring,
   bellFor,
   bookingFor,
@@ -88,6 +95,7 @@ import {
   refusalMessage,
   startsLabel,
   streamHex,
+  useAdultAnswers,
   useBring,
   useClassFinder,
   useWeeklyBooking,
@@ -103,6 +111,7 @@ import {
 import { t } from "@composable-os/pack-bookings/messages";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { AppState, View } from "react-native";
+import { AdultStep } from "../bookings-native-parts/adult-step.tsx";
 import { WhatToBring } from "../bookings-native-parts/what-to-bring.tsx";
 import { AgreementStep } from "../native-agree/agreement-step.tsx";
 import type { AskHooks, AskWords } from "../native-agree/ask-guardian.tsx";
@@ -116,6 +125,7 @@ import { useClassLink, useClock, withLink } from "./class-link.tsx";
 import { ClassView, type ClassViewAction, type ClassViewProps } from "./class-view.tsx";
 import { FilterSheet } from "./filter-sheet.tsx";
 import { type LateCancel, LateCancelSheet } from "./late-cancel-sheet.tsx";
+import { usePayWithRow } from "./pay-with.tsx";
 import { DatesPage, StopSheet } from "./repeat-parts.tsx";
 import {
   TimetableView,
@@ -130,6 +140,7 @@ type Hooks = Pick<
   | "useMyBookings"
   | "useBook"
   | "useCancel"
+  | "useWithAdult"
   | "useLeaveWaitlist"
   | "useAskPlace"
   | "useTakeBackAsk"
@@ -148,7 +159,8 @@ type Hooks = Pick<
   | "useWhatToBring"
   | "useChangeGear"
 > &
-  Partial<SigningHooks>;
+  Partial<SigningHooks> &
+  Partial<Pick<BookingsHooks, "usePayWith">>;
 
 /** The agreements hooks the inline step uses; with the ask ones, a child can ask a parent. */
 export type TimetableAgreements = Pick<AgreementsHooks, "useDue" | "useAccept"> & Partial<AskHooks>;
@@ -301,7 +313,11 @@ type Asked = { classId: string; bookingId: string } & (
       kind: "cancel";
       state: "cancelled" | "late_cancelled";
       message: string;
+      /** The children there with them are cancelled too (stage 167). */
+      withChildren: boolean;
       fee: number | null;
+      /** They were told they get a make-up class: said again if they no longer do. */
+      makeUp: boolean;
     }
   | { kind: "leave" }
 );
@@ -411,7 +427,7 @@ export function TimetableScreen({
     orderId: string;
     minutes: number | null;
     /** Every week from it too, once it is paid for, with what they picked; null: just the one. */
-    weekly: Bring["gear"] | null;
+    weekly: { gear: Bring["gear"]; comes: AdultAnswer } | null;
   } | null>(null);
   const alone = uncovered?.classId === openId && uncovered.personId === personId ? openId : null;
   const payOffer = usePayOffer(
@@ -425,6 +441,15 @@ export function TimetableScreen({
     press: Press;
     who: Who;
   } | null>(null);
+  // Which adult comes with a child, or a tick (stage 167): asked for, and what they answered.
+  const [adult, setAdult] = useState<{
+    klass: TimetableClass;
+    asked: AdultRefused;
+    /** What was pressed: a booking, or every week from a class not open to book yet. */
+    press: Press | "weekly";
+    who: Who;
+  } | null>(null);
+  const answers = useAdultAnswers({ useRef });
   const signing = signingHooksOf(bookings);
   const forPerson: Who = chosen ? { id: chosen.personId, name: chosen.name } : null;
   const [toast, setToast] = useState<string | null>(null);
@@ -540,6 +565,7 @@ export function TimetableScreen({
       setDue(null);
     };
     setProblem(null);
+    const holderId = paysWith.holderFor(klass.id, who?.id);
     // Pressed on the class's own page: what they picked there.
     const gear = shown.current.openId === klass.id ? bring.gear : {};
     let outcome: AgreementsOutcome<BookResult>;
@@ -549,13 +575,17 @@ export function TimetableScreen({
           classId: klass.id,
           ...(who ? { forPersonId: who.id } : {}),
           ...(press === "online" ? { online: true } : {}),
+          // The one they picked on its page to pay with, in place of the host's own.
+          ...(holderId ? { holderId } : {}),
           ...(press === "pay" ? { payNow: true } : {}),
           ...(agreed && press === "book" ? { waitlist: false } : {}),
+          ...answers.of(klass.id, who?.id),
           ...gear,
         }),
       );
     } catch (error) {
       setNeeds(null);
+      setAdult(null);
       const sign = signingRefusal(error);
       if (
         sign &&
@@ -581,6 +611,7 @@ export function TimetableScreen({
     // Whatever the answer, a date of birth given a moment ago is behind them.
     setNeeds(null);
     setSigns(null);
+    if (outcome.kind !== "done" || outcome.value.result !== "refused") setAdult(null);
     if (outcome.kind === "due") {
       // Only while the class is still open, for the same person: a late answer never takes over
       // what the member has moved on to.
@@ -611,6 +642,14 @@ export function TimetableScreen({
         setNeeds({ klass, asked: age, press, who });
         return;
       }
+      const needsAdult = adultAsk(result);
+      if (needsAdult && here) {
+        setOpenId(klass.id);
+        setDue(null);
+        setAdult({ klass, asked: needsAdult, press, who });
+        return;
+      }
+      setAdult(null);
       // Pressed on its row: the class's page asks what it needs, so nothing is refused yet.
       if (result.reason === "gear" && from !== klass.id && here) {
         setOpenId(klass.id);
@@ -628,13 +667,15 @@ export function TimetableScreen({
     }
     setDue(null);
     const repeating = everyWeek === klass.id;
+    const comes = answers.of(klass.id, who?.id);
+    answers.forget(klass.id, who?.id);
     if (result.result === "pending") {
       setPaying({
         klass,
         who,
         orderId: result.orderId,
         minutes: minutesHeld(result.expiresAt),
-        weekly: repeating ? gear : null,
+        weekly: repeating ? { gear, comes } : null,
       });
       return;
     }
@@ -654,7 +695,7 @@ export function TimetableScreen({
     if (repeating) {
       if (result.result === "booked") shown.current = { ...shown.current, openId: null };
       // The picks on its page are this press's: the page may be another's by now.
-      await weekly.set(klass.id, name, klass.timeZone, who?.id, gear);
+      await weekly.set(klass.id, name, klass.timeZone, who?.id, gear, comes);
       return;
     }
     // Waiting: the class's page now says where they are in line, and the list does in a line.
@@ -671,7 +712,7 @@ export function TimetableScreen({
   async function askCancel(klass: TimetableClass, bookingId: string) {
     setProblem(null);
     try {
-      const answer = await cancel.mutateAsync({ bookingId });
+      const { answer, withChildren } = await askToCancel(cancel.mutateAsync, bookingId);
       if (answer.result === "refused") refuse(klass.id, refusalMessage(answer));
       else {
         setAsked({
@@ -680,7 +721,9 @@ export function TimetableScreen({
           bookingId,
           state: answer.state,
           message: answer.message,
+          withChildren,
           fee: answer.fee ?? null,
+          makeUp: Boolean(answer.makeUp),
         });
       }
     } catch {
@@ -707,7 +750,9 @@ export function TimetableScreen({
           bookingId: sure.bookingId,
           confirm: true,
           expect: sure.state,
+          ...(sure.withChildren ? { withChildren: true } : {}),
           expectFee: sure.fee ?? 0,
+          ...(sure.makeUp ? { expectMakeUp: true } : {}),
         });
         if (result.result === "refused") {
           setAsked(null);
@@ -910,7 +955,9 @@ export function TimetableScreen({
           bookingId,
           state: answer.state,
           message: answer.message,
+          withChildren: false,
           fee: answer.fee ?? null,
+          makeUp: Boolean(answer.makeUp),
         });
         return;
       }
@@ -943,6 +990,13 @@ export function TimetableScreen({
   const answering = cancel.isPending || leave.isPending;
   const openedBooking = opened && bookingFor(opened.id, mine.data?.bookings);
   const link = useClassLink(bookings, openedBooking ?? null, now);
+  // What pays for the opened class, while it is still to book.
+  const paysWith = usePayWithRow(
+    bookings,
+    opened && mine.data && !openedBooking && !isPast(opened) && !opensLabel(opened)
+      ? { classId: opened.id, forPersonId: chosen?.personId, zone: opened.timeZone }
+      : null,
+  );
   const openedWaiting = opened && waitingFor(opened.id, mine.data?.bookings);
   const place = openedBooking ?? openedWaiting;
   // What it needs, for whoever it is booked for: before it is booked, and on the booking.
@@ -970,7 +1024,7 @@ export function TimetableScreen({
   useEffect(() => {
     if (passed && now) void fresh.current().catch(() => undefined);
   }, [passed, now]);
-  useWholeScreen(Boolean(opened || due || needs || signs || paying));
+  useWholeScreen(Boolean(opened || due || needs || signs || adult || paying));
 
   /** "Cancel booking", which asks the host what it costs first. */
   const cancelIt = (klass: TimetableClass, bookingId: string): ClassViewAction => ({
@@ -979,6 +1033,24 @@ export function TimetableScreen({
     busy: cancel.isPending,
     onPress: () => void askCancel(klass, bookingId),
   });
+
+  /** Every week from this class on, which may ask first which adult comes with a child. */
+  async function setWeekly(klass: TimetableClass, who: Who) {
+    let asks = false;
+    await weekly.set(
+      klass.id,
+      klass.title ?? "Class",
+      klass.timeZone,
+      who?.id,
+      bring.gear,
+      answers.of(klass.id, who?.id),
+      (asked) => {
+        asks = true;
+        setAdult({ klass, asked, press: "weekly", who });
+      },
+    );
+    if (!asks) setAdult(null);
+  }
 
   /** A late cancel waiting for the member's yes. */
   function lateOf(klass: TimetableClass): LateCancel | null {
@@ -1010,7 +1082,7 @@ export function TimetableScreen({
         setToast(null);
         if (repeatId) weekly.askStop({ repeatId, weekday: offer.weekday, held: offer.held });
         else if (theirs) {
-          void weekly.set(klass.id, klass.title ?? "Class", klass.timeZone, forPerson?.id);
+          void setWeekly(klass, forPerson);
         } else setEveryWeek(on ? klass.id : null);
       },
     };
@@ -1051,9 +1123,7 @@ export function TimetableScreen({
           label: t("gym.repeat.bookEvery", { day: weekdayName(offer.weekday) }),
           busy: weekly.busy,
           onPress: () => {
-            if (!bring.ready()) return;
-            const name = klass.title ?? "Class";
-            void weekly.set(klass.id, name, klass.timeZone, forPerson?.id, bring.gear);
+            if (bring.ready()) void setWeekly(klass, forPerson);
           },
         },
       ],
@@ -1241,12 +1311,13 @@ export function TimetableScreen({
       };
     }
     return {
-      // What would pay for the class is not given by the host before booking: the words name
-      // what a member holds.
+      // What the host says would pay for it; until it has, the words name what a member holds.
       line:
         bring.missing ??
         [
-          t("gym.bookings.bookedWith", { membershipName: "your membership or pass" }),
+          t("gym.bookings.bookedWith", {
+            membershipName: paysWith.title ?? "your membership or pass",
+          }),
           repeating ? (bring.eachTime ?? bring.line) : bring.line,
         ]
           .filter(Boolean)
@@ -1294,7 +1365,8 @@ export function TimetableScreen({
           // The weeks after are paid for by what they hold then, never by the card (ADR 2311).
           paidFirst.current = words;
           const { id, title: name, timeZone } = klass;
-          void weekly.set(id, name ?? "Class", timeZone, who?.id, paying.weekly);
+          const { gear, comes } = paying.weekly;
+          void weekly.set(id, name ?? "Class", timeZone, who?.id, gear, comes);
         }}
         onGone={(words) => {
           setPaying(null);
@@ -1314,6 +1386,23 @@ export function TimetableScreen({
         back={needs.klass.title ?? "Class"}
         onBack={() => setNeeds(null)}
         onGiven={() => bookIt(needs.klass, needs.press, needs.who)}
+      />
+    );
+
+  if (adult)
+    return (
+      <AdultStep
+        key={`${adult.klass.id}:${adult.asked.reason}`}
+        asked={adult.asked}
+        gear={{ bookings, classId: adult.klass.id }}
+        back={adult.klass.title ?? "Class"}
+        onBack={() => setAdult(null)}
+        {...(adult.press === "join" ? { submitLabel: t("gym.app.class.joinWaitlist") } : {})}
+        onAnswer={(answer) => {
+          const { klass, press, who } = adult;
+          answers.add(klass.id, who?.id, answer);
+          return press === "weekly" ? setWeekly(klass, who) : bookIt(klass, press, who);
+        }}
       />
     );
 
@@ -1360,6 +1449,8 @@ export function TimetableScreen({
         className={opened.title ?? "Class"}
         zone={opened.timeZone}
         forPersonId={forPerson?.id}
+        forName={forPerson?.name}
+        asksAdult={opened.adult.under !== null || opened.adult.tick !== null}
         bring={opened && !place ? bring : undefined}
         onBack={() => setDatesOpen(false)}
         onBooked={(said) => {
@@ -1427,6 +1518,7 @@ export function TimetableScreen({
             bookingFor(opened.id, mine.data?.bookings),
             openedWaiting,
             now,
+            people.find((p) => p.self)?.personId,
           ).map((fact) =>
             coach && coaches?.has(coach) && fact.label === t("gym.bookings.coach")
               ? { ...fact, onPress: () => setCoachOf({ classId: opened.id, id: coach }) }
@@ -1441,7 +1533,7 @@ export function TimetableScreen({
             weekly.problem
           }
           repeat={repeatOf(opened)}
-          rows={datesOf(opened)}
+          rows={[...paysWith.rows, ...datesOf(opened)]}
           {...footOf(opened)}
         >
           <WhatToBring bring={bring} />
@@ -1502,6 +1594,7 @@ export function TimetableScreen({
         }}
       />
       <StopSheet steps={weekly} />
+      {paysWith.sheet}
     </View>
   );
 }

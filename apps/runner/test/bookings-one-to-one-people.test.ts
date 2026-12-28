@@ -204,6 +204,42 @@ describe("the same time every week", { timeout: 60_000 }, () => {
     expect(await hold(next)).toMatchObject({ result: "held" });
   });
 
+  it("costs what people on a plan pay, for a coach who is paid directly", async () => {
+    const coach = await newCoach({ paysDirect: true });
+    const serviceId = await newOneToOne([coach], {
+      lengths: [{ minutes: 60, price: 70, memberPrice: 50 }],
+      payThere: false,
+      opensDays: 9,
+    });
+    const who = await member("on-a-plan");
+    await membershipFor(who.personId);
+    const first = await book(who, serviceId, at(1), { payThere: true });
+    expect(first).toMatchObject({ result: "booked", owes: 50 });
+    const held = await call(
+      "coachHoldWeekly",
+      { appointmentId: first.appointmentId },
+      asCoach(coach),
+    );
+    expect(held).toMatchObject({ result: "held", booked: 1, missed: [] });
+    await run(
+      "record.update",
+      { object: "bookings.service", id: serviceId, values: { opensDays: 16 } },
+      staff(),
+    );
+    // The hourly run asks the host what they pay too.
+    const tick = new Date();
+    tick.setUTCMinutes(7, 0, 0);
+    await runAutomationCron(env, new Date(tick.getTime() + 11 * HOUR));
+    await waitWithJobs(async () => {
+      expect(await list(APPT, "weekly", held.weeklyId)).toHaveLength(2);
+    }, SOON);
+    const weeks = await list(APPT, "weekly", held.weeklyId);
+    expect(weeks.map((w) => [w.values.amount, w.values.direct])).toEqual([
+      [50, true],
+      [50, true],
+    ]);
+  });
+
   it("ends when the client pauses, and is kept through a pause where the coach says so", async () => {
     const coach = await newCoach();
     const serviceId = await newOneToOne([coach], { payThere: false, opensDays: 14 });

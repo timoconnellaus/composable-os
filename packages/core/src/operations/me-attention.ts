@@ -13,7 +13,8 @@ const item = z.object({
   kind: z
     .enum(ATTENTION_KINDS)
     .describe(
-      "agree: a document to agree to (me.agreements.due has it). card_failing: a card payment " +
+      "agree: a document to agree to (me.agreements.due has it). agree_soon: one whose signature " +
+        "runs out within two weeks, to sign again now (its soon). card_failing: a card payment " +
         "for a subscription you pay failed. to_pay: an amount you owe and have not paid. " +
         "confirm_payment: a payment waits for you to confirm " +
         "it with your bank. balance_due: the rest of a deposit to pay. finish_paying: an order " +
@@ -36,7 +37,7 @@ const item = z.object({
     .string()
     .nullable()
     .describe(
-      "The moment it is about: the version taking effect, the first failed payment, the " +
+      "The moment it is about: the version taking effect, the last day a signature counts, the first failed payment, the " +
         "payment started, the balance due, the held order expiring, the pass or trial ending, " +
         "the form's link expiring",
     ),

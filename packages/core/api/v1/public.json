@@ -156,6 +156,114 @@
       "invalidates": []
     },
     {
+      "name": "ages.adults",
+      "description": "What some records with ages (class types, rooms) ask of an adult with a child: under what age one must be with them (null for no age), how many children one adult can bring, whether the adult needs a place of their own, and the business's own words ticked before booking. With personId and day, for a customer about themselves or someone they act for, or a person on the staff: whether that person needs one that day (null with no date of birth), and the adults linked to them who can be named. Read-only.",
+      "risk": "read",
+      "audiences": ["public"],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 81,
+            "description": "The object, e.g. x.bookings.classtype"
+          },
+          "ids": {
+            "minItems": 1,
+            "maxItems": 200,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            }
+          },
+          "personId": {
+            "description": "Who it is for",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "day": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+            "description": "The day it is on, YYYY-MM-DD, as its own clock has it"
+          }
+        },
+        "required": ["object", "ids"]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "under": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "most": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "place": {
+                  "type": "boolean"
+                },
+                "tick": {
+                  "type": ["string", "null"]
+                },
+                "needed": {
+                  "description": "They need one that day; null when not known",
+                  "type": ["boolean", "null"]
+                }
+              },
+              "required": ["id", "under", "most", "place", "tick", "needed"],
+              "additionalProperties": false
+            }
+          },
+          "adults": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "personId": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "self": {
+                  "type": "boolean"
+                }
+              },
+              "required": ["personId", "name", "self"],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": ["items", "adults"],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
       "name": "agreement.guestVersions",
       "description": "The words a visitor buying without an account is asked to agree to: each version named (by the versionId of an agreements_due refusal from a buying call), as it will be recorded: its title, body, tick label, health questions and how it is agreed to. Only the version in effect of a live document attached somewhere and asked of everyone; any other id (an older version, one scheduled for later) is left out. The business's text, never anyone's personal data. Read-only.",
       "risk": "read",
@@ -270,6 +378,273 @@
           }
         },
         "required": ["versions"],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
+      "name": "agreement.link.sign",
+      "description": "Sign from the emailed link, for yourself: type your name and agree to each document the page showed (agreements, one for each). It is done once, and a copy is emailed to you.",
+      "risk": "write",
+      "audiences": ["public"],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The link's id (agl_…)"
+          },
+          "token": {
+            "type": "string",
+            "maxLength": 128,
+            "description": "The token in the link"
+          },
+          "typedName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "The name the person typed beside the box: personal data, never shown to an AI"
+          },
+          "agreements": {
+            "minItems": 1,
+            "maxItems": 20,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "versionId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64,
+                  "description": "The version read (agv_…)"
+                },
+                "signature": {
+                  "type": "object",
+                  "properties": {
+                    "width": {
+                      "type": "number",
+                      "const": 1000
+                    },
+                    "height": {
+                      "type": "number",
+                      "const": 400
+                    },
+                    "strokes": {
+                      "minItems": 1,
+                      "maxItems": 30,
+                      "type": "array",
+                      "items": {
+                        "minItems": 1,
+                        "maxItems": 5000,
+                        "type": "array",
+                        "items": {
+                          "type": "array",
+                          "prefixItems": [
+                            {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 1000
+                            },
+                            {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 400
+                            }
+                          ],
+                          "items": false,
+                          "minItems": 2,
+                          "maxItems": 2
+                        }
+                      }
+                    }
+                  },
+                  "required": ["width", "height", "strokes"],
+                  "additionalProperties": false,
+                  "description": "A drawn signature as strokes in a 1000 by 400 box: personal data"
+                },
+                "answers": {
+                  "minItems": 1,
+                  "maxItems": 40,
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "key": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 40
+                      },
+                      "yes": {
+                        "type": "boolean"
+                      },
+                      "note": {
+                        "type": "string",
+                        "maxLength": 1000
+                      }
+                    },
+                    "required": ["key", "yes"],
+                    "additionalProperties": false
+                  },
+                  "description": "A health form's answers: health information, never shown to an AI or logged"
+                }
+              },
+              "required": ["versionId"],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": ["id", "token", "typedName", "agreements"],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "state": {
+            "type": "string",
+            "const": "signed"
+          },
+          "firstName": {
+            "type": "string"
+          }
+        },
+        "required": ["state", "firstName"],
+        "additionalProperties": false
+      },
+      "invalidates": ["agreement.guestVersions", "agreement.link.view"]
+    },
+    {
+      "name": "agreement.link.view",
+      "description": "See what a guest is asked to sign before they come, from the link emailed to them: their first name, the business and the documents. The link opens this one page, for two weeks. A wrong id, a wrong token and an old link are all not found. Read-only.",
+      "risk": "read",
+      "audiences": ["public"],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The link's id (agl_…)"
+          },
+          "token": {
+            "type": "string",
+            "maxLength": 128,
+            "description": "The token in the link"
+          }
+        },
+        "required": ["id", "token"],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "state": {
+            "type": "string",
+            "enum": ["waiting", "signed"]
+          },
+          "firstName": {
+            "type": "string"
+          },
+          "business": {
+            "type": "string"
+          },
+          "watching": {
+            "type": "boolean",
+            "description": "They come to watch, not to take part"
+          },
+          "documents": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "documentId": {
+                  "type": "string"
+                },
+                "number": {
+                  "type": "number"
+                },
+                "kind": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "body": {},
+                "tickLabel": {
+                  "type": "string"
+                },
+                "childTickLabel": {
+                  "description": "The tick label for a parent or guardian agreeing for a child, {name} for the child",
+                  "type": ["string", "null"]
+                },
+                "questions": {
+                  "anyOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "key": {
+                            "type": "string"
+                          },
+                          "text": {
+                            "type": "string"
+                          },
+                          "childText": {
+                            "description": "As a parent or guardian is asked it, {name} where the child's first name goes",
+                            "type": "string"
+                          },
+                          "noteOnYes": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": ["key", "text", "noteOnYes"],
+                        "additionalProperties": false
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "how": {
+                  "type": "string",
+                  "enum": ["typed", "drawn"]
+                },
+                "effectiveFrom": {
+                  "type": "string"
+                },
+                "hash": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "documentId",
+                "number",
+                "kind",
+                "title",
+                "body",
+                "tickLabel",
+                "childTickLabel",
+                "questions",
+                "how",
+                "effectiveFrom",
+                "hash"
+              ],
+              "additionalProperties": false
+            },
+            "description": "What to read and agree to, in order"
+          }
+        },
+        "required": ["state", "firstName", "business", "watching", "documents"],
         "additionalProperties": false
       },
       "invalidates": []
@@ -1082,6 +1457,51 @@
                   "type": "string",
                   "minLength": 1,
                   "maxLength": 64
+                },
+                "amount": {
+                  "description": "What the buyer pays for each, in the minor unit, for a thing sold for what they like to pay: at least its least. Refused on anything with a set price",
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "gift": {
+                  "description": "What they give on top to the thing's cause, in the minor unit: a line of its own",
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9007199254740991
+                },
+                "people": {
+                  "description": "Who is coming, for a thing booked by name (an event's ticket): {} is the buyer, { personId } a child of theirs, { name, email? } a guest. One place each, so `quantity` is not needed. Left out, the first is the buyer's and the rest are guests with no name",
+                  "minItems": 1,
+                  "maxItems": 1000,
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "personId": {
+                        "description": "A child linked to the buyer. Left out with no name: the buyer",
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 64
+                      },
+                      "name": {
+                        "description": "A guest's name",
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 80
+                      },
+                      "email": {
+                        "description": "The guest's address, which their own link is sent to",
+                        "type": "string",
+                        "maxLength": 320
+                      }
+                    }
+                  }
+                },
+                "firstDay": {
+                  "description": "The first day of a pass whose buyer picks it (YYYY-MM-DD): from today, up to as many days ahead as the pass allows. Left out: today",
+                  "type": "string",
+                  "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
                 }
               },
               "required": ["object", "id"]
@@ -1332,6 +1752,280 @@
           }
         },
         "required": ["currency", "amounts", "years", "maxDaysAhead"],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
+      "name": "guest.sign",
+      "description": "Sign what the business asks of you, from the link to the place somebody booked for you: say you are 18 or over, and agree to each document the page showed (agreements, one for each). Nobody under 18 signs for themselves: their parent or guardian books them.",
+      "risk": "write",
+      "audiences": ["public"],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The place's id (opn_…), from the link"
+          },
+          "token": {
+            "type": "string",
+            "maxLength": 128,
+            "description": "The token in the link"
+          },
+          "adult": {
+            "type": "boolean",
+            "const": true,
+            "description": "They said they are 18 or over"
+          },
+          "typedName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "The name the person typed beside the box: personal data, never shown to an AI"
+          },
+          "agreements": {
+            "minItems": 1,
+            "maxItems": 20,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "versionId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64,
+                  "description": "The version read (agv_…)"
+                },
+                "signature": {
+                  "type": "object",
+                  "properties": {
+                    "width": {
+                      "type": "number",
+                      "const": 1000
+                    },
+                    "height": {
+                      "type": "number",
+                      "const": 400
+                    },
+                    "strokes": {
+                      "minItems": 1,
+                      "maxItems": 30,
+                      "type": "array",
+                      "items": {
+                        "minItems": 1,
+                        "maxItems": 5000,
+                        "type": "array",
+                        "items": {
+                          "type": "array",
+                          "prefixItems": [
+                            {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 1000
+                            },
+                            {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 400
+                            }
+                          ],
+                          "items": false,
+                          "minItems": 2,
+                          "maxItems": 2
+                        }
+                      }
+                    }
+                  },
+                  "required": ["width", "height", "strokes"],
+                  "additionalProperties": false,
+                  "description": "A drawn signature as strokes in a 1000 by 400 box: personal data"
+                },
+                "answers": {
+                  "minItems": 1,
+                  "maxItems": 40,
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "key": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 40
+                      },
+                      "yes": {
+                        "type": "boolean"
+                      },
+                      "note": {
+                        "type": "string",
+                        "maxLength": 1000
+                      }
+                    },
+                    "required": ["key", "yes"],
+                    "additionalProperties": false
+                  },
+                  "description": "A health form's answers: health information, never shown to an AI or logged"
+                }
+              },
+              "required": ["versionId"],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": ["id", "token", "adult", "typedName", "agreements"],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "signed": {
+            "type": "boolean",
+            "const": true
+          }
+        },
+        "required": ["signed"],
+        "additionalProperties": false
+      },
+      "invalidates": ["guest.view"]
+    },
+    {
+      "name": "guest.view",
+      "description": "See the place somebody booked for you, from the link you were given: what it is at, who booked it, and the documents the business asks you to sign. The link opens this one page, until the place is given up or 60 days are over. A wrong id, a wrong token and an old link are all not found. Read-only.",
+      "risk": "read",
+      "audiences": ["public"],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The place's id (opn_…), from the link"
+          },
+          "token": {
+            "type": "string",
+            "maxLength": 128,
+            "description": "The token in the link"
+          }
+        },
+        "required": ["id", "token"],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "business": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string",
+            "description": "The name the buyer gave"
+          },
+          "bookedBy": {
+            "description": "The first name of who booked it",
+            "type": ["string", "null"]
+          },
+          "title": {
+            "description": "What the place is at",
+            "type": ["string", "null"]
+          },
+          "signed": {
+            "type": "boolean",
+            "description": "You signed from this link"
+          },
+          "documents": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "documentId": {
+                  "type": "string"
+                },
+                "number": {
+                  "type": "number"
+                },
+                "kind": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "body": {},
+                "tickLabel": {
+                  "type": "string"
+                },
+                "childTickLabel": {
+                  "description": "The tick label for a parent or guardian agreeing for a child, {name} for the child",
+                  "type": ["string", "null"]
+                },
+                "questions": {
+                  "anyOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "key": {
+                            "type": "string"
+                          },
+                          "text": {
+                            "type": "string"
+                          },
+                          "childText": {
+                            "description": "As a parent or guardian is asked it, {name} where the child's first name goes",
+                            "type": "string"
+                          },
+                          "noteOnYes": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": ["key", "text", "noteOnYes"],
+                        "additionalProperties": false
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "how": {
+                  "type": "string",
+                  "enum": ["typed", "drawn"]
+                },
+                "effectiveFrom": {
+                  "type": "string"
+                },
+                "hash": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "documentId",
+                "number",
+                "kind",
+                "title",
+                "body",
+                "tickLabel",
+                "childTickLabel",
+                "questions",
+                "how",
+                "effectiveFrom",
+                "hash"
+              ],
+              "additionalProperties": false
+            },
+            "description": "What is still to sign"
+          }
+        },
+        "required": ["business", "name", "bookedBy", "title", "signed", "documents"],
         "additionalProperties": false
       },
       "invalidates": []
@@ -2934,7 +3628,13 @@
         ],
         "additionalProperties": false
       },
-      "invalidates": ["order.delivery.get", "order.quote", "order.toPay", "order.view"]
+      "invalidates": [
+        "order.delivery.get",
+        "order.prices",
+        "order.quote",
+        "order.toPay",
+        "order.view"
+      ]
     },
     {
       "name": "order.applyGiftCard",
@@ -3171,7 +3871,13 @@
         ],
         "additionalProperties": false
       },
-      "invalidates": ["order.delivery.get", "order.quote", "order.toPay", "order.view"]
+      "invalidates": [
+        "order.delivery.get",
+        "order.prices",
+        "order.quote",
+        "order.toPay",
+        "order.view"
+      ]
     },
     {
       "name": "order.checkout",
@@ -3241,7 +3947,13 @@
         "required": ["url", "amount", "currency", "kind", "expiresAt", "credit"],
         "additionalProperties": false
       },
-      "invalidates": ["order.delivery.get", "order.quote", "order.toPay", "order.view"]
+      "invalidates": [
+        "order.delivery.get",
+        "order.prices",
+        "order.quote",
+        "order.toPay",
+        "order.view"
+      ]
     },
     {
       "name": "order.delivery.get",
@@ -3355,6 +4067,161 @@
       "invalidates": []
     },
     {
+      "name": "order.prices",
+      "description": "What things on sale cost, for a list of them: what everybody pays, what people on a plan pay, and what the person asked about would pay for one now, when they may buy it, and what giving it up gives back. A visitor pays what everybody pays. A signed-in customer asks for themselves or someone they act for; staff name a person. Before any offer (discount.onSale); what a purchase comes to is order.quote's. Plans are not answered. Amounts are in the currency's minor unit; 0 is free. Read-only.",
+      "risk": "read",
+      "audiences": ["public"],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 81,
+            "description": "What is sold, e.g. ticketing.tickettype"
+          },
+          "ids": {
+            "minItems": 1,
+            "maxItems": 100,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            }
+          },
+          "personId": {
+            "description": "Who it is for (per_…)",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "location": {
+            "description": "The home location to price them at; left out, the person's own",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "required": ["object", "ids"]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "currency": {
+            "type": ["string", "null"]
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "price": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "What everybody pays; null: it has no price yet"
+                },
+                "member": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "What people on a plan pay; null: the same as everybody"
+                },
+                "somePlans": {
+                  "type": "boolean",
+                  "description": "Only some plans get the lower price"
+                },
+                "yours": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "What this person pays for one"
+                },
+                "opensAt": {
+                  "description": "When this person may buy it, while that is still to come",
+                  "type": ["string", "null"]
+                },
+                "over": {
+                  "type": "boolean",
+                  "description": "It is no longer on sale"
+                },
+                "pullOut": {
+                  "anyOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "gives": {
+                            "type": "string",
+                            "enum": ["money", "credit", "nothing"]
+                          },
+                          "part": {
+                            "type": "number",
+                            "description": "Of what was paid, as a percent"
+                          },
+                          "until": {
+                            "type": "string",
+                            "description": "When this step is over (ISO 8601)"
+                          }
+                        },
+                        "required": ["gives", "part", "until"],
+                        "additionalProperties": false
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "What giving one up gives back, first step first; null or empty: ask staff"
+                }
+              },
+              "required": [
+                "id",
+                "price",
+                "member",
+                "somePlans",
+                "yours",
+                "opensAt",
+                "over",
+                "pullOut"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": ["currency", "items"],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
       "name": "order.quote",
       "description": "Price a basket without starting an order: the host's price of each line, the delivery (its postage, nothing when the goods reach the option's free-over amount), the total and what is available, exactly as order.start would charge. Holds nothing and writes nothing: stock is held only once an order is started. Refuses what order.start refuses (not for sale, not sold that way, an address outside the option's countries) and reports, in `problems`, what the buyer still has to do (choose a delivery, give an address) and what is sold out or short; `ready` is true when none is left. Money off is worked out as order.start would: a membership's price by itself, and `code` (the better of the two), without holding a use of it; a code that does not apply is reported as code_not_valid. Amounts are in the currency's minor unit. Read-only.",
       "risk": "read",
@@ -3393,6 +4260,51 @@
                   "type": "string",
                   "minLength": 1,
                   "maxLength": 64
+                },
+                "amount": {
+                  "description": "What the buyer pays for each, in the minor unit, for a thing sold for what they like to pay: at least its least. Refused on anything with a set price",
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "gift": {
+                  "description": "What they give on top to the thing's cause, in the minor unit: a line of its own",
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9007199254740991
+                },
+                "people": {
+                  "description": "Who is coming, for a thing booked by name (an event's ticket): {} is the buyer, { personId } a child of theirs, { name, email? } a guest. One place each, so `quantity` is not needed. Left out, the first is the buyer's and the rest are guests with no name",
+                  "minItems": 1,
+                  "maxItems": 1000,
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "personId": {
+                        "description": "A child linked to the buyer. Left out with no name: the buyer",
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 64
+                      },
+                      "name": {
+                        "description": "A guest's name",
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 80
+                      },
+                      "email": {
+                        "description": "The guest's address, which their own link is sent to",
+                        "type": "string",
+                        "maxLength": 320
+                      }
+                    }
+                  }
+                },
+                "firstDay": {
+                  "description": "The first day of a pass whose buyer picks it (YYYY-MM-DD): from today, up to as many days ahead as the pass allows. Left out: today",
+                  "type": "string",
+                  "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
                 }
               },
               "required": ["object", "id"]
@@ -3986,7 +4898,13 @@
         ],
         "additionalProperties": false
       },
-      "invalidates": ["order.delivery.get", "order.quote", "order.toPay", "order.view"]
+      "invalidates": [
+        "order.delivery.get",
+        "order.prices",
+        "order.quote",
+        "order.toPay",
+        "order.view"
+      ]
     },
     {
       "name": "order.removeGiftCard",
@@ -4217,7 +5135,13 @@
         ],
         "additionalProperties": false
       },
-      "invalidates": ["order.delivery.get", "order.quote", "order.toPay", "order.view"]
+      "invalidates": [
+        "order.delivery.get",
+        "order.prices",
+        "order.quote",
+        "order.toPay",
+        "order.view"
+      ]
     },
     {
       "name": "order.start",
@@ -4258,6 +5182,51 @@
                   "type": "string",
                   "minLength": 1,
                   "maxLength": 64
+                },
+                "amount": {
+                  "description": "What the buyer pays for each, in the minor unit, for a thing sold for what they like to pay: at least its least. Refused on anything with a set price",
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "gift": {
+                  "description": "What they give on top to the thing's cause, in the minor unit: a line of its own",
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9007199254740991
+                },
+                "people": {
+                  "description": "Who is coming, for a thing booked by name (an event's ticket): {} is the buyer, { personId } a child of theirs, { name, email? } a guest. One place each, so `quantity` is not needed. Left out, the first is the buyer's and the rest are guests with no name",
+                  "minItems": 1,
+                  "maxItems": 1000,
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "personId": {
+                        "description": "A child linked to the buyer. Left out with no name: the buyer",
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 64
+                      },
+                      "name": {
+                        "description": "A guest's name",
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 80
+                      },
+                      "email": {
+                        "description": "The guest's address, which their own link is sent to",
+                        "type": "string",
+                        "maxLength": 320
+                      }
+                    }
+                  }
+                },
+                "firstDay": {
+                  "description": "The first day of a pass whose buyer picks it (YYYY-MM-DD): from today, up to as many days ahead as the pass allows. Left out: today",
+                  "type": "string",
+                  "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
                 }
               },
               "required": ["object", "id"]
@@ -4693,7 +5662,13 @@
         ],
         "additionalProperties": false
       },
-      "invalidates": ["order.delivery.get", "order.quote", "order.toPay", "order.view"]
+      "invalidates": [
+        "order.delivery.get",
+        "order.prices",
+        "order.quote",
+        "order.toPay",
+        "order.view"
+      ]
     },
     {
       "name": "order.toPay",
@@ -6059,6 +7034,12 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 64
+          },
+          "location": {
+            "description": "What one location has, for a thing kept in places that are at locations: available is then no more than its places hold",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
           }
         },
         "required": ["object", "id"]
@@ -6076,6 +7057,10 @@
             "type": "string",
             "enum": ["in_stock", "low", "sold_out"],
             "description": "`low` only when the object shows a low-stock warning and few are left"
+          },
+          "counted": {
+            "description": "Staff only: false for a thing nobody counts, which is always in stock",
+            "type": "boolean"
           },
           "available": {
             "description": "How many can be bought now. Shown to outsiders only when `show` allows",
@@ -6121,6 +7106,26 @@
               "required": ["place", "onHand"],
               "additionalProperties": false
             }
+          },
+          "here": {
+            "description": "Staff only: what stock.adjust takes to correct it (at the location asked for), and how many are there. Left out when nobody counts it, or it is not kept at that location",
+            "type": "object",
+            "properties": {
+              "object": {
+                "type": "string"
+              },
+              "id": {
+                "type": "string"
+              },
+              "place": {
+                "type": ["string", "null"]
+              },
+              "onHand": {
+                "type": "number"
+              }
+            },
+            "required": ["object", "id", "place", "onHand"],
+            "additionalProperties": false
           },
           "recent": {
             "description": "Staff only: the last five movements, newest first; the rest is stock.movements",
@@ -6945,7 +7950,7 @@
     },
     {
       "name": "x.bookings.buy",
-      "description": "Pay for one class (a drop-in), on the website: for a visitor, or a customer with nothing to spend on it. The host makes the booking held while it is paid for (a place kept), prices it from the class's drop-in price, and starts its order; nothing is paid here. The buyer then calls order.checkout with the order's id (and a guest's token) to pay on the provider's page: the verified payment books them; an order left unpaid expires after a few minutes and the place goes back. The same rules as booking hold (when booking opens and closes, booked by the business only, one booking per person per class); a full class is refused (only customers with a membership or pass wait for a place). A signed-in customer buys as themselves, or for a child the business linked to them (forPersonId; they pay, it is the child's booking); a guest gives their email address. Cancelled in time, or by the business, the money goes back to the card once a member of staff approves the refund; cancelled late, it is kept. What they borrow or buy for it (gear) is added to the one price. Amounts in the currency's minor unit. (Extension tool from Bookings 0.1.0.)",
+      "description": "Pay for one class (a drop-in), on the website: for a visitor, or a customer with nothing to spend on it. The host makes the booking held while it is paid for (a place kept), prices it from the class's drop-in price, and starts its order; nothing is paid here. The buyer then calls order.checkout with the order's id (and a guest's token) to pay on the provider's page: the verified payment books them; an order left unpaid expires after a few minutes and the place goes back. The same rules as booking hold (when booking opens and closes, booked by the business only, one booking per person per class); a full class is refused (only customers with a membership or pass wait for a place). A signed-in customer buys as themselves, or for a child the business linked to them (forPersonId; they pay, it is the child's booking); a guest gives their email address. Cancelled in time, or by the business, the money goes back to the card once a member of staff approves the refund; cancelled late, it is kept. A child with an adult who needs a place is one order for two places. What they borrow or buy for it (gear) is added to the one price. Amounts in the currency's minor unit. (Extension tool from Bookings 0.1.0.)",
       "risk": "write",
       "audiences": ["public"],
       "kind": "mutation",
@@ -6985,6 +7990,51 @@
             "default": false,
             "description": "Join online, taking no place in the room: only for a class that is here or online (its online, not only). Everyone in an online-only class joins online, with it or without.",
             "type": "boolean"
+          },
+          "adult": {
+            "type": "object",
+            "properties": {
+              "personId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64,
+                "description": "The adult on file: the caller, or another adult linked to that child"
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80,
+                "description": "An adult not on file, by name"
+              },
+              "gear": {
+                "maxItems": 20,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "item": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 64
+                    },
+                    "way": {
+                      "type": "string",
+                      "enum": ["own", "borrow", "buy", "none"]
+                    }
+                  },
+                  "required": ["item", "way"],
+                  "additionalProperties": {}
+                },
+                "description": "How the adult has each thing they need, where they need a place of their own"
+              }
+            },
+            "additionalProperties": false,
+            "description": "The adult coming with a child who is under the age one is needed at"
+          },
+          "ticked": {
+            "type": "string",
+            "maxLength": 300,
+            "description": "The business's own words they ticked, exactly as given (tick)"
           },
           "gear": {
             "maxItems": 20,
@@ -7098,6 +8148,13 @@
                   "most_at_once",
                   "ages",
                   "birth_date_needed",
+                  "adult_needed",
+                  "adult_is_child",
+                  "adult_full",
+                  "adult_place",
+                  "tick_needed",
+                  "adult_has_children",
+                  "adult_gear",
                   "needs",
                   "ask_first",
                   "said_no",
@@ -7105,7 +8162,7 @@
                   "limited",
                   "gear"
                 ],
-                "description": "needs: they need a level or a skill first (see needs: what, and where they get it). ask_first: nobody books it themselves; ask for a place with askPlace. said_no: they asked for a place in this class and staff said no. gear: it needs something they have not said how they have (see whatToBring), or a way that is no longer offered: ask again with gear. used_up: their plan's or pass's classes for that week, month or in all are used (see offer). overlap: they are in another class at the same time. in_row: straight before or after another, and two in a row is not allowed. most_in_day, most_at_once: they have as many classes booked as one person may, on that day or in all. ages: the class is for other ages (see ages, and message says how old they are). birth_date_needed: the class has ages and no date of birth is held (see ages): the customer gives it once, staff add it to the person, then try again. on_hold: the person's bookings are on hold (until when, in message). limited: it is outside what this one person can book. Staff may book them anyway when anyway names a code. no_drop_in: the class cannot be paid for online (no drop-in price). not_in_app: it is not paid for in the app (used online, or the business has that turned off). being_paid: their payment for it is going through. ask_desk: the address given cannot be used. try_later: too many places are held for payment just now. waitlist_closed: the class is full and it is too close to the start to wait for a place (nobody is moved in from the waitlist then). waitlist_full: as many wait as may. gone: the place that came free went to someone else; they are still on the waitlist. not_waiting: they are not on its waitlist now. not_open: booking has not opened yet (see opensAt). closed: booking has closed. not_online: this class is not joined online. not_running: the class was cancelled or is over. person_exists: someone on file has that email (see people). possible_duplicates: people on file may be this person (see people; book one of them, or ask again with confirmNew). staff_only: this class is booked by the business. no_use: nothing the customer holds can pay for it (see detail, and offers: what on sale covers it). not_in_plan: what they hold does not work at the class's location (see plans, what they could have that does). already_booked: they already have a place. full: no places left. too_late: the class has started, so it cannot be cancelled. not_found: no such class or booking of theirs. changed: it changed meanwhile; try again."
+                "description": "needs: they need a level or a skill first (see needs: what, and where they get it). ask_first: nobody books it themselves; ask for a place with askPlace. said_no: they asked for a place in this class and staff said no. gear: it needs something they have not said how they have (see whatToBring), or a way that is no longer offered: ask again with gear. used_up: their plan's or pass's classes for that week, month or in all are used (see offer). overlap: they are in another class at the same time. in_row: straight before or after another, and two in a row is not allowed. most_in_day, most_at_once: they have as many classes booked as one person may, on that day or in all. ages: the class is for other ages (see ages, and message says how old they are). birth_date_needed: the class has ages and no date of birth is held (see ages): the customer gives it once, staff add it to the person, then try again. adult_needed: they are under the age an adult must be with them at (see adult: who can come); ask who, then book with adult. adult_is_child: the one named is under 18. adult_full: that adult has as many children in the class as one can bring. adult_place: the adult needs a place too and cannot have one, so neither is booked. tick_needed: the business's words (adult.tick) are to be ticked first; book with ticked. adult_has_children: children are there with them (adult.children): cancel those too, or choose another adult first. adult_gear: the adult (adult.personId) has a place too and has not said how they have what it needs (see whatToBring): book again with adult.gear. on_hold: the person's bookings are on hold (until when, in message). limited: it is outside what this one person can book. Staff may book them anyway when anyway names a code. no_drop_in: the class cannot be paid for online (no drop-in price). not_in_app: it is not paid for in the app (used online, or the business has that turned off). being_paid: their payment for it is going through. ask_desk: the address given cannot be used. try_later: too many places are held for payment just now. waitlist_closed: the class is full and it is too close to the start to wait for a place (nobody is moved in from the waitlist then). waitlist_full: as many wait as may. gone: the place that came free went to someone else; they are still on the waitlist. not_waiting: they are not on its waitlist now. not_open: booking has not opened yet (see opensAt). closed: booking has closed. not_online: this class is not joined online. not_running: the class was cancelled or is over. person_exists: someone on file has that email (see people). possible_duplicates: people on file may be this person (see people; book one of them, or ask again with confirmNew). staff_only: this class is booked by the business. no_use: nothing the customer holds can pay for it (see detail, and offers: what on sale covers it). not_in_plan: what they hold does not work at the class's location (see plans, what they could have that does). already_booked: they already have a place. full: no places left. too_late: the class has started, so it cannot be cancelled. not_found: no such class or booking of theirs. changed: it changed meanwhile; try again."
               },
               "message": {
                 "type": "string"
@@ -7225,6 +8282,89 @@
                 "required": ["personId", "name", "self", "title", "words", "signIn"],
                 "additionalProperties": false,
                 "description": "For ages and birth_date_needed: who it is about, and the ages"
+              },
+              "adult": {
+                "type": "object",
+                "properties": {
+                  "personId": {
+                    "description": "Who it is for: the child",
+                    "type": ["string", "null"]
+                  },
+                  "name": {
+                    "type": ["string", "null"]
+                  },
+                  "self": {
+                    "type": "boolean",
+                    "description": "They are the one asking"
+                  },
+                  "under": {
+                    "description": "Under this age an adult comes with them",
+                    "type": ["number", "null"]
+                  },
+                  "most": {
+                    "description": "How many children one adult can bring",
+                    "type": ["number", "null"]
+                  },
+                  "place": {
+                    "type": "boolean",
+                    "description": "The adult needs a place of their own"
+                  },
+                  "adults": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "personId": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "self": {
+                          "type": "boolean",
+                          "description": "The one asking"
+                        }
+                      },
+                      "required": ["personId", "name", "self"],
+                      "additionalProperties": false
+                    },
+                    "description": "Who can come with them; anyone else is named"
+                  },
+                  "tick": {
+                    "description": "For tick_needed: the words to tick",
+                    "type": ["string", "null"]
+                  },
+                  "children": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "bookingId": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        }
+                      },
+                      "required": ["bookingId", "name"],
+                      "additionalProperties": false
+                    },
+                    "description": "For adult_has_children: the children there with them"
+                  }
+                },
+                "required": [
+                  "personId",
+                  "name",
+                  "self",
+                  "under",
+                  "most",
+                  "place",
+                  "adults",
+                  "tick",
+                  "children"
+                ],
+                "additionalProperties": false,
+                "description": "For the refusals about the adult with a child, and a tick"
               },
               "plans": {
                 "type": "array",
@@ -7541,6 +8681,45 @@
                 "description": "Who it is for by age: \"Ages 6 to 12\", \"16 and over\"; null when for everyone",
                 "type": ["string", "null"]
               },
+              "adult": {
+                "type": "object",
+                "properties": {
+                  "under": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "Under this age an adult is with them; null: none"
+                  },
+                  "most": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991,
+                    "description": "How many children one adult can bring"
+                  },
+                  "place": {
+                    "type": "boolean",
+                    "description": "The adult needs a place too, booked with the child's"
+                  },
+                  "tick": {
+                    "description": "The business's own words, ticked before booking",
+                    "type": ["string", "null"]
+                  }
+                },
+                "required": ["under", "most", "place", "tick"],
+                "additionalProperties": false,
+                "description": "What it asks of an adult with a child, and what is ticked before booking"
+              },
+              "watching": {
+                "description": "Anyone may come and watch, in the business's words; null when nothing is said",
+                "type": ["string", "null"]
+              },
               "needs": {
                 "anyOf": [
                   {
@@ -7761,6 +8940,8 @@
               "places",
               "waitlist",
               "ages",
+              "adult",
+              "watching",
               "needs",
               "askFirst",
               "asked",
@@ -8278,7 +9459,11 @@
                         "type": "number"
                       },
                       "price": {
-                        "description": "Paid on its own, in the major unit of `currency`; null: not sold alone",
+                        "description": "Paid on its own, in the major unit of `currency`: this person's price; null: not sold alone",
+                        "type": ["number", "null"]
+                      },
+                      "usual": {
+                        "description": "What everybody else pays, when this person's price is another; else null",
                         "type": ["number", "null"]
                       },
                       "uses": {
@@ -8286,11 +9471,11 @@
                         "description": "How many sessions of a pass or membership it uses"
                       },
                       "each": {
-                        "description": "What each of two people pays, where two can come",
+                        "description": "What each of two people pays, where two can come: one price for everybody, on a plan or not",
                         "type": ["number", "null"]
                       }
                     },
-                    "required": ["id", "minutes", "price", "uses", "each"],
+                    "required": ["id", "minutes", "price", "usual", "uses", "each"],
                     "additionalProperties": false
                   },
                   "description": "Shortest first"
@@ -9172,6 +10357,45 @@
                   "description": "Who it is for by age: \"Ages 6 to 12\", \"16 and over\"; null when for everyone",
                   "type": ["string", "null"]
                 },
+                "adult": {
+                  "type": "object",
+                  "properties": {
+                    "under": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Under this age an adult is with them; null: none"
+                    },
+                    "most": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "How many children one adult can bring"
+                    },
+                    "place": {
+                      "type": "boolean",
+                      "description": "The adult needs a place too, booked with the child's"
+                    },
+                    "tick": {
+                      "description": "The business's own words, ticked before booking",
+                      "type": ["string", "null"]
+                    }
+                  },
+                  "required": ["under", "most", "place", "tick"],
+                  "additionalProperties": false,
+                  "description": "What it asks of an adult with a child, and what is ticked before booking"
+                },
+                "watching": {
+                  "description": "Anyone may come and watch, in the business's words; null when nothing is said",
+                  "type": ["string", "null"]
+                },
                 "needs": {
                   "anyOf": [
                     {
@@ -9392,6 +10616,8 @@
                 "places",
                 "waitlist",
                 "ages",
+                "adult",
+                "watching",
                 "needs",
                 "askFirst",
                 "asked",
@@ -9585,6 +10811,15 @@
                     "required": ["way", "price", "free"],
                     "additionalProperties": false
                   }
+                },
+                "gone": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": ["own", "borrow", "buy", "none"],
+                    "description": "own (they have some), borrow, buy, or none (go without, only for nice to have)"
+                  },
+                  "description": "Ways usually offered that there are none left for: all lent, or sold out"
                 },
                 "said": {
                   "anyOf": [
@@ -10542,6 +11777,11 @@
             "minLength": 1,
             "maxLength": 64
           },
+          "firstDay": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "description": "Its first day, where they pick it (YYYY-MM-DD); left out: today"
+          },
           "code": {
             "type": "string",
             "minLength": 1,
@@ -10695,7 +11935,7 @@
     },
     {
       "name": "x.memberships.passTypes",
-      "description": "The passes on sale, bought once: class packs, drop-ins and intro offers. Each one's title, a line on what it gives, description, price (in the major unit of `currency`), its classes, how many days it is valid for from the day it is bought (null: it does not expire), the class types, days and times it allows, and whether it is an intro offer (one per person, bought signed in; the host refuses a second). Each says who it is for by age, and whether it is for the signed-in customer, or the child of theirs named by personId, who else it is for (`who`) and the offer on it. Read-only. (Extension tool from Memberships 0.1.0.)",
+      "description": "The passes on sale, bought once: class packs, drop-ins and intro offers. Each one's title, a line on what it gives, description, price (in the major unit of `currency`), its classes, how many days it is valid for (null: it does not expire) and when they start, the class types, days and times it allows, and whether it is an intro offer (one per person, bought signed in; the host refuses a second). Each says who it is for by age, and whether it is for the signed-in customer, or the child of theirs named by personId, who else it is for (`who`) and the offer on it. Read-only. (Extension tool from Memberships 0.1.0.)",
       "risk": "read",
       "audiences": ["public"],
       "kind": "query",
@@ -10774,10 +12014,42 @@
                 "price": {
                   "type": ["number", "null"]
                 },
+                "covers": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "classes, sessions, rooms; empty: classes"
+                },
                 "uses": {
+                  "description": "Null: as many as they like, for its days",
+                  "type": ["number", "null"]
+                },
+                "sessionUses": {
+                  "description": "How many of them a one to one takes",
                   "type": ["number", "null"]
                 },
                 "validDays": {
+                  "type": ["number", "null"]
+                },
+                "starts": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": ["bought", "booking", "visit", "staff"]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "What starts its days: bought (or the first day they pick), their first booking, their first visit, or staff; null: the minute it is bought"
+                },
+                "startWithinMonths": {
+                  "description": "It must start by then; null: no limit",
+                  "type": ["number", "null"]
+                },
+                "firstDayAhead": {
+                  "description": "They pick the first day, up to so many days ahead; null: they do not",
                   "type": ["number", "null"]
                 },
                 "onePerPerson": {
@@ -10944,8 +12216,13 @@
                 "summary",
                 "description",
                 "price",
+                "covers",
                 "uses",
+                "sessionUses",
                 "validDays",
+                "starts",
+                "startWithinMonths",
+                "firstDayAhead",
                 "onePerPerson",
                 "ages",
                 "fits",
@@ -11944,6 +13221,31 @@
                   "required": ["status"],
                   "additionalProperties": false
                 },
+                "most": {
+                  "type": "object",
+                  "properties": {
+                    "each": {
+                      "type": ["number", "null"]
+                    },
+                    "booking": {
+                      "type": ["number", "null"]
+                    },
+                    "guests": {
+                      "type": ["number", "null"]
+                    }
+                  },
+                  "required": ["each", "booking", "guests"],
+                  "additionalProperties": false,
+                  "description": "Places for one person, on one booking, and guests brought; null: no limit"
+                },
+                "friend": {
+                  "type": "boolean",
+                  "description": "A place can go to a friend: message the business"
+                },
+                "cause": {
+                  "description": "Who a gift on top goes to; null: none is asked",
+                  "type": ["string", "null"]
+                },
                 "ticketTypes": {
                   "type": "array",
                   "items": {
@@ -11994,6 +13296,80 @@
                         },
                         "required": ["status"],
                         "additionalProperties": false
+                      },
+                      "members": {
+                        "description": "What people on a plan pay, in the MINOR unit; null: the same as everybody",
+                        "type": ["number", "null"]
+                      },
+                      "somePlans": {
+                        "type": "boolean",
+                        "description": "Only some plans get that price"
+                      },
+                      "yours": {
+                        "description": "What this caller pays for one of their own, in the MINOR unit",
+                        "type": ["number", "null"]
+                      },
+                      "opensAt": {
+                        "description": "When this caller may buy it, if not yet",
+                        "type": ["string", "null"]
+                      },
+                      "over": {
+                        "type": "boolean",
+                        "description": "Its sale is over"
+                      },
+                      "pullOut": {
+                        "anyOf": [
+                          {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "gives": {
+                                  "type": "string",
+                                  "enum": ["money", "credit", "nothing"]
+                                },
+                                "part": {
+                                  "type": "number",
+                                  "description": "Of what was paid, as a percent"
+                                },
+                                "until": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": ["gives", "part", "until"],
+                              "additionalProperties": false
+                            }
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "What giving a ticket up gives back, first step first"
+                      },
+                      "payWhat": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "least": {
+                                "type": ["number", "null"]
+                              },
+                              "suggested": {
+                                "type": ["number", "null"]
+                              }
+                            },
+                            "required": ["least", "suggested"],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "The buyer says what they pay: the least and what to suggest, major unit"
+                      },
+                      "asked": {
+                        "type": "boolean",
+                        "description": "This caller asked to be told when they can have one"
                       },
                       "who": {
                         "type": "object",
@@ -12086,6 +13462,14 @@
                       "deposit",
                       "balanceDue",
                       "availability",
+                      "members",
+                      "somePlans",
+                      "yours",
+                      "opensAt",
+                      "over",
+                      "pullOut",
+                      "payWhat",
+                      "asked",
                       "who",
                       "offer"
                     ],
@@ -12104,6 +13488,9 @@
                 "image",
                 "know",
                 "availability",
+                "most",
+                "friend",
+                "cause",
                 "ticketTypes"
               ],
               "additionalProperties": false
@@ -12143,6 +13530,44 @@
                   "type": "integer",
                   "minimum": 1,
                   "maximum": 100
+                },
+                "people": {
+                  "minItems": 1,
+                  "maxItems": 100,
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "personId": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 64
+                      },
+                      "name": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 80
+                      },
+                      "email": {
+                        "type": "string",
+                        "maxLength": 320
+                      }
+                    },
+                    "additionalProperties": {}
+                  },
+                  "description": "Who each ticket is for, instead of a quantity: {} the buyer, { personId } a child of theirs, { name, email? } a guest. Each gets a ticket of their own, and a guest their own link to sign what is due"
+                },
+                "amount": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991,
+                  "description": "What they pay for each, minor unit: only where the type is pay what you like"
+                },
+                "gift": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9007199254740991,
+                  "description": "Something on top for the event's cause, minor unit"
                 }
               },
               "required": ["ticketTypeId"],

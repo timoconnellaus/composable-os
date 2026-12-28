@@ -223,3 +223,9 @@ A record that books a Person is asked whether they may book now
 ([ADR 2060](2060-one-place-that-says-whether-a-person-may-book.md)) before its agreements are: someone
 on hold is never sent to agree to a document for a booking they can't make. The check sits beside
 `enforceEntry`, with the same guard on its batch.
+
+## Amended 2026-12-26: an emergency contact is asked too (stage 178)
+
+Where the business says a contact is needed, a member's own booking or their purchase of a plan or a
+pass is refused with `emergency_contact_needed` until there is one. It is asked beside agreements and
+never of staff or the host's own moves ([ADR 2383](2383-an-emergency-contact-and-care-details-are-read-one-person-at-a-time.md)).

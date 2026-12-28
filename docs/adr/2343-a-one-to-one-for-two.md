@@ -17,7 +17,8 @@ may bring someone the business has never met.
 3. **Only for two is the host's rule** (`states.create.requiresOne`): the booking is refused for everyone,
    staff and an assistant included, unless it names who comes. A pack's screen can't forget it.
 4. **The price for two is per person.** Left empty, it is the price for one. It is a price like any other,
-   so it can differ by location.
+   so it can differ by location. The price for people on a plan (ADR 2430) is for one person on their own:
+   for two, everybody pays the price for two.
 5. **Each can pay half, if the business allows it.** The one who books pays their own part and what the
    coach costs on top. The second person's part is written on the booking and paid at the business.
 6. **A pass pays for two only where the session is only for two.** Otherwise a pass bought for one person

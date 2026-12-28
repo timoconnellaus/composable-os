@@ -14,7 +14,7 @@ import {
   weekday,
 } from "@composable-os/demo-data";
 import { bornFor } from "./ages.ts";
-import { AVA, LEO } from "./family.ts";
+import { AVA, LEO, PARENT } from "./family.ts";
 import { HISTORY_DAYS } from "./timetable.ts";
 
 /** Mondays and Wednesdays after school. */
@@ -57,7 +57,10 @@ const BELTS = [
 ] as const;
 const CLASSES_EACH = 15;
 
-/** The children, Priya's two and four more: the belt each is at, for how many days, how often they come, and what they can do. */
+/**
+ * The children, Priya's two and four more: the belt each is at, for how many days, how often they
+ * come, and what they can do. An adult stays with those under 8 (stage 167).
+ */
 const JUNIORS = [
   {
     key: "leo",
@@ -67,10 +70,20 @@ const JUNIORS = [
     misses: [3, 9, 14],
     can: 4,
   },
-  { key: "ava", who: AVA, belt: "white", since: 40, misses: [], can: 1 },
+  {
+    key: "ava",
+    who: AVA,
+    belt: "white",
+    since: 40,
+    misses: [],
+    can: 1,
+    adult: { personId: ref(PARENT) },
+  },
   {
     key: "mia",
     who: "person:mia",
+    // She turned 8 a few weeks ago.
+    adult: { name: "Jo Ellis" },
     belt: "yellow",
     since: 70,
     misses: [2, 5, 8, 11],
@@ -78,7 +91,15 @@ const JUNIORS = [
   },
   { key: "noah", who: "person:noah", belt: "green", since: 50, misses: [6], can: 1 },
   { key: "zara", who: "person:zara", belt: "orange", since: 30, misses: [], can: 2 },
-  { key: "finn", who: "person:finn", belt: null, since: 0, misses: [], can: 0 },
+  {
+    key: "finn",
+    who: "person:finn",
+    belt: null,
+    since: 0,
+    misses: [],
+    can: 0,
+    adult: { name: "Tom Doyle" },
+  },
 ] as const;
 
 const NEW = [
@@ -199,7 +220,12 @@ export function levelSteps(o: DemoOptions): DemoStep[] {
       steps.push({
         key: `booking:juniors:${date}:${j.key}`,
         op: "x.bookings.bookFor",
-        input: { classId, personId: ref(j.who), paidAtDesk: true },
+        input: {
+          classId,
+          personId: ref(j.who),
+          paidAtDesk: true,
+          ...("adult" in j ? { adult: j.adult } : {}),
+        },
         ...(past ? { at: addMinutes(startsAt, -24 * 60) } : {}),
         makes: { object: "bookings.booking", idField: "bookingId" },
         tolerate: ["refused"],

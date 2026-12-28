@@ -25,6 +25,8 @@ Through its hooks; the host decides what each caller may do.
 
 - [`me.getIn`](/reference/operations/me/#megetin)
 - [`me.getIn.code`](/reference/operations/me/#megetincode)
+- [`me.door.open`](/reference/operations/me/#medooropen)
+- [`me.door.code`](/reference/operations/me/#medoorcode)
 - [`me.agreements.due`](/reference/operations/me/#meagreementsdue)
 - [`me.agreements.accept`](/reference/operations/me/#meagreementsaccept)
 - [`me.birthDate.set`](/reference/operations/me/#mebirthdateset)

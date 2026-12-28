@@ -39,6 +39,7 @@ import { Preview } from "./preview.tsx";
 type Extra =
   | "two"
   | "uses"
+  | "memberPrice"
   | "costs"
   | "room"
   | "gap"
@@ -52,6 +53,7 @@ type Extra =
 const holds: Record<Extra, (d: Draft) => boolean> = {
   two: (d) => d.forTwo !== "no",
   uses: (d) => d.lengths.some((l) => l.uses !== "1"),
+  memberPrice: (d) => d.lengths.some((l) => l.memberPrice),
   costs: (d) => d.staff.some((s) => s.extra),
   room: (d) => d.roomIds.length > 0,
   gap: (d) => d.gapAfter > 0,
@@ -334,6 +336,19 @@ export function EditOneToOne({
                       <span>{t("gym.setUp.eachAfter")}</span>
                     </>
                   )}
+                  {shown("memberPrice") ? (
+                    <>
+                      <span>{t("gym.setUp.memberPriceBefore", { symbol })}</span>
+                      <Input
+                        className="w-24 max-md:h-11"
+                        inputMode="decimal"
+                        aria-label={t("gym.setUp.memberPriceLabel", nth)}
+                        value={l.memberPrice}
+                        onChange={(e) => lengthAt(l.key, { memberPrice: e.target.value })}
+                      />
+                      <span>{t("gym.setUp.memberPriceAfter")}</span>
+                    </>
+                  ) : null}
                   {shown("uses") ? (
                     <Pick
                       before={t("gym.setUp.usesBefore")}

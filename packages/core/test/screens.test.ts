@@ -17,6 +17,7 @@ import {
   invoke,
   invokeByName,
   loadPackRole,
+  PACK_ROLE_CHATS,
   PACK_ROLE_CORE_READS,
   PACK_ROLE_OWN_FILE,
   PACK_ROLE_READS,
@@ -104,7 +105,12 @@ const CLASSES = [
 // Who has asked for a place (stage 157), on Today: whoever holds the desk, a coach only when granted it.
 const ASKS = "bookings/asks";
 /** Who has a class every week, on the class and on the person, and a person's coach: the desk's. */
-const WEEKLY = ["bookings/personCoach", "bookings/classWeekly", "bookings/personWeekly"];
+const WEEKLY = [
+  "bookings/personCoach",
+  "bookings/classWeekly",
+  "bookings/personMakeUps",
+  "bookings/personWeekly",
+];
 // One to ones to cover, and what was asked about a coach (stage 174): whoever runs the one to ones.
 const ONE_TO_ONE_DESK = ["bookings/coachAsks", "bookings/cover", "bookings/todayCover"];
 const BOOKINGS = [
@@ -174,6 +180,11 @@ const MEMBER_ELSE = [
   "programs/library",
   "programs/online",
   "programs/plan",
+  // Weekly updates, and who missed a few on Today (stage 176).
+  "programs/updates",
+  "programs/updatesToday",
+  // Who's coming to an event, on its page (stage 183): whoever may tick people in.
+  "ticketing/whoIsComing",
 ];
 
 let owner: ActingUser;
@@ -266,6 +277,8 @@ describe("screens.mine (ADR 0660)", () => {
       "bookings/timetable",
       "bookings/today",
       "memberships/queue",
+      // Its own list, empty: nobody sends a viewer an update.
+      "programs/updatesToday",
       "rostering/roster",
     ]);
   });
@@ -290,6 +303,9 @@ describe("screens.mine (ADR 0660)", () => {
     // The bank (adding to it) and the builder (their own clients' programs), ADR 1001.
     "programs/bank",
     "programs/builder",
+    // Their clients' weekly updates (stage 176).
+    "programs/updates",
+    "programs/updatesToday",
     ...TEAM,
   ].sort();
 
@@ -328,7 +344,14 @@ describe("screens.mine (ADR 0660)", () => {
     expect(await mine(coach)).toEqual(COACH);
     await install("bookings", "disabled");
     try {
-      const programsPart = ["programs/bank", "programs/builder", "programs/client", ...TEAM].sort();
+      const programsPart = [
+        "programs/bank",
+        "programs/builder",
+        "programs/client",
+        "programs/updates",
+        "programs/updatesToday",
+        ...TEAM,
+      ].sort();
       expect(await mine(coach)).toEqual(programsPart);
       // Bookings' spelling of it, held while Bookings is off: Programs' part still holds.
       expect(await mine(await account("viewer", "bookings.staffmember"))).toEqual(programsPart);
@@ -639,6 +662,10 @@ describe("a pack role reaches screens.mine, the every-staff tools and nothing el
       // and is limited to those People (ADR 1320's amendment: the operation holds the limit).
       const texts =
         role.people === "basics" && role.looksAfter !== undefined ? PACK_ROLE_TEXTS : [];
+      // And its own private chats, for a role limited to the People it looks after (stage 159,
+      // ADR 2194): each operation holds the limit itself.
+      const chats =
+        role.people === "basics" && role.looksAfter !== undefined ? PACK_ROLE_CHATS : [];
       // And the record writes of a role that makes or changes records itself (ADR 1001).
       const writes = Object.keys(role.writes ?? {}).length ? PACK_ROLE_WRITES : [];
       // And its own files, for a role that uploads (stage 186: a photo of a certificate).
@@ -654,6 +681,7 @@ describe("a pack role reaches screens.mine, the every-staff tools and nothing el
           ...todays,
           ...people,
           ...texts,
+          ...chats,
           ...writes,
         ].sort(),
       );
@@ -669,6 +697,7 @@ describe("a pack role reaches screens.mine, the every-staff tools and nothing el
           ...todays,
           ...people,
           ...texts,
+          ...chats,
           ...writes,
         ].sort(),
       );

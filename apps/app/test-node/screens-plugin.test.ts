@@ -114,6 +114,7 @@ describe("the screens registry (ADR 0660)", () => {
       // A coach's own one to ones, and what there is to book (stage 152).
       "bookings/oneToOnes",
       "bookings/oneToOneSetup",
+      "bookings/personMakeUps",
       // What someone was charged for or let off, and what is left to sort (stage 164).
       "bookings/personCoach",
       "bookings/personMisses",
@@ -127,7 +128,9 @@ describe("the screens registry (ADR 0660)", () => {
       "bookings/todayCover",
       "bookings/todayReviews",
       "bookings/toSort",
+      "community/chats",
       "community/check",
+      "community/people",
       "community/posts",
       "community/settings",
       "community/today",
@@ -170,6 +173,8 @@ describe("the screens registry (ADR 0660)", () => {
       "programs/library",
       "programs/online",
       "programs/plan",
+      "programs/updates",
+      "programs/updatesToday",
       // Certificates: what is asked for, who holds what, and a person's own (stage 186).
       "rostering/certificates",
       "rostering/certificateSetup",
@@ -187,11 +192,16 @@ describe("the screens registry (ADR 0660)", () => {
       "rostering/roster",
       "rostering/settings",
       "rostering/timeOff",
+      "shop/count",
+      "shop/gear",
+      "shop/hireSetup",
+      "shop/sell",
       "signage/control",
       "signage/slides",
       "stockkeeping/stock",
       "stockkeeping/stocktakes",
       "stockkeeping/transfers",
+      "ticketing/whoIsComing",
     ]);
     for (const screen of screens) {
       expect(screen.file).toContain(join("packs", screen.pack, "blocks", screen.block));
@@ -227,6 +237,9 @@ describe("the screens registry (ADR 0660)", () => {
     expect(own).toContain("bookings/timetable");
     // One whose block draws no header of its own keeps the page's.
     expect(own).not.toContain("knowledge/procedures");
+    // A part of Today that can be empty: the page draws the title, or there would be none.
+    expect(own).toContain("programs/updates");
+    expect(own).not.toContain("programs/updatesToday");
     expect(registrySource(screens)).toContain(`export const OWN_HEADER = ${JSON.stringify(own)};`);
   });
 

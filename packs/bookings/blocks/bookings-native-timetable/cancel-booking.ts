@@ -2,7 +2,7 @@
 // offers and what a press does. Whether a cancel is in time is the host's answer, asked first and
 // confirmed on the page, with what it costs. The bookings list and the calendar share it.
 import type { BookingsHooks, MyBooking } from "@composable-os/pack-bookings/client";
-import { refusalMessage } from "@composable-os/pack-bookings/client";
+import { askToCancel, refusalMessage } from "@composable-os/pack-bookings/client";
 import { t } from "@composable-os/pack-bookings/messages";
 import { useState } from "react";
 import type { ClassViewAction } from "./class-view.tsx";
@@ -19,8 +19,12 @@ type Asked = { bookingId: string } & (
       kind: "cancel";
       state: "cancelled" | "late_cancelled";
       message: string;
+      /** The children there with them are cancelled too (stage 167). */
+      withChildren: boolean;
       /** The fee it said, which the host holds the yes to. */
       fee: number | null;
+      /** They were told they get a make-up class: said again if they no longer do. */
+      makeUp: boolean;
     }
   | { kind: "leave" }
 );
@@ -28,6 +32,8 @@ type Asked = { bookingId: string } & (
 /** What was done, once the host has done it. */
 export interface CancelDone {
   kind: "cancelled" | "late_cancelled" | "left";
+  /** The make-up class it gave in place of the class (stage 182): what booking it back is paid with. */
+  makeUpId?: string | null;
   /** What it says of it: "Mobility: Cancelled. The class is back on your membership or pass." */
   said: string;
 }
@@ -59,7 +65,7 @@ export function useBookingCancel({
   async function askCancel(booking: MyBooking) {
     setProblem(null);
     try {
-      const answer = await cancel.mutateAsync({ bookingId: booking.id });
+      const { answer, withChildren } = await askToCancel(cancel.mutateAsync, booking.id);
       if (answer.result === "refused") {
         refuse(booking.id, refusalMessage(answer));
       } else {
@@ -68,7 +74,9 @@ export function useBookingCancel({
           bookingId: booking.id,
           state: answer.state,
           message: answer.message,
+          withChildren,
           fee: answer.fee ?? null,
+          makeUp: Boolean(answer.makeUp),
         });
       }
     } catch {
@@ -95,14 +103,20 @@ export function useBookingCancel({
           bookingId: booking.id,
           confirm: true,
           expect: sure.state,
+          ...(sure.withChildren ? { withChildren: true } : {}),
           expectFee: sure.fee ?? 0,
+          ...(sure.makeUp ? { expectMakeUp: true } : {}),
         });
         if (result.result === "refused") {
           setAsked(null);
           refuse(booking.id, refusalMessage(result));
           return;
         }
-        done = { kind: sure.state, said: `${name}: ${result.message}` };
+        done = {
+          kind: sure.state,
+          makeUpId: result.makeUp?.id ?? null,
+          said: `${name}: ${result.message}`,
+        };
       }
       setAsked(null);
       onDone(booking, done);

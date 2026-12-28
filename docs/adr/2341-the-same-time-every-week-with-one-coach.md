@@ -19,8 +19,8 @@ week can be booked.
    A coach can't keep two that overlap, the minutes kept free around each one to one included.
 2. **The pack books each week as its booking opens**, in an hourly automation, as an ordinary one to one:
    the host judges it and a pass or membership pays. There is no second way to book. A run takes them in
-   ten steps of up to 25, and one that fails stops no other. Where there are more than a run takes, each
-   hour starts where the hour before was due to stop, so all have their turn.
+   ten steps of up to 25, and one that fails stops no other. Each hour starts ten further on
+   in the list, as many as the slowest run looks at, so all have their turn.
 3. **A week that can't be booked is left out and told once**: the coach is away, the business is closed, or
    something else is on. `staffing.free` answers `why` for one start (`at`), to a person or a pack's
    automation and never to an assistant. The client reads that the coach is away, never the reason.
@@ -28,7 +28,8 @@ week can be booked.
    to ask, never which rule.
 4. **When nothing pays, or the person is on hold**, they are told once, the time is let go so others can
    book it, and it is tried again each hour. It is kept again when it can be booked.
-5. **A pause ends it, unless the coach said to keep it.** Either way the person is told.
+5. **A pause ends it, unless the coach said to keep it**: one that has started, or one planned when a week
+   inside it opens. Either way the person is told.
 6. **When two are left on a pass** the person is told, once.
 7. **Stopping leaves what is booked.** The coach, the client or a manager may stop it.
 

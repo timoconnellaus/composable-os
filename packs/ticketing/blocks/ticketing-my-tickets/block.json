@@ -2,9 +2,16 @@
   "name": "ticketing-my-tickets",
   "pack": "ticketing",
   "skin": "web",
-  "operations": ["x.ticketing.myTickets"],
-  "files": ["my-tickets.tsx", "LICENSE"],
-  "dependsOn": ["ui-button", "ui-field", "ui-page-skeleton"],
+  "operations": ["x.ticketing.myTickets", "order.pullOutQuote", "order.pullOut"],
+  "files": ["my-tickets.tsx", "pull-out.tsx", "LICENSE"],
+  "dependsOn": [
+    "ui-button",
+    "ui-checkbox",
+    "ui-dialog",
+    "ui-field",
+    "ui-page-skeleton",
+    "ui-skeleton"
+  ],
   "packages": {
     "@composable-os/pack-ticketing": "*"
   }

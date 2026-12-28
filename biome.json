@@ -47,6 +47,8 @@
     {
       "includes": [
         "blocks/web-*/**",
+        "packs/ticketing/blocks/ticketing-book-event/**",
+        "packs/ticketing/blocks/ticketing-who-is-coming/**",
         "packs/ticketing/blocks/ticketing-events/**",
         "packs/ticketing/blocks/ticketing-checkout/**",
         "packs/ticketing/blocks/ticketing-order/**",
@@ -131,6 +133,12 @@
         "apps/screens/parts/**",
         "packs/jobs/blocks/jobs-native-parts/**",
         "packs/jobs/blocks/jobs-work-orders/**",
+        "packs/shop/blocks/shop-basket/**",
+        "packs/shop/blocks/shop-checkout/**",
+        "packs/shop/blocks/shop-gear/**",
+        "packs/shop/blocks/shop-item/**",
+        "packs/shop/blocks/shop-items/**",
+        "packs/shop/blocks/shop-sell/**",
         "packs/stockkeeping/blocks/stockkeeping-stock/**",
         "packs/stockkeeping/blocks/stockkeeping-stocktakes/**",
         "packs/stockkeeping/blocks/stockkeeping-transfers/**",

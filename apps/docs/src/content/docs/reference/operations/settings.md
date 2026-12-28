@@ -32,6 +32,32 @@ No fields.
 | `assistantName` | string | yes | min length 1, max length 40 | The in-app assistant's display name, shown in the UI (default "Assistant") |
 | `memberApp` | `"light"`, `"dark"` or null | yes |   | Whether the phone app the business's customers use is light or dark, or null: never chosen, so the app keeps the look it was built with |
 
+## settings.helpLine
+
+The free crisis line for the country the business is in: its name, number, website and the country's emergency number; a directory of every country's lines when there is none here or no country is set. For a screen to show to somebody who may not be OK. Read-only.
+
+|  |  |
+| --- | --- |
+| Permission | `records:read` |
+| Risk | `read` |
+| Audiences | `staff`, `customer` |
+| Also | host-internal (`hostInternal`) |
+
+### Input
+
+No fields.
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `country` | string or null | yes |   | ISO 3166-1 alpha-2; null for the directory |
+| `name` | string | yes |   |   |
+| `phone` | string or null | yes |   | As people read it; null when there is no one number |
+| `dial` | string or null | yes |   | The digits to dial |
+| `emergency` | string or null | yes |   | The country's emergency number |
+| `url` | string | yes |   |   |
+
 ## settings.memberApp
 
 Get whether the phone app the business's customers use is light or dark. mode is null when nobody chose, and the app then keeps the look it was built with. offered says whether this kind of business has such an app. Nothing else from the settings. Read-only.

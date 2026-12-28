@@ -13,6 +13,7 @@ import {
 import type { z } from "@composable-os/sdk";
 import { t } from "../messages/en.ts";
 import type { timetable } from "../tools.ts";
+import { adultFact, comingFact } from "./adults.ts";
 import {
   cancelByLabel,
   cancelByOf,
@@ -413,6 +414,8 @@ export function classFacts(
   booking: MyBooking | undefined,
   waiting: MyBooking | undefined,
   now = Date.now(),
+  /** Whose screen it is: the adult staying is "You" when that is them. */
+  me?: string | null,
 ): ClassFact[] {
   const facts: ClassFact[] = [];
   const add = (label: string, value: string | null | undefined) => {
@@ -426,6 +429,11 @@ export function classFacts(
   }
   if (!klass.online?.only) add(t("gym.bookings.where"), whereLabel(klass));
   add(t("gym.bookings.ages"), klass.ages);
+  const mine = booking ?? waiting;
+  const coming = mine ? comingFact(mine, me) : null;
+  const adult = coming ?? adultFact(klass.adult);
+  add(adult?.label ?? "", adult?.value);
+  add(t("gym.adult.watching"), klass.watching);
   add(t("gym.needs.label"), needsValue(klass));
   const about = () => {
     add(t("gym.classes.labels"), klass.labels.map((label) => label.name).join(", "));

@@ -8,7 +8,7 @@
 import { parseTemplate, type RoutineSendInput, renderTemplate } from "@composable-os/sdk";
 import { createTestHost } from "@composable-os/sdk/testing";
 import { describe, expect, it } from "vitest";
-import { bookedKind, passedOverChoice } from "../automations.ts";
+import { bookedKind, passedOverChoice, weeklyWord } from "../automations.ts";
 import bookings from "../index.ts";
 import { bookingsRoutineMail } from "../routine-mail.ts";
 
@@ -85,6 +85,7 @@ describe("the manifest", () => {
       "dropInOrder",
       // Stage 29 step 5: feedback after a class, by a personal link to a Forms form.
       "feedbackAfterClass",
+      "makeUpEnding",
       "missSettled",
       "noAttendanceTaken",
       // Stage 152: one to ones.
@@ -120,6 +121,7 @@ describe("the manifest", () => {
       "confirmation",
       "dropIn",
       "feedback",
+      "makeUpEnding",
       "missed",
       "oneToOneCancellation",
       "oneToOneChange",
@@ -393,6 +395,9 @@ describe("the waitlist", () => {
     expect(passedOverChoice("no_uses_left")).toBe("noUsesLeft");
     expect(passedOverChoice("ended")).toBe("notLive");
     expect(passedOverChoice("not_live")).toBe("notLive");
+    expect(passedOverChoice("paused")).toBe("notLive");
+    // Someone whose membership is paused that week is not written to every week about it.
+    expect(weeklyWord("paused")).toBeNull();
     expect(passedOverChoice("not_covered")).toBe("notCovered");
     expect(passedOverChoice("anything else")).toBe("other");
     const h = host({
