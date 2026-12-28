@@ -38,6 +38,10 @@ const NONE = "No history";
 
 const latest = (history: History): Session => history.sessions.at(-1) ?? history.sessions[0];
 
+/** How much of it: the reps, the time or the metres. */
+const amountOf = (type: History["type"], set: Session["sets"][number]) =>
+  (type === "time" ? set.time : type === "distance" ? set.distance : set.reps) ?? "";
+
 /** "3 × 8 at 57.5 kg", or "8, 8, 6 at 57.5 kg" when only the amount changed. */
 function doneText(
   exercise: ProgramExercise,
@@ -55,7 +59,7 @@ function doneText(
   const [first] = done.sets;
   const alike = done.sets.every((s) => s.type === first?.type && s.weight === first.weight);
   return first && groups.length > 1 && alike
-    ? `${sets.map((s) => (type === "time" ? s.time : s.reps)).join(", ")}${
+    ? `${sets.map((s) => amountOf(type, s)).join(", ")}${
         type === "weight-reps" ? ` at ${first.weight} ${unit}` : ""
       }`
     : groups.map((g) => groupText(done, g, unit)).join(" · ");
@@ -65,7 +69,9 @@ const secondsOf = (time = "0:00") => time.split(":").reduce((all, n) => all * 60
 
 /** What a set is measured by: the weight, the time held or the reps. */
 const measure = (type: History["type"], set: Session["sets"][number]) =>
-  type === "time" ? secondsOf(set.time) : Number(type === "reps" ? set.reps : set.weight);
+  type === "time"
+    ? secondsOf(set.time)
+    : Number(type === "weight-reps" ? set.weight : amountOf(type, set));
 
 /** The heaviest, longest or most of some sets. At the same weight, the one with more reps. */
 const bestOf = (type: History["type"], sets: Session["sets"]) =>
@@ -93,15 +99,18 @@ function pastOf(
   return {
     title: `${person.name}’s history: ${title}`,
     summary: bestText({ type, sessions }, unit),
-    caption: { "weight-reps": `Heaviest set, ${unit}`, time: "Longest set", reps: "Most reps" }[
-      type
-    ],
+    caption: {
+      "weight-reps": `Heaviest set, ${unit}`,
+      time: "Longest set",
+      reps: "Most reps",
+      distance: "Furthest, metres",
+    }[type],
     times: sessions.map((s) => {
       const best = bestOf(type, s.sets);
       return {
         day: s.on,
         value: measure(type, best),
-        short: (type === "time" ? best.time : type === "reps" ? best.reps : best.weight) ?? "",
+        short: type === "weight-reps" ? (best.weight ?? "") : amountOf(type, best),
         text: doneText(exercise, type, s, unit),
       };
     }),

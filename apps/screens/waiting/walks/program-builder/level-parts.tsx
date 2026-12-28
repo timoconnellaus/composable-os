@@ -5,7 +5,7 @@ import { cn } from "@composable-os/ui/lib/utils";
 import { type PointerEvent, type ReactNode, useContext, useRef } from "react";
 import { mainOf, ownExercise, withAlternative } from "./alternatives.ts";
 import { AnyExercise } from "./any-exercise.tsx";
-import { DragContext } from "./context.ts";
+import { DragContext, RoundContext } from "./context.ts";
 import { type CardAction, type Place, StillCard } from "./exercise-card.tsx";
 import { useGlide } from "./glide.ts";
 import type { Parts, ProgramExercise } from "./model.ts";
@@ -144,6 +144,7 @@ function Together({
 }) {
   const { drag, dragged } = useContext(DragContext);
   const dragOne = useDragOne();
+  const inRound = useContext(RoundContext);
   const list = useRef<HTMLDivElement>(null);
   useGlide(list, JSON.stringify([exercises.map((x) => x.key), joining]), drag?.key);
   const shown = exercises.flatMap((x) =>
@@ -157,7 +158,8 @@ function Together({
   return (
     <div ref={list} className="relative">
       {shown.map(({ x, ghost }, i) => {
-        const place = i === 0 ? "first" : "later";
+        const last = inRound && i === shown.length - 1;
+        const place = i === 0 ? "first" : last ? "last" : "later";
         const held = !ghost && drag?.held?.over === x.key ? drag.held.hold : undefined;
         return (
           <div
@@ -172,16 +174,18 @@ function Together({
               !ghost && x.key === drag?.key && "opacity-40",
             )}
           >
-            <Tie first={i === 0} faint={held !== undefined} />
-            <HoldLine hold={held} corners={i === 0 ? "rounded-t-xl" : ""} />
+            <Tie first={i === 0} foot={last} faint={held !== undefined} />
+            <HoldLine hold={held} corners={cn(i === 0 && "rounded-t-xl", last && "rounded-b-xl")} />
             {ghost ? <StillCard exercise={x} place={place} /> : card(x, place)}
           </div>
         );
       })}
-      <div data-row="rest" className="relative -mt-px">
-        <Tie first={false} foot />
-        <Rest rest={rest} exercises={shown.map((s) => s.x)} onRest={onRest} />
-      </div>
+      {inRound ? null : (
+        <div data-row="rest" className="relative -mt-px">
+          <Tie first={false} foot />
+          <Rest rest={rest} exercises={shown.map((s) => s.x)} onRest={onRest} />
+        </div>
+      )}
     </div>
   );
 }

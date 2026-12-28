@@ -10,7 +10,19 @@ export interface Block {
   note?: string;
   /** Words only coaches see. */
   coachNote?: string;
+  /** How it is run. Without one, its exercises are done in order, each with its own sets. */
+  type?: BlockType | undefined;
+  /** How long it runs for. Kept while it has no block type. */
+  time?: string;
 }
+
+export type BlockType = "amrap";
+export type Timed = Pick<Block, "time">;
+
+export const BLOCK_TYPES: Record<BlockType, { name: string; what: string }> = {
+  amrap: { name: "AMRAP", what: "As many rounds as possible in the time" },
+};
+export const FIRST_TIME = "10:00";
 
 export interface Workout {
   blocks: Block[];
@@ -38,6 +50,31 @@ const inOrder = (blocks: Block[], groups: Group[]): Workout => ({
   blocks,
   groups: blocks.flatMap((b) => groups.filter((g) => g.block === b.id)),
 });
+
+/**
+ * Run another way. A block type has every exercise in the round, so a superset comes apart, and what
+ * is still side by side goes back together when the block type goes.
+ */
+export function withType({ blocks, groups }: Workout, id: string, type?: BlockType): Workout {
+  const apart = (g: Group): Group[] =>
+    g.exercises.length === 1
+      ? [g]
+      : g.exercises.map((x) => ({ ...single(x, g.block), was: { id: g.id, rest: g.rest } }));
+  const together = (all: Group[], { was, ...g }: Group): Group[] => {
+    const last = all.at(-1);
+    return was && last?.id === was.id
+      ? [...all.slice(0, -1), { ...last, exercises: [...last.exercises, ...g.exercises] }]
+      : [...all, was ? { ...g, ...was } : g];
+  };
+  const own = groups.filter((g) => g.block === id);
+  return inOrder(
+    blocks.map((b) => (b.id === id ? { ...b, type } : b)),
+    [
+      ...groups.filter((g) => g.block !== id),
+      ...(type ? own.flatMap(apart) : own.reduce(together, [])),
+    ],
+  );
+}
 
 /** Before the block that stands at `before` now. */
 export function moveBlock({ blocks, groups }: Workout, id: string, before: number): Workout {
@@ -74,7 +111,7 @@ export const withNew = (workout: Workout, block: string): Workout => {
   const exercise: ProgramExercise = {
     key: crypto.randomUUID(),
     name: "",
-    type: "weight-reps",
+    type: workout.blocks.find((b) => b.id === block)?.type ? "reps" : "weight-reps",
     moves: ["Down", "Up"],
     added: [],
     sets: [1, 2, 3].map((id) => ({ id, type: "normal", weight: "", reps: "" })),

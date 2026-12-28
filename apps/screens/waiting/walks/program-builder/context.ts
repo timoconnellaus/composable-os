@@ -38,6 +38,9 @@ export const DragContext = createContext<{
   onPointerDown: (e: PointerEvent<HTMLElement>, key: string) => void;
 }>({ onPointerDown: () => undefined });
 
+/** In a block with a block type: an exercise asks for one round, not for sets. */
+export const RoundContext = createContext(false);
+
 /** Undefined where the program is not for one person. */
 export const PersonContext = createContext<
   { person: Person; onCurrent: (progression: string, level?: LevelRef) => void } | undefined

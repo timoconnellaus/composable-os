@@ -9,6 +9,8 @@ export interface Group {
   /** After the last exercise of each round, once there are two or more. */
   rest: string;
   exercises: ProgramExercise[];
+  /** The superset it was in before its block got a block type. */
+  was?: { id: string; rest: string };
 }
 
 const FIRST_REST = "1:30";

@@ -5,7 +5,7 @@ import { toast } from "@composable-os/ui/components/sonner";
 import { cn } from "@composable-os/ui/lib/utils";
 import { GripVerticalIcon, PlusIcon } from "lucide-react";
 import { type ReactNode, useContext, useRef, useState } from "react";
-import { DragContext } from "./context.ts";
+import { DragContext, RoundContext } from "./context.ts";
 import {
   BlockNumber,
   CARD,
@@ -25,6 +25,7 @@ import type { ProgramExercise } from "./model.ts";
 import { NameInput } from "./name-input.tsx";
 import { AddNote, ClinicianNotes, CoachNote, leaveToast, NoteIcon } from "./notes.tsx";
 import { Best, LastTime, LevelPick, PastOfLevel, usePick } from "./person.tsx";
+import { RoundFields } from "./round.tsx";
 import { withParts } from "./supersets.ts";
 import { HoldLine } from "./tie.tsx";
 
@@ -48,6 +49,7 @@ export function ProgressionCard({
 }) {
   const [open, setOpen] = useState(false);
   const pick = usePick(progression);
+  const inRound = useContext(RoundContext);
   const { drag, onPointerDown } = useContext(DragContext);
   const joining = drag?.target?.kind === "join" ? drag.target.to : undefined;
   const [openLevel, setOpenLevel] = useState<string>();
@@ -105,16 +107,23 @@ export function ProgressionCard({
               progression={progression}
               onPick={(pick) => onChange({ ...latest.current.progression, pick })}
             />
+            {inRound && pick && !pick.parts ? (
+              <RoundFields
+                exercise={pick}
+                onChange={(change) => setLevel(pick.key, (l) => ({ ...l, ...change }))}
+                className="ml-auto phone:ml-0"
+              />
+            ) : null}
           </div>
           <div className="flex flex-wrap items-center gap-x-2 text-base">
             <Steps of={levels.length} at={pick ? levels.indexOf(pick) + 1 : 0} />
             {pick ? (
               <span className="text-muted-foreground">
                 Level {levels.indexOf(pick) + 1} of {levels.length}
-                {pick.parts ? null : " ·"}
+                {pick.parts || inRound ? null : " ·"}
               </span>
             ) : null}
-            {pick?.parts ? null : <SetSummary exercise={pick ?? progression} />}
+            {pick && (pick.parts || inRound) ? null : <SetSummary exercise={pick ?? progression} />}
           </div>
           <LastTime exercise={progression} />
         </div>
@@ -254,6 +263,7 @@ function LevelRow({
   const latest = useRef<ProgramExercise>(level);
   latest.current = level;
   const open = opened && !parts;
+  const inRound = useContext(RoundContext);
   const called = level.name || `level ${number}`;
   return (
     <section aria-label={`Level ${number}${level.name && `, ${level.name}`}`} className="relative">
@@ -302,7 +312,7 @@ function LevelRow({
           </span>
           {past}
         </div>
-        {actions.length > 0 ? <CardMenu actions={actions} className={parts ? "mr-6" : ""} /> : null}
+        {actions.length > 0 ? <CardMenu actions={actions} className={parts ? "mr-9" : ""} /> : null}
         {parts ? null : <OpenButton open={open} what={`sets of ${called}`} onOpen={onOpen} />}
       </header>
       {parts ? <div className="relative pr-4 pb-4 pl-17 phone:pl-4">{parts}</div> : null}
@@ -316,7 +326,11 @@ function LevelRow({
           )}
           <CoachNote exercise={level} onChange={onChange} />
           <Best exercise={level} />
-          <SetRows exercise={level} latest={latest} onChange={onChange} />
+          {inRound ? (
+            <RoundFields exercise={level} onChange={onChange} />
+          ) : (
+            <SetRows exercise={level} latest={latest} onChange={onChange} />
+          )}
         </div>
       ) : null}
     </section>

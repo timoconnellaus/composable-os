@@ -35,7 +35,7 @@ import {
 } from "react";
 import { flushSync } from "react-dom";
 import { mainOf } from "./alternatives.ts";
-import { WeightUnitContext } from "./context.ts";
+import { RoundContext, WeightUnitContext } from "./context.ts";
 import {
   type ExerciseType,
   FIELDS,
@@ -47,6 +47,7 @@ import {
   type ProgramExercise,
   type ProgramSet,
   readField,
+  roundText,
   type SetType,
   setGroups,
   setLabels,
@@ -58,6 +59,7 @@ import { NameInput } from "./name-input.tsx";
 import { AddNote, ClinicianNotes, CoachNote, leaveToast, NoteIcon } from "./notes.tsx";
 import { NumberField } from "./number-field.tsx";
 import { Best, LastTime, useLastTime } from "./person.tsx";
+import { RoundFields } from "./round.tsx";
 import { TempoGuide } from "./tempo-guide.tsx";
 import { ago, dateOf } from "./when.ts";
 
@@ -108,8 +110,12 @@ export const CARD =
   "relative flex flex-col gap-3 rounded-xl border border-border bg-card p-4 text-card-foreground shadow-xs";
 
 /** Where a card stands in a superset, whose cards touch: the first is round at the top only. */
-export type Place = "first" | "later";
-export const PLACE: Record<Place, string> = { first: "rounded-b-none", later: "rounded-none" };
+export type Place = "first" | "later" | "last";
+export const PLACE: Record<Place, string> = {
+  first: "rounded-b-none",
+  later: "rounded-none",
+  last: "rounded-t-none",
+};
 
 /** An exercise's own picture, for now the same for all. Under the pointer it says the card drags. */
 export function Picture() {
@@ -151,7 +157,7 @@ export function ExerciseCard({
   onChange,
   actions,
   place,
-  open,
+  open: opened,
   onOpen,
   tabs,
   number,
@@ -172,6 +178,8 @@ export function ExerciseCard({
   const latest = useRef(exercise);
   latest.current = exercise;
   const onNote = (change: Partial<ProgramExercise>) => onChange({ ...latest.current, ...change });
+  const inRound = useContext(RoundContext);
+  const open = opened && !inRound;
   return (
     <article
       aria-label={exercise.name || "New exercise"}
@@ -205,8 +213,11 @@ export function ExerciseCard({
               <NoteIcon kind="coachNote" exercise={exercise} onChange={onNote} />
               <ClinicianNotes exercise={exercise} />
             </span>
+            {inRound ? (
+              <RoundFields exercise={exercise} onChange={onNote} className="ml-auto phone:ml-0" />
+            ) : null}
           </div>
-          {open ? null : <SetSummary exercise={exercise} />}
+          {open || inRound ? null : <SetSummary exercise={exercise} />}
           {open ? null : <LastTime exercise={exercise} />}
           {open && !(exercise.note && exercise.coachNote) ? (
             <div className="-ml-3 flex flex-wrap">
@@ -215,8 +226,8 @@ export function ExerciseCard({
             </div>
           ) : null}
         </div>
-        <CardMenu actions={actions} />
-        <OpenButton open={open} what="sets" onOpen={onOpen} />
+        <CardMenu actions={actions} className={inRound ? "mr-9" : ""} />
+        {inRound ? null : <OpenButton open={open} what="sets" onOpen={onOpen} />}
       </header>
       {open ? <CoachNote exercise={exercise} onChange={onNote} /> : null}
       {open ? <Best exercise={exercise} /> : null}
@@ -330,7 +341,9 @@ export function TypeMenu({
 /** The sets on a closed card, those in a row that match written once. */
 export function SetSummary({ exercise }: { exercise: ProgramExercise }) {
   const unit = useContext(WeightUnitContext);
+  const inRound = useContext(RoundContext);
   if (exercise.levels) return <p className="text-base">{levelsText(exercise.levels)}</p>;
+  if (inRound) return <p className="text-base tabular-nums">{roundText(exercise, unit)}</p>;
   const groups = setGroups(exercise);
   return (
     <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-base tabular-nums">

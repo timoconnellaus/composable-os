@@ -122,7 +122,11 @@ function gapsFor(list: HTMLElement, workout: Workout, key: string, y: number): G
     const from = first;
     const to = from + groups.filter((g) => g.block === block).length;
     first = to;
-    const heading = boxOf(list, list.querySelector<HTMLElement>(`[data-block="${block}"]`));
+    const heading = boxOf(
+      list,
+      list.querySelector<HTMLElement>(`[data-clock="${block}"]`) ??
+        list.querySelector<HTMLElement>(`[data-block="${block}"]`),
+    );
     return Array.from({ length: to - from + 1 }, (_, n): Gap => {
       const i = from + n;
       const y =
@@ -232,6 +236,8 @@ export function useDrag(
         ? []
         : groups
             .filter((g) => !g.exercises.some((x) => x.key === key))
+            // In a block with a block type it only takes a place in the round.
+            .filter((g) => !workout.blocks.find((b) => b.id === g.block)?.type)
             .flatMap((g) => g.exercises)
             .filter((x) => !holds(x, key));
       // A level that is a superset only moves among the levels.

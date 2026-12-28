@@ -7,6 +7,7 @@ import { type ReactNode, useRef } from "react";
 import { AnyExercise } from "./any-exercise.tsx";
 import { BlockHeading } from "./block-heading.tsx";
 import {
+  BLOCK_TYPES,
   type Block,
   type ChangeWorkout,
   letterOf,
@@ -17,8 +18,9 @@ import {
   withBlock,
   withNew,
   withoutBlock,
+  withType,
 } from "./blocks.ts";
-import { DragContext } from "./context.ts";
+import { DragContext, RoundContext } from "./context.ts";
 import { useDrag } from "./drag.ts";
 import { Carried, GapLine } from "./drag-parts.tsx";
 import { type CardAction, StillCard } from "./exercise-card.tsx";
@@ -26,8 +28,16 @@ import { useGlide } from "./glide.ts";
 import type { ProgramExercise } from "./model.ts";
 import { leaveToast } from "./notes.tsx";
 import { ProgressionCard } from "./progression-card.tsx";
+import { Clock } from "./round.tsx";
 import { filled, find, type Group, join, moveInto, moveOut, without } from "./supersets.ts";
 import { HoldLine, Rest, Tie } from "./tie.tsx";
+
+/** Where a group stands in its block, and whether the block goes round. */
+interface Standing {
+  first: boolean;
+  last: boolean;
+  round: boolean;
+}
 
 export function ExerciseList({
   workout,
@@ -92,7 +102,9 @@ export function ExerciseList({
     const group = groups[g];
     return group
       ? [
-          ...togetherActions(group, g, exercise.key),
+          ...(blocks.find((b) => b.id === group.block)?.type
+            ? []
+            : togetherActions(group, g, exercise.key)),
           { label: "Remove exercise", onSelect: () => remove(group, exercise) },
         ]
       : [];
@@ -130,7 +142,7 @@ export function ExerciseList({
   };
 
   const order = JSON.stringify([
-    blocks.map((b) => b.id),
+    blocks.map((b) => [b.id, b.type]),
     groups.map((g) => [g.block, g.exercises.map((x) => x.key)]),
     joining,
   ]);
@@ -147,12 +159,14 @@ export function ExerciseList({
   // One flat list, so a card stays the same card (open or not) as it moves in and out of a superset.
   const rows: ReactNode[] = [];
   const numbers = numbersOf(workout);
-  const addGroup = (group: Group, g: number, first: boolean) => {
+  const addGroup = (group: Group, g: number, { first, last, round }: Standing) => {
     const shown = group.exercises.flatMap((x) =>
       dragged && x.key === joining ? [{ x }, { x: dragged, ghost: true }] : [{ x, ghost: false }],
     );
     const tied = shown.length > 1;
     shown.forEach(({ x, ghost }, i) => {
+      const inBox = round ? (last ? "last" : "later") : undefined;
+      const place = tied ? (i === 0 ? "first" : "later") : inBox;
       rows.push(
         <div
           key={ghost ? "joining" : x.key}
@@ -162,7 +176,7 @@ export function ExerciseList({
           onPointerDown={ghost ? undefined : (e) => onPointerDown(e, x.key)}
           className={cn(
             "relative transition-opacity duration-150",
-            i > 0 ? "-mt-px" : first ? "mt-2" : "mt-6",
+            i > 0 || round ? "-mt-px" : first ? "mt-2" : "mt-6",
             !ghost && [x.key, group.block].includes(drag?.key ?? "") && "opacity-40",
           )}
         >
@@ -173,27 +187,29 @@ export function ExerciseList({
               corners={!tied ? "rounded-xl" : i === 0 ? "rounded-t-xl" : ""}
             />
           )}
-          {ghost ? (
-            <StillCard exercise={x} place="later" />
-          ) : x.levels ? (
-            <ProgressionCard
-              progression={x}
-              levels={x.levels}
-              onTakeOut={(key) => onGroups((all) => moveOut(all, key, g + 1, group.block))}
-              onChange={setExercise}
-              actions={actionsFor(g, x)}
-              place={tied ? (i === 0 ? "first" : "later") : undefined}
-              number={numbers.get(x.key)}
-            />
-          ) : (
-            <AnyExercise
-              exercise={x}
-              onChange={setExercise}
-              actions={actionsFor(g, x)}
-              place={tied ? (i === 0 ? "first" : "later") : undefined}
-              number={numbers.get(x.key)}
-            />
-          )}
+          <RoundContext value={round}>
+            {ghost ? (
+              <StillCard exercise={x} place="later" />
+            ) : x.levels ? (
+              <ProgressionCard
+                progression={x}
+                levels={x.levels}
+                onTakeOut={(key) => onGroups((all) => moveOut(all, key, g + 1, group.block))}
+                onChange={setExercise}
+                actions={actionsFor(g, x)}
+                place={place}
+                number={numbers.get(x.key)}
+              />
+            ) : (
+              <AnyExercise
+                exercise={x}
+                onChange={setExercise}
+                actions={actionsFor(g, x)}
+                place={place}
+                number={numbers.get(x.key)}
+              />
+            )}
+          </RoundContext>
         </div>,
       );
     });
@@ -233,13 +249,34 @@ export function ExerciseList({
           block={block}
           letter={letterOf(i)}
           onChange={(change) => setBlock(block.id, change)}
+          onType={(type) => onWorkout((now) => withType(now, block.id, type))}
           actions={blockActions(block, i)}
         />
       </div>,
     );
-    const from = groups.findIndex((g) => g.block === block.id);
-    groups.forEach((group, g) => {
-      if (group.block === block.id) addGroup(group, g, g === from);
+    const own = groups.filter((g) => g.block === block.id);
+    if (block.type)
+      rows.push(
+        <div
+          key={`clock ${block.id}`}
+          data-row={`clock ${block.id}`}
+          data-clock={block.id}
+          className={cn("mt-2 transition-opacity duration-150", faint)}
+        >
+          <Clock
+            of={BLOCK_TYPES[block.type]}
+            block={block}
+            alone={own.length === 0}
+            onTime={(time) => setBlock(block.id, { time })}
+          />
+        </div>,
+      );
+    own.forEach((group, n) => {
+      addGroup(group, groups.indexOf(group), {
+        first: n === 0,
+        last: n === own.length - 1,
+        round: !!block.type,
+      });
     });
     rows.push(
       <div

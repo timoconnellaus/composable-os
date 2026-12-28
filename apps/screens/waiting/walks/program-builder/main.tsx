@@ -14,7 +14,7 @@ import {
   WeightUnitContext,
 } from "./context.ts";
 import { ExerciseList } from "./exercise-list.tsx";
-import { EXERCISES, type ProgramExercise } from "./model.ts";
+import { EXERCISES, FINISHER, type ProgramExercise } from "./model.ts";
 import { Shortcuts } from "./shortcuts.tsx";
 import { single, superset } from "./supersets.ts";
 
@@ -63,12 +63,14 @@ const START: Workout = {
   blocks: [
     { id: "strength", name: "Strength", note: "Take your time between sets." },
     { id: "skills", name: "Skills" },
+    { id: "finisher", name: "Finisher", type: "amrap", time: "10:00" },
   ],
   groups: [
     single(squat, "strength"),
     { ...superset([press, row]), block: "strength" },
     single(deadlift, "strength"),
     ...skills.map((x) => single(x, "skills")),
+    ...FINISHER.map((x) => single(x, "finisher")),
   ],
 };
 

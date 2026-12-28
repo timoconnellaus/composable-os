@@ -1,10 +1,10 @@
 // An exercise in a program, as the business requirements describe it: its type, its sets and the
 // fields each set has.
-export type ExerciseType = "weight-reps" | "reps" | "time";
+export type ExerciseType = "weight-reps" | "reps" | "time" | "distance";
 export type SetType = "normal" | "warm-up" | "drop";
 /** What the gym weighs in. */
 export type WeightUnit = "kg" | "lb";
-export type Field = "weight" | "percent" | "reps" | "time" | "rpe" | "tempo" | "rest";
+export type Field = "weight" | "percent" | "reps" | "distance" | "time" | "rpe" | "tempo" | "rest";
 
 /** What a set asks for. A field left out of it is left to whoever trains. */
 export type ProgramSet = { id: number; type: SetType } & Partial<Record<Field, string>>;
@@ -27,6 +27,8 @@ export interface ProgramExercise {
   /** Written by the member's physio or dietitian, never here. */
   clinicianNotes?: { text: string; by: string }[];
   sets: ProgramSet[];
+  /** What it asks for each round, once it has been in a block with a block type. */
+  round?: Partial<Record<Field, string>>;
   /** A progression: its levels, easiest first. What it asks for is then theirs. */
   levels?: ProgramExercise[];
   /** Of a progression in a program for one person: the key of the level the coach picked. */
@@ -47,7 +49,7 @@ export interface Parts {
 export const pastKey = (x: ProgramExercise) => x.exercise ?? x.key;
 
 /** Across the card, always in this order. */
-const ORDER: Field[] = ["weight", "percent", "reps", "time", "rpe", "tempo", "rest"];
+const ORDER: Field[] = ["weight", "percent", "reps", "distance", "time", "rpe", "tempo", "rest"];
 
 export const TYPES: Record<ExerciseType, { name: string; always: Field[]; extra: Field[] }> = {
   "weight-reps": {
@@ -57,6 +59,7 @@ export const TYPES: Record<ExerciseType, { name: string; always: Field[]; extra:
   },
   reps: { name: "Reps", always: ["reps"], extra: ["weight", "rpe", "tempo", "rest"] },
   time: { name: "Time", always: ["time"], extra: ["weight", "rpe", "rest"] },
+  distance: { name: "Distance", always: ["distance"], extra: ["weight", "time", "rpe", "rest"] },
 };
 
 export const FIELDS: Record<Field, { head: string; name: string; example: string; hint: string }> =
@@ -74,6 +77,12 @@ export const FIELDS: Record<Field, { head: string; name: string; example: string
       hint: "Type a percentage, like 75 or 70–80",
     },
     reps: { head: "Reps", name: "Reps", example: "8", hint: "Type reps, like 8, 8–12 or max" },
+    distance: {
+      head: "Metres",
+      name: "Distance",
+      example: "200",
+      hint: "Type metres, like 200",
+    },
     time: { head: "Time", name: "Time", example: "0:30", hint: "Type a time, like 0:30" },
     rpe: { head: "RPE", name: "RPE", example: "8", hint: "Type 1 to 10, like 8 or 7–8" },
     tempo: {
@@ -118,6 +127,24 @@ export const fieldsOf = (x: ProgramExercise): Field[] =>
       TYPES[x.type].always.includes(f) || (TYPES[x.type].extra.includes(f) && x.added.includes(f)),
   );
 
+/** What it asks for each round: what was typed for it, or else what its first full set asks. */
+export const roundOf = (x: ProgramExercise): Partial<Record<Field, string>> => {
+  if (x.round) return x.round;
+  const {
+    id: _,
+    type: __,
+    ...asks
+  } = x.sets.find((s) => s.type === "normal") ?? x.sets[0] ?? { id: 0, type: "normal" };
+  return asks;
+};
+
+/** The rest is between sets, so a round has none. */
+export const roundFieldsOf = (x: ProgramExercise) => fieldsOf(x).filter((f) => f !== "rest");
+
+/** "8 at 60 kg": what a round asks for. */
+export const roundText = (x: ProgramExercise, unit: WeightUnit) =>
+  askText({ ...x, added: x.added.filter((f) => f !== "rest") }, roundOf(x), unit);
+
 /** The sets in the order they are done, those in a row that ask for the same put together. */
 export function setGroups(x: ProgramExercise): { set: ProgramSet; count: number }[] {
   const shown = fieldsOf(x);
@@ -132,23 +159,29 @@ export function setGroups(x: ProgramExercise): { set: ProgramSet; count: number 
 }
 
 /** A group as a coach writes it: "3 × 8 at 60 kg, RPE 8". What is empty is left out. */
-export function groupText(
+export const groupText = (
   x: ProgramExercise,
-  group: ReturnType<typeof setGroups>[number],
+  { set, count }: ReturnType<typeof setGroups>[number],
   unit: WeightUnit,
+) => askText(x, set, unit, count);
+
+function askText(
+  x: ProgramExercise,
+  asks: Partial<Record<Field, string>>,
+  unit: WeightUnit,
+  count?: number,
 ): string {
   const shown = fieldsOf(x);
-  const of = (f: Field) => (shown.includes(f) ? group.set[f] || undefined : undefined);
-  const amount = of("reps") ?? of("time");
+  const of = (f: Field) => (shown.includes(f) ? asks[f] || undefined : undefined);
+  const amount = of("reps") ?? (of("distance") && `${of("distance")} m`) ?? of("time");
   const load = [
     of("weight") && `${of("weight")} ${unit}`,
     of("percent") && `${of("percent")}% of 1RM`,
   ]
     .filter(Boolean)
     .join(", ");
-  const start = amount
-    ? `${group.count} × ${amount}`
-    : `${group.count} ${group.count === 1 ? "set" : "sets"}`;
+  const sets = `${count} ${count === 1 ? "set" : "sets"}`;
+  const start = count === undefined ? (amount ?? "") : amount ? `${count} × ${amount}` : sets;
   return [
     load ? `${start} at ${load}` : start,
     of("rpe") && `RPE ${of("rpe")}`,
@@ -174,6 +207,7 @@ export function setText(
   unit: WeightUnit,
 ): string {
   if (type === "time") return set.time ?? "";
+  if (type === "distance") return `${set.distance} m`;
   return type === "reps" ? `${set.reps} reps` : `${set.reps} at ${set.weight} ${unit}`;
 }
 
@@ -203,11 +237,12 @@ interface Limits {
   steps: string;
   unit: string;
 }
-const LIMITS: Record<WeightUnit | "percent" | "reps" | "rpe", Limits> = {
+const LIMITS: Record<WeightUnit | "percent" | "reps" | "distance" | "rpe", Limits> = {
   lb: { least: 0, most: 1100, step: 0.5, steps: "Goes up in steps of 0.5", unit: "lb" },
   kg: { least: 0, most: 500, step: 0.25, steps: "Goes up in steps of 0.25", unit: "kg" },
   percent: { least: 1, most: 120, step: 1, steps: "Only whole numbers", unit: "%" },
   reps: { least: 1, most: 999, step: 1, steps: "Only whole numbers", unit: "reps" },
+  distance: { least: 1, most: 50000, step: 1, steps: "Only whole metres", unit: "m" },
   rpe: { least: 1, most: 10, step: 0.5, steps: "Only whole or half numbers", unit: "" },
 };
 const onStep = (text: string, step: number) => (Number(text) / step) % 1 === 0;
@@ -274,6 +309,8 @@ export function readField(field: Field, typed: string, unit: WeightUnit): string
       return readNumber(text, LIMITS.percent);
     case "reps":
       return text === "max" ? "max" : readNumber(text, LIMITS.reps);
+    case "distance":
+      return readNumber(text, LIMITS.distance);
     case "rpe":
       return readNumber(text, LIMITS.rpe);
     case "tempo":
@@ -386,4 +423,15 @@ export const EXERCISES: ProgramExercise[] = [
     pick: "Front lever 4",
   },
   handstand,
+];
+
+/** What a made-up AMRAP goes round. */
+export const FINISHER: ProgramExercise[] = [
+  { ...example("Pull-up", ["Up", "Down"], "", "5"), type: "reps" },
+  { ...example("Push-up", ["Down", "Up"], "", "10"), type: "reps" },
+  {
+    ...example("Run", ["Down", "Up"], "", ""),
+    type: "distance",
+    sets: [{ id: 1, type: "normal", distance: "200" }],
+  },
 ];
