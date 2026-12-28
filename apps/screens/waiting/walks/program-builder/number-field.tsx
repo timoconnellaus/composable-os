@@ -47,6 +47,7 @@ export function NumberField({
 }) {
   const [text, setText] = useState(value);
   const [wrong, setWrong] = useState(false);
+  // The cursor is in it, and Escape hasn't closed it.
   const [here, setHere] = useState(false);
   const [editing, setEditing] = useState(false);
   const input = useRef<HTMLInputElement>(null);
@@ -73,11 +74,16 @@ export function NumberField({
   };
   const onKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
     if (e.key === "Escape") {
+      // The first puts back what stood there and closes the field, the second leaves it.
+      e.preventDefault();
       setText(value);
       setWrong(false);
       setEditing(false);
+      if (here) setHere(false);
+      else e.currentTarget.blur();
     } else if (e.key === "Enter" && !editing) {
       e.preventDefault();
+      setHere(true);
       setEditing(true);
       e.currentTarget.setSelectionRange(text.length, text.length);
     } else if (e.key === "Enter" || e.key === "ArrowDown" || e.key === "ArrowUp") {
@@ -99,7 +105,7 @@ export function NumberField({
           autoComplete="off"
           value={text}
           placeholder={here && example ? example : "–"}
-          // The cursor stands before the example, not through the middle of it.
+          // The cursor stands before the example, not through the middle of it, and never on a dash.
           style={
             here && example && text === ""
               ? { textAlign: "left", paddingLeft: `calc(50% - ${example.length / 2}ch)` }
@@ -108,6 +114,7 @@ export function NumberField({
           onChange={(e) => {
             setText(e.target.value);
             setWrong(false);
+            setHere(true);
             setEditing(true);
           }}
           onFocus={(e) => {
@@ -117,6 +124,7 @@ export function NumberField({
           // The first press picks the whole number, ready to type over.
           onMouseDown={(e) => {
             if (document.activeElement === e.currentTarget) {
+              setHere(true);
               setEditing(true);
               return;
             }
@@ -130,6 +138,8 @@ export function NumberField({
           onKeyDown={onKeyDown}
           className={cn(
             "border-transparent text-center font-semibold tabular-nums shadow-none placeholder:font-normal focus:placeholder:text-muted-foreground/60 md:text-base",
+            // The page a drawing is on turns every cursor on, so this one is told harder.
+            !here && "caret-transparent!",
             className,
           )}
         />

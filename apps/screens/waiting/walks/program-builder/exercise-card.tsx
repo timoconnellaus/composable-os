@@ -24,18 +24,21 @@ import {
 import { flushSync } from "react-dom";
 import {
   allSame,
+  COUNT_HINT,
+  countProblem,
   type ExerciseType,
   FIELDS,
   type Field,
+  fieldProblem,
   fieldsOf,
   MAX_SETS,
   type ProgramExercise,
   type ProgramSet,
+  readCount,
   readField,
   type SetType,
   setLabels,
   TYPES,
-  tempoProblem,
   withCount,
 } from "./model.ts";
 import { NumberField } from "./number-field.tsx";
@@ -187,11 +190,9 @@ function OneLine({
       <NumberField
         label="Sets"
         value={String(sets.length)}
-        hint={`Type 1 to ${MAX_SETS} sets`}
-        read={(typed) => {
-          const n = Number(typed);
-          return Number.isInteger(n) && n >= 1 && n <= MAX_SETS ? String(n) : null;
-        }}
+        hint={COUNT_HINT}
+        problem={countProblem}
+        read={readCount}
         onChange={(n) => onChange({ ...exercise, sets: withCount(sets, Number(n)) })}
         className={chip}
       />
@@ -205,7 +206,7 @@ function OneLine({
             example={FIELDS[f].example}
             hint={FIELDS[f].hint}
             guide={f === "tempo" ? tempoGuide : undefined}
-            problem={f === "tempo" ? tempoProblem : undefined}
+            problem={(typed) => fieldProblem(f, typed)}
             read={(typed) => readField(f, typed)}
             onChange={(v) => onChange({ ...exercise, sets: sets.map((s) => ({ ...s, [f]: v })) })}
             className={chip}
@@ -392,7 +393,7 @@ function SetRows({
                       example={FIELDS[f].example}
                       hint={FIELDS[f].hint}
                       guide={f === "tempo" ? tempoGuide : undefined}
-                      problem={f === "tempo" ? tempoProblem : undefined}
+                      problem={(typed) => fieldProblem(f, typed)}
                       read={(typed) => readField(f, typed)}
                       onChange={(v) =>
                         setSets(sets.map((s) => (s.id === set.id ? { ...s, [f]: v } : s)))

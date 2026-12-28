@@ -62,7 +62,7 @@ export const fitsTempo = (char: string, at: number): boolean =>
   /\d/.test(char) || (TEMPO_COUNTS[at]?.id === "up" && char.toLowerCase() === "x");
 
 /** What already can't be right in a tempo being typed. One that is only unfinished is fine. */
-export function tempoProblem(typed: string): string | undefined {
+function tempoProblem(typed: string): string | undefined {
   const chars = [...typed.trim()];
   if (chars.some((c) => !/[\dx]/i.test(c))) return "Only numbers, or X for Up";
   if (chars.length > TEMPO_COUNTS.length) return "Only four counts";
@@ -70,6 +70,7 @@ export function tempoProblem(typed: string): string | undefined {
 }
 
 export const MAX_SETS = 20;
+export const COUNT_HINT = `Type 1 to ${MAX_SETS} sets`;
 
 export const fieldsOf = (x: ProgramExercise): Field[] =>
   ORDER.filter(
@@ -101,13 +102,78 @@ function readTime(text: string): string | null {
   return clock(Number(one[1]) * (one[2]?.startsWith("m") ? 60 : 1));
 }
 
+/** What a number may be: its limits, the steps it goes up in, and the unit that may follow it. */
+interface Limits {
+  least: number;
+  most: number;
+  step: number;
+  steps: string;
+  unit: string;
+}
+const LIMITS: Record<"kg" | "percent" | "reps" | "rpe", Limits> = {
+  kg: { least: 0, most: 500, step: 0.25, steps: "Goes up in steps of 0.25", unit: "kg" },
+  percent: { least: 1, most: 120, step: 1, steps: "Only whole numbers", unit: "%" },
+  reps: { least: 1, most: 999, step: 1, steps: "Only whole numbers", unit: "reps" },
+  rpe: { least: 1, most: 10, step: 0.5, steps: "Only whole or half numbers", unit: "" },
+};
+const onStep = (text: string, step: number) => (Number(text) / step) % 1 === 0;
+
 /** One number, or two as a range, each inside the limits. */
-function readNumber(text: string, least: number, most: number, step: number): string | null {
+function readNumber(typed: string, { least, most, step, unit }: Limits): string | null {
+  const text = unit && typed.endsWith(unit) ? typed.slice(0, -unit.length).trim() : typed;
   const parts = text.split(/\s*(?:-|–|to)\s*/);
-  if (parts.length > 2 || parts.some((p) => !/^\d+(\.\d+)?$/.test(p))) return null;
+  if (parts.length > 2 || parts.some((p) => !/^\d+(\.\d+)?$/.test(p) || !onStep(p, step)))
+    return null;
   const numbers = parts.map(Number).sort((a, b) => a - b);
-  if (numbers.some((n) => n < least || n > most || (n / step) % 1 !== 0)) return null;
+  if (numbers.some((n) => n < least || n > most)) return null;
   return [...new Set(numbers)].join("–");
+}
+
+/** What already can't be right in a number being typed; nothing when more typing could finish it. */
+function numberProblem(typed: string, hint: string, limits: Limits): string | undefined {
+  const { most, step, steps, unit } = limits;
+  const parts = typed.match(/^(\d+(?:\.\d*)?)(?:\s*(?:-|–|to?)\s*(\d+(?:\.\d*)?)?)?\s*([a-z%]*)$/);
+  if (!parts || !unit.startsWith(parts[3] ?? "")) return hint;
+  for (const number of [parts[1], parts[2]]) {
+    if (!number) continue;
+    if (Number(number) > most) return `${most} at most`;
+    if (number.includes(".") && step === 1) return steps;
+    // 2.2 is on its way to 2.25.
+    if (!onStep(number, step) && !onStep(`${number}5`, step)) return steps;
+  }
+  return undefined;
+}
+
+const TIME_UNITS = ["seconds", "secs", "minutes", "mins"];
+
+/** What already can't be right in a field being typed, in words. */
+export function fieldProblem(field: Field, typed: string): string | undefined {
+  const text = typed.trim().toLowerCase();
+  const { hint } = FIELDS[field];
+  if (text === "") return undefined;
+  switch (field) {
+    case "tempo":
+      return tempoProblem(typed);
+    case "time":
+    case "rest": {
+      if (/^\d{1,3}:([0-5]\d?)?$/.test(text)) return undefined;
+      const unit = text.match(/^\d{1,4}\s*([a-z]*)$/)?.[1];
+      return unit !== undefined && TIME_UNITS.some((u) => u.startsWith(unit)) ? undefined : hint;
+    }
+    case "reps":
+      return "max".startsWith(text) ? undefined : numberProblem(text, hint, LIMITS.reps);
+    default:
+      return numberProblem(text, hint, LIMITS[field]);
+  }
+}
+
+/** The number of sets, as it is kept; null when it can't be read. */
+export function readCount(typed: string): string | null {
+  const n = Number(typed);
+  return typed.trim() !== "" && Number.isInteger(n) && n >= 1 && n <= MAX_SETS ? String(n) : null;
+}
+export function countProblem(typed: string): string | undefined {
+  return typed.trim() === "" || readCount(typed) !== null ? undefined : COUNT_HINT;
 }
 
 /** What was typed in a field, as it is kept; null when it can't be read. */
@@ -116,13 +182,13 @@ export function readField(field: Field, typed: string): string | null {
   if (text === "") return "";
   switch (field) {
     case "kg":
-      return readNumber(text.replace(/\s*kg$/, ""), 0, 500, 0.25);
+      return readNumber(text, LIMITS.kg);
     case "percent":
-      return readNumber(text.replace(/\s*%$/, ""), 1, 120, 1);
+      return readNumber(text, LIMITS.percent);
     case "reps":
-      return text === "max" ? "max" : readNumber(text.replace(/\s*reps?$/, ""), 1, 999, 1);
+      return text === "max" ? "max" : readNumber(text, LIMITS.reps);
     case "rpe":
-      return readNumber(text, 1, 10, 0.5);
+      return readNumber(text, LIMITS.rpe);
     case "tempo":
       return /^\d\d[\dx]\d$/.test(text) ? text.toUpperCase() : null;
     case "time":
