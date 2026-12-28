@@ -2,7 +2,9 @@
 // fields each set has.
 export type ExerciseType = "weight-reps" | "reps" | "time";
 export type SetType = "normal" | "warm-up" | "drop";
-export type Field = "kg" | "percent" | "reps" | "time" | "rpe" | "tempo" | "rest";
+/** What the gym weighs in. */
+export type WeightUnit = "kg" | "lb";
+export type Field = "weight" | "percent" | "reps" | "time" | "rpe" | "tempo" | "rest";
 
 /** What a set asks for. A field left out of it is left to whoever trains. */
 export type ProgramSet = { id: number; type: SetType } & Partial<Record<Field, string>>;
@@ -18,21 +20,26 @@ export interface ProgramExercise {
 }
 
 /** Across the card, always in this order. */
-const ORDER: Field[] = ["kg", "percent", "reps", "time", "rpe", "tempo", "rest"];
+const ORDER: Field[] = ["weight", "percent", "reps", "time", "rpe", "tempo", "rest"];
 
 export const TYPES: Record<ExerciseType, { name: string; always: Field[]; extra: Field[] }> = {
   "weight-reps": {
     name: "Weight and reps",
-    always: ["kg", "reps"],
+    always: ["weight", "reps"],
     extra: ["percent", "rpe", "tempo", "rest"],
   },
-  reps: { name: "Reps", always: ["reps"], extra: ["kg", "rpe", "tempo", "rest"] },
-  time: { name: "Time", always: ["time"], extra: ["kg", "rpe", "rest"] },
+  reps: { name: "Reps", always: ["reps"], extra: ["weight", "rpe", "tempo", "rest"] },
+  time: { name: "Time", always: ["time"], extra: ["weight", "rpe", "rest"] },
 };
 
 export const FIELDS: Record<Field, { head: string; name: string; example: string; hint: string }> =
   {
-    kg: { head: "kg", name: "Weight", example: "60", hint: "Type a weight, like 60 or 20–30" },
+    weight: {
+      head: "Weight",
+      name: "Weight",
+      example: "60",
+      hint: "Type a weight, like 60 or 20–30",
+    },
     percent: {
       head: "% 1RM",
       name: "% of 1RM",
@@ -117,7 +124,8 @@ interface Limits {
   steps: string;
   unit: string;
 }
-const LIMITS: Record<"kg" | "percent" | "reps" | "rpe", Limits> = {
+const LIMITS: Record<WeightUnit | "percent" | "reps" | "rpe", Limits> = {
+  lb: { least: 0, most: 1100, step: 0.5, steps: "Goes up in steps of 0.5", unit: "lb" },
   kg: { least: 0, most: 500, step: 0.25, steps: "Goes up in steps of 0.25", unit: "kg" },
   percent: { least: 1, most: 120, step: 1, steps: "Only whole numbers", unit: "%" },
   reps: { least: 1, most: 999, step: 1, steps: "Only whole numbers", unit: "reps" },
@@ -154,7 +162,7 @@ function numberProblem(typed: string, hint: string, limits: Limits): string | un
 const TIME_UNITS = ["seconds", "secs", "minutes", "mins"];
 
 /** What already can't be right in a field being typed, in words. */
-export function fieldProblem(field: Field, typed: string): string | undefined {
+export function fieldProblem(field: Field, typed: string, unit: WeightUnit): string | undefined {
   const text = typed.trim().toLowerCase();
   const { hint } = FIELDS[field];
   if (text === "") return undefined;
@@ -164,11 +172,13 @@ export function fieldProblem(field: Field, typed: string): string | undefined {
     case "time":
     case "rest": {
       if (/^\d{1,3}:([0-5]\d?)?$/.test(text)) return undefined;
-      const unit = text.match(/^\d{1,4}\s*([a-z]*)$/)?.[1];
-      return unit !== undefined && TIME_UNITS.some((u) => u.startsWith(unit)) ? undefined : hint;
+      const after = text.match(/^\d{1,4}\s*([a-z]*)$/)?.[1];
+      return after !== undefined && TIME_UNITS.some((u) => u.startsWith(after)) ? undefined : hint;
     }
     case "reps":
       return "max".startsWith(text) ? undefined : numberProblem(text, hint, LIMITS.reps);
+    case "weight":
+      return numberProblem(text, hint, LIMITS[unit]);
     default:
       return numberProblem(text, hint, LIMITS[field]);
   }
@@ -184,12 +194,12 @@ export function countProblem(typed: string): string | undefined {
 }
 
 /** What was typed in a field, as it is kept; null when it can't be read. */
-export function readField(field: Field, typed: string): string | null {
+export function readField(field: Field, typed: string, unit: WeightUnit): string | null {
   const text = typed.trim().toLowerCase();
   if (text === "") return "";
   switch (field) {
-    case "kg":
-      return readNumber(text, LIMITS.kg);
+    case "weight":
+      return readNumber(text, LIMITS[unit]);
     case "percent":
       return readNumber(text, LIMITS.percent);
     case "reps":
@@ -218,14 +228,14 @@ export function withCount(sets: ProgramSet[], count: number): ProgramSet[] {
 const example = (
   name: string,
   moves: ProgramExercise["moves"],
-  kg: string,
+  weight: string,
   reps: string,
 ): ProgramExercise => ({
   name,
   type: "weight-reps",
   moves,
   added: [],
-  sets: [1, 2, 3].map((id) => ({ id, type: "normal", kg, reps, time: "0:30" })),
+  sets: [1, 2, 3].map((id) => ({ id, type: "normal", weight, reps, time: "0:30" })),
 });
 export const EXERCISES: ProgramExercise[] = [
   example("Back squat", ["Down", "Up"], "60", "8"),

@@ -5,7 +5,7 @@ import { createRoot } from "react-dom/client";
 import { type Chrome, ChromeShell } from "../../../parts/shell/chrome.tsx";
 import "../../../frames/frames.css";
 import { wearWords } from "../../../src/words.ts";
-import { ExerciseCard } from "./exercise-card.tsx";
+import { ExerciseCard, WeightUnitContext } from "./exercise-card.tsx";
 import { EXERCISES } from "./model.ts";
 import { Shortcuts } from "./shortcuts.tsx";
 
@@ -40,6 +40,9 @@ const chrome: Omit<Chrome, "width" | "height"> = {
   tabs: null,
 };
 
+// A gym in pounds, to look at: add ?weight=lb.
+const unit = new URLSearchParams(location.search).get("weight") === "lb" ? "lb" : "kg";
+
 function Page() {
   const [size, setSize] = useState({ width: innerWidth, height: innerHeight });
   const [exercises, setExercises] = useState(EXERCISES);
@@ -49,7 +52,7 @@ function Page() {
     return () => removeEventListener("resize", on);
   }, []);
   return (
-    <>
+    <WeightUnitContext value={unit}>
       <div
         className="overflow-hidden [&_[data-slot=sidebar-wrapper]]:min-h-0"
         style={{ height: size.height }}
@@ -70,7 +73,7 @@ function Page() {
       </div>
       <Shortcuts />
       <Toaster position={size.width < 768 ? "top-center" : "bottom-left"} closeButton />
-    </>
+    </WeightUnitContext>
   );
 }
 

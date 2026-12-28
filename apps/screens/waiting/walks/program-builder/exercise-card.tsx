@@ -13,9 +13,11 @@ import { toast } from "@composable-os/ui/components/sonner";
 import { cn } from "@composable-os/ui/lib/utils";
 import { ChevronDownIcon, Columns3Icon, DumbbellIcon, PlusIcon, XIcon } from "lucide-react";
 import {
+  createContext,
   Fragment,
   type KeyboardEvent,
   type ReactNode,
+  useContext,
   useEffect,
   useLayoutEffect,
   useRef,
@@ -40,6 +42,7 @@ import {
   setLabels,
   TYPES,
   tempoExample,
+  type WeightUnit,
   withCount,
 } from "./model.ts";
 import { NumberField } from "./number-field.tsx";
@@ -50,6 +53,9 @@ const tempoGuide =
   (moves: ProgramExercise["moves"]) => (typed: string, wrong: string | undefined) => (
     <TempoGuide moves={moves} typed={typed} wrong={wrong} />
   );
+
+/** The gym's own unit, the same on every card. */
+export const WeightUnitContext = createContext<WeightUnit>("kg");
 
 const SET_TYPES: { type: SetType; name: string; key: string }[] = [
   { type: "normal", name: "Normal set", key: "N" },
@@ -160,13 +166,13 @@ function TypeMenu({ type, onType }: { type: ExerciseType; onType: (type: Exercis
 const AROUND: Record<Field, [before: string, after: string]> = {
   reps: ["of", ""],
   time: ["of", ""],
-  kg: ["at", "kg"],
+  weight: ["at", ""],
   percent: ["at", "% of 1RM"],
   rpe: ["RPE", ""],
   tempo: ["tempo", ""],
   rest: ["rest", ""],
 };
-const SPOKEN: Field[] = ["reps", "time", "kg", "percent", "rpe", "tempo", "rest"];
+const SPOKEN: Field[] = ["reps", "time", "weight", "percent", "rpe", "tempo", "rest"];
 
 function OneLine({
   exercise,
@@ -178,6 +184,8 @@ function OneLine({
   onOpen: () => void;
 }) {
   const { sets } = exercise;
+  const unit = useContext(WeightUnitContext);
+  const after = (f: Field) => (f === "weight" ? unit : AROUND[f][1]);
   const shown = fieldsOf(exercise);
   const chip = "h-9 w-auto min-w-11 field-sizing-content bg-muted px-2 text-lg md:text-lg";
   return (
@@ -209,12 +217,12 @@ function OneLine({
             example={f === "tempo" ? tempoExample(exercise.moves) : FIELDS[f].example}
             hint={FIELDS[f].hint}
             guide={f === "tempo" ? tempoGuide(exercise.moves) : undefined}
-            problem={(typed) => fieldProblem(f, typed)}
-            read={(typed) => readField(f, typed)}
+            problem={(typed) => fieldProblem(f, typed, unit)}
+            read={(typed) => readField(f, typed, unit)}
             onChange={(v) => onChange({ ...exercise, sets: sets.map((s) => ({ ...s, [f]: v })) })}
             className={chip}
           />
-          {AROUND[f][1] ? <span>{AROUND[f][1]}</span> : null}
+          {after(f) ? <span>{after(f)}</span> : null}
         </Fragment>
       ))}
     </div>
@@ -231,6 +239,7 @@ function SetRows({
   const { sets, type, added } = exercise;
   const shown = fieldsOf(exercise);
   const labels = setLabels(sets);
+  const unit = useContext(WeightUnitContext);
   const table = useRef<HTMLTableElement>(null);
   const [justAdded, setJustAdded] = useState<number>();
   // Once a number is pressed or a key is used, what the mouse shows on a row is put away until the
@@ -340,7 +349,7 @@ function SetRows({
               </th>
               {shown.map((f) => (
                 <th key={f} scope="col" className={cn(cell, "font-medium")}>
-                  {FIELDS[f].head}
+                  {f === "weight" ? unit : FIELDS[f].head}
                 </th>
               ))}
               <th className={cn(cell, "w-12 pr-1.5 text-right font-medium")}>
@@ -396,8 +405,8 @@ function SetRows({
                       example={f === "tempo" ? tempoExample(exercise.moves) : FIELDS[f].example}
                       hint={FIELDS[f].hint}
                       guide={f === "tempo" ? tempoGuide(exercise.moves) : undefined}
-                      problem={(typed) => fieldProblem(f, typed)}
-                      read={(typed) => readField(f, typed)}
+                      problem={(typed) => fieldProblem(f, typed, unit)}
+                      read={(typed) => readField(f, typed, unit)}
                       onChange={(v) =>
                         setSets(sets.map((s) => (s.id === set.id ? { ...s, [f]: v } : s)))
                       }
