@@ -6,6 +6,7 @@ import {
 import { MembershipsQueue } from "../../../packs/memberships/blocks/memberships-queue/queue-view.tsx";
 import { fakeClient, react } from "../src/fake.ts";
 import { leavingRequests, queuePeople, queueSubscriptions } from "./data/memberships.ts";
+import { pauseAsks } from "./data/pausing.ts";
 
 const memberships = createMembershipsHooks(
   react,
@@ -13,6 +14,7 @@ const memberships = createMembershipsHooks(
     "subscription.list": queueSubscriptions,
     "person.list": queuePeople,
     "subscription.leavingRequests": leavingRequests,
+    "subscription.pauseAsks": pauseAsks,
   }),
 );
 

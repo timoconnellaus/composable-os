@@ -24,6 +24,9 @@ export const KNOW_LINE_MAX = 140;
  * - `start`: a select of `none`, `borrow` and `buy`: what everybody starts on until they say.
  * - `buy`: a relation to one thing of an object that is sold (a shop's size or colour); its price
  *   is read from that object. Its field may be missing: nothing to buy without the pack that sells.
+ * - `lend`: a relation to what is lent (ADR 2454), whose record that lends declares `lends`: borrowing
+ *   one keeps one aside for the booking, and it can't be borrowed when none is free. Its field may be
+ *   missing, or empty on a thing: nobody counts what is borrowed.
  * - `freeWith`: a relation to many plans; borrowing or buying costs nothing to whoever holds one.
  */
 export interface GearSpec {
@@ -32,6 +35,7 @@ export interface GearSpec {
   borrowPrice: string;
   start: string;
   buy?: string;
+  lend?: string;
   freeWith?: string;
 }
 
@@ -49,11 +53,13 @@ export interface BringSpec {
  * - `person`: whose it is.
  * - `of`: the paths to the records with `bring` (`class.classType`, `class.room`).
  * - `at`: the path to when it is, for a plan that makes something free.
+ * - `until`: the path to when it ends: what is borrowed for it is due back then.
  * - `choices`: the document field made with `gearChoicesField`, which the customer writes: which way
  *   each thing. The host writes the names and prices in it, whatever was sent.
  * - `due`: a read-only number: what it all comes to.
  * - `paid`: a read-only select of `with_booking` and `at_desk`; empty while something is due.
  * - `enter`: the states a caller must have answered to enter.
+ * - `leave`: the states of somebody not coming after all: what was kept for them is free again.
  * - `unless`: a true or false field of the record: while it is true nothing is asked (a class joined
  *   online needs nothing from the studio).
  */
@@ -61,10 +67,12 @@ export interface BringOfSpec {
   person: string;
   of: readonly string[];
   at?: string;
+  until?: string;
   choices: string;
   due: string;
   paid: string;
   enter: readonly string[];
+  leave?: readonly string[];
   unless?: string;
 }
 
@@ -81,6 +89,7 @@ export const gearManifestSchema = z
     borrowPrice: local,
     start: local,
     buy: local.optional(),
+    lend: local.optional(),
     freeWith: local.optional(),
   })
   .strict();
@@ -96,10 +105,12 @@ export const bringOfManifestSchema = z
     person: local,
     of: z.array(path).min(1).max(4),
     at: path.optional(),
+    until: path.optional(),
     choices: local,
     due: local,
     paid: local,
     enter: z.array(local).min(1).max(20),
+    leave: z.array(local).min(1).max(20).optional(),
     unless: local.optional(),
   })
   .strict();
@@ -153,6 +164,7 @@ export const GEAR: GearSpec = {
   borrowPrice: "borrowPrice",
   start: "start",
   buy: "buy",
+  lend: "lend",
   freeWith: "freeWith",
 };
 
@@ -318,6 +330,7 @@ export function checkObjectBring(
     // These two come with a part (the pack that sells, the pack with the plans): checked when there.
     for (const [key, many] of [
       ["buy", false],
+      ["lend", false],
       ["freeWith", true],
     ] as const) {
       const field = gear[key] === undefined ? undefined : own(object, gear[key]);
@@ -362,8 +375,11 @@ export function checkObjectBring(
       );
     }
   }
-  if (declared.at !== undefined && reach(m, object, declared.at)?.type !== "datetime") {
-    contract(`${at}.at`, `"${declared.at}" must reach a time`);
+  for (const key of ["at", "until"] as const) {
+    const to = declared[key];
+    if (to !== undefined && reach(m, object, to)?.type !== "datetime") {
+      contract(`${at}.${key}`, `"${to}" must reach a time`);
+    }
   }
   if (own(object, declared.choices)?.type !== "document") {
     contract(`${at}.choices`, `"${declared.choices}" must be a document field (gearChoiceFields)`);
@@ -389,9 +405,11 @@ export function checkObjectBring(
       ])
     : null;
   if (!states) contract(`${at}.enter`, `enter names states, and ${name} declares none`);
-  for (const [i, state] of declared.enter.entries()) {
-    if (states && !states.has(state)) {
-      contract(`${at}.enter.${i}`, `"${state}" is not a state of ${name}`);
+  for (const key of ["enter", "leave"] as const) {
+    for (const [i, state] of (declared[key] ?? []).entries()) {
+      if (states && !states.has(state)) {
+        contract(`${at}.${key}.${i}`, `"${state}" is not a state of ${name}`);
+      }
     }
   }
 }

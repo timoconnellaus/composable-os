@@ -288,7 +288,18 @@ describe("with levels", { timeout: 60_000 }, () => {
     await atBelt(waits.personId, "Yellow");
     expect(await yes()).toMatchObject({ result: "refused", reason: "needs" });
     await atBelt(waits.personId, "Green");
-    expect(await yes()).toMatchObject({ result: "booked" });
+    // And for somebody to call in an emergency, needed since they joined the list (ADR 2383).
+    await run("care.updateSettings", { emergency: "needed" }, staff());
+    try {
+      await expect(yes()).rejects.toMatchObject({
+        details: { details: { rule: "emergency_contact_needed", self: true } },
+      });
+      const contact = { firstName: "Sam", relation: "Brother", phone: "0400 000 000" };
+      await run("me.care.update", { contact }, as(waits));
+      expect(await yes()).toMatchObject({ result: "booked" });
+    } finally {
+      await run("care.updateSettings", { emergency: "off" }, staff());
+    }
   });
 
   it("a White to Orange class turns a Green belt away politely", async () => {

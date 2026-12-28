@@ -14,6 +14,8 @@
     "me.sessions.revoke",
     "me.contact.choices",
     "me.contact.setChoices",
+    "me.care.view",
+    "me.care.update",
     "me.family",
     "me.family.view",
     "me.family.add",
@@ -37,6 +39,8 @@
     "me.calendarFeed.status",
     "me.calendarFeed.rotate",
     "me.calendarFeed.revoke",
+    "me.warnings",
+    "me.warning.answer",
     "credit.mine",
     "giftCard.add",
     "order.toPay",
@@ -47,6 +51,7 @@
   "dependsOn": [
     "web-calendar",
     "web-account-attention",
+    "web-account-care",
     "web-account-contact",
     "web-account-credit",
     "web-account-delete",
@@ -55,6 +60,7 @@
     "web-account-family",
     "web-account-orders",
     "web-account-payment",
+    "web-account-warnings",
     "web-my-agreements",
     "web-pay"
   ],

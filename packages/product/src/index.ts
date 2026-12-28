@@ -377,6 +377,12 @@ export interface MobileApp {
    * only. Left out: no alerts, and the app never asks.
    */
   alerts?: { firebase?: string };
+  /**
+   * The app opens the business's doors (stage 190, ADR 2503): built so that it can ask where the
+   * phone is, once for each press of "Open the door". Left out: it never asks, and doors open by a
+   * card or a code.
+   */
+  doors?: boolean;
   /** The store listing's folder: one folder per locale (`en-AU/`), see `cos app check`. */
   listing: string;
   /**
@@ -589,6 +595,7 @@ export function appBuild(product: ClientProductDefinition, environment?: string)
           listing: own?.listing ?? app.listing,
           purchases: app.purchases,
           ...(app.alerts ? { alerts: app.alerts } : {}),
+          ...(app.doors ? { doors: true } : {}),
         }
       : null,
   };
@@ -722,13 +729,22 @@ export interface GatekeeperSettings {
     /** `direct` for Apple and Google; `fake` only in an environment marked `live: false`. */
     PUSH_PROVIDER?: string;
   };
+  /**
+   * The business's own doors (packages/gatekeeper-doors, ADR 2500), with its own key to its lock
+   * company. The key is a secret of the connections process, set by a person, never here.
+   */
+  doors?: {
+    /** The lock company's module; `fake` only in an environment marked `live: false`. */
+    DOORS_PROVIDER?: string;
+  };
 }
 
-/** Whether `settings` turn on a fake provider (payments', texts' or alerts'), which a live host may not. */
+/** Whether `settings` turn on a fake provider (payments', texts', alerts' or doors'), which a live host may not. */
 export function turnsOnFakeProvider(settings: GatekeeperSettings): string | null {
   if (settings.payments?.PAYMENTS_FAKE_PROVIDER === true) return "the fake payment provider";
   if (settings.text?.TEXT_PROVIDER === "fake") return "the fake text provider";
   if (settings.push?.PUSH_PROVIDER === "fake") return "the fake alerts provider";
+  if (settings.doors?.DOORS_PROVIDER === "fake") return "the made-up doors";
   return null;
 }
 

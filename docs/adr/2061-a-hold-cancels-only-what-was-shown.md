@@ -23,3 +23,8 @@ which before they choose.
 5. What they pay is not touched by a hold. The screen offers to pause it, which is
    `subscription.pause` with its own rules: a pause the plan or the provider refuses is said, and the
    hold stands.
+
+## Amended 2026-12-26 (stage 180, ADR 2401)
+
+A suspension may also take bookings away without giving back what they used, and taking a suspension
+back makes those that still have a place again. A hold staff set by hand works as above.

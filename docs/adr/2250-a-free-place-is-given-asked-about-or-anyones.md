@@ -64,3 +64,8 @@ somebody to pass the place on when no answer comes, at a sensible hour.
   about classes.
 - The two new messages (asked, and the bell's) are automations. In a business already running they
   wait until a person connects them, as every new automation does.
+
+## Amended 2026-12-27: a place given away (stage 173, [ADR 2331](2331-check-in-closes-and-a-place-can-go.md))
+
+A place nobody checked in to is handed on by the way the business chose. Where that is after the
+cut-off, everyone waiting is told and the first yes has it.

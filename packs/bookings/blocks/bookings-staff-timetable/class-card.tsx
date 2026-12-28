@@ -4,11 +4,11 @@
 import { say } from "@composable-os/client";
 import type { BookingsHooks } from "@composable-os/pack-bookings/client";
 import {
+  bookedLabel,
   cancelledWords,
   classTime,
   coachOf,
   onlineWords,
-  takenLabel,
 } from "@composable-os/pack-bookings/client";
 import { t } from "@composable-os/pack-bookings/messages";
 import { XIcon } from "lucide-react";
@@ -25,9 +25,16 @@ import {
 } from "../ui-select/select.tsx";
 import { dockedPageOf } from "../ui-side-dock/side-dock.tsx";
 import { cn } from "../ui-utils/utils.ts";
+import { AlsoOnIt, SmallClassNote } from "./class-on-the-day.tsx";
 
 type Klass = NonNullable<ReturnType<BookingsHooks["useDay"]>["data"]>["classes"][number];
-export type CardHooks = Pick<BookingsHooks, "useCoaches" | "useChangeClass">;
+export type CardHooks = Pick<BookingsHooks, "useCoaches" | "useChangeClass"> &
+  Partial<
+    Pick<
+      BookingsHooks,
+      "useKeepClass" | "useCancelClass" | "useClassCoachAdd" | "useClassCoachRemove"
+    >
+  >;
 
 const NOBODY = "nobody";
 
@@ -104,8 +111,18 @@ export function ClassCard({
             <span className="text-sm text-muted-foreground">
               {klass.state === "cancelled"
                 ? cancelledWords({ cancelledReason: klass.membersReason })
-                : `${takenLabel(klass)}${klass.places == null ? "" : " booked"}`}
+                : bookedLabel(klass)}
             </span>
+            {klass.day.over > 0 && klass.day.limit !== null ? (
+              <span className="text-sm font-medium text-attention">
+                {t("gym.staffClass.overLine", { count: klass.day.over, limit: klass.day.limit })}
+              </span>
+            ) : null}
+            {klass.day.unstaffed && klass.state === "scheduled" ? (
+              <span className="text-sm font-medium text-attention">
+                {t("gym.staffClass.nobodyYet")}
+              </span>
+            ) : null}
             {klass.standsInFor || klass.online.mode !== "in_person" ? (
               <span className="text-sm text-muted-foreground">
                 {[
@@ -127,6 +144,16 @@ export function ClassCard({
             <XIcon />
           </Button>
         </div>
+        {klass.state === "scheduled" && bookings.useKeepClass && bookings.useCancelClass ? (
+          <SmallClassNote
+            bookings={{
+              useKeepClass: bookings.useKeepClass,
+              useCancelClass: bookings.useCancelClass,
+            }}
+            klass={klass}
+            onChanged={onChanged}
+          />
+        ) : null}
         {klass.state === "scheduled" ? (
           <Field className="grid gap-1.5">
             <FieldLabel htmlFor={id}>{t("gym.bookings.coach")}</FieldLabel>
@@ -152,6 +179,20 @@ export function ClassCard({
             </Select>
             {problem ? <FieldError>{problem}</FieldError> : null}
           </Field>
+        ) : null}
+        {onEdit &&
+        klass.state === "scheduled" &&
+        bookings.useClassCoachAdd &&
+        bookings.useClassCoachRemove ? (
+          <AlsoOnIt
+            bookings={{
+              useClassCoachAdd: bookings.useClassCoachAdd,
+              useClassCoachRemove: bookings.useClassCoachRemove,
+            }}
+            klass={klass}
+            people={people}
+            onChanged={onChanged}
+          />
         ) : null}
         <div className="flex gap-2">
           <Button onClick={onOpen}>Open class</Button>

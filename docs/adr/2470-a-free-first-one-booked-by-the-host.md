@@ -46,3 +46,22 @@ alone.
 - An email that matches somebody on file books for that Person. No match makes a new one, invited to sign in.
 - The waiver is signed when they sign in after booking, and their confirmation says so.
 - A pack with something else to give once (a tour, a tasting) declares the same and needs no new host code.
+
+## Amended 2026-12-28: what a free class asks, and what happens on the day
+
+The rules that came in beside this stage meet a free class like this:
+
+- **A hold, a suspension ([ADR 2401](2401-bookings-lost-and-given-back.md)) or a pause refuses it.** A visitor
+  reads the first-visit words, whichever detail finds the person: a hold on anybody the address, the
+  mobile, or the name with the date of birth could be stops it. Signed in, they are told what they are
+  told for any class. Somebody with a paused plan has been here, so it isn't for them.
+- **The emergency contact, waivers and photo answers ([stage 178](../stages/178-waivers-photos-emergency-contact.md)) are not asked
+  before.** The host books it, and those rules ask only what a member books for themselves. They are asked
+  once the person signs in. A document needed to get in is still asked at the door.
+- **Gear to hire or buy ([ADR 2454](2454-lent-and-bought-with-a-booking.md)) is not asked before either**, and nothing is kept for
+  them. Staff lend it at the desk.
+- **On the day it is a booking like any other** ([ADR 2331](2331-check-in-closes-and-a-place-can-go.md)). It opens the door, its check-in
+  closes, and its place can be given away and let back in. A place given away before the start wasn't had, unless the
+  business counts that as missed; one lost in a suspension was.
+- **Places kept for staff, or over what the coaches can take, are not free ones**, and a class people just
+  turn up to is neither listed nor booked.

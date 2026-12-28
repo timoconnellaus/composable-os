@@ -80,9 +80,14 @@ const storeManifest = (id: string): ExtensionManifest =>
         plural: "Parts",
         titleField: "name",
         fields: { name, minimum: { type: "number", label: "Minimum" } },
-        stock: { places: `${id}.place`, reorderAt: "minimum" },
+        stock: { places: `${id}.place`, placesAt: "location", reorderAt: "minimum" },
       },
-      place: { label: "Place", plural: "Places", titleField: "name", fields: { name } },
+      place: {
+        label: "Place",
+        plural: "Places",
+        titleField: "name",
+        fields: { name, location: { type: "relation", label: "Location", to: "location" } },
+      },
     },
   });
 
@@ -132,15 +137,18 @@ const ledgerSum = async (object: string, id: string) =>
     )?.n,
   );
 
-const start = (...lines: { id: string; quantity?: number }[]) =>
+const start = (...lines: { id: string; quantity?: number }[]) => startAt(undefined, ...lines);
+
+const startAt = (location: string | undefined, ...lines: { id: string; quantity?: number }[]) =>
   run<OrderOut>(
     "order.start",
     {
       lines: lines.map((l) => ({ object: VARIANT, ...l })),
       email: `${unique("guest")}@buyers.example`,
       delivery: here,
+      ...(location ? { location } : {}),
     },
-    outside(PUBLIC),
+    location ? context(admin) : outside(PUBLIC),
   );
 
 const pay = (order: OrderOut) =>
@@ -243,6 +251,120 @@ describe("counting a thing sold as a part", () => {
     for (const { id } of ids) expect(id).toMatch(/^stm_[0-9A-HJKMNP-TV-Z]{26}$/);
     expect(await ledgerSum(PART, p)).toBe(2);
     expect(await ledgerSum(VARIANT, v)).toBe(0);
+  });
+
+  it("a sale at a location comes off that location's own place, which says what it has", async () => {
+    const locations = await run<{ items: { id: string }[] }>("location.list", {}, context(admin));
+    const main = locations.items[0]?.id as string;
+    const annexe = (
+      await run<{ id: string }>("location.create", { name: unique("Annexe") }, context(admin))
+    ).id;
+    const mainDesk = await create(PLACE, { name: unique("Main desk"), location: main });
+    const annexeDesk = await create(PLACE, { name: unique("Annexe desk"), location: annexe });
+    const v = await variant();
+    const p = await part({ [mainDesk]: 4, [annexeDesk]: 1, [van]: 9 });
+    await countAs(v, p, mainDesk);
+    const at = (location: string) =>
+      run<Stock>("stock.get", { object: VARIANT, id: v, location }, context(member));
+    expect(await at(main)).toMatchObject({ available: 4, onHand: 14 });
+    await pay(await startAt(annexe, { id: v }));
+    expect(await levels(p)).toEqual({ [mainDesk]: 4, [van]: 9 });
+    expect(await at(annexe)).toMatchObject({ status: "sold_out", available: 0 });
+    // Sold there all the same, it comes off the place its sales come off first.
+    await pay(await startAt(annexe, { id: v }));
+    expect(await levels(p)).toEqual({ [mainDesk]: 3, [van]: 9 });
+    await pay(await start({ id: v }));
+    expect(await levels(p)).toEqual({ [mainDesk]: 2, [van]: 9 });
+    expect(await ledgerSum(PART, p)).toBe(11);
+    // Somebody whose home is the annexe buys at the main desk: the bottle leaves the main desk.
+    await run(
+      "stock.adjust",
+      { object: PART, id: p, place: annexeDesk, quantity: 2, reason: "Count" },
+      context(admin),
+    );
+    const person = await run<{ id: string }>("person.create", { givenName: "Ann" }, context(admin));
+    const sold = await run<OrderOut & { personId: string }>(
+      "order.start",
+      {
+        lines: [{ object: VARIANT, id: v }],
+        personId: person.id,
+        location: annexe,
+        soldAt: main,
+        delivery: here,
+      },
+      context(member),
+    );
+    expect(sold.personId).toBe(person.id);
+    await pay(sold);
+    expect(await levels(p)).toEqual({ [mainDesk]: 1, [annexeDesk]: 2, [van]: 9 });
+    expect(
+      (
+        await refusal(
+          startAt(annexe, { id: v }).then(() =>
+            run(
+              "order.start",
+              {
+                lines: [{ object: VARIANT, id: v }],
+                personId: person.id,
+                soldAt: "loc_none",
+                delivery: here,
+              },
+              context(member),
+            ),
+          ),
+        )
+      ).code,
+    ).toBe("invalid_input");
+  });
+
+  it("starts counting a thing at each location, with a place made where there is none", async () => {
+    const [first, second] = await Promise.all(
+      ["Old hall", "New hall"].map(
+        async (label) =>
+          (await run<{ id: string }>("location.create", { name: unique(label) }, context(admin)))
+            .id,
+      ),
+    );
+    const v = await variant(7);
+    const count = (at: { location: string; onHand: number }[]) =>
+      run<{ onHand: number }>(
+        "stock.count",
+        { object: VARIANT, id: v, counted: true, at },
+        context(admin),
+      );
+    const at = [
+      { location: first as string, onHand: 2 },
+      { location: second as string, onHand: 0 },
+    ];
+    expect(await count(at)).toMatchObject({ counted: true, onHand: 2 });
+    const stock = await stockOf(VARIANT, v);
+    expect(stock).toMatchObject({ onHand: 2, available: 2 });
+    expect(await ledgerSum(VARIANT, v)).toBe(0);
+    expect(await ledgerSum(PART, stock.countedAs?.id as string)).toBe(2);
+    expect((await refusal(count(at))).details).toMatchObject({ reason: "tied" });
+    // What each location has is corrected there, on the thing it is counted as.
+    const here = (location: string) =>
+      run<{ here?: unknown }>(
+        "stock.get",
+        { object: VARIANT, id: v, location },
+        context(admin),
+      ).then((s) => s.here);
+    expect(await here(second as string)).toMatchObject({
+      object: PART,
+      id: stock.countedAs?.id,
+      place: expect.any(String),
+      onHand: 0,
+    });
+    // One opened since has no place yet: it joins with its first count.
+    const third = (
+      await run<{ id: string }>("location.create", { name: unique("Third") }, context(admin))
+    ).id;
+    expect(await here(third)).toBeUndefined();
+    expect(await count([{ location: third, onHand: 3 }])).toMatchObject({ onHand: 5 });
+    expect(await here(third)).toMatchObject({ onHand: 3 });
+    // Stopped, it is nobody's to count again.
+    await run("stock.count", { object: VARIANT, id: v, counted: false }, context(admin));
+    expect(await stockOf(VARIANT, v)).toMatchObject({ status: "in_stock", counted: false });
   });
 
   it("two things counted as one part share it, in one order and between two", async () => {

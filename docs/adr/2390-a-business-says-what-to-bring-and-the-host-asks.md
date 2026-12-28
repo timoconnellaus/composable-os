@@ -71,3 +71,8 @@ no gear (piece 43).
   the class list for the coach.
 - **Refusing staff as well.** The person on the phone may not know, and the desk can ask on the day.
 - **A checkbox "I have read what to bring".** It tells the desk nothing.
+
+## Note, 2026-12-26 (stage 185)
+
+Gear may name what is lent. Then borrowing keeps one for the class, and buying takes one off the shelf,
+with the booking ([ADR 2454](2454-lent-and-bought-with-a-booking.md)). Gear that names nothing is as here.

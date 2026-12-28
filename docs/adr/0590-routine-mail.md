@@ -507,8 +507,19 @@ out by the host from lengths of time only a person can set (the contract check r
 from the waiting record itself, they stand in routine mail. Any other value the host wrote is held
 as before.
 
+## Amended 2026-12-27: up to 30 kinds, and a week worked out by a pack (stage 174, [ADR 2341](2341-the-same-time-every-week-with-one-coach.md))
+
+A pack may declare up to 30 kinds of routine mail, up from 20. Bookings adds two: a one to one kept every
+week, and a week of it that was not booked. The day of such a week is worked out by the pack, so it is
+passed on as a moment, never read from the record: nobody stands behind a time the pack wrote there.
+
 ## Amended 2026-12-26: a coach's name and a setting's words (stage 176, [ADR 2363](2363-a-staff-members-name-and-a-settings-words-in-routine-mail.md))
 
 A slot may be `{ staff: "<user field>" }`, the name of the account the field holds, or
 `{ setting: "<text setting>" }`, one of the pack's own settings that says `personApproves`. Both are read by
 the host and pass every check the other values do.
+
+## Amended 2026-12-27: up to 30 kinds (stage 173, [ADR 2331](2331-check-in-closes-and-a-place-can-go.md))
+
+A pack may declare up to 30 kinds of routine mail, up from 20. Bookings reached 21 with "Place given
+away". Each kind still waits for a person to connect it in a running business.

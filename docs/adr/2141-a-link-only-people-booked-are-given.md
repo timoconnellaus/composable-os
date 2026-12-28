@@ -45,3 +45,9 @@ A guest who pays for one class with only an email address signs in with that add
 - **Sending the link by email.** It arrives days early or, close to the start, late.
 - **A field readable by the booking's customer** (`customerVia`). It has no times, and it would be in
   every list of their bookings.
+
+## Amended 2026-12-27: one to ones by video (stage 174, [ADR 2341](2341-the-same-time-every-week-with-one-coach.md))
+
+An appointment gives its client a video link from 15 minutes before it starts until it ends: the coach's
+own, else the one to one's. An address that isn't https is given only where no https one is set. The reminder
+says where the link will be and never holds it.

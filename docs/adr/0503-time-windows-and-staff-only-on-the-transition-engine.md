@@ -110,3 +110,8 @@ A window's moment may be a clock time the evening before for what starts early
 ([ADR 2241](2241-a-free-cancel-until-the-night-before.md)). The two moves of a customer's cancel stay as
 they are. An object with a `cancelRule` also says what the late one costs, or that it is refused
 ([ADR 2240](2240-what-a-late-cancel-or-a-no-show-costs.md)).
+
+## Amended 2026-12-27: a bound after its moment (stage 173, [ADR 2331](2331-check-in-closes-and-a-place-can-go.md))
+
+A window's bound may be `minutesAfter` its moment. When a class's list opens is now a setting (one
+hour before to begin with, as it was), and a class type can differ.

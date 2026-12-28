@@ -96,6 +96,8 @@ function host(records: Record<string, Row[]> = RECORDS) {
       "capacity.entry": () => ({ entries: [] }),
       "ages.adults": () => ({ items: [], adults: [] }),
       "openingHours.day.get": hoursOf,
+      "capacity.kept": () => ({ items: [] }),
+      "state.ahead": () => ({ items: [] }),
     },
   });
 }
@@ -147,6 +149,7 @@ describe("streams (test host)", () => {
         "bookingTick",
         "needs",
         "askFirst",
+        "turnUp",
         "watchers",
         "watchersNote",
       ],
@@ -173,6 +176,7 @@ describe("streams (test host)", () => {
         "bookingTick",
         "needs",
         "askFirst",
+        "turnUp",
         "watchers",
         "watchersNote",
       ],

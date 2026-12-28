@@ -10,6 +10,7 @@ export type AllowanceRefusalReason =
   | "not_live"
   | "not_yet_valid"
   | "ended"
+  | "paused"
   | "no_holder"
   | "not_covered"
   | "not_started"
@@ -24,6 +25,7 @@ export const ALLOWANCE_REASON_WORDS: Record<AllowanceRefusalReason, string> = {
   not_live: "That pass or membership cannot be used now (paused, ended or void)",
   not_yet_valid: "That pass or membership is not valid yet at this time",
   ended: "That pass or membership has ended by this time",
+  paused: "That membership is paused then",
   no_holder: "Nothing this person holds can pay for this",
   not_covered: "That pass or membership does not cover this",
   not_started: "That pass's days have not started yet",

@@ -96,6 +96,15 @@ export const CATALOGUE: readonly CatalogueEntry[] = [
     scopes: ["org"],
   },
   {
+    vendor: "doors",
+    title: "Doors",
+    description:
+      "Let people in at your own doors by phone, card, fob or code, with your own key to your lock " +
+      "company. Only a person or your own rules open a door: never an extension or an AI.",
+    connect: "auto",
+    scopes: ["org"],
+  },
+  {
     vendor: "push",
     title: "Phone alerts",
     description:

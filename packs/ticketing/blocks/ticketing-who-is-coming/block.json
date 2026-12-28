@@ -1,0 +1,26 @@
+{
+  "name": "ticketing-who-is-coming",
+  "pack": "ticketing",
+  "skin": "web",
+  "operations": [
+    "x.ticketing.whoIsComing",
+    "x.ticketing.checkIn",
+    "x.ticketing.undoCheckIn",
+    "x.ticketing.messageEveryone",
+    "x.ticketing.callOff"
+  ],
+  "files": ["who-is-coming.tsx", "LICENSE"],
+  "dependsOn": [
+    "ui-badge",
+    "ui-button",
+    "ui-checkbox",
+    "ui-dialog",
+    "ui-field",
+    "ui-page-skeleton",
+    "ui-textarea"
+  ],
+  "packages": {
+    "@composable-os/client": "*",
+    "@composable-os/pack-ticketing": "*"
+  }
+}

@@ -24,15 +24,15 @@ import { type RawBuilder, sql } from "kysely";
 import { ageOn } from "../ages/dates.ts";
 import { agesInForce, agesOfRecord } from "../ages/enforce.ts";
 import { loadAgeSettings } from "../ages/settings.ts";
-import { birthDateOf, birthdayFrom, businessDayAt, queueSetBirthDate } from "../ages/store.ts";
+import { birthDateOf, businessDayAt, queueSetBirthDate } from "../ages/store.ts";
 import {
   creatorFor,
   foldAddress,
-  foldedSql,
   inviteCustomerStatement,
   samePeople,
 } from "../customers/accounts.ts";
 import { personForAddress, usableAddress } from "../customers/address-person.ts";
+import { peopleTyped, type Typed } from "../customers/same-person.ts";
 import { personNameKey } from "../duplicates/normalise.ts";
 import { NotFoundError, OperationError, ValidationError } from "../errors.ts";
 import { getObject } from "../fields/index.ts";
@@ -42,11 +42,11 @@ import { locationOfRecord } from "../locations/index.ts";
 import type { HandlerContext } from "../operation.ts";
 import { buyerSees, hostView } from "../orders/moves.ts";
 import { enforceHold } from "../person-stops/enforce.ts";
+import { personMay } from "../person-stops/may.ts";
 import { viewColumnOf } from "../records/columns.ts";
 import { assertCreateRules } from "../records/states.ts";
 import { extensionSettingValues, pathReader, UNREADABLE } from "../records/windows.ts";
 import { loadGeneralSettings } from "../settings.ts";
-import { peopleHoldingMobile } from "../texts/history.ts";
 import { localParts } from "../time/local.ts";
 import { isChild } from "../visibility/guardians.ts";
 import { orgReader, visibleSource } from "../visibility/index.ts";
@@ -160,37 +160,6 @@ export async function freeOnes(
     taken.rows.filter((row) => Number(row.n) >= (free.most as number)).map((row) => row.id),
   );
   return new Set(open.filter((id) => !full.has(id)));
-}
-
-export interface Typed {
-  name: string;
-  email: string;
-  mobile: string;
-  birthDate: string;
-}
-
-/**
- * Everyone on file who could be who typed this: the address folded, the mobile, or the name with
- * the date of birth. A mobile shared by people whose dates of birth differ is a family's.
- */
-async function peopleTyped(db: Db, typed: Typed): Promise<string[]> {
-  const mobiles = [...(await peopleHoldingMobile(db, typed.mobile))];
-  const key = personNameKey(typed.name);
-  const { month, day } = birthdayFrom(typed.birthDate);
-  const { rows } = await sql<{ id: string }>`
-    SELECT e.person_id AS id FROM core_person_emails e
-      WHERE ${foldedSql("e.email")} = ${foldAddress(typed.email) ?? typed.email}
-    UNION SELECT p.id FROM core_person p
-      LEFT JOIN core_person_birth_date b ON b.person_id = p.id
-      WHERE p.id IN (${mobiles.length ? sql.join(mobiles) : sql`NULL`})
-        AND (b.birth_date IS NULL OR b.birth_date = CAST(${typed.birthDate} AS date))
-    UNION SELECT p.id FROM core_person p
-      LEFT JOIN core_person_birth_date b ON b.person_id = p.id
-      WHERE p.name_key = ${key ?? ""} AND p.name_key <> ''
-        AND (b.birth_date = CAST(${typed.birthDate} AS date)
-          OR (b.birth_date IS NULL AND p.birth_day = ${day} AND p.birth_month = ${month}))
-    LIMIT 200`.execute(db);
-  return rows.map((row) => row.id);
 }
 
 /** The last nine digits: as `peopleHoldingMobile` compares one the business's countries can't read. */
@@ -344,6 +313,14 @@ const forWhatTheyHave = (error: OperationError) => {
   return rule === "unique" || (typeof rule === "string" && rule.startsWith("limit_"));
 };
 
+/** Whether any of these people may not book now: on hold, or suspended. */
+async function anyStopped(ctx: HandlerContext, people: readonly string[]): Promise<boolean> {
+  for (const id of people) {
+    if (!(await personMay(ctx.db, id, ctx.now)).book) return true;
+  }
+  return false;
+}
+
 /** The words of the question about offers, as the form shows it and the register keeps it. */
 export async function offersWords(db: Db): Promise<string> {
   const { orgName } = await loadGeneralSettings(db);
@@ -425,6 +402,7 @@ export async function takeFree(ctx: HandlerContext, input: TakeFree): Promise<{ 
     ? await codesOf({ ...typed, emails: [typed.email], mobiles: [typed.mobile] })
     : await codesOfPerson(ctx.db, known as string, birthDate);
   if (await notNew(ctx.db, free, matched, codes, ctx.now)) throw firstVisitOnly(known !== null);
+  if (typed && (await anyStopped(ctx, matched))) throw firstVisitOnly(false);
 
   // Whose it is: the address's Person, or a new one.
   let personId = known;

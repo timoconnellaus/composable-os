@@ -7,9 +7,13 @@
     "x.bookings.coachOneToOne",
     "x.bookings.coachMark",
     "x.bookings.coachTimes",
-    "x.bookings.coachBookNext"
+    "x.bookings.coachBookNext",
+    "x.bookings.coachHoldWeekly",
+    "x.bookings.coachWeeklyTimes",
+    "x.bookings.coachStopWeekly",
+    "x.bookings.coachReviews"
   ],
-  "files": ["coach-day.tsx", "one-session.tsx", "LICENSE"],
+  "files": ["coach-day.tsx", "one-session.tsx", "due-reviews.tsx", "LICENSE"],
   "dependsOn": [
     "bookings-one-to-one-parts",
     "ui-badge",
@@ -17,8 +21,11 @@
     "ui-dialog",
     "ui-empty-state",
     "ui-field",
+    "ui-input",
     "ui-item",
-    "ui-page-layout"
+    "ui-page-layout",
+    "ui-queue",
+    "ui-setting-sentence"
   ],
   "packages": {
     "@composable-os/client": "*",

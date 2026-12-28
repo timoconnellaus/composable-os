@@ -35,6 +35,9 @@ const askedSchema = z.object({
       free: z.boolean().describe("Free with a plan they hold"),
     }),
   ),
+  gone: z
+    .array(way)
+    .describe("Ways usually offered that none are left for: say so, never offer them"),
   said: way.nullable().describe("What was said on this booking; null before one is made"),
   start: way.nullable().describe("What to start from: last time's answer, else the usual"),
   last: z.boolean().describe("The start is what they said last time"),
@@ -124,7 +127,13 @@ export const bringOptions = defineOperation({
     const reader = orgReader(ctx.db);
     const paths = pathReader(reader, object, values);
     const sources = await bringSources(reader, object, spec, paths);
-    const asked = await gearAsked(ctx, object, values, sources);
+    const already = new Map(
+      gearChoicesOf(documentIn(values[spec.choices])).map((c) => [c.item, c.way] as const),
+    );
+    const asked = await gearAsked(ctx, object, values, sources, {
+      ids: [input.id ?? null],
+      said: already,
+    });
     const personId = values[spec.person];
     const last =
       asked.length && typeof personId === "string"

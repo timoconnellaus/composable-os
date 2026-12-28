@@ -286,6 +286,7 @@ const staffPlan = (
   leaveAmount: null,
   leaveShare: null,
   leaveReasons: [],
+  pausing: null,
   needs: null,
   comesWith: [],
   comesWithThing: null,
@@ -305,6 +306,7 @@ const staffPrice = (
   contract: false,
   stops: false,
   leaveAmount: null,
+  pausing: { rule: "same", max: null, most: null, feeAmount: null },
   nextId: null,
   shown: true,
   saleFrom: null,
@@ -319,6 +321,7 @@ const staffPrice = (
 export const staffPlans: Out<"x.memberships.staffPlans"> = {
   currency: "AUD",
   leaving: { on: true, coolingOffDays: 10 },
+  pauseReasons: ["Illness or injury"],
   locations: [],
   plans: [
     staffPlan("plan_full", "Full Gym", {
@@ -327,6 +330,24 @@ export const staffPlans: Out<"x.memberships.staffPlans"> = {
       leaveEarly: "amount",
       leaveAmount: 200,
       leaveReasons: ["Injury or illness", "Moving away"],
+      pausing: {
+        who: "members",
+        unit: "weeks",
+        min: 1,
+        max: 8,
+        step: null,
+        mostIn: "year",
+        most: 8,
+        times: null,
+        notice: 0,
+        fee: "week",
+        feeAmount: 5,
+        feeShare: null,
+        starts: "any",
+        firstUnit: null,
+        first: null,
+        adds: true,
+      },
       fees: [
         { id: "fee_join", name: "Joining fee", amount: 75, at: [], priceId: "pr_full", kept: true },
         { id: "fee_key", name: "Key", amount: 20, at: [], priceId: null, kept: false },

@@ -1,0 +1,12 @@
+{
+  "name": "shop-native-mine",
+  "pack": "shop",
+  "skin": "native",
+  "operations": ["x.shop.myHires", "x.shop.takeOne", "x.shop.giveUp"],
+  "files": ["my-hires.tsx", "LICENSE"],
+  "dependsOn": ["native-base", "shop-native-parts"],
+  "packages": {
+    "@composable-os/client": "*",
+    "@composable-os/pack-shop": "*"
+  }
+}

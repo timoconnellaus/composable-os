@@ -5,7 +5,7 @@
 // waitlist. A booking the host refuses (no use left that week) is left out, as the desk is told.
 import { addMinutes, type DemoStep, type Random, ref } from "@composable-os/demo-data";
 import type { Member } from "./members.ts";
-import { classRef, type PlannedClass } from "./timetable.ts";
+import { classRef, justTurnUp, type PlannedClass } from "./timetable.ts";
 
 /** Whether a member holds something that covers a class on this day (days from the anchor). */
 function covered(m: Member, offset: number): boolean {
@@ -26,6 +26,7 @@ export function attendanceSteps(r: Random, list: Member[], classes: PlannedClass
   for (const c of classes) {
     if (c.offset > 14 || c.key === full?.key) continue;
     const past = c.offset < 0;
+    if (!past && justTurnUp(c)) continue;
     const want: Member[] = [];
     for (const m of list) {
       if (!covered(m, c.offset)) continue;

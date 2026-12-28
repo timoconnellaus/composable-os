@@ -79,6 +79,12 @@ and replies, then enable Text messages and bind the sender number (`text://sende
 the fake provider only (development, tests and staging); a real provider module is added with the
 first business's own account.
 
+Doors (stage 190, ADR 2500; a module of the connections process): the business's lock company, with its own
+key. Only a made-up company is built (`DOORS_PROVIDER=fake`), which runs on localhost or with
+`DOORS_FAKE_SECRET` and never on a live environment. A person enables Doors, connects it and binds the site
+(`doors://site`), then turns each door on in Settings, Getting in, Doors. A real company needs a module that
+can keep a list on the door's own controller and end an entry by itself.
+
 Phone alerts (stage 148, ADR 2080; a module of the connections process): the business makes an Apple
 push key (a `.p8` file) and a Google service account allowed to send messages for its app, both in its
 own accounts. A person sets `PUSH_PROVIDER=direct`, `PUSH_APPLE_KEY`, `PUSH_APPLE_KEY_ID`,

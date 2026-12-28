@@ -234,7 +234,7 @@ export const waitlistAnswer = defineOperation({
     "Refused when the time to say yes has passed or it was answered already (rule waitlist, reason " +
     "gone), when it is not waiting (not_waiting) or was never asked (not_asked). A yes that " +
     "cannot be booked is refused with the reason (all that booking it themselves would ask of them: " +
-    "on hold, their age, what it needs first, a parent's signature, agreements, gear), and the ask " +
+    "on hold, their age, what it needs first, a parent's signature, whom to call, agreements, gear), and the ask " +
     "stays open until its time.",
   input: z.object({
     object: objectName,

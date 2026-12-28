@@ -6,7 +6,8 @@
 //   - among who is going to a class, once they said yes to it (the circle's `shows.classLists`),
 //     to someone who holds a place on that class or holds a plan or pass to book with, while the
 //     business has it on and the class is still to end (`capacity.going`). Who was at one that is
-//     over or cancelled is told to nobody.
+//     over or cancelled is told to nobody;
+//   - on a challenge's board, to the others in it (tally.ts, ADR 2441).
 //
 // A child is never shown and is shown nobody, whatever they or a parent chose. Two people where
 // either blocked the other are never shown to each other. Everything is read when it is asked for,
@@ -34,33 +35,13 @@ import {
 } from "./circle.ts";
 import { unknownObject } from "./customer.ts";
 import { ownReadSource, type Reader, visibleSource } from "./index.ts";
+import { apart, customerOf, grown, listing, pictureOf, saidYes } from "./may-show.ts";
+import { sharesBoard } from "./tally.ts";
 
 type Db = Kysely<CoreDatabase>;
 
 /** The most people one answer shows by picture and name; the rest are in its count. */
 export const GOING_SHOWN = 5;
-
-/** The profile picture's file of the Person in `who`, null for none. */
-const pictureOf = (who: RawBuilder<unknown>) =>
-  sql<
-    string | null
-  >`(SELECT f.id FROM core_member_file f WHERE f.use = 'profile' AND f.person_id = ${who})`;
-
-/** A Person who may be shown: there, and no child (`isMinor`, as SQL). */
-const grown = (person: RawBuilder<unknown>) =>
-  sql`${person}.deleted_at IS NULL AND NOT core_person_child(${person}.id, now()) AND NOT EXISTS (SELECT 1 FROM core_agreement_minor m WHERE m.person_id = ${person}.id)`;
-
-/** Neither blocked the other, in this circle. */
-function apart(circle: Circle, me: string, who: RawBuilder<unknown>): RawBuilder<unknown> {
-  const { block } = circle;
-  if (!block) return sql`false`;
-  const by = ownerOf(block.object);
-  const blocked = col(block.object, block.part.who);
-  return sql`EXISTS (SELECT 1 FROM ${table(block.object)} WHERE (${by} = ${me} AND ${blocked} = ${who}) OR (${blocked} = ${me} AND ${by} = ${who}))`;
-}
-
-const customerOf = (reader: Reader): string | null =>
-  reader.principal.kind === "customer" ? reader.principal.personId : null;
 
 // --- Beside what they wrote ----------------------------------------------------------------------
 
@@ -114,24 +95,6 @@ function placesOn(target: ObjectDefinition): Places | null {
 
 const confirmed = (p: Places) =>
   sql`${col(p.object, p.state)} IN (${sql.join(p.confirmed.map((s) => sql`${s}`))})`;
-
-/** The circle where people say whether class lists show them, and the field that says so. */
-function listing(): { circle: Circle; field: string } | null {
-  for (const object of listObjects()) {
-    if (object.circle?.role !== "pause") continue;
-    const field = object.circle.shows?.classLists;
-    const circle = field ? circleOf(object) : null;
-    if (circle && field) return { circle, field };
-  }
-  return null;
-}
-
-/** Those among `who` who said yes to class lists. */
-function saidYes(l: { circle: Circle; field: string }, who: RawBuilder<unknown>) {
-  const { pause } = l.circle;
-  if (!pause) return sql`false`;
-  return sql`EXISTS (SELECT 1 FROM ${table(pause.object)} WHERE ${ownerOf(pause.object)} = ${who} AND ${col(pause.object, l.field)})`;
-}
 
 async function switchedOn(db: Db, target: ObjectDefinition): Promise<boolean> {
   const setting = target.capacity?.going?.setting;
@@ -193,7 +156,7 @@ export async function readGoing(reader: Reader, name: string, id: string): Promi
   const target = getObject(name);
   if (!target?.capacity) throw unknownObject(name);
   const places = placesOn(target);
-  const list = listing();
+  const list = listing("classLists");
   const me = customerOf(reader);
   if (!places || !list || !me || !(await switchedOn(reader.db, target))) return null;
   // biome-ignore lint/suspicious/noExplicitAny: the source is a registry-driven view, not a key of the typed schema.
@@ -236,7 +199,8 @@ const CLASSES_LOOKED_AT = 200;
 
 /**
  * Whether the caller is shown this Person somewhere now, so may open their picture: beside a post
- * or a comment they read, or among who is going to a class whose list they see.
+ * or a comment they read, among who is going to a class whose list they see, or on the board of a
+ * challenge they are both in.
  */
 export async function isShownTo(reader: Reader, personId: string): Promise<boolean> {
   const me = customerOf(reader);
@@ -255,7 +219,8 @@ export async function isShownTo(reader: Reader, personId: string): Promise<boole
       if (rows.length) return true;
     }
   }
-  const list = listing();
+  if (await sharesBoard(reader, personId)) return true;
+  const list = listing("classLists");
   if (!list) return false;
   const { rows: yes } = await sql<{ ok: boolean }>`
     SELECT ${saidYes(list, sql`${personId}`)} AND NOT ${apart(list.circle, me, sql`${personId}`)} AS ok`.execute(

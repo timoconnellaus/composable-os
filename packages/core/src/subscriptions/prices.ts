@@ -21,6 +21,7 @@ import type { Principal } from "../principals.ts";
 import { viewColumnOf } from "../records/columns.ts";
 import { type AnyRow, buyableSource, orgReader, visibleSource } from "../visibility/index.ts";
 import { type WhoCanValues, whoCanIn } from "../who-can/enforce.ts";
+import { type PricePausing, pricePausing } from "./pause-terms.ts";
 
 export type PriceInterval = "week" | "month" | "year";
 export type LengthUnit = "weeks" | "months" | "payments";
@@ -51,6 +52,8 @@ export interface PlanPrice {
   stops?: boolean;
   /** This price's own amount for leaving inside the contract, minor units. */
   leaveAmount?: number | null;
+  /** This price's own pausing; null: the plan's (ADR 2220). */
+  pause?: PricePausing | null;
 }
 
 export type PriceRule =
@@ -119,6 +122,7 @@ function readPrice(
     contract: yes(declared.contract),
     stops: yes(declared.stops),
     leaveAmount: declared.leaveAmount ? toMinorUnits(read(declared.leaveAmount), currency) : null,
+    pause: pricePausing(declared.pause, read, currency),
   };
   if (unit === "once") {
     if (amount === 0) return { problem: "a price paid once needs an amount" };

@@ -7,13 +7,15 @@
 // held before the operation runs:
 //   - record.list: a predicate in the list's own query (before its limit, count and cursor);
 //   - record.get, record.update: the stored record is checked, else it is not found;
+//   - capacity.kept, state.ahead: each record they name is checked the same way;
+//   - a member's picture (photo.profile.get, photo.serve): the operation asks `onTodaysLists`;
 //   - any other operation naming a limited object (count, create, batch, …): refused.
 // With `only: "changes"` (stage 79) the limit holds record.update alone: reads and new records
 // are open, and any other operation naming the object is still refused. Bookings' coach reads
 // every day's classes and lists and books anyone in, and ticks names on today's classes only.
 // Nobody but the role's holder is limited.
-import type { CoreDatabase } from "@composable-os/db";
-import { CompiledQuery, type Kysely } from "kysely";
+import { type CoreDatabase, jsonList } from "@composable-os/db";
+import { CompiledQuery, type Kysely, sql } from "kysely";
 import { healthListOf } from "./agreements/health-list.ts";
 import { ForbiddenError, NotFoundError } from "./errors.ts";
 import { getObject } from "./fields/index.ts";
@@ -44,12 +46,25 @@ const OPEN_READS = [
   "record.list",
   "record.create",
   "capacity.entry",
+  "capacity.kept",
+  "state.ahead",
   "bring.options",
+];
+
+/** Reads of a list a pack declares, by the list's own record (`value`): ADRs 0643, 2334 and 2383. */
+const LIST_READS = [
+  "agreement.listHealthNotes",
+  "person.listMarks",
+  "care.listMarks",
+  "person.careOnList",
 ];
 
 /** How far around now the candidates are read (local today in any zone, and running classes). */
 const BEFORE_MS = 3 * 86_400_000;
 const AFTER_MS = 2 * 86_400_000;
+
+/** What a class takes now and whether it is about to be called off (stage 173), read by id. */
+const READS_BY_IDS = new Set(["capacity.kept", "state.ahead"]);
 
 const ident = (name: string) => `"${name.replaceAll('"', '""')}"`;
 
@@ -181,6 +196,44 @@ async function reachable(
   return onToday(row, plan, now, (await loadGeneralSettings(db)).timezone);
 }
 
+/** The limits that are on a list of People (a class's bookings), each with the list it is on. */
+export function limitedLists(limits: TodayLimits | null | undefined) {
+  return Object.entries(limits ?? {}).flatMap(([name, limit]) => {
+    const list = healthListOf(name);
+    return list ? [{ list, limit }] : [];
+  });
+}
+
+/**
+ * Which of these People are on a list the role ticks today (stage 173, ADR 2334): someone booked
+ * on a class that starts today in its own zone or is running now, whatever else the limit leaves
+ * open, and never someone who cancelled (the list's own `states`). Whose picture a role is shown: the faces it has to know on the day, and nobody else's.
+ */
+export async function onTodaysLists(
+  db: Kysely<CoreDatabase>,
+  limits: TodayLimits | null | undefined,
+  people: readonly string[],
+  now: number,
+): Promise<Set<string>> {
+  const found = new Set<string>();
+  if (!people.length) return found;
+  for (const { list, limit } of limitedLists(limits)) {
+    const plan = planOf(list.object.name, limit);
+    if (plan?.relationColumn !== list.listColumn) continue;
+    const lists = await reachableIds(db, plan, now);
+    if (!lists.length) continue;
+    const still = list.on?.column
+      ? sql`AND ${sql.ref(list.on.column)} IN ${jsonList([...list.on.in])}`
+      : sql``;
+    const { rows } = await sql<{ p: string }>`
+      SELECT DISTINCT ${sql.ref(list.personColumn)} AS p FROM ${sql.table(list.object.source)}
+      WHERE ${sql.ref(list.personColumn)} IN ${jsonList([...people])}
+        AND ${sql.ref(list.listColumn)} IN ${jsonList(lists)} ${still}`.execute(db);
+    for (const row of rows) found.add(row.p);
+  }
+  return found;
+}
+
 /**
  * Holds `limits` on one call, before it runs: returns the input to run (a list with the limit's
  * predicate added), or throws (not found for a record that is not today's; forbidden for an
@@ -195,14 +248,17 @@ export async function holdRoleToday(
 ): Promise<unknown> {
   if (!limits) return input;
   const record = (input ?? {}) as Record<string, unknown>;
-  // A health-note list names its list's own record by `value` (stage 44, ADR 0643): held to the
-  // role's limit on that record's object, as a record.get of it would be.
-  if (operation === "agreement.listHealthNotes" && typeof record.records === "string") {
+  // A health-note list names its list's own record by `value` (stage 44, ADR 0643), and so does
+  // what else is marked beside a name on it (stage 173): held to the role's limit on that
+  // record's object, as a record.get of it would be.
+  if (LIST_READS.includes(operation) && typeof record.records === "string") {
     const list = healthListOf(record.records);
     if (!list) return input;
-    // A read: a limit holding changes only leaves it open.
+    // A read: a limit holding changes only leaves it open. Not whom to call and a child's care
+    // details: those are for whoever is on duty, so today's only (ADR 2383).
+    const onDuty = operation === "person.careOnList";
     const limited = [list.parent.name, list.object.name].filter(
-      (o) => Object.hasOwn(limits, o) && !changesOnly(limits[o]),
+      (o) => Object.hasOwn(limits, o) && (onDuty || !changesOnly(limits[o])),
     );
     if (!limited.length) return input;
     const plan = limited.includes(list.parent.name)
@@ -254,6 +310,12 @@ export async function holdRoleToday(
   if (operation === "record.get" || operation === "record.update") {
     const id = String(record.id ?? "");
     if (!(await reachable(db, object, plan, id, now))) throw new NotFoundError(object, id);
+    return input;
+  }
+  if (READS_BY_IDS.has(operation) && Array.isArray(record.ids)) {
+    for (const id of record.ids.map(String)) {
+      if (!(await reachable(db, object, plan, id, now))) throw new NotFoundError(object, id);
+    }
     return input;
   }
   throw refuse();

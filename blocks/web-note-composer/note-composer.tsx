@@ -43,6 +43,7 @@ export function NoteComposer({
   notes,
   about,
   kindKey,
+  startsWith = "",
   onWritten,
   className,
 }: {
@@ -51,6 +52,8 @@ export function NoteComposer({
   about: NoteAbout[];
   /** The kind it starts on, by its key (`session` for a class list). Default: the first listed. */
   kindKey?: string;
+  /** What the note starts with, to be changed (an accident's place and time): its first part. */
+  startsWith?: string;
   /** Told the new note's id once the host has written it. */
   onWritten?: (id: string) => void;
   className?: string;
@@ -69,6 +72,7 @@ export function NoteComposer({
       first={first}
       notes={notes}
       about={about}
+      startsWith={startsWith}
       onWritten={onWritten}
       className={className}
     />
@@ -80,6 +84,7 @@ function Composer({
   first,
   notes,
   about,
+  startsWith,
   onWritten,
   className,
 }: {
@@ -87,12 +92,19 @@ function Composer({
   first: NoteKind;
   notes: Hooks;
   about: NoteAbout[];
+  startsWith: string;
   onWritten: ((id: string) => void) | undefined;
   className: string | undefined;
 }) {
   const id = useId();
   const write = notes.useWriteNote();
-  const [draft, setDraft] = useState<NoteDraft>(() => blankDraft(first));
+  const [draft, setDraft] = useState<NoteDraft>(() => {
+    const blank = blankDraft(first);
+    const part = first.sections[0]?.key;
+    return part
+      ? { ...blank, sections: startsWith ? { [part]: startsWith } : {} }
+      : { ...blank, body: startsWith };
+  });
   const [error, setError] = useState<string | null>(null);
   const [said, setSaid] = useState<string | null>(null);
   const kind = kinds.find((k) => k.id === draft.kindId) ?? first;

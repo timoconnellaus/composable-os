@@ -680,6 +680,25 @@ export async function releaseAdult(
   if (own) await code.update(own.id, { [object.states?.field as string]: spec.release });
 }
 
+/**
+ * A child's place given away by the clock (ADR 2331): the place the host took for their adult goes
+ * the same way, once no other child is with them there. One already ticked in keeps it.
+ */
+export async function adultGoesWith(
+  ctx: HandlerContext,
+  object: ObjectDefinition,
+  id: string,
+  of: Values,
+  moved: { from: string | null; to: string },
+  code: Pick<RecordCode, "update">,
+): Promise<void> {
+  const own = await loneAdultOf(ctx, object, id, of);
+  leaving(ctx).add(id);
+  if (own && own.state === moved.from) {
+    await code.update(own.id, { [object.states?.field as string]: moved.to });
+  }
+}
+
 /** The adult whose own place goes back when this record leaves, by first name; null for nobody. */
 export async function adultGoesToo(
   ctx: HandlerContext,

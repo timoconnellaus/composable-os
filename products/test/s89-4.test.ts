@@ -323,6 +323,8 @@ const BEFORE: Record<string, Record<string, unknown>> = {
     titleField: "title",
   },
   "bookings.appointment": {
+    // With the extras for one to ones (stage 174): its cancel steps, a free one from the business,
+    // a coach paid directly, somebody standing in, and two who both have to come.
     // Since stage 168: the location it is at, and services not offered at one (ADRs 2280, 2285).
     agree: [{ a: "location", b: "room.location" }],
     located: { field: "location" },
@@ -360,8 +362,8 @@ const BEFORE: Record<string, Record<string, unknown>> = {
           fixed: ["startsAt", "endsAt", "service", "lengthOption"],
           state: "moved",
         },
-        owed: { field: "owes", when: "service.owable" },
-        paidBy: ["memberships.membership", "memberships.pass"],
+        owed: { field: "owes", when: ["service.owable", "staffMember.paysDirect"] },
+        paidBy: ["memberships.membership", "memberships.pass", "bookings.freesession"],
         person: "person",
         released: "cancelled_by_us",
         returnIn: ["cancelled", "excused", "cancelled_by_us", "moved"],
@@ -437,6 +439,7 @@ const BEFORE: Record<string, Record<string, unknown>> = {
           { label: "Attended", value: "attended" },
           { label: "No-show", value: "no_show" },
           { label: "Cancelled by the business", value: "cancelled_by_us" },
+          { label: "Lost while on hold", value: "lost" },
           { label: "Moved", value: "moved" },
           { label: "Expired", value: "expired" },
         ],
@@ -448,7 +451,7 @@ const BEFORE: Record<string, Record<string, unknown>> = {
           "The pass or membership the appointment spent a session of (its id). Left empty, the host chooses the one whose session would lapse first.",
         format: "record",
         label: "Paid from",
-        refersTo: ["memberships.pass", "memberships.membership"],
+        refersTo: ["memberships.pass", "memberships.membership", "bookings.freesession"],
         type: "text",
       },
       serviceId: {
@@ -604,8 +607,25 @@ const BEFORE: Record<string, Record<string, unknown>> = {
     personRules: {
       anyway: "anywayRules",
       at: "startsAt",
+      // Since stage 180: what a suspension may take, and what makes one again (ADR 2401).
+      again: [
+        "person",
+        "service",
+        "lengthOption",
+        "staffMember",
+        "room",
+        "startsAt",
+        "endsAt",
+        "timezone",
+        "paidOtherwise",
+        "owes",
+        "madeBy",
+        "note",
+        "gear",
+      ],
       cancel: "cancelled_by_us",
       enter: ["pending", "unpaid", "booked"],
+      lose: "lost",
       person: "person",
       what: ["service"],
       zone: "timezone",
@@ -655,6 +675,7 @@ const BEFORE: Record<string, Record<string, unknown>> = {
           unpaid: ["host"],
         },
         requires: ["person"],
+        requiresOne: { fields: ["secondPerson", "secondName"], when: "service.pairOnly" },
         staffOnly: "service.staffOnly",
         window: {
           from: {
@@ -683,7 +704,14 @@ const BEFORE: Record<string, Record<string, unknown>> = {
           window: {
             until: {
               at: "lateAnchor",
-              minutesBefore: { field: "service.lateMinutes", setting: "appointmentLateMinutes" },
+              zone: "timezone",
+              atMinute: { field: "service.lateAt" },
+              daysBefore: { field: "service.lateDaysNow" },
+              minutesBefore: {
+                first: "service.lateMinutesNow",
+                field: "service.lateMinutes",
+                setting: "appointmentLateMinutes",
+              },
             },
           },
         },
@@ -694,7 +722,14 @@ const BEFORE: Record<string, Record<string, unknown>> = {
           window: {
             from: {
               at: "lateAnchor",
-              minutesBefore: { field: "service.lateMinutes", setting: "appointmentLateMinutes" },
+              zone: "timezone",
+              atMinute: { field: "service.lateAt" },
+              daysBefore: { field: "service.lateDaysNow" },
+              minutesBefore: {
+                first: "service.lateMinutesNow",
+                field: "service.lateMinutes",
+                setting: "appointmentLateMinutes",
+              },
             },
             until: "startsAt",
           },
@@ -705,7 +740,14 @@ const BEFORE: Record<string, Record<string, unknown>> = {
           customerWindow: {
             until: {
               at: "lateAnchor",
-              minutesBefore: { field: "service.lateMinutes", setting: "appointmentLateMinutes" },
+              zone: "timezone",
+              atMinute: { field: "service.moveAtNow" },
+              daysBefore: { field: "service.moveDaysNow" },
+              minutesBefore: {
+                first: "service.moveMinutesNow",
+                field: "service.lateMinutes",
+                setting: "appointmentLateMinutes",
+              },
             },
           },
           final: true,
@@ -749,14 +791,24 @@ const BEFORE: Record<string, Record<string, unknown>> = {
           tools: ["excuseAppointment"],
         },
         {
+          by: ["customer"],
+          final: true,
+          from: "booked",
+          staffOnly: "coverClosed",
+          to: "excused",
+          window: { until: "startsAt" },
+        },
+        {
           by: ["host"],
           final: true,
           from: ["pending", "unpaid", "booked"],
           to: "cancelled_by_us",
           tools: ["cancelAppointmentByUs"],
         },
+        { by: ["host"], from: "booked", to: "lost" },
+        { by: ["host"], final: true, from: "lost", to: "cancelled_by_us" },
       ],
-      requests: { cancel: ["cancelled", "late_cancelled"] },
+      requests: { cancel: ["cancelled", "late_cancelled"], move: ["moved"] },
     },
     timelineLinks: ["person"],
     titleDefault: { from: ["service", "person"] },
@@ -1305,6 +1357,23 @@ describe("adopted by Bookings and Jobs", () => {
           expect(after.fields[field], field).toBeDefined();
           delete after.fields[field];
         }
+        // What is new with the extras for one to ones (stage 174) is after what was there.
+        const had = Object.keys(before.fields as Obj);
+        const added = Object.keys(after.fields).filter((field) => !had.includes(field));
+        expect(added).toContain("weekly");
+        for (const field of added) delete after.fields[field];
+        // Its cancel steps, when its video link shows, and the times held every week for somebody.
+        expect(after.cancelRule.steps).toHaveLength(3);
+        delete after.cancelRule;
+        expect(after.gives.videoLink).toBeDefined();
+        delete after.gives;
+        expect(after.staffed.open.held).toMatchObject({ object: "weeklytime", when: "holding" });
+        delete after.staffed.open.held;
+      }
+      if (name === "bookings.class") {
+        // Kept on by staff though few have booked, since stage 173 (ADR 2332).
+        expect(after.fields.keepOn).toBeDefined();
+        delete after.fields.keepOn;
       }
       expect(Object.keys(after.fields), `${name}: fields and their order`).toEqual(
         Object.keys(before.fields as Obj),
@@ -1319,10 +1388,20 @@ describe("adopted by Bookings and Jobs", () => {
         expect(came).toBeDefined();
         main.personRules = rules;
       }
+      // Staff may let a booking past an event's limit on people too, since stage 183 (ADR 2433).
+      for (const field of Object.values((compared as Obj).fields as Obj) as Obj[]) {
+        if (Array.isArray(field.options)) {
+          field.options = field.options.filter((o: Obj) => o.value !== "people_limit");
+        }
+      }
       if (name === "bookings.class") {
         // It says which setting shows who is going, since stage 156 (ADR 2160).
-        const { going, ...capacity } = after.capacity;
-        expect(going).toBeDefined();
+        // It keeps places for staff and for each who takes it, and calls itself off when too few
+        // have booked, since stage 173 (ADRs 2332, 2333).
+        const { going, keeps, ...capacity } = after.capacity;
+        expect([going, keeps]).not.toContain(undefined);
+        expect(after.states.after).toHaveLength(1);
+        delete after.states.after;
         after.capacity = capacity;
       }
       expect(behaviour(compared as Obj), name).toEqual(behaviour(before));

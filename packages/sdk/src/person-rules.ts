@@ -5,7 +5,7 @@
 import { z } from "zod";
 import { PERSON_RULES } from "./anyway.ts";
 import type { ExtensionManifest, ObjectManifest } from "./manifest.ts";
-import { resolveFieldPath } from "./states.ts";
+import { resolveFieldPath, type WindowBound, windowBoundSchema, windowChecks } from "./states.ts";
 
 /**
  * A record of this object books its Person. The host asks before one enters a state of `enter`
@@ -20,6 +20,10 @@ import { resolveFieldPath } from "./states.ts";
  *   limit on one person may list.
  * - `cancel`: the state the host moves a record into when staff put its Person on hold and choose
  *   to cancel what is booked. The host may move into it from the states of `enter`.
+ * - `lose`: the state the host moves a booked record into when a suspension takes it away (stage 180,
+ *   ADR 2401): its place is free for someone else and what it used stays spent. Reached from a state of
+ *   `enter`, and left only for `cancel`, when staff take the suspension back.
+ * - `again`: the record's own fields copied to a new one when what a suspension took is booked again.
  * - `anyway`: the read-only multi-select that keeps the rules a person on the staff let them past
  *   (`anywayFields`, which keeps the reason beside it). Without it nobody may book anyway.
  * - `came`: the state that says the Person came (stage 169, ADR 2290). A record entering it is a
@@ -27,7 +31,10 @@ import { resolveFieldPath } from "./states.ts";
  *   Person checks in at the door. `ends`: when what is booked is over, a datetime beside `at`. `at`:
  *   the record's own field for when, which the host fills as it moves it. `paid`: the record's own
  *   money and when it was paid; while there is money and no payment, it does not open the door
- *   (ADR 2291), and they may still be marked as here.
+ *   (ADR 2291), and they may still be marked as here. `closes`: when checking oneself in closes
+ *   (stage 173, ADR 2331), the soonest of its moments; one that cannot be worked out (its number
+ *   is empty) closes nothing, and with `madeBefore` it is only for a record that was in its state
+ *   by then. Staff are not bound: they tick somebody at any time.
  *
  * A shipped pack's declaration only.
  */
@@ -38,8 +45,22 @@ export interface PersonRulesSpec {
   zone?: string;
   what?: readonly string[];
   cancel?: string;
+  lose?: string;
+  again?: readonly string[];
   anyway?: string;
-  came?: { state: string; ends: string; at?: string; paid?: { amount: string; at: string } };
+  came?: {
+    state: string;
+    ends: string;
+    at?: string;
+    paid?: { amount: string; at: string };
+    closes?: readonly CheckInCloses[];
+  };
+}
+
+/** One of the moments checking in closes (see `came`). */
+export interface CheckInCloses {
+  until: WindowBound;
+  madeBefore?: boolean;
 }
 
 const path = z.string().min(1).max(122);
@@ -54,6 +75,8 @@ export const personRulesManifestSchema = z
     zone: path.optional(),
     what: z.array(path).min(1).max(4).optional(),
     cancel: state.optional(),
+    lose: state.optional(),
+    again: z.array(local).min(1).max(20).optional(),
     anyway: local.optional(),
     came: z
       .object({
@@ -61,6 +84,13 @@ export const personRulesManifestSchema = z
         ends: path,
         at: local.optional(),
         paid: z.object({ amount: local, at: local }).strict().optional(),
+        closes: z
+          .array(
+            z.object({ until: windowBoundSchema, madeBefore: z.boolean().optional() }).strict(),
+          )
+          .min(1)
+          .max(4)
+          .optional(),
       })
       .strict()
       .optional(),
@@ -103,9 +133,30 @@ export function checkObjectPersonRules(
     if (rules.cancel !== undefined && !hostReaches(rules.cancel)) {
       contract(`${at}.cancel`, `The host cannot move ${name} into "${rules.cancel}" from enter`);
     }
+    if (rules.lose !== undefined) {
+      const { lose, cancel } = rules;
+      const comesBack = states.moves.some(
+        (move) =>
+          move.to === cancel &&
+          move.by.includes("host") &&
+          (Array.isArray(move.from) ? move.from : [move.from]).includes(lose),
+      );
+      if (!hostReaches(lose) || !comesBack) {
+        contract(
+          `${at}.lose`,
+          `The host must be able to move ${name} into "${lose}" from enter, and from it into cancel`,
+        );
+      }
+    }
     if (rules.came && !hostReaches(rules.came.state)) {
       contract(`${at}.came`, `The host cannot move ${name} into "${rules.came.state}" from enter`);
     }
+  }
+  if (rules.again && !rules.again.includes(rules.person)) {
+    contract(`${at}.again`, `again must copy "${rules.person}": who it is for`);
+  }
+  for (const field of rules.again ?? []) {
+    if (!own(field)) contract(`${at}.again`, `"${field}" is not a field of ${name}`);
   }
   const starts = resolveFieldPath(m, object, rules.at);
   if (starts?.type !== "datetime" || starts.many) {
@@ -124,6 +175,10 @@ export function checkObjectPersonRules(
     if (rules.came.at !== undefined && own(rules.came.at)?.type !== "datetime") {
       contract(`${at}.came.at`, `"${rules.came.at}" must be a datetime field of ${name}`);
     }
+    const { checkBound } = windowChecks(m, object, name, contract);
+    (rules.came.closes ?? []).forEach((one, i) => {
+      checkBound(one.until, `${at}.came.closes.${i}.until`);
+    });
     const { paid } = rules.came;
     if (paid && own(paid.amount)?.type !== "currency") {
       contract(`${at}.came.paid`, `"${paid.amount}" must be a currency field of ${name}`);

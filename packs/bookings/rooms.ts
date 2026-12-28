@@ -4,7 +4,7 @@
 // which plan includes it and until when it can be changed. What these add is the price: a length has
 // one for members and one for everyone else, more for each extra person, and others at chosen times.
 // They work it out, show it, and write it on the booking. Paid for in the app (stage 171), the
-// host holds the room and starts the order at that price (pay-now.ts); no money moves here.
+// host holds the room and starts the order at that price (`holdToPay`); no money moves here.
 import {
   ADULT_REFUSALS,
   AGE_RULES,
@@ -14,9 +14,12 @@ import {
   agesRefusal,
   agesRefusalOf,
   defineTool,
+  heldFields,
+  holdToPay,
   needsRefusal,
   needsRefusalOf,
   OpsCallError,
+  payNowInput,
   z,
 } from "@composable-os/sdk";
 import { gearIn, gearValues } from "./gear-said.ts";
@@ -37,7 +40,6 @@ import {
   type RecordShape,
   ROOM,
 } from "./one-to-ones.ts";
-import { heldFields, holdToPay, payNowInput } from "./pay-now.ts";
 import {
   byIds,
   detailsOf,
@@ -179,7 +181,7 @@ export async function heldFor(
   });
   // Someone whose membership is over, on hold or not started yet pays as anyone else does.
   const live = options.items.filter(
-    (o) => !["not_live", "not_yet_valid", "ended"].includes(o.reason ?? ""),
+    (o) => !["not_live", "paused", "not_yet_valid", "ended"].includes(o.reason ?? ""),
   );
   return {
     // The members' price is a membership's; a pass that covers the room pays for it outright.

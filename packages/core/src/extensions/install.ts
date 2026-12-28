@@ -515,12 +515,25 @@ function outsideDeclarations(manifest: ExtensionManifest): CheckIssue[] {
       });
     }
     // A health mark is health information (stage 44, ADR 0643): only reviewed pack code asks.
-    if (operation === "agreement.listHealthNotes") {
+    if (
+      operation === "agreement.listHealthNotes" ||
+      operation === "care.listMarks" ||
+      operation === "person.careOnList"
+    ) {
       issues.push({
         stage: "contract",
         code: "outside_audience",
         path: `permissions.operations.${i}`,
-        message: `A runtime extension cannot read health notes (${operation}). ${why}`,
+        message: `A runtime extension cannot read health notes or care details (${operation}). ${why}`,
+      });
+    }
+    // Who owes money and whose birthday it is, beside the names on a list (stage 173, ADR 2334).
+    if (operation === "person.listMarks") {
+      issues.push({
+        stage: "contract",
+        code: "outside_audience",
+        path: `permissions.operations.${i}`,
+        message: `A runtime extension cannot read the marks on a list (${operation}). ${why}`,
       });
     }
   });
@@ -834,6 +847,15 @@ function outsideDeclarations(manifest: ExtensionManifest): CheckIssue[] {
         code: "outside_audience",
         path: `objects.${name}.circle`,
         message: `A runtime extension cannot let customers read each other's ${name} records. ${why}`,
+      });
+    }
+    // What a person did counted for others to see (ADR 2440): a reviewed change too.
+    if (object.tally) {
+      issues.push({
+        stage: "contract",
+        code: "outside_audience",
+        path: `objects.${name}.tally`,
+        message: `A runtime extension cannot show customers how others in ${name} are doing. ${why}`,
       });
     }
     // What a customer is given of a record they may not read (ADR 2141): a reviewed change too.

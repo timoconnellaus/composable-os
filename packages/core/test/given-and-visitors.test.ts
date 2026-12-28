@@ -331,6 +331,16 @@ describe("what someone booked is given (ADR 2141)", () => {
     expect(code(await given(mia, other, OPEN))).toBe("not_found");
   });
 
+  it("an address that isn't https gives way to one that is, and is given where there is no other", async () => {
+    const http = "http://video.example/theirs";
+    const withLink = await create(TYPE, { name: unique("Type"), online: "only", link: TYPE_LINK });
+    const without = await create(TYPE, { name: unique("Type"), online: "only" });
+    const one = await bookFor(mia, { klass: await klass({ type: withLink, link: http }) });
+    expect(await given(mia, one, OPEN)).toMatchObject({ value: { value: TYPE_LINK } });
+    const other = await bookFor(mia, { klass: await klass({ type: without, link: http }) });
+    expect(await given(mia, other, OPEN)).toMatchObject({ value: { value: http } });
+  });
+
   it("nobody else: another member, a visitor, staff, or once the booking is cancelled", async () => {
     const k = await klass({ online: "only", link: LINK });
     const mine = await bookFor(mia, { klass: k });

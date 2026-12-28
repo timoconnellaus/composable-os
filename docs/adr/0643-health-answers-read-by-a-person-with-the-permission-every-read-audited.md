@@ -113,3 +113,9 @@ own, as before.
 A business chooses, question by question, what a yes does. "Tells staff" is what every question does
 until it is changed, and all of it is off until a person turns it on. `agreement.listHealthNotes` adds
 the one line staff wrote for coaches. Who reads the answers has not changed.
+
+## Amended 2026-12-26: a child's care details are read the same way (stage 178)
+
+An emergency contact and a child's allergies, medicine and who can collect them are read one person at
+a time, by a person on the staff or a coach of that day's class, and each read is recorded
+([ADR 2383](2383-an-emergency-contact-and-care-details-are-read-one-person-at-a-time.md)).

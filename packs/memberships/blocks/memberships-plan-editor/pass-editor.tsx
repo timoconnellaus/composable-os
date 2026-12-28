@@ -39,8 +39,8 @@ import { cn } from "../ui-utils/utils.ts";
 import { WhoPick } from "../ui-who-pick/who-pick.tsx";
 import { AmountInput } from "./amount-input.tsx";
 import { PassPreview } from "./pass-preview.tsx";
-import { AddLink, Section, useChoices, WorksAt } from "./plan-editor.tsx";
-import { Chips, type Choice, Sentence } from "./sentence.tsx";
+import { Section, useChoices, WorksAt } from "./plan-editor.tsx";
+import { AddLink, Chips, type Choice, Sentence } from "./sentence.tsx";
 
 type Hooks = Pick<
   MembershipsHooks,

@@ -56,6 +56,10 @@ export const RECURRING_HORIZON_MAX = 366;
  *   (`from`, `until`, both date fields, inclusive) in which nothing is made and records already
  *   made are cancelled. `copy` (optional, stage 154) fills fields of each record it cancels from
  *   the closure's, `{ membersReason: "membersReason" }`: what those booked are told of why.
+ * - `also` (optional, stage 173): another of this extension's objects whose records go with a made
+ *   one (who else gives a class). `on` is its relation to the made record and `every` its boolean
+ *   that says every time. The host gives each record it makes the ones marked `every` on the
+ *   nearest one before it that has any: a person staff took off every time is not put back.
  * - `horizonDays` (default 56): how far ahead records are made.
  * - `horizonAtLeast` (optional): another of this extension's objects and a number field of it in
  *   days (a class type's booking window): the horizon is never less than the largest value any
@@ -95,6 +99,7 @@ export interface RecurringScheduleSpec {
     at?: string;
     copy?: Readonly<Record<string, string>>;
   };
+  also?: { object: string; on: string; every: string };
   horizonDays?: number;
   horizonAtLeast?: { object: string; field: string };
   horizonSetting?: string;
@@ -151,6 +156,7 @@ export const recurringManifestSchema = z
       })
       .strict()
       .optional(),
+    also: z.object({ object: fieldName, on: fieldName, every: fieldName }).strict().optional(),
     horizonDays: z.number().int().min(1).max(RECURRING_HORIZON_MAX).optional(),
     horizonAtLeast: z.object({ object: fieldName, field: fieldName }).strict().optional(),
     horizonSetting: z.string().max(64).optional(),
@@ -345,6 +351,25 @@ export function checkObjectRecurring(
         `${path}.copy.${target}`,
         `"${source}" must be a field of ${name} of the same type as ${generatedName}.${target}`,
       );
+    }
+  }
+  if (recurring.also) {
+    const { object: goes, on, every } = recurring.also;
+    const with_ = Object.hasOwn(m.objects, goes) ? m.objects[goes] : undefined;
+    const relation = with_ && own(with_, on);
+    if (!with_?.staffed || goes === name || goes === generatedName) {
+      contract(`${path}.also.object`, `"${goes}" must be another staffed object of this extension`);
+    } else if (
+      relation?.type !== "relation" ||
+      relation.many ||
+      relation.to !== `${m.id}.${generatedName}`
+    ) {
+      contract(
+        `${path}.also.on`,
+        `"${on}" must be a relation field of ${goes} to ${generatedName}`,
+      );
+    } else if (own(with_, every)?.type !== "boolean") {
+      contract(`${path}.also.every`, `"${every}" must be a boolean field of ${goes}`);
     }
   }
   const states = generated.states;

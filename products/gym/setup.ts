@@ -60,6 +60,38 @@ export const setup = [
       },
     },
   },
+  // Photos, emergencies and accidents (stage 178, ADRs 2382 and 2383): members are asked whether
+  // photos of them may be used and whom to call, and an accident has a kind of note of its own, for
+  // staff only. The gym changes them in Settings, Waivers and photos. A gym already running has none
+  // of them until it turns them on.
+  {
+    key: "core:accident-kind",
+    call: {
+      op: "note.kinds.save",
+      input: {
+        name: "Accident or near miss",
+        defaultLevel: "staff",
+        lowestLevel: "staff",
+        sections: [
+          { label: "What happened" },
+          { label: "Who was hurt, and where on the body" },
+          { label: "What was done at the time" },
+          { label: "Who saw it" },
+        ],
+      },
+    },
+  },
+  {
+    key: "core:photos-and-emergencies",
+    call: {
+      op: "care.updateSettings",
+      input: {
+        photos: true,
+        emergency: "asked",
+        accidentKind: { $ref: "core:accident-kind" },
+      },
+    },
+  },
   // Knowledge: the sections staff procedures are filed under.
   {
     key: "knowledge:section:safety",
@@ -111,6 +143,12 @@ export const setup = [
   {
     key: "bookings:settings:waitlist",
     settings: { pack: "bookings", values: { waitlistMost: 10, dropFreeMinutes: 30 } },
+  },
+  // Checking in closes 15 minutes after a class starts, and Today names somebody with a plan who has
+  // not been in for 10 days (stage 173, ADRs 2331 and 2334). New gyms only: a running one has neither.
+  {
+    key: "bookings:settings:onTheDay",
+    settings: { pack: "bookings", values: { checkInClosesMinutes: 15, stoppedDays: 10 } },
   },
   // Free to cancel until 4 hours before (stage 164, ADR 2240). New gyms only: a running one keeps
   // the hour it had. Fees and stops stay off until the gym turns them on.

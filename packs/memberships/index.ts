@@ -18,8 +18,8 @@
 //     all, the class types, weekdays and times of day they pay for, spent by a booking of their own
 //     Person, refused past the limit by the database for every actor;
 //   - a member changes plan on the web (an upgrade now, prorated, applied once paid; a downgrade from
-//     the next period) and staff pause a membership for a set time within the plan's bounds
-//     (`recurring.pause`): the host's `subscription.change` and `subscription.pause`, asked of the
+//     the next period) and pauses inside the plan's rules (`recurring.pausing`, stage 162, ADR 2220),
+//     as staff do for them within the plan's bounds (`recurring.pause`): the host's `subscription.change` and `subscription.pause`, asked of the
 //     provider, followed from its verified events (ADRs 0530, 0531). The membership's terms follow
 //     the plan when the change takes effect; while paused it gives and spends nothing;
 //   - a new member may end their membership in the business's cooling-off period
@@ -41,6 +41,13 @@ import {
   LEAVING_NOTICE_UNITS,
   NEEDS,
   needsField,
+  type PAUSE_FEES,
+  type PAUSE_FIRST,
+  type PAUSE_MOST_IN,
+  type PAUSE_PRICE,
+  type PAUSE_STARTS,
+  type PAUSE_UNITS,
+  type PAUSE_WHO,
   WHO_CAN_FIELDS,
   WORKS_AT_FIELDS,
   whoFields,
@@ -121,6 +128,55 @@ const LEAVE_EARLY_LABELS = {
   share: "A share of what is left to pay",
   free: "Nothing",
 } satisfies Record<(typeof LEAVING_EARLY)[number], string>;
+
+/** Who pauses, and what it takes (stage 162, ADR 2220). */
+const PAUSE_WHO_LABELS = {
+  members: "The {term:customers} themselves",
+  ask: "Staff, when asked",
+  special: "Only for a special reason",
+} satisfies Record<(typeof PAUSE_WHO)[number], string>;
+const PAUSE_UNIT_LABELS = {
+  weeks: "Weeks",
+  months: "Months",
+} satisfies Record<(typeof PAUSE_UNITS)[number], string>;
+const PAUSE_MOST_IN_LABELS = {
+  year: "A calendar year",
+  rolling: "Any 12 months",
+} satisfies Record<(typeof PAUSE_MOST_IN)[number], string>;
+const PAUSE_FEE_LABELS = {
+  free: "Nothing",
+  once: "One fee",
+  week: "A fee for each week",
+  month: "A fee for each month",
+  share: "A share of the price",
+} satisfies Record<(typeof PAUSE_FEES)[number], string>;
+const PAUSE_STARTS_LABELS = {
+  any: "Any day",
+  payment: "Payment days only",
+} satisfies Record<(typeof PAUSE_STARTS)[number], string>;
+const PAUSE_FIRST_LABELS = {
+  weeks: "The first weeks",
+  months: "The first months",
+  contract: "The contract",
+} satisfies Record<(typeof PAUSE_FIRST)[number], string>;
+const PAUSE_PRICE_LABELS = {
+  same: "As the plan says",
+  own: "Its own",
+  none: "No pausing",
+} satisfies Record<(typeof PAUSE_PRICE)[number], string>;
+const optionsOf = (labels: Record<string, string>) =>
+  Object.entries(labels).map(([value, label]) => ({ value, label }));
+/** Read together by the host, and set together in the plan editor. */
+const pauseNumber = (label: string, max: number, description?: string) =>
+  ({
+    type: "number",
+    label,
+    min: 1,
+    max,
+    step: 1,
+    ...(description ? { description } : {}),
+    personApproves: true,
+  }) as const;
 
 /** What happens to a plan someone is getting too old for (stage 163, ADR 2233). */
 const TOO_OLD = [
@@ -558,7 +614,8 @@ export default defineExtension({
           min: 1,
           max: 366,
           step: 1,
-          description: "Staff pause a membership for at least this long. Empty: 1 day.",
+          description:
+            "Where the plan says nothing of who pauses, staff do, for at least this long. Empty: 1 day.",
         },
         pauseMaxDays: {
           type: "number",
@@ -567,6 +624,65 @@ export default defineExtension({
           max: 366,
           step: 1,
           description: "And at most this long. Empty: a year.",
+        },
+        // What pausing takes (stage 162, ADR 2220), kept as agreed on each subscription. Empty: staff
+        // only, by the days above.
+        pauseWho: {
+          type: "select",
+          label: "Who starts a pause",
+          options: optionsOf(PAUSE_WHO_LABELS),
+          description: "Empty: only staff.",
+          personApproves: true,
+        },
+        pauseUnit: {
+          type: "select",
+          label: "Pauses are counted in",
+          options: optionsOf(PAUSE_UNIT_LABELS),
+          personApproves: true,
+        },
+        pauseMin: pauseNumber("Shortest pause", 52, "In weeks or months, as counted."),
+        pauseMax: pauseNumber("Longest pause", 52),
+        pauseStep: pauseNumber("In steps of", 52, "Empty: any length between the two."),
+        pauseMostIn: {
+          type: "select",
+          label: "The most in",
+          options: optionsOf(PAUSE_MOST_IN_LABELS),
+          personApproves: true,
+        },
+        pauseMost: pauseNumber("The most in all", 52, "Empty: no limit."),
+        pauseTimes: pauseNumber("How many pauses", 52, "Empty: any number."),
+        pauseNotice: { ...pauseNumber("Notice for a pause (days)", 90), min: 0 },
+        pauseFee: {
+          type: "select",
+          label: "A pause costs",
+          options: optionsOf(PAUSE_FEE_LABELS),
+          personApproves: true,
+        },
+        pauseFeeAmount: {
+          type: "currency",
+          label: "Pause fee",
+          min: 0,
+          description: "A price can have its own.",
+          personApproves: true,
+        },
+        pauseFeeShare: pauseNumber("Share of the price (%)", 100),
+        pauseStarts: {
+          type: "select",
+          label: "Pauses start and end on",
+          options: optionsOf(PAUSE_STARTS_LABELS),
+          personApproves: true,
+        },
+        pauseFirstUnit: {
+          type: "select",
+          label: "No pause during",
+          options: optionsOf(PAUSE_FIRST_LABELS),
+          personApproves: true,
+        },
+        pauseFirst: pauseNumber("For how many", 104),
+        pauseAdds: {
+          type: "boolean",
+          label: "Added to the end of the contract",
+          personApproves: true,
         },
         // One payment day for this plan's members (ADR 2112): empty, the business's own setting.
         payDay: {
@@ -711,6 +827,12 @@ export default defineExtension({
             contract: "contract",
             stops: "stops",
             leaveAmount: "leaveAmount",
+            pause: {
+              rule: "pauseRule",
+              max: "pauseMax",
+              most: "pauseMost",
+              amount: "pauseFeeAmount",
+            },
           },
           // What leaving takes, kept on the subscription as it was when they joined (ADR 2210).
           leaving: {
@@ -740,6 +862,36 @@ export default defineExtension({
           // Staff pause a membership for a set time (decision 10, ADR 0531): nothing charged, no
           // classes, until the provider resumes it on its date.
           pause: { minDays: "pauseMinDays", maxDays: "pauseMaxDays" },
+          // And members by themselves, where the plan says so (stage 162, ADR 2221).
+          pausing: {
+            plan: {
+              who: "pauseWho",
+              unit: "pauseUnit",
+              min: "pauseMin",
+              max: "pauseMax",
+              step: "pauseStep",
+              mostIn: "pauseMostIn",
+              most: "pauseMost",
+              times: "pauseTimes",
+              notice: "pauseNotice",
+              fee: "pauseFee",
+              amount: "pauseFeeAmount",
+              share: "pauseFeeShare",
+              starts: "pauseStarts",
+              firstUnit: "pauseFirstUnit",
+              first: "pauseFirst",
+              adds: "pauseAdds",
+            },
+            reasons: {
+              object: "pausereason",
+              name: "name",
+              longest: "longest",
+              unit: "unit",
+              free: "free",
+              proof: "proof",
+              order: "position",
+            },
+          },
           // A new member may end it within the business's cooling-off days for a full refund,
           // each refund approved by a person (stage 44 step 7, decision 11, ADR 0647).
           coolingOff: { setting: "coolingOffDays" },
@@ -866,6 +1018,22 @@ export default defineExtension({
           description: "Empty: the plan's.",
           personApproves: true,
         },
+        // Its own pausing (stage 162): $64 with 8 weeks a year, $88 with none.
+        pauseRule: {
+          type: "select",
+          label: "Pausing",
+          options: optionsOf(PAUSE_PRICE_LABELS),
+          personApproves: true,
+        },
+        pauseMax: pauseNumber("Its own longest pause", 52, "Empty: the plan's."),
+        pauseMost: pauseNumber("Its own most in all", 52, "Empty: the plan's."),
+        pauseFeeAmount: {
+          type: "currency",
+          label: "Its own pause fee",
+          min: 0,
+          description: "Empty: the plan's. 0: free.",
+          personApproves: true,
+        },
         position: { type: "number", label: "Order", min: 0, max: 1000, step: 1 },
         shown: {
           type: "select",
@@ -937,6 +1105,61 @@ export default defineExtension({
         position: { type: "number", label: "Order", min: 0, max: 1000, step: 1 },
       },
       indexes: [["plan"]],
+    },
+    // Why staff pause somebody outside the plan's limits (stage 162, ADR 2224): members ask for one.
+    pausereason: {
+      label: "Special reason to pause",
+      plural: "Special reasons to pause",
+      icon: "circle-pause",
+      titleField: "name",
+      byHand: { label: "New reason", fields: ["name", "longest", "unit", "free", "proof"] },
+      navigation: "settings",
+      place: { key: "people" },
+      description:
+        "Reasons {term:customers} can ask to pause for that are outside the yearly limit: an " +
+        "illness, a pregnancy. Staff say yes or no.",
+      fields: {
+        name: {
+          type: "text",
+          label: "Reason",
+          required: true,
+          maxLength: 60,
+          description: "The name {term:customers} choose it by: Illness or injury.",
+          personApproves: true,
+        },
+        longest: {
+          type: "number",
+          label: "Longest",
+          min: 1,
+          max: 52,
+          step: 1,
+          description: "Empty: until staff or the {term:customer} end it.",
+          personApproves: true,
+        },
+        unit: {
+          type: "select",
+          label: "Counted in",
+          default: "months",
+          options: optionsOf(PAUSE_UNIT_LABELS),
+          personApproves: true,
+        },
+        free: {
+          type: "boolean",
+          label: "No fee",
+          default: true,
+          personApproves: true,
+        },
+        proof: {
+          type: "boolean",
+          label: "Ask for a photo of proof",
+          default: false,
+          personApproves: true,
+        },
+        position: { type: "number", label: "Order", min: 0, max: 1000, step: 1 },
+      },
+      seed: {
+        illness: { name: "Illness or injury", longest: 3, unit: "months", free: true, proof: true },
+      },
     },
     membership: {
       label: "Membership",

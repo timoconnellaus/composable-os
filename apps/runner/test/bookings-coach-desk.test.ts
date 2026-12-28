@@ -417,6 +417,8 @@ describe("who reads a class type (stage 102, the owner 2026-12-22)", () => {
         "online",
         "order",
         "stream",
+        // Whether nobody books it: they just turn up (stage 173).
+        "turnUp",
         "watchers",
         "watchersNote",
       ]);

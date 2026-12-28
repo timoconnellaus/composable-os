@@ -38,12 +38,15 @@ import { buildUsageOperations } from "./build-usage.ts";
 import { campaignOperations } from "./campaign.ts";
 import { capacityOperations } from "./capacity.ts";
 import { capacityEntryOperations } from "./capacity-entry.ts";
+import { capacityKeepsOperations } from "./capacity-keeps.ts";
+import { careOperations } from "./care.ts";
 import { carerOperations } from "./carer.ts";
 import { chatOperations } from "./chat.ts";
 import { checklistOperations } from "./checklist.ts";
 import { checklistDayOperations } from "./checklist-days.ts";
 import { circleOperations } from "./circle.ts";
 import { codeOperations } from "./code.ts";
+import { comingOperations } from "./coming.ts";
 import { connectedAppOperations } from "./connected-app.ts";
 import { contactOperations } from "./contact.ts";
 import { contentOperations } from "./content.ts";
@@ -58,6 +61,7 @@ import { deviceSessionOperations } from "./device-session.ts";
 import { discountOperations } from "./discount.ts";
 import { documentLinkOperations } from "./document-link.ts";
 import { doorOperations } from "./door.ts";
+import { linkedDoorOperations } from "./doors.ts";
 import { duplicateOperations } from "./duplicate.ts";
 import { eraseRequestOperations } from "./erase-request.ts";
 import { erasureOperations } from "./erasure.ts";
@@ -84,6 +88,7 @@ import { invoiceOperations } from "./invoice.ts";
 import { invoiceOrderOperations } from "./invoice-orders.ts";
 import { journeyOperations } from "./journey.ts";
 import { judgeOperations } from "./judge.ts";
+import { lendOperations } from "./lends.ts";
 import { locationOperations } from "./location.ts";
 import { locationPriceOperations } from "./location-prices.ts";
 import { locationValueOperations } from "./location-values.ts";
@@ -95,6 +100,7 @@ import { meDocumentsOperations } from "./me-documents.ts";
 import { meHealthOperations } from "./me-health.ts";
 import { mePhoneOperations } from "./me-phone.ts";
 import { mePortalOperations } from "./me-portal.ts";
+import { meWarningsOperations } from "./me-warnings.ts";
 import { mediaOperations } from "./media.ts";
 import { mediaVideoOperations } from "./media-video.ts";
 import { memoryOperations } from "./memory.ts";
@@ -108,6 +114,7 @@ import { notificationOperations } from "./notification.ts";
 import { notificationDeliveryOperations } from "./notification-delivery.ts";
 import { openingHoursOperations } from "./opening-hours.ts";
 import { orderOperations } from "./order.ts";
+import { orderOnPlan, orderPrices } from "./order-prices.ts";
 import { organisationOperations } from "./organisation.ts";
 import { outsideOperations } from "./outside.ts";
 import { owingOperations } from "./owing.ts";
@@ -167,6 +174,7 @@ import { subscriptionOfferOperations } from "./subscription-offer.ts";
 import { suggestionOperations } from "./suggestions.ts";
 import { summaryOperations } from "./summary.ts";
 import { supportOperations } from "./support.ts";
+import { tallyOperations } from "./tally.ts";
 import { taskOperations } from "./task.ts";
 import { textOperations } from "./text.ts";
 import { textBlanksOperations } from "./text-blanks.ts";
@@ -182,6 +190,11 @@ import { viewOperations } from "./view.ts";
 import { voiceOperations } from "./voice.ts";
 import { waitlistOperations } from "./waitlist.ts";
 import { waitlistOfferOperations } from "./waitlist-offers.ts";
+import { waiverOperations } from "./waivers.ts";
+import { warningOperations } from "./warning.ts";
+import { warningBackOperations } from "./warning-back.ts";
+import { warningGiveOperations } from "./warning-give.ts";
+import { whoIsHereOperations } from "./who-is-here.ts";
 
 // biome-ignore format: one spread per line keeps parallel additions conflict-free.
 export const coreOperations = [
@@ -255,6 +268,7 @@ export const coreOperations = [
   ...myWriteOperations,
   ...chatOperations,
   ...circleOperations,
+  ...tallyOperations,
   ...restrictedOperations,
   ...publicReadOperations,
   ...accessOperations,
@@ -295,28 +309,40 @@ export const coreOperations = [
   ...needsOperations,
   ...personLinkOperations,
   ...familyOperations,
+  ...whoIsHereOperations,
+  ...waiverOperations,
+  ...careOperations,
   ...owingOperations,
   ...personHoldOperations,
+  ...warningOperations,
+  ...warningGiveOperations,
+  ...warningBackOperations,
+  ...meWarningsOperations,
   ...healthOperations,
   ...meHealthOperations,
   ...proofOperations,
   ...doorOperations,
+  ...linkedDoorOperations,
   ...noteOperations,
   ...partyOperations,
   ...noteKindOperations,
   ...fileOperations,
   ...photoOperations,
   ...carerOperations,
+  ...comingOperations,
   ...personCodeOperations,
   ...orderOperations,
   ...creditOperations,
   ...giftCardOperations,
   ...discountOperations,
+  orderPrices,
+  orderOnPlan,
   ...addressOperations,
   ...subscriptionOperations,
   ...subscriptionOfferOperations,
   ...myOperations,
   ...capacityOperations,
+  ...capacityKeepsOperations,
   ...capacityEntryOperations,
   ...stockOperations,
   ...recurringOperations,
@@ -349,6 +375,7 @@ export const coreOperations = [
   ...outsideOperations,
   ...allowanceOperations,
   ...bringOperations,
+  ...lendOperations,
   ...waitlistOperations,
   ...waitlistOfferOperations,
   ...repeatOperations,

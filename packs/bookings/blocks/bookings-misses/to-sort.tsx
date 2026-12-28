@@ -1,4 +1,4 @@
-// Bookings to sort (stage 164; the mock-up .kim/mockups/gym/classes, `sort` and `sort-off`): the
+// Missed and late (stage 164; the mock-up .kim/mockups/gym/classes, `sort` and `sort-off`): the
 // late cancels and no-shows of the last days with what each cost, and "Let off". A day's-work
 // screen. The drawing's Waitlists beside it belongs to the waitlist's own piece.
 import type { BookingsHooks } from "@composable-os/pack-bookings/client";

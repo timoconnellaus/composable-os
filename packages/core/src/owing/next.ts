@@ -4,6 +4,7 @@ import type { CoreDatabase } from "@composable-os/db";
 import type { Kysely } from "kysely";
 import { isOpen } from "../subscriptions/changes.ts";
 import { amountUntil } from "../subscriptions/leaving-terms.ts";
+import { pausedNextPayment } from "../subscriptions/pausing.ts";
 import { addPeriods } from "../subscriptions/terms.ts";
 
 export interface NextPayment {
@@ -13,7 +14,8 @@ export interface NextPayment {
   currency: string;
   /** What the plan takes, in minor units; 0 when it ends then. */
   plan: number;
-  charges: { id: string; title: string; amount: number }[];
+  /** `id` null: a pause's fee, still being counted. */
+  charges: { id: string | null; title: string; amount: number }[];
   total: number;
 }
 
@@ -31,7 +33,8 @@ export async function nextPayments(
     .where("current_period_end", ">", now)
     .orderBy("current_period_end")
     .execute();
-  if (!rows.length) return [];
+  const again = await afterPauses(db, personId, now);
+  if (!rows.length) return again;
   const ids = rows.map((row) => row.id);
   const [waiting, changes] = await Promise.all([
     db
@@ -51,7 +54,7 @@ export async function nextPayments(
       .where("state", "in", ["requested", "waiting"])
       .execute(),
   ]);
-  return rows.flatMap((row) => {
+  const next = rows.flatMap((row) => {
     const at = String(row.current_period_end);
     const charges = waiting
       .filter((c) => c.subscription_id === row.id)
@@ -60,7 +63,9 @@ export async function nextPayments(
     const ends = Boolean(row.cancel_at_period_end) || (row.cancel_at && row.cancel_at <= at);
     let plan = Number(row.amount);
     // Paused from its end, or ending then: nothing of the plan is taken.
-    if (ends || change?.kind === "pause") plan = 0;
+    if (ends || (change?.kind === "pause" && !(change.pause_from && change.pause_from > at))) {
+      plan = 0;
+    }
     // The last days before a price moves, the price it moves to, or a cheaper plan asked for.
     else if (change?.kind === "move" && change.part_amount !== null)
       plan = Number(change.part_amount);
@@ -91,4 +96,22 @@ export async function nextPayments(
       },
     ];
   });
+  return [...next, ...again].sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
+}
+
+/** The payment that starts each paused one again, on the day they are back (stage 162). */
+async function afterPauses(
+  db: Kysely<CoreDatabase>,
+  personId: string,
+  now: string,
+): Promise<NextPayment[]> {
+  const rows = await db
+    .selectFrom("core_subscription")
+    .selectAll()
+    .where("payer_person_id", "=", personId)
+    .where("state", "=", "paused")
+    .orderBy("id")
+    .execute();
+  const out = await Promise.all(rows.map((row) => pausedNextPayment(db, row, now)));
+  return out.filter((payment) => payment !== null);
 }

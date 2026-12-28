@@ -10,6 +10,9 @@
 //     pack declares `staffed`.
 //   - `host.checklists`: runs missed today and runs still open past their end (the runs
 //     `checklist.runs` reads). Someone who rosters, where a pack declares `checklists`.
+//   - `host.doorEntries`: entries at a door that opens by itself where it counted more than one
+//     person and nobody has looked (`door.linked.events`, several). Listed only while there are
+//     some; nobody is warned by it (stage 190, ADR 2504).
 //   - `host.notices`: unread notices (`unreadCount`, as `notification.unreadCount`).
 // `host.paymentsFailing` waits for Finance reports' Money owed (stage 52 step 5: a failing
 // renewal's amount due kept): it is declared here and listed for nobody until then.
@@ -34,6 +37,7 @@ import { notificationLinkSchema } from "../notifications/types.ts";
 import type { AnyOperation } from "../operation.ts";
 import { approvalApprove } from "../operations/approval.ts";
 import { checklistRuns } from "../operations/checklist.ts";
+import { doorLinkedEvents } from "../operations/doors.ts";
 import { financeReport } from "../operations/finance.ts";
 import { notificationList, unreadCount } from "../operations/notification.ts";
 import { staffingUncovered } from "../operations/staffing.ts";
@@ -45,6 +49,7 @@ import { touchesRoster } from "../staffing/approvals.ts";
 import { uncoveredShifts } from "../staffing/due.ts";
 import { setsRosterFields } from "../staffing/index.ts";
 import { rosteringDeclared, rosterNumbers } from "../staffing/rosterers.ts";
+import { visibleSource } from "../visibility/index.ts";
 import {
   type DayWindow,
   mayCall,
@@ -483,6 +488,58 @@ const checklistsItem: HostItem = {
   },
 };
 
+// --- More than one person for one entry -----------------------------------------------------------
+
+/** At most this many entries are counted: older ones are on Who's in now. */
+const ENTRIES_READ = 200;
+
+async function severalCameIn(viewer: Viewer, limit: number) {
+  if (!viewer.person || !mayCall(viewer, doorLinkedEvents as AnyOperation)) return null;
+  const { ctx } = viewer;
+  return ctx.db
+    .selectFrom("core_linked_door_event as e")
+    .innerJoin("core_linked_door as d", "d.id", "e.door_id")
+    .leftJoin(visibleSource(ctx, "person", "p"), "p.id", "e.person_id")
+    .select(["e.people", "e.at", "d.name as door", "p.id as person", "p.display_name as name"])
+    .where("e.people", ">", 1)
+    .where("e.looked_at", "is", null)
+    .orderBy("e.at", "desc")
+    .orderBy("e.id", "desc")
+    .limit(limit)
+    .execute();
+}
+
+const doorEntriesItem: HostItem = {
+  key: "host.doorEntries",
+  money: false,
+  async item(viewer) {
+    const found = await severalCameIn(viewer, ENTRIES_READ);
+    const last = found?.[0];
+    if (!last) return null;
+    return {
+      key: "host.doorEntries",
+      label: "More than one came in",
+      format: "count",
+      value: found.length,
+      currency: null,
+      detail: `Last at ${last.door}, ${momentWords(last.at, viewer.zone)}`,
+      compare: null,
+      state: "attention",
+      target: { kind: "rows" },
+      order: 55,
+    };
+  },
+  async rows(viewer) {
+    const found = await severalCameIn(viewer, TODAY_ROWS_MAX);
+    if (!found) return null;
+    return found.map((row) => ({
+      label: `${row.people} people came in ${row.name ? `with ${row.name}` : "on one entry"}`,
+      detail: `${row.door}, ${momentWords(row.at, viewer.zone)}`,
+      record: row.person ? { object: "person", id: row.person } : null,
+    }));
+  },
+};
+
 // --- Notices --------------------------------------------------------------------------------------
 
 const noticesVisible = (viewer: Viewer) =>
@@ -538,5 +595,6 @@ export const HOST_ITEMS: readonly HostItem[] = [
   takingsItem,
   uncoveredItem,
   checklistsItem,
+  doorEntriesItem,
   noticesItem,
 ];

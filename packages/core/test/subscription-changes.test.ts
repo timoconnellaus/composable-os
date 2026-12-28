@@ -536,10 +536,12 @@ describe("a pause (decision 10: by staff, for a set time)", () => {
   it("is staff's, within the plan's bounds, and pauses the membership from the provider's read", async () => {
     const { buyer, id } = await member("pauser");
     const until = new Date(Date.now() + 21 * DAY).toISOString();
-    // A customer cannot pause (staff only); too short or too long is refused.
-    expect(
-      (await refusal(run("subscription.pause", { id, until, reason: "x" }, as(buyer)))).code,
-    ).toBe("unknown_operation");
+    // This plan says nothing of members pausing: staff's only. Too short or too long is refused.
+    const backOn = until.slice(0, 10);
+    expect(await refusal(run("subscription.pause", { id, backOn }, as(buyer)))).toMatchObject({
+      message: "Message us and we'll pause this for you.",
+      details: { rule: "pause_staff" },
+    });
     const short = await refusal(
       run(
         "subscription.pause",
@@ -547,7 +549,10 @@ describe("a pause (decision 10: by staff, for a set time)", () => {
         staff(),
       ),
     );
-    expect(short.details).toMatchObject({ rule: "pause_length", min: 7, max: 60 });
+    expect(short).toMatchObject({
+      message: "They can pause for 7 to 60 days at a time.",
+      details: { rule: "pause_length" },
+    });
     expect(
       (
         await refusal(
@@ -615,7 +620,7 @@ describe("a pause (decision 10: by staff, for a set time)", () => {
     expect(
       (await refusal(run("subscription.pause", { id, until, reason: "x" }, staff()))).details,
     ).toMatchObject({
-      rule: "state",
+      rule: "pause_not_started",
     });
     await deliver("updated", read(id));
     const from = new Date(Date.now() + 5 * DAY).toISOString();

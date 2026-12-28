@@ -33,7 +33,8 @@ export const CLASS_TYPES = [
   { key: "mobility", name: "Mobility", colour: "#16a34a", labels: ["beginner", "low-impact"] },
   { key: "handstands", name: "Handstands", colour: "#9333ea", labels: [] },
   { key: "kettlebells", name: "Kettlebell Conditioning", colour: "#ea580c", labels: [] },
-  { key: "open", name: "Open Gym", colour: "#64748b", labels: ["silent"] },
+  // Nobody books it: people turn up and are ticked in (stage 173).
+  { key: "open", name: "Open Gym", colour: "#64748b", labels: ["silent"], turnUp: true },
   // For some ages only (stage 144): nobody older or younger is booked in without a "Book anyway".
   {
     key: "barbell",
@@ -216,6 +217,10 @@ export function plannedClasses(
   return out;
 }
 
+/** Whether people just turn up to a class: nobody is booked on one still to come. */
+export const justTurnUp = (c: PlannedClass): boolean =>
+  CLASS_TYPES.some((t) => t.key === c.series.type && "turnUp" in t);
+
 /** A class the host generated, found by its series and start. */
 export function classRef(c: PlannedClass): Find {
   return {
@@ -256,6 +261,7 @@ export function timetableSteps(o: DemoOptions): DemoStep[] {
           agesTo: "ages" in t ? (t.ages.to ?? undefined) : undefined,
           agesIn: "ages" in t ? "years" : undefined,
           labels: t.labels.map((l) => ref(`label:${l}`)),
+          turnUp: "turnUp" in t ? true : undefined,
           // Mobility is joined from home too.
           online: t.key === "mobility" ? "also" : undefined,
           onlineLink: t.key === "mobility" ? "https://video.example.com/mobility" : undefined,
@@ -336,13 +342,15 @@ export const calledOff = (classes: readonly PlannedClass[]): PlannedClass | unde
 
 /**
  * What is different about this week, before anybody is booked: a class called off, with its reason
- * for members beside the one for staff; a coach standing in; and a class held outside.
+ * for members beside the one for staff; a coach standing in; a class held outside; and a second
+ * coach on the biggest class from now on.
  */
 export function thisWeekSteps(classes: readonly PlannedClass[]): DemoStep[] {
   const next = (key: string) => classes.find((c) => c.offset >= 1 && c.series.key === key);
   const off = calledOff(classes);
   const standIn = next("am-strength");
   const outside = next("sat-open");
+  const busiest = next("pm-strength");
   return [
     ...(off
       ? [
@@ -367,6 +375,20 @@ export function thisWeekSteps(classes: readonly PlannedClass[]): DemoStep[] {
               id: classRef(standIn),
               values: { staffMember: ref("coach:marcus") },
             },
+          },
+        ]
+      : []),
+    ...(busiest
+      ? [
+          {
+            key: `also:${busiest.key}`,
+            op: "x.bookings.classCoachAdd",
+            input: {
+              classId: classRef(busiest),
+              staffMemberId: ref("coach:tom"),
+              everyWeek: true,
+            },
+            tolerate: ["refused"],
           },
         ]
       : []),

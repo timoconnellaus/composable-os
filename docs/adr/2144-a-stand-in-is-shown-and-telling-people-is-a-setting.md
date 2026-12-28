@@ -27,3 +27,8 @@ Decision 16 stands for every gym that leaves the setting off, which is all of th
 Classes made before this stage have no usual coach until their weekly class next makes or changes
 them, so a stand-in already arranged for the coming weeks shows as the coach alone. Nothing is
 filled in for them: the host cannot know who was meant.
+
+## Amended 2026-12-27: one to ones (stage 174, [ADR 2346](2346-a-stand-in-and-a-free-no.md))
+
+A stand-in for a one to one is always told to its client, because they may say no. The setting here is for
+classes.

@@ -28,10 +28,13 @@ import { type AccessWorld, createAccessWorld, fakeStream } from "./access-fixtur
 import {
   CLUB,
   CLUB_BLOCK,
+  CLUB_CHALLENGE,
   CLUB_CHEER,
   CLUB_COMMENT,
+  CLUB_ENTRY,
   CLUB_GROUP,
   CLUB_LIKE,
+  CLUB_LOG,
   CLUB_MEMBER,
   CLUB_MESSAGE,
   CLUB_POST,
@@ -219,6 +222,10 @@ export function isolationSuite(how: string, call: CallFn): void {
     CLUB_MEMBER,
     CLUB_MESSAGE,
     CLUB_CHEER,
+    // A challenge everybody reads, and whose place and numbers in it are each one's own (ADR 2440).
+    CLUB_CHALLENGE,
+    CLUB_ENTRY,
+    CLUB_LOG,
     // A child's grade, read by their guardian only in some bands, and its badge (ADR 2072).
     GRADE,
     BADGE,
@@ -1005,6 +1012,42 @@ export function isolationSuite(how: string, call: CallFn): void {
       }
       // Nobody but a customer has one.
       expect(await call("me.calendar", input, outside(PUBLIC))).toMatchObject({ ok: false });
+    });
+
+    it("me.warnings holds a customer's own warnings, never what staff wrote for themselves, and only theirs can be answered (stage 180)", async () => {
+      for (const [mine, theirs] of [
+        [a, b],
+        [b, a],
+      ] as const) {
+        const outcome = await call("me.warnings", {}, outside(mine.principal));
+        const items = (outcome as { value: { items: { id: string; person: { id: string } }[] } })
+          .value.items;
+        const own = mine.secrets.filter((s) => s.startsWith("wrn_") && !s.startsWith("wrn_note_"));
+        expect(items.map((w) => w.id)).toEqual(own);
+        expect(items[0]?.person.id).toBe(mine.principal.personId);
+        const said = JSON.stringify(outcome);
+        expect(said).toContain("WarningTold-");
+        // The private note, and what was only written down, are not theirs to read.
+        expect(said).not.toContain("WarningNote-");
+        expect(leaks(said, {}, theirs.secrets)).toEqual([]);
+        // Somebody else's, a guessed one and one's own that was only written down: one answer.
+        const answers = new Set<string>();
+        for (const id of [
+          ...theirs.secrets.filter((s) => s.startsWith("wrn_")),
+          ...mine.secrets.filter((s) => s.startsWith("wrn_note_")),
+          "wrn_guessed",
+        ]) {
+          const refused = await call(
+            "me.warning.answer",
+            { id, words: "It wasn't me" },
+            outside(mine.principal),
+          );
+          expect(refused).toMatchObject({ ok: false });
+          answers.add(JSON.stringify(refused).replaceAll(id, "<id>"));
+        }
+        expect(answers.size).toBe(1);
+      }
+      expect(await call("me.warnings", {}, outside(PUBLIC))).toMatchObject({ ok: false });
     });
 
     it("a guardian makes a record for their child, never for anyone else's, and the host says who made it", async () => {

@@ -115,7 +115,9 @@ places when Stock is installed. Purchase orders, receipts, counts, write-offs, s
   under 250 at 50 lines), not constant. Not tried for real: the provider's tax by the delivery
   address (only the gatekeeper's test double), a basket block. Left: steps 4 to 14.
 
-- **Step 4** — not built — needs: step 1, step 3 — Returns and line refunds (`order.return`)
+- **Step 4** — not built — needs: step 1, step 3 — Returns and line refunds (`order.return`). The stock
+  half is built (2026-12-26, [stage 185](185-shop-hire-and-lockers.md)): `stock.return` puts one back on
+  the shelf, and moves no money
 
 - **Step 5** — built — PR #455 — The Shop pack's spine: items, variants,
   delivery options, shipments, supplier fields, the stockroom role (`feat/stage-37-shop-pack`; ADR

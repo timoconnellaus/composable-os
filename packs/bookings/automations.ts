@@ -22,9 +22,12 @@ import {
   type RoutineSendInput,
   todayIn,
 } from "@composable-os/sdk";
+import { givenAwayAt, smallOf } from "./ahead.ts";
 import { ASK } from "./asks.ts";
 import { MAKEUP } from "./make-ups.ts";
 import { missOf } from "./misses-read.ts";
+import { GIVEN_AWAY, NO_SHOW_GIVEN } from "./on-the-day.ts";
+import { FREE_SESSION } from "./one-to-one-objects.ts";
 
 const CLASS = "bookings.class";
 const BOOKING = "bookings.booking";
@@ -37,7 +40,7 @@ const PLACE_BELL = "bookings.placebell";
  * The email-send connection the host sends from: a person binds it to each automation, which is
  * their consent to the pack's mail going out from that address.
  */
-const MAIL = {
+export const MAIL = {
   id: "mail",
   gatekeeper: "email-send",
   purpose: "Email {term:customers} about their bookings",
@@ -76,6 +79,7 @@ export function passedOverChoice(
       return "noUsesLeft";
     case "ended":
     case "not_live":
+    case "paused":
       return "notLive";
     case "not_covered":
     case "not_at_location":
@@ -121,10 +125,10 @@ async function classFacts(ctx: ExtensionContext, id: string): Promise<ClassFacts
 }
 
 /** One routine email to ask for: the host decides who it goes to and what it says. */
-type Send = Omit<RoutineSendInput, "kind">;
+export type Send = Omit<RoutineSendInput, "kind">;
 
 /** Asks the host for each email of `kind`, in order. */
-async function sendAll(
+export async function sendAll(
   ctx: ExtensionContext,
   kind: string,
   sends: Send[],
@@ -346,7 +350,7 @@ const weekdayKey = (values: Record<string, unknown>) => WEEKDAY_KEYS[Number(valu
 export function weeklyWord(reason: string): { message: string; why?: string } | null {
   if (reason === "waiting") return { message: "waiting" };
   if (reason === "class_moved") return { message: "movedOnce" };
-  if (reason === "not_live") return null;
+  if (reason === "not_live" || reason === "paused") return null;
   const why = /^limit_/.test(reason)
     ? "limit"
     : ({
@@ -362,6 +366,7 @@ export function weeklyWord(reason: string): { message: string; why?: string } | 
         closed: "full",
         agreements_due: "agreement",
         guardian_signs: "signs",
+        emergency_contact_needed: "contact",
         needs: "needs",
         ages: "ages",
         birth_date_needed: "birthDate",
@@ -894,7 +899,12 @@ export const classReminder = defineAutomation({
   conditions: { field: "state", op: "eq", value: "scheduled" },
   connections: [MAIL],
   steps: [
-    { name: "compose", label: "Read who is booked", reads: [BOOKING, CLASS] },
+    {
+      name: "compose",
+      label: "Read who is booked, and when a place nobody checks in to is given away",
+      reads: [BOOKING, CLASS],
+      calls: ["state.ahead"],
+    },
     { name: "send", label: "Email each {term:customer} (and their guardians)" },
   ],
   async run(event, step, ctx) {
@@ -911,10 +921,109 @@ export const classReminder = defineAutomation({
       const bookings = (await bookingsOf(ctx, classId, ["booked", "pending"])).filter(
         (b) => text(b.values.state) === "booked" || !text(b.values.person),
       );
-      return bookings.map((b) => ({ record: b.id, message: "reminder" }));
+      const given = await givenAwayAt(
+        ctx,
+        bookings.filter((b) => text(b.values.state) === "booked").map((b) => b.id),
+      );
+      return bookings.map((b) => {
+        const by = given.get(b.id);
+        return by
+          ? { record: b.id, message: "reminder", values: { by, early: true } }
+          : { record: b.id, message: "reminder" };
+      });
     });
     if (!sends.length) return { sent: 0 };
     return step.do("send", () => sendAll(ctx, "reminder", sends));
+  },
+});
+
+// --- A place given away (stage 173, ADR 2331) ---------------------------------------------------
+
+export const placeGivenAway = defineAutomation({
+  label: "Place given away",
+  description:
+    "When somebody has not checked in by the time the {term:business} gives places away, tells " +
+    "them and their parents or guardians that theirs has gone, and whether it counts as a " +
+    "no-show. Routine email: Places given away.",
+  trigger: {
+    type: "fieldChanged",
+    object: BOOKING,
+    field: "state",
+    from: "booked",
+    to: { in: [GIVEN_AWAY, NO_SHOW_GIVEN] },
+    includeBulk: true,
+  },
+  // At once: they may be on their way.
+  rails: { debounceSeconds: 0 },
+  connections: [MAIL],
+  steps: [
+    { name: "compose", label: "Check the place is still given away", reads: [BOOKING] },
+    { name: "send", label: "Email the {term:customer} (and their guardians)" },
+  ],
+  async run(event, step, ctx) {
+    const id = event.record?.id;
+    if (!id) return { skipped: "no booking" };
+    const sends = await step.do("compose", async (): Promise<Send[]> => {
+      const booking = await ctx.ops
+        .call<RecordShape>("record.get", { object: BOOKING, id })
+        .catch(() => null);
+      const state = text(booking?.values.state);
+      // Let back in at the desk since: nothing to tell.
+      if (state !== GIVEN_AWAY && state !== NO_SHOW_GIVEN) return [];
+      return [{ record: id, message: "given", values: { counts: state === NO_SHOW_GIVEN } }];
+    });
+    if (!sends.length) return { sent: 0 };
+    return step.do("send", () => sendAll(ctx, "placeGiven", sends));
+  },
+});
+
+// --- Staff: a class with too few people (stage 173, ADR 2332) ------------------------------------
+
+export const smallClassAsked = defineAutomation({
+  label: "Too few people on a class",
+  description:
+    "At the time the {term:business} looks at how many are booked, when a class has fewer than it " +
+    "needs and staff are asked, tells the admins in the app, so someone calls it off or keeps it. " +
+    "Nothing where such a class is cancelled by itself.",
+  trigger: {
+    type: "dateRelative",
+    object: CLASS,
+    field: "startsAt",
+    minutesBefore: { field: "classType.smallClassMinutes", setting: "smallClassMinutes" },
+  },
+  conditions: { field: "state", op: "eq", value: "scheduled" },
+  steps: [
+    { name: "check", label: "Count who is booked", reads: [CLASS], calls: ["state.ahead"] },
+    {
+      name: "notify",
+      label: "Tell the admins",
+      notifies: [
+        {
+          to: "admins",
+          message: "Too few people booked: {record}",
+          body: "Call it off or keep it, on Today.",
+        },
+      ],
+    },
+  ],
+  async run(event, step, ctx) {
+    const classId = event.record?.id;
+    if (!classId) return { skipped: "no class" };
+    const booked = await step.do("check", async () => {
+      const cls = await classFacts(ctx, classId);
+      if (!cls?.startsAt || Date.parse(cls.startsAt) <= Date.now()) return null;
+      const [small] = await smallOf(ctx, [classId]);
+      return small && !small.byItself && small.has < small.needs ? small.has : null;
+    });
+    if (booked === null) return { notified: false };
+    await step.do("notify", () =>
+      ctx.notify("admins", {
+        title: "Too few people booked: {record}",
+        body: `${booked} booked. Call it off or keep it, on Today.`,
+        link: "record",
+      }),
+    );
+    return { notified: true, booked };
   },
 });
 
@@ -996,7 +1105,13 @@ export const noAttendanceTaken = defineAutomation({
     const classId = event.record?.id;
     if (!classId) return { skipped: "no class" };
     const counts = await step.do("check", async () => {
-      const marked = await bookingsOf(ctx, classId, ["attended", "no_show"]);
+      // A place given away was looked at: nobody forgot the list.
+      const marked = await bookingsOf(ctx, classId, [
+        "attended",
+        "no_show",
+        GIVEN_AWAY,
+        NO_SHOW_GIVEN,
+      ]);
       if (marked.length) return { booked: 0, marked: marked.length };
       const booked = await bookingsOf(ctx, classId, ["booked"]);
       return { booked: booked.length, marked: 0 };
@@ -1129,6 +1244,27 @@ async function oneToOne(
   return { values, video: service?.values.video === true };
 }
 
+/** Whether a weekly one to one left just two sessions on the pass that paid for it. */
+async function leavesTwo(ctx: ExtensionContext, values: Record<string, unknown>): Promise<boolean> {
+  const holder = text(values.holder);
+  if (!text(values.weekly) || !holder) return false;
+  const { items } = await ctx.ops.call<{ items: { id: string; left: number | null }[] }>(
+    "allowance.options",
+    {
+      object: APPOINTMENT,
+      personId: text(values.person),
+      values: {
+        service: values.service,
+        lengthOption: values.lengthOption,
+        startsAt: values.startsAt,
+        timezone: values.timezone,
+        ...(values.location ? { location: values.location } : {}),
+      },
+    },
+  );
+  return items.find((o) => o.id === holder)?.left === 2;
+}
+
 export const oneToOneBooked = defineAutomation({
   label: "One to one booked or moved",
   description:
@@ -1156,8 +1292,13 @@ export const oneToOneBooked = defineAutomation({
     const sends = await step.do("compose", async (): Promise<Send[]> => {
       const found = await oneToOne(ctx, id, ["booked"]);
       if (!found) return [];
-      const message = text(found.values.movedFrom) ? "moved" : "booked";
-      return [{ record: id, message, values: { video: found.video } }];
+      const moved = Boolean(text(found.values.movedFrom));
+      const twoLeft = await leavesTwo(ctx, found.values);
+      // One booked by a time kept every week was told when it was kept; only a week that leaves
+      // two on the pass says so.
+      if (text(found.values.weekly) && !moved && !twoLeft) return [];
+      const message = moved ? "moved" : "booked";
+      return [{ record: id, message, values: { video: found.video, twoLeft } }];
     });
     if (!sends.length) return { sent: 0 };
     return step.do("send", () => sendAll(ctx, "oneToOneConfirmation", sends));
@@ -1181,7 +1322,36 @@ export const oneToOneChanged = defineAutomation({
     if (!id) return { skipped: "no one to one" };
     const sends = await step.do("compose", async (): Promise<Send[]> => {
       const found = await oneToOne(ctx, id, ["booked"]);
-      return found ? [{ record: id, message: "changed", values: { video: found.video } }] : [];
+      if (!found) return [];
+      // Standing in for one who is away (stage 174, ADR 2346), or changed by staff as before.
+      const message = text(found.values.cover) === "stand_in" ? "standIn" : "changed";
+      return [{ record: id, message, values: { video: found.video } }];
+    });
+    if (!sends.length) return { sent: 0 };
+    return step.do("send", () => sendAll(ctx, "oneToOneChange", sends));
+  },
+});
+
+export const oneToOneAsked = defineAutomation({
+  label: "One to one with nobody to take it",
+  description:
+    "When the {term:staffmember} of a booked one to one is away and staff ask the {term:customer} " +
+    "to pick another time, emails them and their parents or guardians. Routine email: One to " +
+    "one changes.",
+  trigger: { type: "fieldChanged", object: APPOINTMENT, field: "cover", to: "asked" },
+  conditions: { field: "state", op: "eq", value: "booked" },
+  connections: [MAIL],
+  steps: [
+    { name: "compose", label: "Check it is still booked", reads: [APPOINTMENT, SERVICE] },
+    { name: "send", label: "Email the {term:customer} (and their guardians)" },
+  ],
+  async run(event, step, ctx) {
+    const id = event.record?.id;
+    if (!id) return { skipped: "no one to one" };
+    const sends = await step.do("compose", async (): Promise<Send[]> => {
+      const found = await oneToOne(ctx, id, ["booked"]);
+      if (!found || text(found.values.cover) !== "asked") return [];
+      return [{ record: id, message: "asked", values: { video: found.video } }];
     });
     if (!sends.length) return { sent: 0 };
     return step.do("send", () => sendAll(ctx, "oneToOneChange", sends));
@@ -1207,7 +1377,11 @@ export const oneToOneCancelled = defineAutomation({
   },
   connections: [MAIL],
   steps: [
-    { name: "compose", label: "Read what was cancelled", reads: [APPOINTMENT, SERVICE] },
+    {
+      name: "compose",
+      label: "Read what was cancelled",
+      reads: [APPOINTMENT, SERVICE, FREE_SESSION],
+    },
     { name: "send", label: "Email the {term:customer} (and their guardians)" },
   ],
   async run(event, step, ctx) {
@@ -1225,7 +1399,18 @@ export const oneToOneCancelled = defineAutomation({
           : v.owes === true
             ? "unpaid"
             : "returned";
-      return [{ record: id, message: "cancelled", values: { video: false, money } }];
+      const free = await ctx.ops.call<{ items: RecordShape[] }>("record.list", {
+        object: FREE_SESSION,
+        filter: {
+          and: [
+            { field: "cancelled", op: "eq", value: id },
+            { field: "state", op: "neq", value: "taken_off" },
+          ],
+        },
+        limit: 1,
+      });
+      const values = { video: false, money, free: free.items.length > 0 };
+      return [{ record: id, message: "cancelled", values }];
     });
     if (!sends.length) return { sent: 0 };
     return step.do("send", () => sendAll(ctx, "oneToOneCancellation", sends));
@@ -1436,6 +1621,7 @@ export const bookingsAutomations = {
   roomCancelled,
   oneToOneBooked,
   oneToOneChanged,
+  oneToOneAsked,
   oneToOneCancelled,
   oneToOneReminder,
   bookingConfirmed,
@@ -1451,6 +1637,8 @@ export const bookingsAutomations = {
   classCancelled,
   missSettled,
   classReminder,
+  placeGivenAway,
+  smallClassAsked,
   dropInOrder,
   noAttendanceTaken,
   coachWordsWaiting,

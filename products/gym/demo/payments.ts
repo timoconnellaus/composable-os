@@ -1,11 +1,13 @@
 // The demo gym's paid parts, through the pretend payment provider (issue #610): members subscribe
-// to the plans (a few of whose next charge then fails), members buy from the shop to collect at
+// to the plans (a few of whose next charge then fails, and two of whom pause), members buy from the shop to collect at
 // the desk, and some buy workshop tickets. Each is started by staff for the member, as the desk
 // does, and paid through the pretend provider as its page's Pay does; the provider's verified
 // events then make the membership, the shipment and the tickets, as for a real payment. Run only
 // when the demo's payments are the pretend provider (`PAYMENTS_STEP`); with a real provider
 // connected they are skipped and the result says so.
 import {
+  addDays,
+  type DemoOptions,
   type DemoStep,
   FAIL_CHARGE_STEP,
   type Find,
@@ -28,7 +30,7 @@ const collect: Find = {
   },
 };
 
-export function paymentSteps(r: Random, list: Member[]): DemoStep[] {
+export function paymentSteps(o: DemoOptions, r: Random, list: Member[]): DemoStep[] {
   const steps: DemoStep[] = [{ key: "payments", op: PAYMENTS_STEP, input: {} }];
   // Memberships: a subscription to the member's plan, paid; a few whose next charge fails.
   for (const m of list) {
@@ -126,6 +128,38 @@ export function paymentSteps(r: Random, list: Member[]): DemoStep[] {
       },
     );
   }
+  // Places at the barbecue: members free, some bringing a friend who pays and signs for themselves.
+  const friends = ["Sam Reddy", null, "Jo Tran", null, null, "Alex Costa"];
+  for (const [i, m] of keen.slice(0, friends.length).entries()) {
+    const friend = friends[i];
+    steps.push(
+      {
+        key: `barbecue:${m.n}`,
+        op: "order.start",
+        input: {
+          lines: [
+            {
+              object: "ticketing.tickettype",
+              id: ref("tickettype:barbecue"),
+              people: [{}, ...(friend ? [{ name: friend }] : [])],
+            },
+          ],
+          email: m.email,
+        },
+        makes: { object: "order" },
+        paid: true,
+        tolerate: ["refused"],
+      },
+      {
+        key: `barbecuecheckout:${m.n}`,
+        op: "order.checkout",
+        input: { id: ref(`barbecue:${m.n}`), returnUrl: DEMO_RETURN },
+        paid: true,
+        pay: true,
+        tolerate: ["refused"],
+      },
+    );
+  }
   // Gym credit: a class called off, a prize, a voucher handed in. Together under the limit a member
   // of staff may give in 30 days, so none of it waits for approval.
   const given = [
@@ -163,6 +197,23 @@ export function paymentSteps(r: Random, list: Member[]): DemoStep[] {
       key: `failed:${m.n}`,
       op: FAIL_CHARGE_STEP,
       input: { subscriptionId: ref(`subscription:${m.n}`) },
+      paid: true,
+      tolerate: ["refused"],
+    });
+  }
+  // Two members away for 3 weeks from today (stage 162).
+  const away = list.filter(
+    (m) => m.holding?.kind === "membership" && m.holding.status === "paused",
+  );
+  for (const m of away.slice(0, 2)) {
+    steps.push({
+      key: `paused:${m.n}`,
+      op: "subscription.pause",
+      input: {
+        id: ref(`subscription:${m.n}`),
+        backOn: addDays(o.anchor, 21),
+        reason: "Away on holiday",
+      },
       paid: true,
       tolerate: ["refused"],
     });

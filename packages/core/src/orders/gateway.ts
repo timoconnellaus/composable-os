@@ -420,7 +420,7 @@ export async function stepPretendSubscription(
   integrations: IntegrationRuntime | undefined,
   target: PaymentsTarget,
   ref: string,
-  step: "renew" | "fail" | "retry_fail" | "recover" | "give_up",
+  step: "renew" | "fail" | "retry_fail" | "recover" | "give_up" | "pause_ends",
 ): Promise<boolean> {
   if (target.provider !== "fake") return false;
   const call = requireHostCalls(integrations);

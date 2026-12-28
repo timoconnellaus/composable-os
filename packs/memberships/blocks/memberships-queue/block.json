@@ -7,10 +7,21 @@
     "person.list",
     "subscription.leavingRequests",
     "subscription.leavingAnswer",
+    "subscription.pauseAsks",
+    "subscription.pauseAnswer",
+    "subscription.pausing",
     "photo.open"
   ],
-  "files": ["queue-view.tsx", "leave-requests.tsx", "queue-rows.ts", "LICENSE"],
+  "files": [
+    "queue-view.tsx",
+    "leave-requests.tsx",
+    "pause-requests.tsx",
+    "request-proof.tsx",
+    "queue-rows.ts",
+    "LICENSE"
+  ],
   "dependsOn": [
+    "ui-alert",
     "ui-at-width",
     "ui-button",
     "ui-empty-state",
@@ -22,6 +33,7 @@
     "ui-queue",
     "ui-radio-group",
     "ui-record",
+    "ui-setting-sentence",
     "ui-sheet",
     "ui-side-panel",
     "ui-textarea"

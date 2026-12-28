@@ -1,11 +1,23 @@
-// The plan editor's own small parts (stages 151 and 161): a sentence with a choice in it, and choices
-// to press.
-import { CheckIcon } from "lucide-react";
+// The plan editor's own small parts (stages 151 and 161): a sentence with a choice in it, choices to
+// press, and the "+" link.
+import { CheckIcon, PlusIcon } from "lucide-react";
+import type { ReactNode } from "react";
+import { Button } from "../ui-button/button.tsx";
 import { SelectItem } from "../ui-select/select.tsx";
 import { SettingSentence } from "../ui-setting-sentence/setting-sentence.tsx";
 import { ToggleGroup, ToggleGroupItem } from "../ui-toggle-group/toggle-group.tsx";
 
 export type Choice = { value: string; label: string };
+
+/** Opens a part of the plan that is rarely set. */
+export function AddLink({ children, onClick }: { children: ReactNode; onClick: () => void }) {
+  return (
+    <Button type="button" variant="ghost" className="-ml-3 max-sm:h-11" onClick={onClick}>
+      <PlusIcon />
+      {children}
+    </Button>
+  );
+}
 
 /** A sentence with a choice in it, from its choices and the one held. */
 export function Sentence({

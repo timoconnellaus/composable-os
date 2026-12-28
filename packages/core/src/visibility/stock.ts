@@ -10,6 +10,7 @@ import { getObject } from "../fields/index.ts";
 import type { ObjectDefinition, StockDefinition } from "../fields/types.ts";
 import { type CountedAs, readCountedAs } from "../stock/counted-as.ts";
 import { readStockLevels, readStockNumbers, type StockLevel } from "../stock/index.ts";
+import { onHandAt, placeByLocation } from "../stock/places.ts";
 import { unknownObject } from "./customer.ts";
 import { type AnyRow, orgReader, type Reader, visibleSource, visibleTable } from "./index.ts";
 
@@ -20,6 +21,8 @@ export interface StockView {
   object: string;
   id: string;
   status: StockStatus;
+  /** Staff only: false for a thing nobody counts (ADR 2451), which has no numbers. */
+  counted?: boolean;
   available?: number;
   onHand?: number;
   held?: number;
@@ -32,6 +35,8 @@ export interface StockView {
   lowAt?: number | null;
   /** Staff only, for an object kept in several places: how many each place holds. */
   places?: StockLevel[];
+  /** Staff only: where a correction is written (at the location asked for), and how many are there. */
+  here?: { object: string; id: string; place: string | null; onHand: number };
   /** Staff only: the last movements, newest first (the whole ledger is stock.movements). */
   recent?: RecentMovement[];
   /** Staff only: the record this one is counted as (ADR 1930), whose numbers these are. */
@@ -68,6 +73,7 @@ export function outsideStockView(
   const base = { object: object.name, id, status };
   switch (object.stock.show) {
     case "exact":
+      if (available === Number.MAX_SAFE_INTEGER) return base;
       return { ...base, available };
     case "low":
       return status === "low" ? { ...base, available } : base;
@@ -118,7 +124,12 @@ async function levels(
  * A record's stock for `reader`: the numbers for staff, what `show` allows for a customer or the
  * public. An object without stock, or a record not live, is not found.
  */
-export async function readStock(reader: Reader, name: string, id: string): Promise<StockView> {
+export async function readStock(
+  reader: Reader,
+  name: string,
+  id: string,
+  location?: string,
+): Promise<StockView> {
   const object = getObject(name);
   if (!object?.stock) throw unknownObject(name);
   const withStock = object as ObjectDefinition & { stock: StockDefinition };
@@ -132,6 +143,11 @@ export async function readStock(reader: Reader, name: string, id: string): Promi
     throw new NotFoundError(name, id);
   }
   const numbers = await readStockNumbers(reader.db, name, id);
+  if (location && !numbers.uncounted) {
+    const as = object.stock.places ? null : await readCountedAs(reader.db, name, id);
+    const there = await onHandAt(reader.db, as?.object ?? name, as?.id ?? id, location);
+    if (there !== null) numbers.available = Math.min(numbers.available, there);
+  }
   if (reader.principal.kind !== "staff") return outsideStockView(withStock, id, numbers.available);
   const level = await levels(reader, withStock, id);
   // Counted as another record, its places and movements are that one's, for whoever may read it.
@@ -148,19 +164,41 @@ export async function readStock(reader: Reader, name: string, id: string): Promi
     .orderBy("id", "desc")
     .limit(STOCK_RECENT)
     .execute();
+  // Counted as a record this caller can't read, it is corrected by somebody who can.
+  const sees = !as || countedAs;
+  const place = countedAs
+    ? location
+      ? (await placeByLocation(reader.db, part as ObjectDefinition)).get(location)
+      : countedAs.soldFrom
+    : null;
+  const here =
+    numbers.uncounted || object.stock.places || !sees || place === undefined
+      ? undefined
+      : {
+          ...{ object: on.object, id: on.id, place },
+          onHand: place
+            ? ((await readStockLevels(reader.db, on.object, on.id)).find((l) => l.place === place)
+                ?.onHand ?? 0)
+            : numbers.onHand,
+        };
   return {
     object: name,
     id,
     status: stockStatus(object.stock, numbers.available),
-    ...numbers,
+    counted: !numbers.uncounted,
+    ...(numbers.uncounted
+      ? {}
+      : { onHand: numbers.onHand, held: numbers.held, available: numbers.available }),
     ...level,
-    atReorderLevel: level.reorderAt !== null && numbers.onHand <= level.reorderAt,
+    atReorderLevel:
+      !numbers.uncounted && level.reorderAt !== null && numbers.onHand <= level.reorderAt,
     show: object.stock.show,
     lowAt: object.stock.lowAt ?? null,
     // Where it is kept in several places: how many each holds.
     ...(object.stock.places || countedAs
       ? { places: await readStockLevels(reader.db, on.object, on.id) }
       : {}),
+    ...(here ? { here } : {}),
     recent,
     ...(countedAs ? { countedAs } : {}),
   };

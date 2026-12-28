@@ -64,3 +64,7 @@ ages now moves, ends or asks the family, as the plan or the business says.
 `ages` may also name an age under which an adult comes too, and the business's own words to tick
 ([ADR 2272](2272-words-to-tick-and-people-who-watch.md)). They are asked right after the age, before
 agreements, and staff may book anyway past all but a child named as the adult.
+
+## Amended 2026-12-27 (stage 184, [ADR 2442](2442-joining-a-challenge.md))
+
+`agesOf` takes `who: true`: who the thing is for (ADR 2300) is asked with its ages.

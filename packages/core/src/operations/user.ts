@@ -464,7 +464,8 @@ export async function grantable(
     "subscriptions:manage":
       "End or keep going {term:customers}' subscriptions, and see and ask for what they owe",
     "people:link": "Link a parent or guardian to a child, and end the link",
-    "people:hold": "Put someone's bookings on hold, limit what they can book, and see why",
+    "people:hold":
+      "Put someone's bookings on hold, limit what they can book, give warnings, and see why",
     "proof:check": "Check the cards and other proof people send for a price",
     "practitioners:manage": "Invite outside practitioners and end their accounts",
     "screens:upload": "Upload and seal versions of the screens, and see them (publishing is apart)",
@@ -472,7 +473,8 @@ export async function grantable(
     "photos:check": "Check photos someone asked to be taken down, and put back or remove them",
     "agreements:manage": "Write agreement documents, and publish, attach and retire them",
     "agreements:paper": "Record that someone signed an agreement on paper",
-    "agreements:health": "Read {term:customers}' health form answers (every read is logged)",
+    "agreements:health":
+      "Read {term:customers}' health form answers, and a child's allergies and medicine (every read is logged)",
     "agreements:desk": "Start a desk signing session for a {term:customer} on an enrolled tablet",
     "checklists:write": "Write the checklists staff tick off (their steps, and which are in use)",
     "invoices:write": "Draft quotes, invoices and credit notes",

@@ -6,6 +6,9 @@
 //     without saying what matched, and two forms at once give one;
 //   - somebody who has been is not new; a cancel in time gives it back;
 //   - under 18, a parent or guardian books; it can be for people nearby only;
+//   - somebody on hold or suspended is refused in the same words, whichever detail finds them;
+//   - on the day it is a booking like any other: it opens the door, its place can go to somebody
+//     else, and staff can let them in;
 //   - what they said about offers is on the register, and they may sign in.
 import {
   type ActingUser,
@@ -13,6 +16,7 @@ import {
   type InvocationContext,
   type OutsideInvocationContext,
   refreshSchemaRegistry,
+  runTimedMovesDue,
   TURNSTILE_VERIFY_URL,
 } from "@composable-os/core";
 import { env } from "@composable-os/db/testing/env";
@@ -323,6 +327,99 @@ describe("a free first class", () => {
     const refused = await book(id, someone({ email: member.email }));
     expect(refused).toMatchObject({ reason: "first_visit", field: null });
     expect(refused.message).toMatch(FIRST_VISIT);
+  });
+
+  it("isn't for somebody on hold or suspended, whichever detail finds them, and says only that it is for a first visit", async () => {
+    const id = await klass(intro);
+    const week = () => new Date(Date.now() + 7 * DAY).toISOString().slice(0, 10);
+    const stop = {
+      hold: (personId: string) =>
+        run("person.hold.start", { personId, words: "Talk to us first", until: week() }, staff()),
+      suspend: async (personId: string) => {
+        const chosen = { personId, does: "suspend", until: week(), bookings: "keep" };
+        const { message } = await run<{ message: string }>("warning.preview", chosen, staff());
+        await run("warning.give", { ...chosen, bookingIds: [], message }, staff());
+      },
+    };
+    for (const how of [stop.hold, stop.suspend]) {
+      const who = await newCustomer(staff(), "Sol", { domain: "free.test" });
+      const phone = mobile();
+      await run(
+        "person.update",
+        { id: who.principal.personId, phones: [{ number: phone, primary: true }] },
+        staff(),
+      );
+      await how(who.principal.personId);
+      for (const typed of [someone({ email: who.email }), someone({ mobile: phone })]) {
+        const refused = await book(id, typed);
+        expect(refused).toMatchObject({ result: "refused", reason: "first_visit", field: null });
+        expect(refused.message).toMatch(FIRST_VISIT);
+      }
+      // Signed in, they are told as they are for any class.
+      const mine = await run<Answer>(
+        "x.bookings.bookFree",
+        { classId: id, birthDate: "1990-01-01" },
+        as(who.principal),
+      );
+      expect(mine.result).toBe("refused");
+      expect(mine.message).not.toMatch(FIRST_VISIT);
+    }
+    expect(await bookingsOf(id)).toEqual([]);
+  });
+
+  it("isn't listed or booked for a class people just turn up to", async () => {
+    const drop = await create("bookings.classtype", {
+      name: unique("Open mat"),
+      freeFirst: true,
+      turnUp: true,
+    });
+    const id = await klass(drop);
+    expect((await listed()).classes.map((c) => c.id)).not.toContain(id);
+    expect((await book(id, someone())).result).toBe("refused");
+    expect(await bookingsOf(id)).toEqual([]);
+  });
+
+  it("opens the door, can be given away, and staff can let them in", async () => {
+    const soon = await create("bookings.classtype", {
+      name: unique("Soon"),
+      freeFirst: true,
+      checkInOpensMinutes: 60,
+      giveAwayMinutes: 10,
+    });
+    const id = await klass(soon, 0.4 * HOUR);
+    const typed = someone();
+    expect(await book(id, typed)).toEqual({ result: "booked" });
+    const [made] = await bookingsOf(id);
+    const personId = made?.values.person as string;
+    const start = Date.now() + 0.4 * HOUR;
+    const may = await run(
+      "door.may",
+      { personId },
+      { ...staff(), clock: () => new Date(start - 5 * 60_000) },
+    );
+    expect(may).toMatchObject({ comeIn: true, booked: [{ id: made?.id }] });
+    const giveAway = () => runTimedMovesDue(db, { clock: () => new Date(start - 9 * 60_000) });
+    await giveAway();
+    expect((await bookingsOf(id))[0]?.values.state).toBe("given_away");
+    // Given away before the start, it wasn't had: they may have another.
+    const next = await klass(intro);
+    expect(await book(next, typed)).toEqual({ result: "booked" });
+    expect(await run("x.bookings.letBackIn", { bookingId: made?.id }, staff())).toMatchObject({
+      result: "in",
+    });
+
+    // Where the business counts it as missed, it was.
+    await settings({ giveAwayCounts: true });
+    try {
+      const late = await klass(soon, 0.4 * HOUR);
+      const other = someone();
+      expect(await book(late, other)).toEqual({ result: "booked" });
+      await giveAway();
+      expect((await bookingsOf(late))[0]?.values.state).toBe("no_show_given");
+      expect(await book(next, other)).toMatchObject({ reason: "first_visit" });
+    } finally {
+      await settings({ giveAwayCounts: null });
+    }
   });
 
   it("is booked by a parent or guardian for anyone under 18, and can be for people nearby", async () => {

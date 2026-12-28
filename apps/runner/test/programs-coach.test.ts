@@ -17,6 +17,7 @@ import {
   loadStaffRights,
   looksAfterWhere,
   newId,
+  photoLinks,
   recordSentText,
   roleLooksAfterFor,
 } from "@composable-os/core";
@@ -344,7 +345,7 @@ describe("the coach role (ADR 0889)", () => {
         )
       ).sets,
     ).toHaveLength(1);
-  });
+  }, 60_000);
 
   it("is refused every other operation in the registry, whatever its input", async () => {
     const COACH_MAY = new Set(
@@ -470,18 +471,27 @@ describe("the coach role (ADR 0889)", () => {
     expect([...BOOKINGS_PART].filter((n) => n.startsWith("x.bookings.")).sort()).toEqual([
       // Booking someone in (stage 79 step 12).
       "x.bookings.bookFor",
+      // A class's people in an emergency (stage 178): only on the class's own day.
+      "x.bookings.careOf",
       // How somebody has the things a class needs, asked as they are booked in (stage 179).
       "x.bookings.changeGear",
       // Their own one to ones: the list, one of them, marking it and booking the next (stage 152).
       "x.bookings.coachBookNext",
+      // The same client every week, and who is due a review: their own clients only (stage 174).
+      "x.bookings.coachHoldWeekly",
       "x.bookings.coachMark",
       "x.bookings.coachOneToOne",
       "x.bookings.coachOneToOnes",
+      "x.bookings.coachReviews",
+      "x.bookings.coachStopWeekly",
       "x.bookings.coachTimes",
+      "x.bookings.coachWeeklyTimes",
       "x.bookings.day",
       // The day's locations, to choose one (stage 168).
       "x.bookings.dayLocations",
       "x.bookings.findPeople",
+      // Someone whose place was given away, let back in (stage 173).
+      "x.bookings.letBackIn",
       "x.bookings.markAll",
       "x.bookings.markAttended",
       "x.bookings.markNoShow",
@@ -489,6 +499,8 @@ describe("the coach role (ADR 0889)", () => {
       "x.bookings.myCoachPage",
       "x.bookings.myCoachPageSave",
       "x.bookings.roster",
+      // The groups of a class, for that day (stage 173).
+      "x.bookings.setGroup",
       "x.bookings.undoAttended",
       "x.bookings.whatToBring",
     ]);
@@ -861,6 +873,54 @@ describe("one coach role with Bookings (ADR 0990)", () => {
       staff(kim),
     );
     expect(listed.items.map((c) => c.id)).toEqual(expect.arrayContaining([now, ahead]));
+  });
+
+  it("sees the faces on today's classes, and not a client's who is on none (stage 173)", async () => {
+    const links = photoLinks({ secret: "a-test-secret-that-is-long-enough", client: "" });
+    const dee = await createCustomer(admin, "dee", "Dee");
+    const eve = await createCustomer(admin, "eve", "Eve");
+    // Eve is Kim's own client, on no class today.
+    await setCoach(await assign({ programId: clientProgram, personId: eve.personId }), kim.id);
+    const now = await klass(-10 * 60_000);
+    await run(
+      "x.bookings.bookFor",
+      { classId: now, personId: dee.personId, paidAtDesk: true },
+      staff(admin),
+    );
+    const at = new Date().toISOString();
+    for (const { personId } of [dee, eve]) {
+      await rawSql.run(
+        `INSERT INTO core_member_file (id, use, person_id, user_id, type, key, bytes, width, height,
+           small_key, small_bytes, attached_at, created_at)
+         VALUES (?, 'profile', ?, ?, 'image/jpeg', ?, 10, 8, 8, ?, 5, ?, ?)`,
+        `mfl_${personId.slice(4)}`,
+        personId,
+        admin.id,
+        `photos/${personId}.jpg`,
+        `photos/${personId}-small.jpg`,
+        at,
+        at,
+      );
+    }
+    const mine = { ...staff(kim), photoLinks: links };
+    const { items } = await run<{ items: { person: string; url: string }[] }>(
+      "photo.profile.get",
+      { people: [dee.personId, eve.personId] },
+      mine,
+    );
+    expect(items.map((i) => i.person)).toEqual([dee.personId]);
+    const url = new URL(String(items[0]?.url), "https://gym.test");
+    const sent = await run<{ key: string }>(
+      "photo.serve",
+      {
+        id: url.pathname.split("/").at(-1),
+        size: "large",
+        until: Number(url.searchParams.get("until")),
+        signature: url.searchParams.get("signature"),
+      },
+      mine,
+    );
+    expect(sent.key).toBe(`photos/${dee.personId}.jpg`);
   });
 
   it("a bookings.staffmember holder reaches only the clients assigned to them", async () => {

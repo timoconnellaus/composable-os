@@ -28,8 +28,9 @@ export const FREE_CLASS_SPEC = {
   of: "class",
   kind: "class.classType",
   enter: "booked",
-  // One missed or cancelled late is had; one cancelled in time, or by the business, is not.
-  counts: ["booked", "attended", "late_cancelled", "no_show"],
+  // One missed, cancelled late or lost in a suspension is had. One cancelled in time or by the
+  // business is not, nor one given away before the start, unless the business counts that as missed.
+  counts: ["booked", "attended", "late_cancelled", "no_show", "no_show_given", "lost"],
   most: "freeClassMost",
   who: "freeClassWho",
   postcodes: "freeClassPostcodes",
@@ -146,6 +147,7 @@ export const freeClasses = defineTool({
         c.state === "scheduled" &&
         !c.running &&
         !c.askFirst &&
+        !c.turnUp &&
         !(c.opensAt && Date.parse(c.opensAt) > now) &&
         c.places.status !== "sold_out",
     );

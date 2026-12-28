@@ -59,6 +59,7 @@ export interface StateRuleDetails extends TransitionRuleBase {
     | "state_staff_only"
     | "state_request_refused"
     | "state_closed"
+    | "state_requires_one"
     | "no_state";
   /** A window's refusals: when it opens and closes (ISO instants), where they apply. */
   opensAt?: string;
@@ -183,6 +184,26 @@ export function statesLifecycle(object: ObjectDefinition, states: StatesDefiniti
           );
         }
         unmoved.queue();
+      }
+      // One of a few fields, while what it is for says so (ADR 2342): a session for two only names
+      // who comes with them. Everyone's, the host included, when it is made and when they change.
+      const one = states.create?.requiresOne;
+      if (
+        one &&
+        (before === null || one.fields.some((f) => write.changed(f))) &&
+        one.fields.every((f) => after[f] === null || after[f] === undefined || after[f] === "") &&
+        (await staffOnlySet(reader, one.when))
+      ) {
+        throw refuse(
+          write,
+          "state_requires_one",
+          `${o.label} needs one of: ${one.fields
+            .map((name) => o.fields.find((f) => f.name === name)?.label ?? name)
+            .join(", ")}`,
+          [...one.fields],
+          to,
+          from,
+        );
       }
       // Nor does a record take a place on what is closed (ADR 0553): a move from a state that
       // holds no place into one that does is refused while the same flags are set, for everyone,
@@ -419,9 +440,11 @@ function ruleSources(rules: RuleSet): string[] {
       continue;
     }
     paths.push(bound.at);
-    for (const part of [bound.daysBefore, bound.minutesBefore, bound.zone]) {
+    for (const part of [bound.daysBefore, bound.minutesBefore, bound.minutesAfter, bound.zone]) {
       if (typeof part === "string") paths.push(part);
-      else if (typeof part === "object" && part.field) paths.push(part.field);
+      else if (typeof part === "object") {
+        for (const path of [part.first, part.field]) if (path) paths.push(path);
+      }
     }
     const night = bound.nightBefore;
     for (const part of [night?.startsBefore.field, night?.at.field, night?.unless]) {

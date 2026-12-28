@@ -53,3 +53,8 @@ the other's records, and neither should decide who sees whom.
   would have to find every booking.
 - **Counting everyone and showing those who agreed.** "9 going" over five names tells that others are
   there who don't want it known, and with "places left" it is a count twice.
+
+## Amended 2026-12-27 (stage 184, [ADR 2441](2441-who-is-on-a-challenges-board.md))
+
+The challenge boards and shout-outs this kept switches for are built. Whether one person may be shown
+to another is asked in one place for all of them (`visibility/may-show.ts`).
