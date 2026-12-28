@@ -23,7 +23,12 @@ export interface ProgramExercise {
   /** Written by the member's physio or dietitian, never here. */
   clinicianNotes?: { text: string; by: string }[];
   sets: ProgramSet[];
+  /** A progression: its levels, easiest first. What it asks for is then theirs. */
+  levels?: Level[];
 }
+
+/** One step of a progression. `key` stays its own while it is renamed or moved. */
+export type Level = ProgramExercise & { key: string };
 
 /** Across the card, always in this order. */
 const ORDER: Field[] = ["weight", "percent", "reps", "time", "rpe", "tempo", "rest"];
@@ -136,6 +141,14 @@ export function groupText(
   ]
     .filter(Boolean)
     .join(", ");
+}
+
+/** "5 levels, Tuck to Full". */
+export function levelsText(levels: Level[]): string {
+  const first = levels[0]?.name;
+  const last = levels.at(-1)?.name;
+  const count = `${levels.length} ${levels.length === 1 ? "level" : "levels"}`;
+  return levels.length > 1 && first && last ? `${count} · ${first} to ${last}` : count;
 }
 
 /** 1, 2, 3 for the normal sets; W and D for the others. */
@@ -273,4 +286,24 @@ export const EXERCISES: ProgramExercise[] = [
   },
   example("Seated row", ["Pull", "Return"], "40", "10"),
   example("Romanian deadlift", ["Down", "Up"], "50", "10"),
+  {
+    ...example("Front lever", ["Up", "Down"], "", ""),
+    type: "time",
+    levels: (
+      [
+        ["Tuck", "0:15"],
+        ["Advanced tuck", "0:12"],
+        ["One leg", "0:10"],
+        ["Straddle", "0:08"],
+        ["Full", "0:05"],
+      ] as const
+    ).map(([name, time], i) => ({
+      key: `Front lever ${i + 1}`,
+      name,
+      type: "time",
+      moves: ["Up", "Down"],
+      added: [],
+      sets: [1, 2, 3].map((id) => ({ id, type: "normal", weight: "", reps: "8", time })),
+    })),
+  },
 ];

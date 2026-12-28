@@ -40,6 +40,7 @@ import {
   fieldProblem,
   fieldsOf,
   groupText,
+  levelsText,
   MAX_SETS,
   type ProgramExercise,
   type ProgramSet,
@@ -101,15 +102,15 @@ function SetBadge({ type, children }: { type: SetType; children: ReactNode }) {
   );
 }
 
-const CARD =
+export const CARD =
   "relative flex flex-col gap-3 rounded-xl border border-border bg-card p-4 text-card-foreground shadow-xs";
 
 /** Where a card stands in a superset, whose cards touch: the first is round at the top only. */
 export type Place = "first" | "later";
-const PLACE: Record<Place, string> = { first: "rounded-b-none", later: "rounded-none" };
+export const PLACE: Record<Place, string> = { first: "rounded-b-none", later: "rounded-none" };
 
 /** An exercise's own picture, for now the same for all. Under the pointer it says the card drags. */
-function Picture() {
+export function Picture() {
   return (
     <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-foreground text-primary">
       <DumbbellIcon className="size-5 pointer-fine:group-hover/card:hidden" aria-hidden />
@@ -180,41 +181,8 @@ export function ExerciseCard({
             </div>
           ) : null}
         </div>
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button
-              variant="ghost"
-              size="icon"
-              aria-label="More"
-              title="More"
-              className="relative z-10 -mr-3 text-muted-foreground"
-            >
-              <EllipsisIcon aria-hidden />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            {actions.map((a) => (
-              <DropdownMenuItem key={a.label} onSelect={a.onSelect}>
-                {a.label}
-              </DropdownMenuItem>
-            ))}
-          </DropdownMenuContent>
-        </DropdownMenu>
-        <Button
-          variant="ghost"
-          size="icon"
-          data-opens-card=""
-          aria-expanded={open}
-          aria-label={open ? "Close the sets" : "Open the sets"}
-          // Closed, a press anywhere on the card is a press on this.
-          className={cn(!open && "after:absolute after:inset-0 after:rounded-[inherit]")}
-          onClick={() => setOpen(!open)}
-        >
-          <ChevronDownIcon
-            aria-hidden
-            className={cn("transition-transform", open && "rotate-180")}
-          />
-        </Button>
+        <CardMenu actions={actions} />
+        <OpenButton open={open} what="sets" onOpen={setOpen} />
       </header>
       {open ? <CoachNote exercise={exercise} onChange={onNote} /> : null}
       {open ? <SetRows exercise={exercise} latest={latest} onChange={onChange} /> : null}
@@ -222,7 +190,63 @@ export function ExerciseCard({
   );
 }
 
-function TypeMenu({ type, onType }: { type: ExerciseType; onType: (type: ExerciseType) => void }) {
+export function CardMenu({ actions }: { actions: CardAction[] }) {
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button
+          variant="ghost"
+          size="icon"
+          aria-label="More"
+          title="More"
+          className="relative z-10 -mr-3 text-muted-foreground"
+        >
+          <EllipsisIcon aria-hidden />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        {actions.map((a) => (
+          <DropdownMenuItem key={a.label} onSelect={a.onSelect}>
+            {a.label}
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+/** The arrow. Closed, a press anywhere on what it opens is a press on it. */
+export function OpenButton({
+  open,
+  what,
+  onOpen,
+}: {
+  open: boolean;
+  what: string;
+  onOpen: (open: boolean) => void;
+}) {
+  return (
+    <Button
+      variant="ghost"
+      size="icon"
+      data-opens-card=""
+      aria-expanded={open}
+      aria-label={`${open ? "Close" : "Open"} the ${what}`}
+      className={cn(!open && "after:absolute after:inset-0 after:rounded-[inherit]")}
+      onClick={() => onOpen(!open)}
+    >
+      <ChevronDownIcon aria-hidden className={cn("transition-transform", open && "rotate-180")} />
+    </Button>
+  );
+}
+
+export function TypeMenu({
+  type,
+  onType,
+}: {
+  type: ExerciseType;
+  onType: (type: ExerciseType) => void;
+}) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -249,8 +273,9 @@ function TypeMenu({ type, onType }: { type: ExerciseType; onType: (type: Exercis
 }
 
 /** The sets on a closed card, those in a row that match written once. */
-function SetSummary({ exercise }: { exercise: ProgramExercise }) {
+export function SetSummary({ exercise }: { exercise: ProgramExercise }) {
   const unit = useContext(WeightUnitContext);
+  if (exercise.levels) return <p className="text-base">{levelsText(exercise.levels)}</p>;
   const groups = setGroups(exercise);
   return (
     <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-base tabular-nums">
@@ -279,7 +304,7 @@ function SetSummary({ exercise }: { exercise: ProgramExercise }) {
   );
 }
 
-function SetRows({
+export function SetRows({
   exercise,
   latest,
   onChange,

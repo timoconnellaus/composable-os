@@ -76,6 +76,8 @@ export function useDrag(
   list: RefObject<HTMLElement | null>,
   groups: Group[],
   onGroups: (next: Group[]) => void,
+  /** Only reorder it among the ones it is with. */
+  { within = false } = {},
 ) {
   const [drag, setDrag] = useState<Drag>();
   const now = useRef({ groups, onGroups });
@@ -141,10 +143,10 @@ export function useDrag(
             show();
           }, HOLD);
       }
-      const gap = gapsFor(el, groups, name).reduce((a, b) =>
-        Math.abs(b.y - at.y) < Math.abs(a.y - at.y) ? b : a,
-      );
-      target = gap.stays ? undefined : { kind: "gap", gap };
+      const gap = gapsFor(el, groups, name)
+        .filter((g) => g.inside || !within)
+        .sort((a, b) => Math.abs(a.y - at.y) - Math.abs(b.y - at.y))[0];
+      target = !gap || gap.stays ? undefined : { kind: "gap", gap };
     };
     const scroll = () => {
       const page = list.current?.closest("main");

@@ -64,7 +64,7 @@ export function useGlide(
 }
 
 const rowsOf = (list: HTMLElement | null) =>
-  [...(list?.querySelectorAll<HTMLElement>("[data-row]") ?? [])].map(
+  [...(list?.querySelectorAll<HTMLElement>(":scope > [data-row]") ?? [])].map(
     (el) => [el.dataset.row ?? "", el] as const,
   );
 

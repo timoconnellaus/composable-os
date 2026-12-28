@@ -78,7 +78,9 @@ export function moveWithin(groups: Group[], name: string, before: number): Group
 }
 
 /** "Set 4 is Back squat only", when some exercises have more sets than others. */
-export function unevenText(exercises: ProgramExercise[]): string | undefined {
+export function unevenText(all: ProgramExercise[]): string | undefined {
+  // Each level of a progression has sets of its own, so there is no one number to compare.
+  const exercises = all.filter((x) => !x.levels);
   const counts = exercises.map((x) => x.sets.filter((s) => s.type === "normal").length);
   const least = Math.min(...counts);
   const most = Math.max(...counts);
