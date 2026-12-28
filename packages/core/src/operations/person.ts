@@ -6,6 +6,7 @@ import { type CoreDatabase, flag, jsonColumn } from "@composable-os/db";
 import type { Kysely, Selectable } from "kysely";
 import { z } from "zod";
 import { assertBirthdayMatchesDate, birthdayFrom, planMergeBirthDate } from "../ages/store.ts";
+import { queueEraseWaivers, queueMergeWaivers } from "../agreements/links.ts";
 import {
   agreementAddresses,
   mergeMovesAgreements,
@@ -13,6 +14,8 @@ import {
 } from "../agreements/people.ts";
 import { queueMergeAllowances } from "../allowance/people.ts";
 import { assignOwner, recordAssignment } from "../assignment/index.ts";
+import { queueEraseCare, queueMergeCare } from "../care/store.ts";
+import { mergeChatStatements } from "../chat/private.ts";
 import { mergeChoiceStatements } from "../contact/register.ts";
 import { queueMergeCustomers } from "../customers/merge.ts";
 import { queueEraseVisits, queueMergeVisits } from "../door/people.ts";
@@ -99,6 +102,8 @@ import {
 } from "./affiliation.ts";
 
 export { TRASH_RETENTION_DAYS } from "../records/common.ts";
+
+import { queueEraseWarnings, queueMergeWarnings } from "../warnings/people.ts";
 
 // --- Schemas -----------------------------------------------------------------------------------
 
@@ -1267,7 +1272,10 @@ export const personMerge = defineOperation({
     queueMergeProof(ctx, survivor.id, merged.id);
     // What their family asked, signed and was told (stage 163, ADR 2230).
     queueMergeFamily(ctx, survivor.id, merged.id);
+    queueMergeCare(ctx, survivor.id, merged.id);
+    queueMergeWaivers(ctx, survivor.id, merged.id);
     queueMergeOwing(ctx, survivor.id, merged.id);
+    queueMergeWarnings(ctx, survivor.id, merged.id);
     queueMergeVisits(ctx, survivor.id, merged.id);
     const familyLinks = {
       moved: plan.moved,
@@ -1374,6 +1382,8 @@ export const personMerge = defineOperation({
     queueMoveLinks(ctx, "person", merged.id, survivor.id);
     // Its parties move too (ADR 1141): on each record, in the same role, once.
     queueMoveParties(ctx, "person", merged.id, survivor.id);
+    // One chat with the business, and with each member of staff, is left (ADR 2193).
+    ctx.write(...mergeChatStatements(ctx.db, survivor.id, merged.id));
     // Their conversations follow the Person (stage 36, ADR 0740); a concurrent inbox write
     // that read the old version fails, not this.
     ctx.write(
@@ -1601,7 +1611,10 @@ export const personErase = defineOperation({
     queueEraseHome(ctx, ids);
     queueEraseProof(ctx, ids);
     queueEraseFamily(ctx, ids, subject.addresses);
+    queueEraseCare(ctx, ids);
+    queueEraseWaivers(ctx, ids, subject.addresses);
     queueEraseOwing(ctx, ids);
+    queueEraseWarnings(ctx, ids);
     queueEraseVisits(ctx, ids);
     const counts = await queueErase(ctx, {
       object: "person",

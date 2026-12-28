@@ -33,6 +33,7 @@ export const GUARDED = [
   "packages/gatekeeper-microsoft",
   "packages/gatekeeper-payments",
   "packages/gatekeeper-push",
+  "packages/gatekeeper-doors",
   "packages/gatekeeper-text",
   "packages/gatekeeper-webhook",
 ];

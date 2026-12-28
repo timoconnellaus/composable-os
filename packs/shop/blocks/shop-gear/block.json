@@ -24,6 +24,7 @@
     "ui-item",
     "ui-option-card",
     "ui-page-layout",
+    "ui-page-skeleton",
     "ui-radio-group",
     "ui-select",
     "ui-side-dock"

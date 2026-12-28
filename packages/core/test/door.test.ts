@@ -3,7 +3,7 @@
 // see the desk; the code is in no audit row and in no answer but two; hours by location, plan and
 // age; a class ticked and the tablet passed are one visit; staff let someone past with a reason.
 // The shipped Bookings pack: apps/runner. Every clock is injected.
-import { anywayFields, validateManifest } from "@composable-os/sdk";
+import { validateManifest } from "@composable-os/sdk";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
   type ActingUser,
@@ -21,6 +21,7 @@ import {
 import { CHECKIN_ROLE } from "../src/pack-roles.ts";
 import { publishAgreement } from "./agreement-fixtures.ts";
 import { rawSql } from "./database.ts";
+import { doorGym as fixture, options, relation, text } from "./door-fixtures.ts";
 import { extId, manifest, reconcile } from "./extension-helpers.ts";
 import { context, createUser, db, unique } from "./helpers.ts";
 import { type Buyer, createBuyer, outside, refusal } from "./order-fixtures.ts";
@@ -45,207 +46,6 @@ const PASS = `${EXT}.pass`;
 const KLASS = `${EXT}.klass`;
 const BOOKING = `${EXT}.booking`;
 const SESSION = `${EXT}.session`;
-const options = (...values: string[]) => values.map((value) => ({ value, label: value }));
-const text = (label: string) => ({ type: "text" as const, label });
-const at = (label: string) => ({ type: "datetime" as const, label });
-const relation = (label: string, to: string) => ({ type: "relation" as const, label, to });
-const sold = (label: string, sellable: Record<string, unknown>) => ({
-  label,
-  plural: `${label}s`,
-  titleField: "title",
-  fields: {
-    title: { type: "text", label: "Title", required: true },
-    price: { type: "currency", label: "Price", currency: "AUD" },
-    uses: { type: "number", label: "Uses" },
-  },
-  public: { read: ["title", "price", "uses"] },
-  sellable: { price: "price", ...sellable },
-});
-const held = (
-  label: string,
-  plan: string,
-  live: string[],
-  per: "total" | null,
-  readOnly: boolean,
-) => ({
-  label,
-  plural: `${label}s`,
-  titleField: "title",
-  fields: {
-    title: text("Title"),
-    person: { ...relation("Member", "person"), readOnly },
-    plan: { ...relation("Plan", plan), readOnly },
-    uses: { type: "number", label: "Uses", readOnly },
-    from: { ...at("From"), readOnly },
-    until: { ...at("Until"), readOnly },
-    status: { type: "select", label: "Status", options: options(...live, "ended") },
-  },
-  states: {
-    field: "status",
-    initial: live[0],
-    moves: [
-      ...live.flatMap((from) =>
-        live.filter((to) => to !== from).map((to) => ({ from, to, by: ["host"] })),
-      ),
-      { from: live, to: "ended", by: ["host", "staff"], final: true },
-    ],
-  },
-  customer: { field: "person", read: ["title", "until", "status"], write: [] },
-  allowance: {
-    holds: {
-      person: "person",
-      uses: "uses",
-      per: per ?? "week",
-      from: "from",
-      until: "until",
-      live: live.filter((s) => s !== "paused"),
-      ...(per ? {} : { emptyIsUnlimited: true }),
-      spendsOn: { object: "booking" },
-    },
-  },
-});
-
-/** `granted`: as the contract has it, what is held written by the host alone; tests write it. */
-const fixture = (id: string, granted = false) =>
-  manifest(id, {
-    objects: {
-      plan: sold("Plan", {
-        recurring: {
-          interval: "month",
-          grants: {
-            object: "membership",
-            set: { person: "subscription.holder", plan: "item", title: "item.title" },
-            from: "from",
-            until: "until",
-            states: {
-              trialing: "active",
-              active: "active",
-              past_due: "active",
-              unpaid: "paused",
-              paused: "paused",
-              ended: "ended",
-            },
-          },
-        },
-      }),
-      membership: held("Membership", `${id}.plan`, ["active", "paused"], null, granted),
-      passtype: sold("Pass type", {
-        grants: {
-          object: "pass",
-          set: { person: "order.person", plan: "item", title: "item.title", uses: "item.uses" },
-          void: "ended",
-        },
-      }),
-      pass: held("Pass", `${id}.passtype`, ["active"], "total", granted),
-      klass: {
-        label: "Class",
-        plural: "Classes",
-        titleField: "name",
-        fields: {
-          name: { type: "text", label: "Name", required: true },
-          startsAt: at("Starts at"),
-          endsAt: at("Ends at"),
-        },
-        public: { read: ["name", "startsAt"] },
-      },
-      // One to ones: marked only from their start, and by the host once over if nobody did.
-      session: {
-        label: "Session",
-        plural: "Sessions",
-        titleField: "name",
-        fields: {
-          name: text("Name"),
-          person: relation("Person", "person"),
-          startsAt: at("Starts at"),
-          endsAt: at("Ends at"),
-          state: {
-            type: "select",
-            label: "State",
-            options: options("booked", "attended", "no_show"),
-          },
-          markedAt: at("Marked at"),
-          amount: { type: "currency", label: "To pay" },
-          paidAt: at("Paid on"),
-          ...anywayFields(),
-        },
-        states: {
-          field: "state",
-          initial: "booked",
-          moves: [
-            {
-              from: "booked",
-              to: "attended",
-              by: ["staff", "host"],
-              window: { from: "startsAt" },
-              bindsStaff: true,
-            },
-            { from: "attended", to: "no_show", by: ["staff"] },
-            { from: "no_show", to: "attended", by: ["staff"] },
-          ],
-          after: [{ from: "booked", to: "attended", at: "endsAt", minutesAfter: 30 }],
-        },
-        customer: { field: "person", read: ["name", "state"], write: [] },
-        personRules: {
-          person: "person",
-          enter: ["booked"],
-          at: "startsAt",
-          anyway: "anywayRules",
-          came: {
-            state: "attended",
-            ends: "endsAt",
-            at: "markedAt",
-            paid: { amount: "amount", at: "paidAt" },
-          },
-        },
-      },
-      booking: {
-        label: "Booking",
-        plural: "Bookings",
-        titleField: "name",
-        fields: {
-          name: text("Name"),
-          klass: relation("Class", `${id}.klass`),
-          person: relation("Person", "person"),
-          holder: text("Paid by"),
-          state: {
-            type: "select",
-            label: "State",
-            options: options("booked", "attended", "cancelled"),
-          },
-          markedAt: at("Marked at"),
-          ...anywayFields(),
-        },
-        states: {
-          field: "state",
-          initial: "booked",
-          moves: [
-            { from: "booked", to: "attended", by: ["staff", "host"] },
-            { from: "attended", to: "booked", by: ["staff"] },
-            { from: ["booked", "attended"], to: "cancelled", by: ["staff", "host"], final: true },
-          ],
-        },
-        allowance: {
-          spends: {
-            person: "person",
-            holder: "holder",
-            spendIn: ["booked", "attended"],
-            returnIn: ["cancelled"],
-          },
-        },
-        customer: { field: "person", read: ["klass", "state"], write: [] },
-        personRules: {
-          person: "person",
-          enter: ["booked"],
-          at: "klass.startsAt",
-          what: ["klass"],
-          cancel: "cancelled",
-          anyway: "anywayRules",
-          came: { state: "attended", ends: "klass.endsAt", at: "markedAt" },
-        },
-      },
-    },
-  } as never);
-
 /** A pack whose skills can be needed first, as the levels pack's can (stage 157). */
 const SKILLS = extId("doorskills");
 const SKILL = `${SKILLS}.skill`;
@@ -512,6 +312,70 @@ describe("each reason stops the code with its own sentence", () => {
     expect((await asks(unknown, AT_22)).code).toBe(CODE);
   });
 
+  it("a child waits for the adult they are booked with, and then comes in", async () => {
+    await settings({ aloneAge: null });
+    const [leo, priya] = [await onPlan("2018-06-01"), await onPlan()];
+    await staff("person.update", { id: priya.principal.personId, givenName: "Priya" });
+    const on = await create(KLASS, {
+      name: "Kids",
+      startsAt: minutes(AT_10, 5),
+      endsAt: minutes(AT_10, 65),
+      adultUnder: 13,
+    });
+    const booked = (values: Record<string, unknown>) =>
+      create(BOOKING, { klass: on, person: leo.principal.personId, ...values });
+    const first = await booked({ adult: priya.principal.personId });
+    expect((await asks(leo)).reason).toMatchObject({
+      code: "with_adult",
+      words: "Priya checks in first, then you can.",
+      step: "wait",
+    });
+    await staff("visit.checkIn", { personId: priya.principal.personId });
+    expect((await asks(leo)).code).toBe(CODE);
+    // Four hours on, that visit is over.
+    const later = minutes(AT_10, 240);
+    const next = await create(KLASS, {
+      name: "Kids",
+      startsAt: later,
+      endsAt: minutes(later, 60),
+      adultUnder: 13,
+    });
+    await staff(
+      "record.create",
+      {
+        object: BOOKING,
+        values: { klass: next, person: leo.principal.personId, adultName: "Grandma Jo" },
+      },
+      AT_10,
+    );
+    expect((await asks(leo, later)).reason).toMatchObject({
+      code: "with_adult",
+      words: "Come to the desk with Grandma Jo to get in.",
+      step: "message",
+    });
+    await staff("visit.checkIn", { personId: leo.principal.personId, past: ["with_adult"] }, later);
+    expect(first).toBeTruthy();
+  });
+
+  it("with nothing booked, the business's own age holds, and any adult linked to them", async () => {
+    const [leo, priya] = [await onPlan("2018-06-01"), await onPlan()];
+    const link = { guardianId: priya.principal.personId, dependantId: leo.principal.personId };
+    await staff("ages.updateSettings", { adultUnder: 13 });
+    try {
+      expect((await asks(leo)).reason).toMatchObject({
+        code: "with_adult",
+        words: "An adult must be with you. They check in first, then you can.",
+      });
+      await staff("person.link.add", link);
+      await staff("visit.checkIn", { personId: priya.principal.personId });
+      expect((await asks(leo)).code).toBe(CODE);
+      // Somebody old enough is asked nothing.
+      expect((await asks(await onPlan("2010-01-01"))).code).toBe(CODE);
+    } finally {
+      await staff("ages.updateSettings", { adultUnder: null });
+    }
+  });
+
   it("something they need first, for people under an age or everyone, until they have it", async () => {
     const skill = await create(SKILL, { name: "Gym induction" });
     const items = [{ of: SKILL, id: skill }];
@@ -712,6 +576,28 @@ describe("only for what they have booked", () => {
     await settings({ opensBefore: 30 });
     expect((await asks(who)).code).toBe(CODE);
   });
+});
+
+/** A pass whose day begins at the first visit, for getting in with nothing booked. */
+async function oneDay() {
+  await planSet(pass, { getsIn: "open" }, PASSTYPE);
+  const who = await someone();
+  const id = await create(PASS, {
+    title: "One day",
+    person: who.principal.personId,
+    plan: pass,
+    uses: 1,
+    starts: "visit",
+    days: 1,
+  });
+  const until = async () => (await staff("record.get", { object: PASS, id })).values.until;
+  return { who, until };
+}
+
+it("a pass whose day begins at the first visit begins as they see the code", async () => {
+  const { who, until } = await oneDay();
+  expect((await asks(who)).code).toBe(CODE);
+  expect(await until()).toBe("2027-03-17T12:59:59.999Z");
 });
 
 describe("something booked with money still to pay", () => {
@@ -928,6 +814,15 @@ describe("the check-in tablet", () => {
     expect(log).not.toContain(said.firstName);
   });
 
+  it("begins a pass whose day begins at the first visit", async () => {
+    const device = await tablet();
+    const { who, until } = await oneDay();
+    expect(await device.call("visit.arrive", { code: await cardOf(who) })).toMatchObject({
+      result: "welcome",
+    });
+    expect(await until()).toBe("2027-03-17T12:59:59.999Z");
+  });
+
   it("says only to see the desk for every reason; why is in the staff's list", async () => {
     const device = await tablet();
     const [none, owes] = [await someone(), await onPlan()];
@@ -944,6 +839,7 @@ describe("the check-in tablet", () => {
         booked: null,
         timezone: ZONE,
         locked: null,
+        door: null,
       });
       expect(await visits(who)).toEqual([]);
       const { items } = await staff("door.log", { personId: who.principal.personId });

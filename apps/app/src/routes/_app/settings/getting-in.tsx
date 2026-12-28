@@ -1,6 +1,8 @@
 // Settings → Getting in (stage 169, ADRs 2290 to 2293): how people get in, what stops them, who may
 // be there when nobody is on, and when each plan gets in. A set-up page (S1 to S4), narrow, with
-// one Save. Built from .kim/mockups/gym/getting-in/index.html, screens door-1 to door-4.
+// one Save. Built from .kim/mockups/gym/getting-in/index.html, screens door-1 to door-4, and for
+// linked doors (stage 190) .kim/mockups/gym/running/index.html, screen door-1: what they open with
+// and what a card costs have no drawing.
 import { say } from "@composable-os/client";
 import type { CoreInput, CoreOutput } from "@composable-os/core";
 import { Alert, AlertDescription, AlertTitle } from "@composable-os/ui/components/alert";
@@ -36,12 +38,25 @@ import {
   stretchesOf,
 } from "#/components/settings/opening-hours";
 import { formatDate } from "#/lib/format";
+import { fromMajorInput, toMajorInput } from "#/lib/money";
 import { callOp } from "#/lib/operations";
+import { opensWith, read } from "#/lib/page-reads";
 import { errorMessage, useOp, useOpMutation } from "#/lib/query";
 
 export const Route = createFileRoute("/_app/settings/getting-in")({
-  staticData: { pageWidth: "narrow" },
+  staticData: { pageWidth: "narrow", skeleton: "form" },
   validateSearch: locationSearch,
+  loaderDeps: ({ search }) => ({ ...search }),
+  loader: (page) =>
+    opensWith(page, [
+      async (client) => {
+        const door = await read("door.settings.get", page.deps)(client);
+        if (door.way !== "door") return;
+        await read("door.linked.list", { location: door.location.id })(client);
+      },
+      read("needs.choices", {}),
+      read("location.list", {}),
+    ]),
   component: GettingInPage,
 });
 
@@ -60,6 +75,9 @@ const FIELDS = [
   "defibrillator",
   "firstAid",
   "needs",
+  "byApp",
+  "byCard",
+  "byCode",
 ] as const;
 
 interface PlanDraft {
@@ -71,8 +89,13 @@ interface PlanDraft {
 type Draft = Pick<Door, (typeof FIELDS)[number]> & {
   /** A new code typed here; empty: the code stays. */
   code: string;
+  /** What a card or fob costs, as typed: the first, and each one after it. */
+  firstKey: string;
+  nextKey: string;
   plans: Record<string, PlanDraft>;
 };
+
+const moneyOf = (door: Pick<Door, "currency">) => door.currency ?? "AUD";
 
 const keyOf = (plan: { object: string; id: string }) => `${plan.object} ${plan.id}`;
 
@@ -87,7 +110,12 @@ export function draftOf(door: Door): Draft {
     defibrillator: door.defibrillator,
     firstAid: door.firstAid,
     needs: door.needs,
+    byApp: door.byApp,
+    byCard: door.byCard,
+    byCode: door.byCode,
     code: "",
+    firstKey: toMajorInput(door.firstKeyPrice, moneyOf(door)),
+    nextKey: toMajorInput(door.nextKeyPrice, moneyOf(door)),
     plans: Object.fromEntries(
       door.plans.map((p) => [
         keyOf(p),
@@ -127,6 +155,10 @@ export function changeOf(door: Door, draft: Draft): Change | null {
     ];
   });
   if (plans.length) change.plans = plans;
+  const first = fromMajorInput(draft.firstKey, moneyOf(door));
+  const next = fromMajorInput(draft.nextKey, moneyOf(door));
+  if (first !== null && first !== door.firstKeyPrice) change.firstKeyPrice = first;
+  if (next !== null && next !== door.nextKeyPrice) change.nextKeyPrice = next;
   return Object.keys(change).length ? (change as Change) : null;
 }
 
@@ -149,6 +181,12 @@ export function problemsOf(door: Door, draft: Draft) {
           : !code && !door.code
             ? "Enter the code people press on the door."
             : null,
+    price:
+      draft.way === "door" &&
+      draft.byCard &&
+      [draft.firstKey, draft.nextKey].some((typed) => fromMajorInput(typed, moneyOf(door)) === null)
+        ? "Enter an amount, such as 25.00. For free, enter 0."
+        : null,
     plans,
   };
 }
@@ -251,14 +289,14 @@ function DoorEditor({ door, isAdmin }: { door: Door; isAdmin: boolean }) {
   const change = edited ? changeOf(door, edited) : null;
   const newCode = draft.way === "code" ? draft.code.trim() : "";
   const problems = problemsOf(door, draft);
-  const shown = checked ? problems : { code: null, plans: {} };
+  const shown = checked ? problems : { code: null, price: null, plans: {} };
   const busy = save.isPending || setCode.isPending;
   const location = door.location.id;
   const navigate = Route.useNavigate();
 
   async function onSave() {
     setChecked(true);
-    if (problems.code || Object.keys(problems.plans).length) return;
+    if (problems.code || problems.price || Object.keys(problems.plans).length) return;
     try {
       // The code first: people are shown one only once there is one.
       if (newCode) await setCode.mutateAsync({ location, code: newCode });
@@ -318,7 +356,7 @@ function DoorEditor({ door, isAdmin }: { door: Door; isAdmin: boolean }) {
               onValueChange={(way) => edit({ way: way as Door["way"] })}
               disabled={!isAdmin}
               aria-label="How do people get in?"
-              className="grid gap-2 sm:grid-cols-2"
+              className="grid gap-2 sm:grid-cols-3"
             >
               <OptionCard
                 value="staff"
@@ -331,6 +369,12 @@ function DoorEditor({ door, isAdmin }: { door: Door; isAdmin: boolean }) {
                 kind={draft.way === "code" ? "chosen" : "open"}
                 title="One door code"
                 line="For any keypad. The app shows it to people who may come in"
+              />
+              <OptionCard
+                value="door"
+                kind={draft.way === "door" ? "chosen" : "open"}
+                title="Linked doors"
+                line="Each person's own phone, card or code opens them"
               />
             </RadioGroup>
             {draft.way === "code" ? (
@@ -351,24 +395,18 @@ function DoorEditor({ door, isAdmin }: { door: Door; isAdmin: boolean }) {
                   onChange={(remindWeeks) => edit({ remindWeeks })}
                   disabled={!isAdmin}
                 />
-                {door.hoursSet.staffed ? null : (
-                  <Alert variant="warning">
-                    <TriangleAlertIcon />
-                    <AlertTitle className="line-clamp-none">
-                      You haven't said when someone is on
-                    </AlertTitle>
-                    <AlertDescription>
-                      <p>
-                        Until you do, the app treats every hour as one with nobody on.{" "}
-                        <Link to="/settings/opening-hours" className="underline">
-                          Add staffed hours
-                        </Link>
-                      </p>
-                    </AlertDescription>
-                  </Alert>
-                )}
               </>
             ) : null}
+            {draft.way === "door" ? (
+              <LinkedDoors
+                door={door}
+                draft={draft}
+                problem={shown.price}
+                disabled={!isAdmin}
+                onChange={edit}
+              />
+            ) : null}
+            {draft.way !== "staff" && !door.hoursSet.staffed ? <NoStaffedHours /> : null}
           </CardContent>
         </Card>
         <Card>
@@ -472,6 +510,102 @@ function DoorEditor({ door, isAdmin }: { door: Door; isAdmin: boolean }) {
         ) : null}
       </div>
     </PageLayout>
+  );
+}
+
+/** With nobody said to be on, a door that lets people in by itself takes it that nobody is. */
+function NoStaffedHours() {
+  return (
+    <Alert variant="warning">
+      <TriangleAlertIcon />
+      <AlertTitle className="line-clamp-none">You haven't said when someone is on</AlertTitle>
+      <AlertDescription>
+        <p>
+          Until you do, the app treats every hour as one with nobody on.{" "}
+          <Link to="/settings/opening-hours" className="underline">
+            Add staffed hours
+          </Link>
+        </p>
+      </AlertDescription>
+    </Alert>
+  );
+}
+
+/** Which doors open by themselves (Settings, Doors), what with, and what a card costs. */
+function LinkedDoors({
+  door,
+  draft,
+  problem,
+  disabled,
+  onChange,
+}: {
+  door: Door;
+  draft: Draft;
+  problem: string | null;
+  disabled: boolean;
+  onChange: (change: Partial<Draft>) => void;
+}) {
+  const doors = useOp("door.linked.list", { location: door.location.id });
+  const on = (doors.data?.doors ?? []).filter((d) => d.live).map((d) => d.name);
+  return (
+    <div className="flex flex-col gap-3">
+      <p className="text-sm">
+        {doors.isPending ? null : on.length ? `On: ${on.join(", ")}.` : "No door is turned on yet."}{" "}
+        <Link to="/settings/doors" className="text-primary-ink underline">
+          {on.length ? "Change doors" : "Set up doors"}
+        </Link>
+      </p>
+      <div className="flex flex-col">
+        {(
+          [
+            ["byApp", "People open doors in the app, when they are at them"],
+            ["byCard", "People open doors with a card or fob"],
+            ["byCode", "Each person has a code of their own"],
+          ] as const
+        ).map(([field, words]) => (
+          <SettingSentence
+            key={field}
+            control="switch"
+            before={words}
+            checked={draft[field]}
+            switchProps={{
+              checked: draft[field],
+              onCheckedChange: (value) => onChange({ [field]: value }),
+              disabled,
+            }}
+          />
+        ))}
+      </div>
+      {draft.byCard ? (
+        <div className="flex flex-col gap-1.5">
+          <div className="flex flex-wrap gap-4">
+            {(
+              [
+                ["firstKey", "First card or fob"],
+                ["nextKey", "Each one after it"],
+              ] as const
+            ).map(([field, label]) => (
+              <Field key={field} className="w-40 gap-1.5">
+                <FieldLabel htmlFor={`door-${field}`}>
+                  {label} ({moneyOf(door)})
+                </FieldLabel>
+                <Input
+                  id={`door-${field}`}
+                  className="max-md:h-11"
+                  inputMode="decimal"
+                  autoComplete="off"
+                  value={draft[field]}
+                  disabled={disabled}
+                  aria-invalid={problem !== null}
+                  onChange={(event) => onChange({ [field]: event.target.value })}
+                />
+              </Field>
+            ))}
+          </div>
+          {problem ? <FieldError>{problem}</FieldError> : null}
+        </div>
+      ) : null}
+    </div>
   );
 }
 

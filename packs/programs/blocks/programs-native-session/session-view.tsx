@@ -16,6 +16,7 @@ import { Banner } from "../native-base/notice.tsx";
 import { RestBar, type RestBarAction } from "../native-base/rest-bar.tsx";
 import { Screen } from "../native-base/screen.tsx";
 import { theme } from "../native-base/theme.ts";
+import { type WholeRow, WholeWorkout } from "./whole-row.tsx";
 
 export interface SessionViewRow {
   id: string;
@@ -51,6 +52,8 @@ export interface SessionViewProps {
   finishing?: boolean;
   trainingBack: () => void;
   finishPress: () => void;
+  /** The whole workout's result, for a session that has one. */
+  whole?: WholeRow | null;
 }
 
 export function SessionView({
@@ -63,6 +66,7 @@ export function SessionView({
   finishing = false,
   trainingBack,
   finishPress,
+  whole,
 }: SessionViewProps) {
   return (
     <View style={styles.root}>
@@ -97,6 +101,7 @@ export function SessionView({
               </List>
             </Fragment>
           ))}
+          {whole ? <WholeWorkout {...whole} /> : null}
         </Screen>
       </View>
       {rest ? (

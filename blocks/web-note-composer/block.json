@@ -4,7 +4,15 @@
   "skin": "web",
   "operations": ["note.kinds.list", "activity.log"],
   "files": ["note-composer.tsx", "LICENSE"],
-  "dependsOn": ["ui-button", "ui-select", "ui-utils", "ui-textarea", "ui-radio-group", "ui-field"],
+  "dependsOn": [
+    "ui-button",
+    "ui-field",
+    "ui-page-skeleton",
+    "ui-radio-group",
+    "ui-select",
+    "ui-textarea",
+    "ui-utils"
+  ],
   "packages": {
     "@composable-os/client": "*"
   }

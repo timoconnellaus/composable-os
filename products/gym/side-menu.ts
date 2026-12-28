@@ -1,6 +1,7 @@
-// The gym's side menu (ADR 2700): the areas and pages the owner agreed on 2026-12-26, for a gym
-// whose switch is on. It arranges what `menu.places` holds and opens nothing more. A page that
-// holds several of today's pages shows them as its tabs until they are made one.
+// The gym's side menu (ADR 2700): the areas and pages the owner agreed on 2026-12-26.
+// It arranges what `menu.places` holds and opens nothing more. A page with
+// `views` is one page made of several of today's, a button for each under its name; one that only
+// holds several (Timetable) shows them as its tabs.
 //
 // Events is a page of Classes, and Courses a page of Programs. Each is one entry below, so moving
 // one is moving its lines to another area.
@@ -23,7 +24,6 @@ export const sideMenu: SideMenu = {
             { screen: "core/door" },
             { screen: "core/desk" },
           ],
-          words: ["approvals"],
         },
       ],
     },
@@ -35,8 +35,47 @@ export const sideMenu: SideMenu = {
         {
           key: "inboxPage",
           label: "Inbox",
-          holds: [{ core: "inbox" }],
-          words: ["texts", "messages", "email"],
+          views: true,
+          all: {
+            label: "Everything",
+            columns: [
+              { key: "name", label: "From" },
+              { key: "kind", label: "Kind" },
+              { key: "about", label: "About" },
+              { key: "when", label: "When" },
+            ],
+          },
+          holds: [
+            {
+              core: "inbox",
+              label: "Messages",
+              row: { kind: "Message", cells: { kind: "#kind", about: "#about", when: "#when" } },
+            },
+            {
+              list: "forms.submission",
+              view: "newAnswers",
+              label: "Form answers",
+              count: true,
+              row: {
+                kind: "Form answer",
+                name: "person",
+                cells: { kind: "#kind", about: "form", when: "#when" },
+              },
+            },
+            // No number: its screen has one line for a post however many people reported it.
+            {
+              screen: "community/check",
+              label: "Reported posts",
+              shown: "any",
+              reads: { list: "community.report", where: { field: "state", is: "open" } },
+              row: {
+                kind: "Reported post",
+                name: "who",
+                cells: { kind: "#kind", about: "reason", when: "#when" },
+              },
+            },
+          ],
+          words: ["texts", "messages", "email", "answers", "to check"],
         },
       ],
     },
@@ -55,13 +94,19 @@ export const sideMenu: SideMenu = {
             { screen: "bookings/desk", label: "Book someone in" },
             { list: "bookings.booking" },
             { list: "bookings.series", label: "Weekly classes" },
+            // Named by what it holds: "To sort" is the memberships that need someone, in Overdue.
+            { screen: "bookings/toSort", label: "Missed and late" },
           ],
-          words: ["calendar", "bookings", "weekly classes"],
+          words: ["calendar", "bookings", "weekly classes", "late cancels", "no-shows", "let off"],
         },
         {
           key: "oneToOnes",
           label: "One to ones",
-          holds: [{ screen: "bookings/oneToOnes" }, { list: "bookings.appointment" }],
+          views: true,
+          holds: [
+            { list: "bookings.appointment", label: "Everyone's" },
+            { screen: "bookings/oneToOnes", label: "Mine" },
+          ],
           words: ["appointments", "personal training", "pt"],
         },
         // What members read about a coach, for the coach to write.
@@ -74,6 +119,7 @@ export const sideMenu: SideMenu = {
         {
           key: "rooms",
           label: "Rooms",
+          views: true,
           holds: [
             { screen: "bookings/roomDay", label: "By day" },
             { list: "bookings.roombooking" },
@@ -96,12 +142,15 @@ export const sideMenu: SideMenu = {
         {
           key: "everyone",
           label: "Everyone",
+          views: true,
+          // Someone's membership and passes are on their own page.
           holds: [
             { core: "people", label: "All" },
-            { list: "memberships.membership" },
-            { list: "memberships.pass" },
-            { core: "proofs", label: "Cards to check" },
-            { core: "duplicates" },
+            { list: "memberships.membership", view: "paused", label: "On hold" },
+            { core: "proofs", label: "Cards to check", shown: "any", count: true },
+            { core: "duplicates", shown: "any", count: true },
+            { list: "memberships.membership", shown: "search" },
+            { list: "memberships.pass", shown: "search" },
           ],
           words: ["people", "members", "memberships", "passes"],
         },
@@ -122,9 +171,10 @@ export const sideMenu: SideMenu = {
           key: "community",
           label: "Community",
           holds: [
-            { screen: "community/check" },
+            { screen: "community/posts" },
             { list: "community.post", label: "Posts" },
             { list: "community.group", label: "Groups" },
+            { screen: "community/chats", label: "Chats" },
             { screen: "community/settings", label: "Settings" },
           ],
         },
@@ -143,6 +193,13 @@ export const sideMenu: SideMenu = {
           words: ["programs", "plan"],
         },
         { key: "clients", label: "Clients", holds: [{ screen: "programs/clients" }] },
+        // What clients answer their coach each week, and who has missed a few (stage 176).
+        {
+          key: "weeklyUpdates",
+          label: "Weekly updates",
+          holds: [{ screen: "programs/updates" }],
+          words: ["questions", "answers", "missed"],
+        },
         {
           key: "onlinePrograms",
           label: "Online programs",
@@ -160,9 +217,10 @@ export const sideMenu: SideMenu = {
         {
           key: "exercises",
           label: "Exercises",
+          views: true,
           holds: [
-            { screen: "programs/bank" },
-            { screen: "programs/library" },
+            { screen: "programs/bank", label: "All exercises" },
+            { screen: "programs/library", label: "Saved blocks" },
             { list: "programs.progression", label: "Progressions" },
           ],
           words: ["exercise bank", "library"],
@@ -213,13 +271,59 @@ export const sideMenu: SideMenu = {
         {
           key: "overdue",
           label: "Overdue",
+          views: true,
+          all: {
+            label: "Owed",
+            columns: [
+              { key: "name", label: "Member" },
+              { key: "owes", label: "Owes" },
+              { key: "why", label: "Why" },
+              { key: "date", label: "Date" },
+            ],
+            oldest: true,
+          },
+          // Everyone who owes, for whatever: each list on its own is found by search.
           holds: [
-            { core: "owing" },
+            {
+              core: "owing",
+              shown: "search",
+              row: {
+                kind: "Payment",
+                cells: { owes: "#amount", why: "#about", date: "#when" },
+              },
+            },
             { screen: "memberships/queue" },
-            { list: "bookings.roombooking", view: "roomsToPay" },
-            { list: "bookings.appointment", view: "appointmentsToPay" },
+            {
+              list: "bookings.roombooking",
+              view: "roomsToPay",
+              shown: "search",
+              row: {
+                kind: "Room booking",
+                name: "person",
+                at: "startsAt",
+                cells: { owes: "amount", why: "#kind", date: "#when" },
+              },
+            },
+            {
+              list: "bookings.appointment",
+              view: "appointmentsToPay",
+              shown: "search",
+              row: {
+                kind: "One to one",
+                name: "person",
+                at: "startsAt",
+                cells: { owes: "amount", why: "#kind", date: "#when" },
+              },
+            },
           ],
-          words: ["owes money", "to sort", "failed payments", "debts"],
+          words: [
+            "owes money",
+            "to sort",
+            "failed payments",
+            "debts",
+            "memberships",
+            "asked to cancel",
+          ],
         },
         { key: "payments", label: "Payments", holds: [{ core: "orders" }], words: ["orders"] },
         {
@@ -282,11 +386,17 @@ export const sideMenu: SideMenu = {
         {
           key: "equipmentPage",
           label: "Equipment",
+          views: true,
           holds: [
-            { list: "equipment.item", label: "All" },
-            { list: "equipment.fault" },
-            { list: "equipment.maintenance" },
-            { list: "equipment.plan" },
+            { list: "equipment.item", label: "Everything" },
+            { list: "equipment.fault", view: "openFaults", label: "Faults", count: true },
+            {
+              list: "equipment.maintenance",
+              view: "maintenanceDue",
+              label: "Service due",
+              count: true,
+            },
+            { list: "equipment.plan", label: "Service plans" },
           ],
           words: ["faults", "maintenance", "broken"],
         },
@@ -301,13 +411,34 @@ export const sideMenu: SideMenu = {
         {
           key: "website",
           label: "Website",
+          views: true,
+          all: {
+            label: "Everything",
+            columns: [
+              { key: "name", label: "Page, post or form" },
+              { key: "kind", label: "Kind" },
+              { key: "state", label: "State" },
+            ],
+            add: "Add to website",
+          },
           holds: [
-            { list: "content.post" },
-            { list: "knowledge.helppage" },
-            { list: "forms.form" },
-            { list: "forms.submission", label: "Answers" },
+            {
+              list: "content.post",
+              label: "Posts",
+              row: { kind: "Post", cells: { kind: "#kind", state: "publishState" } },
+            },
+            {
+              list: "forms.form",
+              label: "Forms",
+              row: { kind: "Form", cells: { kind: "#kind", state: "publishState" } },
+            },
+            {
+              list: "knowledge.helppage",
+              label: "Help pages",
+              row: { kind: "Help page", cells: { kind: "#kind", state: "publishState" } },
+            },
           ],
-          words: ["posts", "help pages", "forms", "answers"],
+          words: ["posts", "help pages", "forms"],
         },
         { key: "campaigns", label: "Campaigns", holds: [{ screen: "pipelines/campaigns" }] },
         {
@@ -443,8 +574,9 @@ export const sideMenu: SideMenu = {
       areas: [
         "today",
         { key: "classes", pages: ["timetable", "oneToOnes", "myPage"] },
-        { key: "members", pages: ["everyone"] },
-        { key: "programs", pages: ["classPrograms", "clients", "exercises"] },
+        // Of Community, a coach opens Chats alone: every group's, and their own private ones.
+        { key: "members", pages: ["everyone", "community"] },
+        { key: "programs", pages: ["classPrograms", "clients", "weeklyUpdates", "exercises"] },
         "myShifts",
       ],
       bar: ["today", "classes", "members", "programs", "myShifts"],
@@ -464,9 +596,23 @@ export const sideMenu: SideMenu = {
             words: ["closed", "holiday", "close early"],
           },
           { setting: "locations", label: "Locations", words: ["second gym", "branch", "site"] },
-          { setting: "gettingIn", label: "Getting in", words: ["door", "access"] },
+          {
+            setting: "gettingIn",
+            label: "Getting in",
+            words: ["doors", "lock", "access", "card", "fob"],
+          },
           { setting: "routineEmail", label: "Messages we send" },
           { setting: "agreements", label: "Agreements" },
+          {
+            setting: "waivers",
+            label: "Waivers and photos",
+            words: ["photo consent", "emergency contact", "witness", "accident"],
+          },
+          {
+            setting: "health",
+            label: "Health and waivers",
+            words: ["health questions", "doctor's letter", "injury"],
+          },
         ],
       },
       {

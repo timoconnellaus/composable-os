@@ -16,7 +16,7 @@ Drawn with dummy data.
 | Pack | [shop](/packs/shop/screens/) |
 | Add it | `cos add shop-count` |
 | Files | `count.tsx`, `settings.tsx`, `LICENSE` |
-| Depends on | [shop-parts](/reference/blocks/shop-parts/), [ui-badge](/reference/blocks/ui-badge/), [ui-button](/reference/blocks/ui-button/), [ui-empty-state](/reference/blocks/ui-empty-state/), [ui-field](/reference/blocks/ui-field/), [ui-input](/reference/blocks/ui-input/), [ui-item](/reference/blocks/ui-item/), [ui-item-sheet](/reference/blocks/ui-item-sheet/), [ui-page-layout](/reference/blocks/ui-page-layout/), [ui-setting-sentence](/reference/blocks/ui-setting-sentence/), [ui-side-dock](/reference/blocks/ui-side-dock/) |
+| Depends on | [shop-parts](/reference/blocks/shop-parts/), [ui-badge](/reference/blocks/ui-badge/), [ui-button](/reference/blocks/ui-button/), [ui-empty-state](/reference/blocks/ui-empty-state/), [ui-field](/reference/blocks/ui-field/), [ui-input](/reference/blocks/ui-input/), [ui-item](/reference/blocks/ui-item/), [ui-item-sheet](/reference/blocks/ui-item-sheet/), [ui-page-layout](/reference/blocks/ui-page-layout/), [ui-page-skeleton](/reference/blocks/ui-page-skeleton/), [ui-setting-sentence](/reference/blocks/ui-setting-sentence/), [ui-side-dock](/reference/blocks/ui-side-dock/) |
 | Packages | `@composable-os/client`, `@composable-os/pack-shop`, `lucide-react` |
 
 ## Operations it calls

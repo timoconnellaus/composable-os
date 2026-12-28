@@ -21,6 +21,7 @@
     "ui-input",
     "ui-item",
     "ui-page-layout",
+    "ui-page-skeleton",
     "ui-select",
     "ui-side-dock"
   ],

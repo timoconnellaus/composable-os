@@ -151,7 +151,8 @@ export async function followSubscriptionGrant(
       ...Object.fromEntries(Object.entries(grants.set).map(([field, s]) => [field, from(s)])),
       [states.field]: state,
     };
-    if (grants.from) values[grants.from] = row.current_period_start ?? ctx.now;
+    // One that starts on a later day gives nothing before it (ADR 2213).
+    if (grants.from) values[grants.from] = row.starts_at ?? row.current_period_start ?? ctx.now;
     if (grants.until && until) values[grants.until] = until;
     // As the host: the values are the host's own (the plan's and the subscription's), and its
     // read-only fields are the host's to write.

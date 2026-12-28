@@ -32,6 +32,38 @@ export const setup = [
     key: "core:owing-tell-staff",
     call: { op: "owing.settings.update", input: { failedFee: null, tellStaffDays: 14 } },
   },
+  // Photos, emergencies and accidents (stage 178, ADRs 2382 and 2383): members are asked whether
+  // photos of them may be used and whom to call, and an accident has a kind of note of its own, for
+  // staff only. The gym changes them in Settings, Waivers and photos. A gym already running has none
+  // of them until it turns them on.
+  {
+    key: "core:accident-kind",
+    call: {
+      op: "note.kinds.save",
+      input: {
+        name: "Accident or near miss",
+        defaultLevel: "staff",
+        lowestLevel: "staff",
+        sections: [
+          { label: "What happened" },
+          { label: "Who was hurt, and where on the body" },
+          { label: "What was done at the time" },
+          { label: "Who saw it" },
+        ],
+      },
+    },
+  },
+  {
+    key: "core:photos-and-emergencies",
+    call: {
+      op: "care.updateSettings",
+      input: {
+        photos: true,
+        emergency: "asked",
+        accidentKind: { $ref: "core:accident-kind" },
+      },
+    },
+  },
   // Knowledge: the sections staff procedures are filed under.
   {
     key: "knowledge:section:safety",
@@ -77,6 +109,18 @@ export const setup = [
   {
     key: "bookings:settings:overlap",
     settings: { pack: "bookings", values: { overlapAllowed: false } },
+  },
+  // Ten people at most wait for a class, and someone who gets a place once cancelling is no longer
+  // free has half an hour to give it back (stage 165, ADRs 2252 and 2253). New gyms only, as above.
+  {
+    key: "bookings:settings:waitlist",
+    settings: { pack: "bookings", values: { waitlistMost: 10, dropFreeMinutes: 30 } },
+  },
+  // Free to cancel until 4 hours before (stage 164, ADR 2240). New gyms only: a running one keeps
+  // the hour it had. Fees and stops stay off until the gym turns them on.
+  {
+    key: "bookings:settings:cancelling",
+    settings: { pack: "bookings", values: { lateMinutes: 240 } },
   },
   // Rostering: the certificates every gym asks its coaches for (stage 186, ADR 2460). New gyms only,
   // and nobody has to hold one until the gym says who needs it.

@@ -4,7 +4,7 @@
 // `?tab=runs&run=arn_…` opens a run's detail (notifications link there).
 import type { AutomationTestReport } from "@composable-os/core";
 import { Button } from "@composable-os/ui/components/button";
-import { Skeleton } from "@composable-os/ui/components/skeleton";
+import { PageSkeleton } from "@composable-os/ui/components/page-skeleton";
 import { Tabs, TabsList, TabsTrigger } from "@composable-os/ui/components/tabs";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { PauseIcon, PlayIcon, PlugIcon, WorkflowIcon } from "lucide-react";
@@ -32,6 +32,7 @@ import { TestButton } from "#/components/automations/test-dialog";
 import { EmptyState } from "#/components/empty-state";
 import { PageLayout } from "#/components/layout/page-layout";
 import { formatRelative } from "#/lib/format";
+import { opensWith, read } from "#/lib/page-reads";
 import { errorMessage } from "#/lib/query";
 
 const TABS = ["overview", "runs", "code", "versions"] as const;
@@ -43,7 +44,7 @@ interface AutomationSearch {
 }
 
 export const Route = createFileRoute("/_app/automations/$id")({
-  staticData: { pageWidth: "standard" },
+  staticData: { pageWidth: "standard", skeleton: "record" },
   validateSearch: (search: Record<string, unknown>): AutomationSearch => ({
     ...(TABS.includes(search.tab as Tab) && search.tab !== "overview"
       ? { tab: search.tab as Exclude<Tab, "overview"> }
@@ -52,6 +53,7 @@ export const Route = createFileRoute("/_app/automations/$id")({
       ? { run: search.run }
       : {}),
   }),
+  loader: (page) => opensWith(page, [read("automation.get", { id: page.params.id })]),
   component: AutomationPage,
 });
 
@@ -60,11 +62,9 @@ function AutomationPage() {
   const query = useAutomation(id);
   if (query.isPending) {
     return (
-      <div className="grid gap-4 p-6" aria-busy="true" data-testid="automation-skeleton">
-        <Skeleton className="h-8 w-72" />
-        <Skeleton className="h-4 w-96 max-w-full" />
-        <Skeleton className="h-64" />
-      </div>
+      <PageLayout title="Automation" back={{ to: "/automations", label: "Automations" }}>
+        <PageSkeleton shape="record" label="Automation" />
+      </PageLayout>
     );
   }
   if (query.error || !query.data) {

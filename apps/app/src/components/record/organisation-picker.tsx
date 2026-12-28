@@ -8,6 +8,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Building2Icon, PlusIcon, XIcon } from "lucide-react";
 import { useId, useState } from "react";
 import { toast } from "sonner";
+import { Searching } from "#/components/searching";
 import { callOp } from "#/lib/operations";
 import { errorMessage, useOpMutation } from "#/lib/query";
 import { useDebounced } from "#/lib/use-debounced";
@@ -114,7 +115,9 @@ export function OrganisationPicker({ value, onChange, id, autoFocus }: Organisat
             </li>
           ))}
           {results.isFetching && hits.length === 0 && (
-            <li className="px-2 py-1.5 text-sm text-muted-foreground">Searching…</li>
+            <li>
+              <Searching />
+            </li>
           )}
           {!exact && (
             <li>

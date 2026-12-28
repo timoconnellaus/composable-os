@@ -163,3 +163,7 @@ paid at once with no page. Nothing a browser sends says how much credit is worth
 The host prices a line at what members pay when the person who will hold it is on a plan the price is for.
 An order may come to $0.00 when each thing on it says it may be free. It is confirmed at the pay step and
 no payment is written.
+
+## Amended 2026-12-26 (stage 183, ADR [2432](2432-the-buyer-says-the-amount-only-where-it-is-asked-for.md))
+
+A line's input may carry an `amount` and a `gift`. Both are refused for anything that does not ask for them.

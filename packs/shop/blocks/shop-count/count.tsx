@@ -1,6 +1,7 @@
 // Counting the shelf on a phone (stage 185): how many of each there are in big numbers, a plus, a
 // minus and one Save. What is saved is how far each number moved, so two people counting at once
 // both land. Its panel says whether a thing is counted and when staff are told.
+
 import {
   type ShelfRow,
   type ShopHooks,
@@ -18,6 +19,7 @@ import { FieldError } from "../ui-field/field.tsx";
 import { Input } from "../ui-input/input.tsx";
 import { ItemButton, ItemContent, ItemDescription, ItemTitle } from "../ui-item/item.tsx";
 import { PageHeader } from "../ui-page-layout/page-layout.tsx";
+import { PageSkeleton } from "../ui-page-skeleton/page-skeleton.tsx";
 import { SideDock } from "../ui-side-dock/side-dock.tsx";
 import { CountSettings } from "./settings.tsx";
 
@@ -93,7 +95,8 @@ export function CountShelf({ shop }: { shop: CountHooks }) {
   const [said, setSaid] = useState<Said | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-  if (!ready || asked.isPending) return <p aria-busy="true">{t("shop.loading")}</p>;
+  if (!ready || asked.isPending)
+    return <PageSkeleton shape="list" label="the shelf" className="p-4 sm:p-6" />;
   if (asked.error || !asked.data) return <FieldError>{t("shop.notLoaded")}</FieldError>;
   const { rows } = asked.data;
   const moved = rows.filter((row) => changes[row.id] && row.counted);

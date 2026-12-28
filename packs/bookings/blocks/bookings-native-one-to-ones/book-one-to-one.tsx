@@ -48,6 +48,7 @@ import { GroupHeading } from "../native-base/group-heading.tsx";
 import { List } from "../native-base/list.tsx";
 import { NoticeCard } from "../native-base/notice-card.tsx";
 import { OptionRow } from "../native-base/option-row.tsx";
+import { PageSkeleton } from "../native-base/page-skeleton.tsx";
 import { Row } from "../native-base/row.tsx";
 import { Text } from "../native-base/text.tsx";
 import { theme } from "../native-base/theme.ts";
@@ -301,7 +302,7 @@ function Pick({
       {run.times.error ? (
         <CouldNotLoad onAgain={() => void run.times.refetch?.()} />
       ) : run.times.isPending ? (
-        <Loading />
+        <PageSkeleton inPage shape="list" label="who is free" />
       ) : run.staff.length === 1 ? (
         <>
           <GroupHeading label={t("gym.bookings.coach")} hasCount={false} />
@@ -379,7 +380,7 @@ function PickTime({
       {run.times.error ? (
         <CouldNotLoad onAgain={() => void run.times.refetch?.()} />
       ) : run.times.isPending ? (
-        <Loading />
+        <PageSkeleton shape="list" label="the times" />
       ) : !first ? (
         <>
           <Text tone="muted">
@@ -472,7 +473,7 @@ function CheckAndBook({ run, service }: { run: OneToOneBooking; service: OneToOn
   if (!told) {
     return (
       <Page {...page} title={title}>
-        <Loading />
+        <PageSkeleton inPage shape="record" label="the booking" />
       </Page>
     );
   }
@@ -577,14 +578,6 @@ function CheckAndBook({ run, service }: { run: OneToOneBooking; service: OneToOn
         <NoticeCard title={t("gym.oneToOne.notCovered")} line={t("gym.oneToOne.notCoveredLine")} />
       )}
     </Page>
-  );
-}
-
-export function Loading() {
-  return (
-    <Text tone="muted" accessibilityRole="progressbar">
-      {t("gym.oneToOne.loading")}
-    </Text>
   );
 }
 

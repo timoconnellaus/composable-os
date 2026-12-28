@@ -14,6 +14,8 @@ export interface DraftLength {
   id: string | null;
   minutes: string;
   price: string;
+  /** What someone on a plan pays. Empty: the same price. */
+  memberPrice: string;
   uses: string;
 }
 
@@ -45,6 +47,7 @@ export const blankLength = (): DraftLength => ({
   id: null,
   minutes: "",
   price: "",
+  memberPrice: "",
   uses: "1",
 });
 
@@ -77,6 +80,7 @@ export const draftOf = (service: OneToOneSetupService): Draft => ({
     id: l.id,
     minutes: String(l.minutes),
     price: typed(l.price),
+    memberPrice: typed(l.memberPrice ?? null),
     uses: String(l.uses),
   })),
   staff: service.staff.map((s) => ({ id: s.staffMemberId, extra: typed(s.extra || null) })),
@@ -129,9 +133,13 @@ export function problemsOf(draft: Draft): Problems {
       ? t("gym.setUp.sameLength")
       : prices.includes(undefined)
         ? t("gym.setUp.badPrice")
-        : draft.payThere && prices.includes(null)
-          ? t("gym.setUp.noPrice")
-          : null;
+        : draft.lengths.some(
+              (l) => amountOf(l.memberPrice) === undefined || amountOf(l.memberPrice) === 0,
+            )
+          ? t("gym.setUp.badMemberPrice")
+          : draft.payThere && prices.includes(null)
+            ? t("gym.setUp.noPrice")
+            : null;
   const staff = draft.staff.some((s) => amountOf(s.extra) === undefined)
     ? t("gym.setUp.badPrice")
     : null;
@@ -154,6 +162,7 @@ export const saveOf = (draft: Draft): OneToOneSave => ({
     id: l.id,
     minutes: minutesOf(l.minutes) ?? 0,
     price: amountOf(l.price) ?? null,
+    memberPrice: amountOf(l.memberPrice) ?? null,
     uses: Number(l.uses) || 1,
   })),
   staff: draft.staff.map((s) => ({ staffMemberId: s.id, extra: amountOf(s.extra) ?? 0 })),

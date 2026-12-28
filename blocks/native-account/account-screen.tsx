@@ -1,12 +1,12 @@
 // My account (stage 48), for the mobile app's Account tab: the signed-in customer's own area, a
 // list of sections, each opening on its own screen. The base sections come with it: Orders, credit,
-// Agreements, Family, Payment method (only for someone who pays a subscription), Your details,
+// warnings (only for someone given one), Agreements, Photos and emergencies (where the business asks), Family, Payment method (only for someone who pays a subscription), Your details,
 // Contact preferences (stage 30), Phone calendar (the link a calendar app follows) and Sign-in and
 // devices. The packs' sections are passed in `sections`, each the pack's own screen,
 // and take their place by `order` (a pack's come first).
 //
 // Money in the app is the website's (ADR 0490, ADR 0714): the app shows orders and subscriptions,
-// and the card, cancelling and changing plan open the business's website account page in the
+// and the card and changing plan open the business's website account page in the
 // browser (`websiteUrl`). No block here calls a billing operation.
 //
 // The member's children are on the list's first page (stage 163, `native-account-family`): each opens
@@ -33,13 +33,18 @@ import {
   type AccountSignIn,
   type AgreementsHooks,
   type CalendarHooks,
+  type CareHooks,
   type CreditHooks,
   type FamilyHooks,
+  healthPeople,
+  healthStatus,
   portalSections,
+  type WarningsHooks,
 } from "@composable-os/client";
 import { type ComponentType, createElement, type ReactNode, useMemo, useState } from "react";
 import { Linking, SafeAreaView, StyleSheet, Text, View } from "react-native";
 import { NeedsAttention } from "../native-account-attention/attention.tsx";
+import { YourCare } from "../native-account-care/care.tsx";
 import { type AlertsOff, ContactPreferences } from "../native-account-contact/contact.tsx";
 import { YourCredit } from "../native-account-credit/credit.tsx";
 import { DeleteAccount } from "../native-account-delete/delete.tsx";
@@ -54,6 +59,7 @@ import {
 } from "../native-account-family/family.tsx";
 import { YourOrders } from "../native-account-orders/orders.tsx";
 import { PaymentMethod } from "../native-account-payment/payment.tsx";
+import { YourWarnings } from "../native-account-warnings/warnings.tsx";
 import { Button } from "../native-base/button.tsx";
 import { ItemRow } from "../native-base/item-row.tsx";
 import { List } from "../native-base/list.tsx";
@@ -63,6 +69,7 @@ import { theme } from "../native-base/theme.ts";
 import { useBack } from "../native-base/use-back.ts";
 import { useWholeScreen } from "../native-base/whole-screen.ts";
 import { CalendarLink } from "../native-calendar/calendar-link.tsx";
+import { type HealthParts, HealthScreen } from "../native-health/health-screen.tsx";
 import { MyAgreementsScreen } from "../native-my-agreements/my-agreements-screen.tsx";
 
 /** What the shell gives a pack's screen: "Manage on the website" opens the website account page. */
@@ -79,20 +86,27 @@ export interface PackSection extends AccountSection {
 export interface AccountRow {
   key: string;
   label: string;
+  /** A line under the label: what there is to know without opening it. */
+  detail?: string;
   render: (screen: { onBack: () => void }) => ReactNode;
 }
 
 /** A section `account-sections.gen.ts` lists: a pack's native block's component and its hooks. */
 export type NativeSectionEntry = AccountSectionEntry<ComponentType<never>>;
 
+const NO_EXTRAS = {};
+
 /**
  * The packs' sections, from `account-sections.gen.ts`: each pack's hooks made once with the app's
- * React functions and its generated client, and its screen given them under the pack's id.
+ * React functions and its generated client, and its screen given them under the pack's id. `extras`
+ * is what the app gives one pack's screen besides, by the pack's id, made once: Memberships takes
+ * `addProof`, the app's camera for a photo of the proof.
  */
 export function usePackSections(
   entries: readonly NativeSectionEntry[],
   react: object,
   client: object,
+  extras: Readonly<Record<string, object>> = NO_EXTRAS,
 ): PackSection[] {
   return useMemo(
     () =>
@@ -105,10 +119,11 @@ export function usePackSections(
           key: entry.key,
           label: entry.label,
           order: entry.order,
-          render: (shell: ShellProps) => createElement(component, { ...props, ...shell }),
+          render: (shell: ShellProps) =>
+            createElement(component, { ...props, ...extras[entry.pack], ...shell }),
         };
       }),
-    [entries, react, client],
+    [entries, react, client, extras],
   );
 }
 
@@ -129,14 +144,17 @@ type Hooks = Pick<
   | "useConfirmEmail"
   | "useDeleteAccount"
 > &
-  Partial<FamilyHooks & Pick<AccountHooks, "useOwing">>;
+  Partial<FamilyHooks & CareHooks & Pick<AccountHooks, "useOwing">>;
 
 export function AccountScreen({
   title = "My account",
   account,
   agreements,
   credit,
+  warnings,
   calendarLink,
+  health,
+  onBook,
   sections = [],
   rows = [],
   websiteUrl,
@@ -157,6 +175,8 @@ export function AccountScreen({
     Partial<Pick<AgreementsHooks, "useAsked" | "useAsk" | "useAskBusiness">>;
   /** The credit hooks (`createCreditHooks`). Without them the credit section is not shown. */
   credit?: Pick<CreditHooks, "useCredit" | "useAddGiftCard">;
+  /** The warning hooks (`createWarningsHooks`). Without them the section is not shown. */
+  warnings?: WarningsHooks;
   /**
    * The link the phone's own calendar app follows (`createCalendarHooks`), and the host's address it
    * starts with. Left out, the account has no Phone calendar. The calendar itself is a tab or a
@@ -169,6 +189,13 @@ export function AccountScreen({
     >;
     hostUrl: string;
   };
+  /**
+   * Your health (native-health): a doctor's letter to send, and until when they are OK to train.
+   * Its row is there only while there is something to say.
+   */
+  health?: HealthParts;
+  /** Once they are OK to train: the way to book, in the app's words. */
+  onBook?: { label: string; onPress: () => void };
   /** The packs' sections the app has (`usePackSections`); the host says which of them show. */
   sections?: readonly PackSection[];
   /** The app's own rows, after the sections. */
@@ -198,7 +225,9 @@ export function AccountScreen({
   alerts?: AlertsOff | undefined;
 }) {
   const me = account.useMe();
+  const { useCare, useUpdateCare } = account;
   const portal = account.usePortal();
+  const asked = healthPeople(health?.health.useHealth().data);
   const family = useFamilyOf(account);
   const [open, setOpen] = useState<string | null>(null);
   // Where Family opens: its own page, a child, Add a child.
@@ -235,6 +264,10 @@ export function AccountScreen({
     ...(calendarLink ? { calendarLink: () => <CalendarLink {...calendarLink} /> } : {}),
     orders: () => <YourOrders account={account} openUrl={openUrl} onManage={manage} />,
     ...(credit ? { credit: () => <YourCredit credit={credit} /> } : {}),
+    ...(useCare && useUpdateCare
+      ? { care: () => <YourCare account={{ useCare, useUpdateCare }} /> }
+      : {}),
+    ...(warnings ? { warnings: () => <YourWarnings warnings={warnings} /> } : {}),
     payment: () => <PaymentMethod account={account} onManage={manage} />,
     details: () => <YourDetails account={account} signIn={signIn} />,
     contact: () => <ContactPreferences account={account} alerts={alerts} />,
@@ -261,6 +294,16 @@ export function AccountScreen({
     "family",
   ]);
 
+  if (open === "row:health" && health) {
+    return (
+      <HealthScreen
+        {...health}
+        back={title}
+        onBack={toList}
+        {...(onBook ? { book: onBook } : {})}
+      />
+    );
+  }
   const row = rows.find((r) => `row:${r.key}` === open);
   if (row) return row.render({ onBack: toList });
   if (open === "family") {
@@ -344,11 +387,21 @@ export function AccountScreen({
             }}
           />
         ))}
+        {asked.length ? (
+          <ItemRow
+            key="row:health"
+            title="Your health"
+            detail={healthStatus(asked)}
+            hasStatus={false}
+            onPress={() => setOpen("row:health")}
+          />
+        ) : null}
         {rows.map((r) => (
           <ItemRow
             key={`row:${r.key}`}
             title={r.label}
-            hasDetail={false}
+            hasDetail={Boolean(r.detail)}
+            detail={r.detail}
             hasStatus={false}
             onPress={() => setOpen(`row:${r.key}`)}
           />

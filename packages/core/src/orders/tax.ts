@@ -19,6 +19,7 @@ import type { ObjectDefinition, TaxDefinition } from "../fields/types.ts";
 import { viewColumnOf } from "../records/columns.ts";
 import { FEE_LINE } from "../subscriptions/fees.ts";
 import { type AnyRow, orgReader, visibleSource } from "../visibility/index.ts";
+import { GIFT_LINE, GIFT_TAX_CODE } from "./gifts.ts";
 import { viewRow } from "./sellable.ts";
 import { loadOrderTax, loadOrderTaxCodes } from "./settings.ts";
 
@@ -199,6 +200,10 @@ export async function checkoutTax(
   for (const line of lines) {
     if (line.row.object_type !== FEE_LINE) continue;
     line.code = owed.find((charge) => charge.id === line.row.record_id)?.tax_code ?? plan;
+  }
+  // A gift is not taxed (ADR 2432): it is named so only beside something that is.
+  if (lines.some((line) => line.code !== null)) {
+    for (const line of lines) if (line.row.object_type === GIFT_LINE) line.code = GIFT_TAX_CODE;
   }
   const coded = lines.filter((line) => line.code !== null);
   if (coded.length === 0) return null;

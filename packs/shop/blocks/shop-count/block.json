@@ -14,6 +14,7 @@
     "ui-item",
     "ui-item-sheet",
     "ui-page-layout",
+    "ui-page-skeleton",
     "ui-setting-sentence",
     "ui-side-dock"
   ],

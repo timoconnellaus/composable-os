@@ -5,7 +5,7 @@
 // notifications' links land on it.
 import { say } from "@composable-os/client";
 import type { CoreInput } from "@composable-os/core";
-import { Button } from "@composable-os/ui/components/button";
+import { LoadMore } from "@composable-os/ui/components/load-more";
 import { Skeleton } from "@composable-os/ui/components/skeleton";
 import {
   Table,
@@ -25,7 +25,8 @@ import { OffersTable } from "#/components/subscriptions/offers-table";
 import { SubscriptionStateBadge } from "#/components/subscriptions/subscription-state-badge";
 import { formatDate } from "#/lib/format";
 import { formatMoney, paidEvery } from "#/lib/money";
-import { preloadInfiniteOp, useInfiniteOp } from "#/lib/query";
+import { opensWith, readFirst } from "#/lib/page-reads";
+import { useInfiniteOp } from "#/lib/query";
 
 type SubscriptionsView = "all" | "trials" | "failing" | "ending" | "offers";
 const VIEWS: readonly SubscriptionsView[] = ["all", "trials", "failing", "ending", "offers"];
@@ -40,7 +41,12 @@ const FILTERS: Record<ListView, ListInput["filter"] | undefined> = {
   failing: { field: "state", op: "in", value: ["past_due", "unpaid"] },
   ending: {
     and: [
-      { field: "cancelAtPeriodEnd", op: "eq", value: true },
+      {
+        or: [
+          { field: "cancelAtPeriodEnd", op: "eq", value: true },
+          { field: "cancelAt", op: "is_not_null" },
+        ],
+      },
       { field: "state", op: "in", value: ["trialing", "active", "past_due"] },
     ],
   },
@@ -54,17 +60,17 @@ const EMPTY: Record<ListView, string> = {
 };
 
 export const Route = createFileRoute("/_app/subscriptions/")({
-  staticData: { pageWidth: "wide" },
+  staticData: { pageWidth: "wide", skeleton: "table" },
   validateSearch: (search: Record<string, unknown>): { view?: SubscriptionsView } =>
     VIEWS.includes(search.view as SubscriptionsView) && search.view !== "all"
       ? { view: search.view as SubscriptionsView }
       : {},
   loaderDeps: ({ search }) => ({ view: search.view ?? "all" }),
-  // The tab's first page, warmed on hover (in the browser; ADR 1250).
-  loader: ({ context, deps }) => {
-    if (deps.view === "offers") return;
-    preloadInfiniteOp(context.queryClient, "subscription.list", subscriptionsInput(deps.view));
-  },
+  loader: (page) =>
+    opensWith(page, [
+      page.deps.view !== "offers" &&
+        readFirst("subscription.list", subscriptionsInput(page.deps.view)),
+    ]),
   component: SubscriptionsPage,
 });
 
@@ -169,7 +175,7 @@ function SubscriptionsTable({ view }: { view: ListView }) {
                   ) : null}
                 </TableCell>
                 <TableCell>
-                  <SubscriptionStateBadge state={s.state} />
+                  <SubscriptionStateBadge subscription={s} />
                 </TableCell>
                 <TableCell className="text-right tabular-nums">
                   {`${formatMoney(s.amount, s.currency)} ${paidEvery(s.interval, s.intervalCount)}`}
@@ -189,14 +195,7 @@ function SubscriptionsTable({ view }: { view: ListView }) {
       </div>
       {list.hasNextPage && (
         <div>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => void list.fetchNextPage()}
-            disabled={list.isFetchingNextPage}
-          >
-            {list.isFetchingNextPage ? "Loading…" : "Load more"}
-          </Button>
+          <LoadMore fetching={list.isFetchingNextPage} onClick={() => void list.fetchNextPage()} />
         </div>
       )}
     </div>

@@ -345,6 +345,8 @@ const BEFORE: Record<string, Record<string, unknown>> = {
     },
     allowance: {
       spends: {
+        // Stage 182: a pass whose days start at the first visit begins here.
+        came: ["attended"],
         at: "startsAt",
         copy: {
           serviceId: "service.id",
@@ -435,6 +437,7 @@ const BEFORE: Record<string, Record<string, unknown>> = {
           { label: "Attended", value: "attended" },
           { label: "No-show", value: "no_show" },
           { label: "Cancelled by the business", value: "cancelled_by_us" },
+          { label: "Lost while on hold", value: "lost" },
           { label: "Moved", value: "moved" },
           { label: "Expired", value: "expired" },
         ],
@@ -531,6 +534,11 @@ const BEFORE: Record<string, Record<string, unknown>> = {
         options: [
           { value: "ages", label: "Outside the ages" },
           { value: "birth_date_needed", label: "No date of birth" },
+          // An adult with a child (stage 167).
+          { value: "adult_needed", label: "No adult with them" },
+          { value: "adult_full", label: "More children than one adult brings" },
+          { value: "adult_place", label: "The adult has no place" },
+          { value: "tick_needed", label: "Not ticked" },
           { value: "needs", label: "Without what it needs" },
           { value: "person_on_hold", label: "On hold" },
           { value: "person_limited", label: "Outside what they can book" },
@@ -597,8 +605,25 @@ const BEFORE: Record<string, Record<string, unknown>> = {
     personRules: {
       anyway: "anywayRules",
       at: "startsAt",
+      // Since stage 180: what a suspension may take, and what makes one again (ADR 2401).
+      again: [
+        "person",
+        "service",
+        "lengthOption",
+        "staffMember",
+        "room",
+        "startsAt",
+        "endsAt",
+        "timezone",
+        "paidOtherwise",
+        "owes",
+        "madeBy",
+        "note",
+        "gear",
+      ],
       cancel: "cancelled_by_us",
       enter: ["pending", "unpaid", "booked"],
+      lose: "lost",
       person: "person",
       what: ["service"],
       zone: "timezone",
@@ -748,6 +773,8 @@ const BEFORE: Record<string, Record<string, unknown>> = {
           to: "cancelled_by_us",
           tools: ["cancelAppointmentByUs"],
         },
+        { by: ["host"], from: "booked", to: "lost" },
+        { by: ["host"], final: true, from: "lost", to: "cancelled_by_us" },
       ],
       requests: { cancel: ["cancelled", "late_cancelled"] },
     },
@@ -1311,6 +1338,18 @@ describe("adopted by Bookings and Jobs", () => {
         const { came, ...rules } = main.personRules;
         expect(came).toBeDefined();
         main.personRules = rules;
+      }
+      // Staff may let a booking past an event's limit on people too, since stage 183 (ADR 2433).
+      for (const field of Object.values((compared as Obj).fields as Obj) as Obj[]) {
+        if (Array.isArray(field.options)) {
+          field.options = field.options.filter((o: Obj) => o.value !== "people_limit");
+        }
+      }
+      if (name === "bookings.class") {
+        // It says which setting shows who is going, since stage 156 (ADR 2160).
+        const { going, ...capacity } = after.capacity;
+        expect(going).toBeDefined();
+        after.capacity = capacity;
       }
       expect(behaviour(compared as Obj), name).toEqual(behaviour(before));
     }

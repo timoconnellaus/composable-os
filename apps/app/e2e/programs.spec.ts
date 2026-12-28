@@ -448,9 +448,9 @@ test("a coach builds a program for their client, publishes and assigns it, and a
   try {
     const watch = watchRefusals(coach.page);
     await open(coach.page, "/");
-    // Programs is in their menu, holding the programs and the bank.
+    // Programs is in their menu, holding the programs, their clients' updates and the bank.
     await openPlace(coach.page, "programs");
-    await expect(placeTabs(coach.page)).toHaveText(["Programs", "Exercise bank"]);
+    await expect(placeTabs(coach.page)).toHaveText(["Programs", "Weekly updates", "Exercise bank"]);
 
     // The bank: they open an exercise to read it but edit none, and add an exercise.
     await openPlace(coach.page, "programs", "Exercise bank");

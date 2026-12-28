@@ -50,6 +50,10 @@ not open only by pressing Book.
 - Staff and the host are not bound, as before. What staff read before they go on is
   [ADR 2131](2131-limits-on-how-much-one-person-books.md).
 
+## Amended 2026-12-25 (stage 164, [ADR 2241](2241-a-free-cancel-until-the-night-before.md))
+
+A window's moment may differ for what starts early in the day: `nightBefore`.
+
 ## Note (2026-12-25, stage 168, ADRs 2280 and 2281): by location
 
 A window's numbers are read as they are at the class's location. A holder that does not work there

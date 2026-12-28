@@ -5,10 +5,10 @@
 // account-sections.gen.ts, which names the sections of the packs product.ts lists: after adding a
 // pack, run `cos add native-account` again. This file names no pack.
 //
-// What somebody pays every time is the website's (ADR 0714): their card, cancelling, changing plan and
+// What somebody pays every time is the website's (ADR 0714): their card, changing plan and
 // an order from before open the business's website account page (`websiteUrl`). Paying for something
 // used in person is done in the app, in the payment provider's own page (stage 171: src/pay-sheet.ts,
-// given to the members' tabs). Changing the sign-in address and
+// given to the members' tabs). Leaving a plan, changing the sign-in address and
 // deleting the account work here; when the host asks for a recent sign-in they sign in again in
 // place with the app's own sign-in by code, which ends the session it replaces on the host.
 // Deleting the account ends this device's session at once (`endSession`), then `onDeleted`, which
@@ -18,6 +18,7 @@ import {
   createAccountHooks,
   createAgreementsHooks,
   createCreditHooks,
+  createWarningsHooks,
 } from "@composable-os/client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type ComponentProps, useEffect, useMemo, useState, useSyncExternalStore } from "react";
@@ -66,6 +67,7 @@ export function useAccount({
   | "agreements"
   | "alerts"
   | "credit"
+  | "warnings"
   | "sections"
   | "websiteUrl"
   | "signIn"
@@ -92,6 +94,7 @@ export function useAccount({
       account: createAccountHooks({ useQuery, useMutation, useQueryClient }, session.api),
       agreements: createAgreementsHooks({ useQuery, useMutation }, session.api),
       credit: createCreditHooks({ useQuery, useMutation }, session.api),
+      warnings: createWarningsHooks({ useQuery, useMutation }, session.api),
       // The link a calendar app follows; its hooks are the Calendar tab's too.
       calendarLink: { calendar: calendarHooks(session), hostUrl },
       sections,

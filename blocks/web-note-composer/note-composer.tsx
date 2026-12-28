@@ -25,6 +25,7 @@ import {
 import { type FormEvent, useId, useState } from "react";
 import { Button } from "../ui-button/button.tsx";
 import { Field, FieldError, FieldLabel, FieldLegend, FieldSet, Form } from "../ui-field/field.tsx";
+import { PageSkeleton } from "../ui-page-skeleton/page-skeleton.tsx";
 import { RadioGroup, RadioGroupItem } from "../ui-radio-group/radio-group.tsx";
 import {
   Select,
@@ -42,6 +43,7 @@ export function NoteComposer({
   notes,
   about,
   kindKey,
+  startsWith = "",
   onWritten,
   className,
 }: {
@@ -50,12 +52,14 @@ export function NoteComposer({
   about: NoteAbout[];
   /** The kind it starts on, by its key (`session` for a class list). Default: the first listed. */
   kindKey?: string;
+  /** What the note starts with, to be changed (an accident's place and time): its first part. */
+  startsWith?: string;
   /** Told the new note's id once the host has written it. */
   onWritten?: (id: string) => void;
   className?: string;
 }) {
   const kinds = notes.useNoteKinds();
-  if (kinds.isPending) return <p aria-busy="true">Loading…</p>;
+  if (kinds.isPending) return <PageSkeleton inPage shape="form" />;
   if (kinds.error || !kinds.data?.items.length) {
     return <FieldError>The kinds of note could not be loaded. Try again soon.</FieldError>;
   }
@@ -68,6 +72,7 @@ export function NoteComposer({
       first={first}
       notes={notes}
       about={about}
+      startsWith={startsWith}
       onWritten={onWritten}
       className={className}
     />
@@ -79,6 +84,7 @@ function Composer({
   first,
   notes,
   about,
+  startsWith,
   onWritten,
   className,
 }: {
@@ -86,12 +92,19 @@ function Composer({
   first: NoteKind;
   notes: Hooks;
   about: NoteAbout[];
+  startsWith: string;
   onWritten: ((id: string) => void) | undefined;
   className: string | undefined;
 }) {
   const id = useId();
   const write = notes.useWriteNote();
-  const [draft, setDraft] = useState<NoteDraft>(() => blankDraft(first));
+  const [draft, setDraft] = useState<NoteDraft>(() => {
+    const blank = blankDraft(first);
+    const part = first.sections[0]?.key;
+    return part
+      ? { ...blank, sections: startsWith ? { [part]: startsWith } : {} }
+      : { ...blank, body: startsWith };
+  });
   const [error, setError] = useState<string | null>(null);
   const [said, setSaid] = useState<string | null>(null);
   const kind = kinds.find((k) => k.id === draft.kindId) ?? first;

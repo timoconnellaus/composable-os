@@ -16,7 +16,7 @@ Drawn with dummy data.
 | Pack | [jobs](/packs/jobs/screens/) |
 | Add it | `cos add jobs-job` |
 | Files | `header.tsx`, `quote.tsx`, `pipelines.tsx`, `customer.tsx`, `visits.tsx`, `photos.tsx`, `invoices.tsx`, `LICENSE` |
-| Depends on | [pipelines-offers](/reference/blocks/pipelines-offers/), [ui-alert](/reference/blocks/ui-alert/), [ui-button](/reference/blocks/ui-button/), [ui-empty-state](/reference/blocks/ui-empty-state/), [ui-field](/reference/blocks/ui-field/), [ui-item-sheet](/reference/blocks/ui-item-sheet/), [ui-record](/reference/blocks/ui-record/), [ui-table](/reference/blocks/ui-table/) |
+| Depends on | [pipelines-offers](/reference/blocks/pipelines-offers/), [ui-alert](/reference/blocks/ui-alert/), [ui-button](/reference/blocks/ui-button/), [ui-empty-state](/reference/blocks/ui-empty-state/), [ui-field](/reference/blocks/ui-field/), [ui-item-sheet](/reference/blocks/ui-item-sheet/), [ui-page-skeleton](/reference/blocks/ui-page-skeleton/), [ui-record](/reference/blocks/ui-record/), [ui-table](/reference/blocks/ui-table/) |
 | Packages | `@composable-os/client`, `@composable-os/pack-jobs`, `@composable-os/pack-pipelines` |
 
 ## Operations it calls

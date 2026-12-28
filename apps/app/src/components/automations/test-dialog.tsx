@@ -24,6 +24,7 @@ import { FlaskConicalIcon } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { pickedRecords, searchRecords } from "#/components/record-picker";
+import { Searching } from "#/components/searching";
 import { useBusinessPlace } from "#/lib/business-place";
 import { errorMessage, useOpMutation } from "#/lib/query";
 import { namingFields, useRecordNames } from "#/lib/record-names";
@@ -145,7 +146,7 @@ function PickRecordDialog({
           />
           <CommandList className="max-h-60">
             {results.isFetching && !results.hits.length ? (
-              <div className="px-3 py-2 text-sm text-muted-foreground">Searching…</div>
+              <Searching />
             ) : (
               <CommandEmpty>No matches.</CommandEmpty>
             )}

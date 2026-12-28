@@ -7,6 +7,7 @@
 //   GET  /account                                     the signed-in page: the name from me.get
 //   GET  /                                            the public page
 //   GET  /api/media/<id>                              the template's media route (issue #181)
+//   POST /api/v1/photos                               a customer's photo, sent (stage 161)
 //   GET  /api/v1/agreements/acceptances/<id>.pdf      a signed agreement's PDF (stage 44)
 //   GET, POST /f/<slug>, /form                        the form page, the host's (stage 29)
 //   GET, POST /stop                                   the one-tap stop (stage 30)
@@ -22,6 +23,7 @@ import {
   type HostEnv,
   mediaRoute,
   operationRoute,
+  photoRoute,
   signedInCustomer,
   stopRoute,
   withSessionKept,
@@ -36,6 +38,8 @@ export default {
     // The browser's typed-client calls (ADR 0451): these two only.
     const call = await operationRoute(request, env, { allow: ["me.get", "me.update"] });
     if (call) return call;
+    const photo = await photoRoute(request, env);
+    if (photo) return photo;
     const picture = await mediaRoute(request, env);
     if (picture) return picture;
     const stop = await stopRoute(request, env);

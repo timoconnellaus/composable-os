@@ -32,6 +32,7 @@ import { Button } from "../ui-button/button.tsx";
 import { EmptyState } from "../ui-empty-state/empty-state.tsx";
 import { FieldError } from "../ui-field/field.tsx";
 import { ItemSheet } from "../ui-item-sheet/item-sheet.tsx";
+import { PageSkeleton } from "../ui-page-skeleton/page-skeleton.tsx";
 import { QueueGroup, WorkRow } from "../ui-queue/queue.tsx";
 
 type Staff = readonly { id: string; name?: string | null }[] | undefined;
@@ -50,7 +51,7 @@ export function Transfers({ stockkeeping: stock }: { stockkeeping: TransfersHook
 
   if (list.error && !list.data) return <FieldError>{refusalWords(list.error)}</FieldError>;
   const data = list.data;
-  if (!data) return <p aria-busy="true">Loading the transfers…</p>;
+  if (!data) return <PageSkeleton shape="table" label="the transfers" />;
   const open = [...data.open, ...data.ended].find((transfer) => transfer.id === openId) ?? null;
 
   if (data.open.length === 0 && data.ended.length === 0) {

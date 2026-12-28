@@ -1,6 +1,7 @@
 // What people can hire (stage 185): each kind of gear or set of lockers with how many are out, and
 // the panel one is added or changed in. A set-up page. No drawing shows it: it follows "What each one
 // needs" (bookings-bring-setup), the screen the same business sets gear up on.
+
 import { formatMajor } from "@composable-os/client";
 import {
   type HireRow,
@@ -18,6 +19,7 @@ import { EmptyState } from "../ui-empty-state/empty-state.tsx";
 import { FieldError } from "../ui-field/field.tsx";
 import { ItemButton, ItemContent, ItemDescription, ItemTitle } from "../ui-item/item.tsx";
 import { PageHeader } from "../ui-page-layout/page-layout.tsx";
+import { PageSkeleton } from "../ui-page-skeleton/page-skeleton.tsx";
 import { SideDock } from "../ui-side-dock/side-dock.tsx";
 import { HireSheet } from "./sheet.tsx";
 
@@ -46,7 +48,8 @@ export function HireSetUp({ shop }: { shop: HireSetupHooks }) {
   const [open, setOpen] = useState<{ hire: HireRow | null; kind: HireRow["kind"] } | null>(null);
   const [said, setSaid] = useState<Said | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
-  if (asked.isPending) return <p aria-busy="true">{t("shop.loading")}</p>;
+  if (asked.isPending)
+    return <PageSkeleton shape="list" label="hire and lockers" className="p-4 sm:p-6" />;
   if (asked.error || !asked.data) return <FieldError>{t("shop.notLoaded")}</FieldError>;
   const { hires, plans, currency } = asked.data;
 

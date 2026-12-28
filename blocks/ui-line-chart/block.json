@@ -1,0 +1,14 @@
+{
+  "name": "ui-line-chart",
+  "pack": null,
+  "skin": "web",
+  "operations": [],
+  "files": [
+    "line-chart.tsx",
+    "LICENSE"
+  ],
+  "dependsOn": [
+    "ui-utils"
+  ],
+  "packages": {}
+}

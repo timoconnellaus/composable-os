@@ -17,6 +17,8 @@ export interface SettingChoiceProps extends ComponentProps<typeof Select> {
   /** What a screen reader calls it: the sentence it stands in. */
   "aria-label"?: string;
   "aria-labelledby"?: string;
+  /** What is chosen can't be saved: the screen's message is under it. */
+  "aria-invalid"?: boolean;
 }
 
 /** A choice inside a sentence: 32 high at a desk, 44 on a phone. */
@@ -24,6 +26,7 @@ export function SettingChoice({
   shown,
   "aria-label": label,
   "aria-labelledby": labelledBy,
+  "aria-invalid": invalid,
   children,
   ...props
 }: SettingChoiceProps) {
@@ -36,6 +39,7 @@ export function SettingChoice({
             size="sm"
             aria-label={label}
             aria-labelledby={labelledBy}
+            aria-invalid={invalid}
           >
             <SelectValue>{shown}</SelectValue>
           </SelectTrigger>
@@ -49,6 +53,7 @@ export function SettingChoice({
             size="touch"
             aria-label={label}
             aria-labelledby={labelledBy}
+            aria-invalid={invalid}
           >
             <SelectValue>{shown}</SelectValue>
           </SelectTrigger>
@@ -84,7 +89,7 @@ export interface SettingSentenceProps extends Omit<ComponentProps<"div">, "child
   value?: string;
   selectTriggerProps?: Partial<ComponentProps<typeof Select>> & {
     [key: `data-${string}`]: string | undefined;
-  } & { "aria-label"?: string; "aria-labelledby"?: string };
+  } & { "aria-label"?: string; "aria-labelledby"?: string; "aria-invalid"?: boolean };
   hasAfter?: boolean;
   after?: string;
   hasSays?: boolean;

@@ -7,7 +7,6 @@ export const WORDS: Record<string, string> = {
   // Shared
   "shop.undo": "Undo",
   "shop.save": "Save",
-  "shop.loading": "Loading…",
   "shop.failed": "That did not work. Try again.",
   "shop.notLoaded": "This could not be loaded. Try again soon.",
   "shop.location": "Location",

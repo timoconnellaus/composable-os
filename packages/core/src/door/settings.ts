@@ -10,7 +10,7 @@ import { loadDoorNeeds } from "./needs.ts";
 
 type Db = Kysely<CoreDatabase>;
 
-export const DOOR_WAYS = ["staff", "code"] as const;
+export const DOOR_WAYS = ["staff", "code", "door"] as const;
 export type DoorWay = (typeof DOOR_WAYS)[number];
 
 /** When a plan or pass gets in: any time it is open, while staffed, at set times, for a booking. */
@@ -21,6 +21,8 @@ export const REMIND_WEEKS = 8;
 export const OPENS_BEFORE = 15;
 export const ALONE_AGE = 18;
 export const OWING_DAYS = 7;
+/** What a second card or fob costs until the business says: $25. */
+export const NEXT_KEY_PRICE = 2500;
 
 export interface DoorSettings {
   way: DoorWay;
@@ -37,6 +39,13 @@ export interface DoorSettings {
   helpPhone: string | null;
   defibrillator: string | null;
   firstAid: string | null;
+  /** What people may open a linked door with (stage 190). */
+  byApp: boolean;
+  byCard: boolean;
+  byCode: boolean;
+  /** Minor units: the first card or fob, and each one after it. */
+  firstKeyPrice: number;
+  nextKeyPrice: number;
   /** What people must have first: a level or a skill. Null: nothing. */
   needs: Needs | null;
 }
@@ -52,6 +61,11 @@ export const NO_DOOR: DoorSettings = Object.freeze({
   helpPhone: null,
   defibrillator: null,
   firstAid: null,
+  byApp: true,
+  byCard: false,
+  byCode: false,
+  firstKeyPrice: 0,
+  nextKeyPrice: NEXT_KEY_PRICE,
   needs: null,
 });
 
@@ -61,6 +75,12 @@ export async function loadDoor(db: Db, location: string): Promise<DoorSettings> 
     .selectFrom("core_door")
     .select([
       "way",
+      "linked",
+      "by_app",
+      "by_card",
+      "by_code",
+      "first_key_price",
+      "next_key_price",
       "code_set_at",
       "code_set_by",
       "remind_weeks",
@@ -76,7 +96,7 @@ export async function loadDoor(db: Db, location: string): Promise<DoorSettings> 
   if (!row) return { ...NO_DOOR, needs };
   const count = (value: unknown) => (value === null ? null : Number(value));
   return {
-    way: row.way,
+    way: flag(row.linked) ? "door" : row.way,
     codeSetAt: row.code_set_at,
     codeSetBy: row.code_set_by,
     remindWeeks: count(row.remind_weeks),
@@ -86,6 +106,11 @@ export async function loadDoor(db: Db, location: string): Promise<DoorSettings> 
     helpPhone: row.help_phone,
     defibrillator: row.defibrillator,
     firstAid: row.first_aid,
+    byApp: flag(row.by_app),
+    byCard: flag(row.by_card),
+    byCode: flag(row.by_code),
+    firstKeyPrice: Number(row.first_key_price),
+    nextKeyPrice: Number(row.next_key_price),
     needs,
   };
 }

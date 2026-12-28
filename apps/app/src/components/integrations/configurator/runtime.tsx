@@ -222,10 +222,10 @@ function OptionText({ option }: { option: ConfiguratorUIOption }) {
   );
 }
 
-function LoadingRows({ rows = 3, label = "Loading…" }: { rows?: number; label?: string }) {
+function LoadingRows({ rows = 3, label = "" }: { rows?: number; label?: string }) {
   return (
     <div className="grid gap-2 py-1" role="status" aria-busy="true">
-      <span className="sr-only">{label}</span>
+      <span className="sr-only">Loading {label}</span>
       {Array.from({ length: rows }, (_, index) => (
         // biome-ignore lint/suspicious/noArrayIndexKey: static placeholders
         <Skeleton key={index} className="h-5 w-full" />
@@ -310,7 +310,7 @@ function CheckboxListControl({
   }, [frame, name, attempt]);
 
   const describedBy = field?.descriptionId;
-  if (!entry || entry.status === "loading") return <LoadingRows label="Loading options…" />;
+  if (!entry || entry.status === "loading") return <LoadingRows label="options" />;
   if (entry.status === "failed") {
     return (
       <LoadFailed
@@ -518,8 +518,8 @@ function AutocompleteControl({
             <CommandInput value={query} onValueChange={setQuery} placeholder={placeholder} />
             <CommandList id={listId}>
               {load.status === "loading" ? (
-                <div role="status" className="py-6 text-center text-muted-foreground text-sm">
-                  Loading…
+                <div className="px-3">
+                  <LoadingRows label="options" />
                 </div>
               ) : load.status === "failed" ? (
                 <div className="grid justify-items-center gap-2 px-3 py-4 text-sm">

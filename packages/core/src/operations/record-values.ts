@@ -1,3 +1,4 @@
+import { CANCEL_RULE_FIELDS } from "@composable-os/sdk";
 import { CompiledQuery } from "kysely";
 import { holderTerms, hostFilled } from "../allowance/records.ts";
 import { ValidationError } from "../errors.ts";
@@ -32,6 +33,8 @@ export async function prepareValues(
     by?: Mover;
     seamSet?: ReadonlySet<string>;
     toolSet?: ReadonlySet<string>;
+    /** The write takes back its writer's own message (ADR 2190). */
+    takenBack?: boolean;
     /** An update of a record that is its customer's alone to write (`customer.private`). */
     ownPrivate?: boolean;
     /** Read-only fields holding their declared default: nobody named them (`declaredDefaults`). */
@@ -109,6 +112,14 @@ export async function prepareValues(
         { field: name, rule: "billable_invoice" },
       );
     }
+    // What a late cancel or a no-show came to is the host's alone (ADR 2240), whoever writes, the
+    // declaring extension's own tools included: it is money, and a count that stops people booking.
+    if (!hostCode && object.cancelRule && CANCEL_RULE_FIELDS.some((f) => f === name)) {
+      throw new ValidationError(`${object.name}.${name} is set by the host and cannot be written`, {
+        field: name,
+        rule: "cancel_rule_host_only",
+      });
+    }
     if (field.options?.numbered || (!hostCode && hostFilled(object).has(name))) {
       throw new ValidationError(`${object.name}.${name} is set by the host and cannot be written`, {
         field: name,
@@ -121,11 +132,13 @@ export async function prepareValues(
     // 0862 for stage 59 step 5), set when the tool makes the customer's record through the seam:
     // the declaring extension's own code writing its own field (customerFields names only that
     // extension's objects), as its staff tools do. Never a holder's term or a fact a stage waits
-    // on, and never after the record is made, but for a private record (ADR 2030): nobody else
-    // writes one, so its own tool changes it too, all but the field that says it is private.
+    // on, and after the record is made only to empty a message its writer takes back (ADR 2190),
+    // or on a private record (ADR 2030): nobody else writes one, so its own tool changes it too,
+    // all but the field that says it is private.
     const kept = object.customer?.private;
     const toolCode =
       (mode === "create" ||
+        options.takenBack === true ||
         (options.ownPrivate === true && !(typeof kept === "object" && kept.field === name))) &&
       options.toolSet?.has(name) === true &&
       field.fieldType !== "formula" &&

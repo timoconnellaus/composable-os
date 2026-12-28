@@ -34,12 +34,20 @@ it. Money for it should go where the rest of what somebody pays goes, never thro
 8. **It is lent where it is.** The app says which location each one is at, the person's own first, and
    leaves out a location the public isn't told of. When nobody names one, the host picks at their own
    location and never at another. The desk is given only what is at the location it chose.
-9. **Somebody on hold can't take one themselves** (ADR [2060](2060-one-place-that-says-whether-a-person-may-book.md)),
-   and reads the same words as when they try to book. The desk still can: staff see the person and decide.
+9. **Somebody taking one themselves is asked what a booking asks**, in its order: a hold of any kind, a
+   suspension and a health answer among them (ADR [2060](2060-one-place-that-says-whether-a-person-may-book.md)),
+   a parent's signature, and who to call in an emergency. They read the same words as when they try to
+   book. The desk still can: staff see the person and decide.
 10. **An AI that lends waits for a person.** Lending puts a price on somebody's next payment, as adding a
    charge does, so a person says yes first.
 11. **One late is taken as not coming back** for anything that starts within the day, so the same belt is
    not promised to the next class.
+12. **A paused plan keeps its locker.** Their things are in it, and they are coming back. Each week or
+   month is still charged as it starts, waits while the plan is paused, and is paid with a payment after
+   it starts again. A locker that came free with the plan stays free. Taking it back for a pause would
+   empty it for somebody away two weeks; an order to pay each month would ask for money from somebody who
+   was told nothing is taken while they are away. They can give it up at any time. If the plan ends
+   instead, what waited becomes an order to pay, and the locker is due back (4).
 
 ## Consequences
 

@@ -26,7 +26,7 @@ import {
 } from "../src/index.ts";
 import { rawSql } from "./database.ts";
 import { extId, manifest, reconcile } from "./extension-helpers.ts";
-import { context, db, unique } from "./helpers.ts";
+import { context, createUser, db, unique } from "./helpers.ts";
 
 /**
  * A trigger that fails every matching write to `table` (a test's way to fail a batch part-way),
@@ -76,6 +76,13 @@ export const LOG = `${SHOP}.log`;
  * them now. Only its customer makes one.
  */
 export const WORKOUT = `${SHOP}.workout`;
+/** Stage 172 (ADR 2320): a customer's scan, which the staff who look after them may add too. */
+export const SCAN = `${SHOP}.scan`;
+/**
+ * Stage 176 (ADR 2360): what a customer sent to a member of staff, private to them and, while that
+ * person looks after them, whoever it names, who may answer it. Only its customer makes one.
+ */
+export const REPORT = `${SHOP}.report`;
 /**
  * Stage 28 (ADR 0442): a post, publishable, that the public reads by its slug: only its published
  * version, only the declared fields. Its working copy, a draft and an unpublished one are hidden.
@@ -514,6 +521,44 @@ export async function installShop(): Promise<void> {
             private: { field: "source", in: ["own"] },
           },
         },
+        scan: {
+          label: "Scan",
+          plural: "Scans",
+          titleField: "label",
+          fields: {
+            label: { type: "text", label: "Label", required: true },
+            person: { type: "relation", label: "Person", to: "person", required: true },
+            weight: { type: "number", label: "Weight" },
+          },
+          customer: {
+            field: "person",
+            read: ["label", "weight"],
+            write: ["label", "weight"],
+            delete: "private",
+            private: true,
+            teamWrites: true,
+            adults: true,
+          },
+        },
+        report: {
+          label: "Report",
+          plural: "Reports",
+          titleField: "label",
+          fields: {
+            label: { type: "text", label: "Label", required: true },
+            person: { type: "relation", label: "Person", to: "person", required: true },
+            coach: { type: "user", label: "Sent to" },
+            slept: { type: "number", label: "Slept" },
+            reply: { type: "text", label: "Reply" },
+          },
+          customer: {
+            field: "person",
+            read: ["label", "coach", "slept", "reply"],
+            write: ["label", "coach", "slept"],
+            private: true,
+            carers: { named: ["coach"], write: ["reply"] },
+          },
+        },
         log: {
           label: "Logged set",
           plural: "Logged sets",
@@ -719,6 +764,33 @@ export async function createCustomer(
     new Date().toISOString(),
   );
   customer.secrets.push(stop, `HoldWords-${tag}`, `HoldNote-${tag}`);
+  // Warnings (stage 180, ADR 2400): one they were given and answered, one only written down.
+  const given = new Date().toISOString();
+  for (const [id, does, told] of [
+    [`wrn_${tag}`, "warn", `WarningTold-${tag}`],
+    [`wrn_note_${tag}`, "note", null],
+  ] as const) {
+    await rawSql.run(
+      "INSERT INTO core_warning (id, person_id, does, about, note, told, given_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+      id,
+      person.id,
+      does,
+      `WarningAbout-${id}`,
+      `WarningNote-${id}`,
+      told,
+      given,
+    );
+    customer.secrets.push(id, `WarningAbout-${id}`, `WarningNote-${id}`);
+  }
+  await rawSql.run(
+    "INSERT INTO core_warning_message (id, warning_id, by_staff, author_id, words, at) VALUES (?, ?, false, ?, ?, ?)",
+    `wms_${tag}`,
+    `wrn_${tag}`,
+    person.id,
+    `WarningSide-${tag}`,
+    given,
+  );
+  customer.secrets.push(`wms_${tag}`, `WarningTold-${tag}`, `WarningSide-${tag}`);
   // Proof, and where they live (stage 170, ADR 2301): theirs, and the staff's who check it.
   const at = new Date().toISOString();
   await rawSql.run(
@@ -768,6 +840,44 @@ export async function createCustomer(
     now,
   );
   customer.secrets.push(visit, doorEvent, `VisitReason-${tag}`, `DoorReason-${tag}`);
+  // The doors that open by themselves (stage 190, ADRs 2501 and 2503): their card, what the doors
+  // were told of them, and an entry.
+  const [door, key, entry] = [`drl_${tag}`, `drk_${tag}`, `dle_${tag}`];
+  await rawSql.run(
+    `INSERT INTO core_linked_door (id, connection_id, provider_door, name, location_id, created_at, updated_at)
+     VALUES (?, 'con_none', ?, 'Side door', ?, ?, ?)`,
+    door,
+    tag,
+    MAIN_LOCATION_ID,
+    now,
+    now,
+  );
+  await rawSql.run(
+    `INSERT INTO core_door_key (id, person_id, kind, label, value_hmac, given_at)
+     VALUES (?, ?, 'card', ?, ?, ?)`,
+    key,
+    person.id,
+    `Label-${tag}`,
+    `Hmac-${tag}`,
+    now,
+  );
+  await rawSql.run(
+    "INSERT INTO core_door_entry (person_id, due_at, told) VALUES (?, ?, ?)",
+    person.id,
+    now,
+    `{"mark":"Told-${tag}","keys":["${key}"]}`,
+  );
+  await rawSql.run(
+    `INSERT INTO core_linked_door_event (id, door_id, what, person_id, key_id, how, reason, at)
+     VALUES (?, ?, 'refused', ?, ?, 'card', ?, ?)`,
+    entry,
+    door,
+    person.id,
+    key,
+    `Refused-${tag}`,
+    now,
+  );
+  customer.secrets.push(key, entry, `Label-${tag}`, `Hmac-${tag}`, `Told-${tag}`, `Refused-${tag}`);
   await givePrograms(admin, customer, person.id, tag);
   if (options.family) await giveFamily(admin, customer, person.id, tag);
   return customer;
@@ -926,15 +1036,25 @@ async function givePrograms(
   });
   // Theirs alone to make, so it is made as they make it (stage 143).
   const workout = { label: `Workout-${tag}`, minutes: secretNumber(), source: "own" };
-  const made = await invoker.invokeByName(
-    "fixture.myCreate",
-    { object: WORKOUT, values: workout },
-    outside(customer.principal),
-  );
-  const { id } = made as { id: string };
-  customer.records[WORKOUT] = [id];
-  customer.values[WORKOUT] = workout;
-  customer.secrets.push(id, workout.label, String(workout.minutes));
+  const scan = { label: `Scan-${tag}`, weight: secretNumber() };
+  // Sent to a member of staff, and theirs alone to make too (stage 176).
+  const report = { label: `Report-${tag}`, slept: secretNumber() };
+  for (const [object, values] of [
+    [WORKOUT, workout],
+    [SCAN, scan],
+    [REPORT, report],
+  ] as const) {
+    const made = await invoker.invokeByName(
+      "fixture.myCreate",
+      { object, values },
+      outside(customer.principal),
+    );
+    const { id } = made as { id: string };
+    customer.records[object] = [id];
+    customer.values[object] = values;
+    customer.secrets.push(id, values.label);
+  }
+  customer.secrets.push(String(workout.minutes), String(scan.weight), String(report.slept));
   customer.secrets.push(
     `Assignment-${tag}`,
     `Goal-${tag}`,
@@ -1116,6 +1236,13 @@ export async function createSupplier(
   return { id: created.id, secrets: [`Supplier-${tag}`, `Terms-${tag}`, created.id] };
 }
 
+/** Rows of theirs that are no record. */
+const CORE_ROWS: Record<string, string> = {
+  memberFile: "core_member_file",
+  conversation: "core_conversation",
+  activity: "core_activity",
+};
+
 /** The rows of a customer's records and their Person, exactly as stored. */
 /**
  * A customer's own files (stage 150, ADR 2100): a private one on no record yet and their profile
@@ -1142,12 +1269,43 @@ export async function givePhotos(customer: Customer): Promise<void> {
   }
 }
 
+/**
+ * Their chat with the business and a private one with whoever looks after them (stage 159): what
+ * was said and the ids are secrets like any other value of theirs. Gives the account that looks
+ * after them.
+ */
+export async function giveChats(admin: ActingUser, customer: Customer): Promise<string> {
+  const tag = customer.principal.customerId.slice("cus_".length);
+  const coach = await createUser("member");
+  await invoke(
+    "carer.set",
+    { personId: customer.principal.personId, userId: coach.id },
+    context(admin),
+  );
+  customer.records.conversation = [];
+  customer.records.activity = [];
+  for (const to of ["business", coach.id]) {
+    const words = `said-${to === "business" ? "gym" : "coach"}-${tag}`;
+    const sent = await call(
+      "chat.send",
+      { to, key: `chat-${tag}-${customer.records.conversation.length}`, words },
+      outside(customer.principal),
+    );
+    if (!sent.ok) throw new Error(JSON.stringify(sent.error));
+    const { id, chatId } = sent.value as { id: string; chatId: string };
+    customer.records.conversation.push(chatId);
+    customer.records.activity.push(id);
+    customer.secrets.push(words, chatId, id);
+  }
+  return coach.id;
+}
+
 export async function snapshot(customer: Customer): Promise<string> {
   const rows: unknown[] = [];
   for (const [object, ids] of Object.entries(customer.records)) {
     const table = (
-      object === "memberFile"
-        ? "core_member_file"
+      object in CORE_ROWS
+        ? CORE_ROWS[object]
         : (objectTableOf(object) ?? BASE_TABLES[object as keyof typeof BASE_TABLES])
     ) as string;
     for (const id of ids) {
@@ -1169,7 +1327,12 @@ export async function snapshot(customer: Customer): Promise<string> {
     ),
   );
   // And when they came in (ADR 2290).
-  for (const table of ["core_visit", "core_door_event"]) {
+  for (const table of [
+    "core_visit",
+    "core_door_event",
+    "core_door_key",
+    "core_linked_door_event",
+  ]) {
     rows.push(
       await rawSql.all(
         `SELECT * FROM ${table} WHERE person_id = ? ORDER BY id`,
@@ -1177,6 +1340,13 @@ export async function snapshot(customer: Customer): Promise<string> {
       ),
     );
   }
+  // And what the doors were told of them (ADR 2501).
+  rows.push(
+    await rawSql.first(
+      "SELECT * FROM core_door_entry WHERE person_id = ?",
+      customer.principal.personId,
+    ),
+  );
   // Their children and the links (ADR 0540): no one else's call may change them either.
   for (const id of customer.dependants) {
     rows.push(await rawSql.first("SELECT * FROM core_person WHERE id = ?", id));

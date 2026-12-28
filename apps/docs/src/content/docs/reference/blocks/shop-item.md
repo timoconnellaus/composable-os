@@ -16,7 +16,7 @@ Drawn with dummy data.
 | Pack | [shop](/packs/shop/screens/) |
 | Add it | `cos add shop-item` |
 | Files | `item-page.tsx`, `LICENSE` |
-| Depends on | [ui-button](/reference/blocks/ui-button/), [ui-empty-state](/reference/blocks/ui-empty-state/), [ui-field](/reference/blocks/ui-field/), [ui-input](/reference/blocks/ui-input/), [ui-radio-group](/reference/blocks/ui-radio-group/), [ui-toggle-group](/reference/blocks/ui-toggle-group/) |
+| Depends on | [ui-button](/reference/blocks/ui-button/), [ui-empty-state](/reference/blocks/ui-empty-state/), [ui-field](/reference/blocks/ui-field/), [ui-input](/reference/blocks/ui-input/), [ui-radio-group](/reference/blocks/ui-radio-group/), [ui-toggle-group](/reference/blocks/ui-toggle-group/), [ui-page-skeleton](/reference/blocks/ui-page-skeleton/) |
 | Packages | `@composable-os/pack-shop` |
 
 ## Operations it calls

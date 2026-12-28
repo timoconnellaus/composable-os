@@ -31,3 +31,9 @@ the host can answer.
   book a person.
 - Safari on an iPad cannot read codes from the camera by itself. There, people use a scanner or their
   name and PIN.
+
+## Note (2026-12-26): a tablet beside a door (stage 190)
+
+A code or a card held up to the tablet opens the doors marked for it, for a person who may come in. A name and
+a PIN open none ([ADR 2503](2503-a-person-opens-a-door-never-an-ai.md)). The tablet's answer says whether the
+door opened, never why not.

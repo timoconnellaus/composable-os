@@ -2,7 +2,7 @@
 // `/api/v1/op/<name>`), as the public: no session, no server function. The operations decide
 // what a guest may see and do (stage 25): the order's token opens one order, the host prices it,
 // and only the payment provider's confirmation marks anything paid.
-import type { CoreOutput, OperationErrorCode } from "@composable-os/core";
+import type { CoreInput, CoreOutput, OperationErrorCode } from "@composable-os/core";
 
 /** What a guest call answers: never a thrown error. */
 export type GuestResult<T> =
@@ -181,4 +181,29 @@ export function guestSign({
   };
 }) {
   return op<CoreOutput<"signing.sign">>("signing.sign", data);
+}
+
+// --- A guest's own link: staff's (stage 178, ADR 2381), or their place's (stage 183, ADR 2433) -----
+
+/** What somebody reads and signs from the link emailed to them (agreement.link.view). */
+export function guestWaiver({ data }: { data: { id: string; token: string } }) {
+  return op<CoreOutput<"agreement.link.view">>("agreement.link.view", data);
+}
+export type GuestWaiver = CoreOutput<"agreement.link.view">;
+
+/** Signs everything on it, once (agreement.link.sign). */
+export function guestSignWaiver({ data }: { data: CoreInput<"agreement.link.sign"> }) {
+  return op<CoreOutput<"agreement.link.sign">>("agreement.link.sign", data);
+}
+
+export type GuestPlace = CoreOutput<"guest.view">;
+
+/** What the place is, who booked it and what is still to sign (guest.view). */
+export function guestPlace({ data }: { data: { id: string; token: string } }) {
+  return op<GuestPlace>("guest.view", data);
+}
+
+/** Signs for themselves, having said they are 18 or over (guest.sign). */
+export function guestSignPlace({ data }: { data: CoreInput<"guest.sign"> }) {
+  return op<CoreOutput<"guest.sign">>("guest.sign", data);
 }

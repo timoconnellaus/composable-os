@@ -28,6 +28,8 @@ set up away from the thing, and never brings a price to nothing for a person who
 6. **Members can be let in first**: `saleWindow.membersFrom` opens sales for them before `from`.
 7. **`order.prices` tells a list what each thing costs**: everybody's price, the members' price, and the
    price for the person asking. It answers only what the caller may read.
+8. **A pack's tool that works a price out itself asks the host who is on a plan** (`order.onPlan`): a one
+   to one adds what a coach costs on top, so its price is not one field. The rule is still written once.
 
 ## Considered
 

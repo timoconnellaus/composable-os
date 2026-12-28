@@ -16,7 +16,7 @@ Drawn with dummy data.
 | Pack | [invoicing](/packs/invoicing/screens/) |
 | Add it | `cos add invoicing-invoices` |
 | Files | `invoices.tsx`, `LICENSE` |
-| Depends on | [ui-button](/reference/blocks/ui-button/), [ui-empty-state](/reference/blocks/ui-empty-state/), [ui-field](/reference/blocks/ui-field/), [ui-input](/reference/blocks/ui-input/), [ui-page-layout](/reference/blocks/ui-page-layout/), [ui-paper](/reference/blocks/ui-paper/), [ui-pressable](/reference/blocks/ui-pressable/), [ui-queue](/reference/blocks/ui-queue/), [ui-select](/reference/blocks/ui-select/), [ui-sheet](/reference/blocks/ui-sheet/), [ui-tabs](/reference/blocks/ui-tabs/) |
+| Depends on | [ui-button](/reference/blocks/ui-button/), [ui-empty-state](/reference/blocks/ui-empty-state/), [ui-field](/reference/blocks/ui-field/), [ui-input](/reference/blocks/ui-input/), [ui-page-layout](/reference/blocks/ui-page-layout/), [ui-page-skeleton](/reference/blocks/ui-page-skeleton/), [ui-paper](/reference/blocks/ui-paper/), [ui-pressable](/reference/blocks/ui-pressable/), [ui-queue](/reference/blocks/ui-queue/), [ui-select](/reference/blocks/ui-select/), [ui-sheet](/reference/blocks/ui-sheet/), [ui-tabs](/reference/blocks/ui-tabs/) |
 | Packages | `@composable-os/pack-invoicing` |
 
 ## Operations it calls

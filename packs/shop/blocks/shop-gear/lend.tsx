@@ -1,5 +1,6 @@
 // Lending something at the desk: who to, what is free, which one and how it is paid for. The host
 // says what is free, what it costs them and when it is due back.
+
 import { formatMajor } from "@composable-os/client";
 import {
   atSeveralPlaces,
@@ -19,6 +20,7 @@ import { Button } from "../ui-button/button.tsx";
 import { EmptyState } from "../ui-empty-state/empty-state.tsx";
 import { Field, FieldError, FieldLabel } from "../ui-field/field.tsx";
 import { OptionCard } from "../ui-option-card/option-card.tsx";
+import { PageSkeleton } from "../ui-page-skeleton/page-skeleton.tsx";
 import { RadioGroup } from "../ui-radio-group/radio-group.tsx";
 import {
   Select,
@@ -87,7 +89,9 @@ export function LendPanel({
           setProblem(null);
         }}
       />
-      {person && asked.isPending ? <p aria-busy="true">{t("shop.loading")}</p> : null}
+      {person && asked.isPending ? (
+        <PageSkeleton inPage shape="list" label="what they can hire" />
+      ) : null}
       {asked.error ? <FieldError>{t("shop.notLoaded")}</FieldError> : null}
       {person && asked.data && !hires.length ? (
         <EmptyState

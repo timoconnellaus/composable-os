@@ -1,5 +1,6 @@
 // Lockers and hire in My account on the website (stage 185): what somebody has, when it is due or
 // next paid, and giving a locker up. It shows for whoever has something.
+
 import {
   canGiveUp,
   gaveUpWords,
@@ -14,6 +15,7 @@ import { t } from "@composable-os/pack-shop/messages";
 import { useState } from "react";
 import { Button } from "../ui-button/button.tsx";
 import { FieldError } from "../ui-field/field.tsx";
+import { PageSkeleton } from "../ui-page-skeleton/page-skeleton.tsx";
 
 function Mine({
   hire,
@@ -62,7 +64,7 @@ export function MyHires({ shop }: { shop: Pick<ShopHooks, "useMyHires" | "useGiv
   const give = shop.useGiveUp();
   const [said, setSaid] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
-  if (isPending) return <p aria-busy="true">{t("shop.loading")}</p>;
+  if (isPending) return <PageSkeleton inPage shape="list" label="what you have on hire" />;
   if (error || !data) return <FieldError>{t("shop.notLoaded")}</FieldError>;
   const { timezone } = data;
   async function giveUp(hire: MyHire) {

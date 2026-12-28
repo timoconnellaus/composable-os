@@ -7,6 +7,7 @@
 //   kept      a week or a month at a time until it is given up: charged when each starts
 //             (`renewLoan`, the minute cron), once for each however often it is asked. A period whose
 //             charge has nowhere to go (the plan has ended) is not started: it is due back instead.
+//             While the plan is paused it stays theirs, and is paid with the first payment after.
 //   late      a timed move of the pack's own (`states.after`): told once, never charged by itself.
 //   given up  by whoever has it, in the app: a locker is free at once. Gear is still in their bag, so
 //             it is charged no more and stays out until staff have it (`giveUp`).
@@ -18,7 +19,9 @@ import { LENT_EACH, LENT_UNTIL_GIVEN_UP, type LentEach } from "@composable-os/sd
 import { formatDay } from "@composable-os/sdk/display";
 import type { Kysely } from "kysely";
 import { businessName } from "../agreements/copy.ts";
+import { requireContact } from "../care/enforce.ts";
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "../errors.ts";
+import { requireSigned } from "../family/signed.ts";
 import { locationObject } from "../fields/location.ts";
 import type { ObjectDefinition } from "../fields/types.ts";
 import { homeOf } from "../locations/home.ts";
@@ -26,7 +29,7 @@ import type { HandlerContext } from "../operation.ts";
 import { loadRecord } from "../operations/record-shape.ts";
 import { MembersNow, memberPriceIn } from "../orders/member-price.ts";
 import { loadOrderCurrency, noOrderCurrency, toMinorUnits } from "../orders/settings.ts";
-import { addPendingCharge, hasPaymentComing } from "../owing/charges.ts";
+import { addPendingCharge, hasPaymentComing, onAPause } from "../owing/charges.ts";
 import { assertNotHeld } from "../person-stops/enforce.ts";
 import { sameMomentGuard } from "../records/still-in-state.ts";
 import type { Mover } from "../records/transitions.ts";
@@ -188,7 +191,7 @@ const chargeTitle = (title: string, each: LentEach, to: string | null, zone: str
 async function charge(
   ctx: HandlerContext,
   object: ObjectDefinition,
-  loan: { id: string; person: string; price: number; title: string; from: string },
+  loan: { id: string; person: string; price: number; title: string; from: string; kept: boolean },
 ): Promise<void> {
   const currency = await loadOrderCurrency(ctx.db);
   if (!currency) throw noOrderCurrency();
@@ -202,6 +205,8 @@ async function charge(
     rule: object.extension ?? "lends",
     // Once for each period, however often it is asked.
     occasion: `lends:${loan.id}:${loan.from}`,
+    // What they keep while their plan is paused is paid with their first payment after it.
+    ...(loan.kept ? { whilePaused: true } : {}),
   });
 }
 
@@ -230,8 +235,14 @@ export async function settleLoan(
     const hire = await loadHire(ctx, lender, String(after[lends.of]));
     if (!hire) throw new NotFoundError(lender.hire.name, String(after[lends.of]));
     const person = text(after[lends.person]);
-    // Nobody on hold takes one themselves (ADR 2060). At the desk staff decide.
-    if (customer && person) await assertNotHeld(ctx, person);
+    // Somebody taking one themselves is asked what a booking asks, in its order (orders/moves.ts):
+    // a hold (staff's, a suspension, a health answer), a parent's signature, who to call in an
+    // emergency. At the desk staff decide.
+    if (customer && person) {
+      await assertNotHeld(ctx, person);
+      await requireSigned(ctx, person);
+      await requireContact(ctx, person);
+    }
     const each = eachOf(after[lends.each]);
     const priced = await priceFor(ctx, lender, hire.values, each, person);
     const price = priced?.price ?? 0;
@@ -252,6 +263,7 @@ export async function settleLoan(
         price,
         title: chargeTitle(title, each, paidTo, timezone),
         from: starts,
+        kept: each !== "once",
       });
     }
     const thing = await loadRecord(orgReader(ctx.db), unit, String(after[occupies.thing]));
@@ -369,7 +381,8 @@ export async function renewed(
     // Free because of a plan: only while they are on one. What it costs others was never agreed.
     const hire = await loadRecord(orgReader(ctx.db), lender.hire, String(loan[lends.of]));
     const now = hire ? await priceFor(ctx, lender, hire.values, each, person) : null;
-    goesOn = now === null || now.price === 0;
+    // A paused plan is still theirs, and so is what came free with it.
+    goesOn = now === null || now.price === 0 || (await onAPause(ctx.db, person));
   }
   if (!goesOn || !person) {
     await queueNotice(ctx, {
@@ -390,6 +403,7 @@ export async function renewed(
       price,
       title: chargeTitle(title, each, next, timezone),
       from: paidTo,
+      kept: true,
     });
   }
   return { values: { [lends.paidTo]: next }, ended: false };

@@ -10,8 +10,14 @@
 // A write carries an idempotency key, the same one across TanStack Query's retries of one call.
 // Query and mutation keys start `["screen", scope]`, so the admin forgets a screen's data when it
 // closes (`forgetScreen`). A live read's ticket goes to the tab's live hub (lib/live.ts, stage 74).
-import { type HookCalls, hooksOperations, type LiveAnswer } from "@composable-os/client";
-import type { QueryClient } from "@tanstack/react-query";
+import {
+  type HookCalls,
+  hooksOperations,
+  type LiveAnswer,
+  type OperationTypes,
+  type PackClient,
+} from "@composable-os/client";
+import type { Query, QueryClient } from "@tanstack/react-query";
 import { liveTicket } from "./live.ts";
 
 /** An error as the HTTP surface sends it, with the host's details. */
@@ -137,19 +143,40 @@ export function staffClient<C>(
         });
       },
     }),
-  } as C;
+    call: async (name: string, input: unknown, options?: { idempotencyKey?: string }) => {
+      const answer = await send(name, input, options?.idempotencyKey ?? crypto.randomUUID());
+      onWritten?.();
+      return answer.data;
+    },
+    // Everything a pack's hooks may use of a client is here: the cast to `C` would not say.
+  } satisfies Record<keyof PackClient<OperationTypes>, unknown> & { operations: object } as C;
 }
 
 /**
  * Reads again what the other open screens hold, after a write by the screen `scope`: a page may show
  * several (a job's quote and where its card is), and each keeps its own answers. A first load still
  * on its way is cancelled and sent again, as `invalidateOps` does.
+ *
+ * Not the first load of a screen fetched ahead on a hover: nothing shows it yet, so nothing would
+ * send it again and the screen would open without it. It is let come, and is stale once it has.
  */
 export async function refreshOtherScreens(queryClient: QueryClient, scope: string): Promise<void> {
-  const others = {
-    predicate: ({ queryKey }: { queryKey: readonly unknown[] }) =>
-      queryKey[0] === "screen" && queryKey[1] !== scope,
-  };
+  const other = ({ queryKey }: { queryKey: readonly unknown[] }) =>
+    queryKey[0] === "screen" && queryKey[1] !== scope;
+  const ahead = new Set(
+    queryClient
+      .getQueryCache()
+      .findAll({ predicate: other, type: "inactive", fetchStatus: "fetching" })
+      .filter((query) => query.state.data === undefined),
+  );
+  for (const query of ahead) {
+    const stale = () =>
+      queryClient
+        .invalidateQueries({ queryKey: query.queryKey, exact: true })
+        .catch(() => undefined);
+    void query.promise?.then(stale, () => undefined);
+  }
+  const others = { predicate: (query: Query) => other(query) && !ahead.has(query) };
   await queryClient.cancelQueries(others);
   await queryClient.invalidateQueries(others);
 }
@@ -159,10 +186,16 @@ export async function refreshOtherScreens(queryClient: QueryClient, scope: strin
  * than the screen is open): its queries are removed from the cache, and its mutations (with what
  * was sent) from the mutation cache.
  */
-export function forgetScreen(queryClient: QueryClient, scope: string): void {
+export function forgetScreen(
+  queryClient: QueryClient,
+  scope: string,
+  /** Queries to keep: the same screen's on another record, which is open or about to be. */
+  keep?: (query: Query) => boolean,
+): void {
   const queryKey = screenKey(scope);
-  void queryClient.cancelQueries({ queryKey });
-  queryClient.removeQueries({ queryKey });
+  const gone = { queryKey, predicate: (query: Query) => !keep?.(query) };
+  void queryClient.cancelQueries(gone);
+  queryClient.removeQueries(gone);
   const mutations = queryClient.getMutationCache();
   for (const mutation of mutations.findAll({ mutationKey: queryKey })) mutations.remove(mutation);
 }

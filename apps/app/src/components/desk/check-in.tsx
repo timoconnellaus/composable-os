@@ -18,6 +18,8 @@ export interface Arrival {
   firstName: string | null;
   booked: { title: string; startsAt: string } | null;
   timezone: string;
+  /** The door beside the tablet: opened, or it could not be; null where it opens none. */
+  door: "open" | "closed" | null;
   locked: "name" | "code" | null;
 }
 
@@ -127,6 +129,11 @@ function Answer({ arrival }: { arrival: Arrival }) {
           <h1 className="text-5xl font-semibold">
             {arrival.firstName ? `Welcome, ${arrival.firstName}` : "Welcome"}
           </h1>
+          {arrival.door && (
+            <p className="text-4xl font-medium">
+              {arrival.door === "open" ? "Door open" : "The door didn't open. Please see the desk."}
+            </p>
+          )}
           {arrival.booked && (
             <p className="text-2xl text-muted-foreground">
               {arrival.booked.title}, {formatClock(arrival.booked.startsAt, arrival.timezone)}

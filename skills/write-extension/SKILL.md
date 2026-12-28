@@ -320,6 +320,15 @@ extension declares it; it never implements it. Each behaviour the platform has i
   `anyway: "anywayRules"`, and take `anyway: anywaySchema` in your staff tool
   (it names the rules staff were shown; any other rule still refuses). See
   `packages/sdk/src/ages.ts` and `packages/sdk/src/anyway.ts`.
+  Where a child may need an adult with them, use `AGES_ADULT` with `adultFields()` as well, spread
+  `adultWithFields()` into the second object, and declare `agesOf.adult`: the fields for who comes, the
+  states that count, what they are the same in (the class) and, where the adult may need a place,
+  `as`, `copies` and `release`, so the host makes and gives back theirs with the child's. With gear
+  (`bringOf`), spread `adultGearField()` and name it in `gear`: how the adult has each thing. Take
+  `adult: adultInput` and `ticked: tickedInput` in every tool that books, write `adultValues(input)`,
+  and give the refusal back with `adultRefusalOf(error)` so a screen can ask who is coming. Read what
+  is asked before booking with `ages.adults`. Never make the adult's record yourself (ADRs 2270 to
+  2272).
 - **`needs`** on what somebody must have a level or a skill for first (ADR 2170): spread `needsField()`
   into its `fields`, declare `needs: NEEDS`, and put `needs.check` and `needs.choices` in `operations` when
   a tool or screen reads them. Where a record declares `agesOf`, the host asks it at the same moments, so
@@ -541,7 +550,8 @@ extension declares it; it never implements it. Each behaviour the platform has i
   (and a live dependant's in their guardian's), and in their own list, `me.calendar`, which the app's
   Calendar and My account draw. `says` is for that list: the word for each state, those outside `live`
   included; a state with no word is in no list. A record's page in the app is a block of yours, given to
-  `native-calendar` as an opener by its kind (`bookings-native-calendar` is one). Never put a name, note or price there that the
+  `native-calendar` as an opener by its kind (`bookings-native-calendar` is one). `with` and `withPerson` name who comes with a child (stage 167);
+  that list says it and the calendar link never does. Never put a name, note or price there that the
   customer cannot already read. See `CalendarEntrySpec` in `packages/sdk/src/calendar-entry.ts`
   and ADRs 0891 and 2020.
 - **`intake`** when the public or customers send answers (a form, its submissions, a record a
@@ -704,8 +714,21 @@ extension declares it; it never implements it. Each behaviour the platform has i
   read-only fields it sets. A staff tool of yours reads one with `record.list` and `record.get` as
   the person who called it, and none when an assistant or MCP client did. Never beside `public`,
   `publishable`, `guardians` or a behaviour the host runs for everyone (stock, claims): the check
-  names it. Records of the object that aren't private stay as they were. See Programs:
+  names it. Records of the object that aren't private stay as they were. Two more go beside
+  `private` (ADR 2320): `teamWrites: true` lets the staff who look after the customer add, change and
+  remove one too, through a staff tool that is `humanOnly`; `adults: true` refuses one for a child,
+  and a tool asks `record.adultMayKeep` before it offers the form. A coach's body scan has both
+  (`objects.scan`). See Programs:
   `objects.session`, `objects.log`, `objects.exercise`, `objects.goal`.
+  When the record is sent to one member of staff who answers it, add `carers: { named, write }`
+  (ADR 2360): `named` are your `user` fields, and only the account one of them names reads the record,
+  while it looks after the customer too; `write` are the fields that person may change through a
+  `humanOnly` tool (`reply`). Never beside `"alone"`. Keep what your automations need to know (that it was
+  sent, and when) on a second record with no answer on it, since no automation reads a private one. See
+  Programs: `objects.updateanswer` beside `objects.updatedue`.
+  `adults: true` beside `private` refuses one for someone under 18, whoever asks: use it where a parent
+  could not read what their child said. A tool asks `record.adultMayKeep` before it offers the form, and an
+  automation before it asks anyone.
 - **`customerVia`** on an object: what a customer reads of a record one of their own records
   points to (ADR 0439), `customerVia: { from: "<id>.<object>", field, read: [fields] }`. `from` is
   another of your objects that declares a `customer` (a ticket), `field` its relation to this one
@@ -762,7 +785,9 @@ extension declares it; it never implements it. Each behaviour the platform has i
   may read the record sees it (ADR 0834). With `members: "shared"` a customer adds a photo from
   their own app and every customer who may read the field sees it. With `members: "private"` it is
   a photo or a PDF for the staff: name in `readers` one of your `restricted` permissions, and only
-  the person, their guardian and the staff who hold it may open it (stage 150, ADR 2100). List the
+  the person, their guardian and the staff who hold it may open it (stage 150, ADR 2100); on an
+  object with `customer.private: true`, name no `readers`: the record's own readers open it, and
+  nobody else (ADR 2320). List the
   field in `customer.read` and `customer.write`, never in `public.read`. Its value is the id the
   app got when it sent the file, written by the person who sent it: your code never sees the bytes.
   In a test, `host.upload({ by: "customer", members: "shared" })` makes one.
@@ -902,11 +927,18 @@ permissions are `records:publish` (a coach who is a member publishing programs) 
 A **shipped pack** (in `packs/<id>/`, never one written in the app) may show its staff web blocks
 in the product's admin by declaring **screens** (`screens`, `ScreenSpec` in `contract.ts`, ADR
 0660): `screens: { desk: { label: "Front desk", block: "<id>-desk", export: "FrontDesk", width:
-"narrow", place: { key: "bookings", order: 10 }, opens: ["findPeople", "bookFor"] } }`. `width` is
+"narrow", skeleton: "list", place: { key: "bookings", order: 10 }, opens: ["findPeople", "bookFor"] } }`. `width` is
 the page's width by the screen's kind (ADR 1316; `docs/screen-standards.md`, Page widths): `wide`
 for a table, a list, a board, a timetable, a roster or a builder, `standard` for a record's or a
 detail page and a dashboard, `narrow` for settings, a form or a feed. Every screen names one, the
-check refuses a screen without it, and a block never centres a column at a width of its own. `place` suggests where the
+check refuses a screen without it, and a block never centres a column at a width of its own. `skeleton` is the shape the page shows while
+its data comes (ADR 2900; U54): `board` for columns of cards, `table` for rows under a head,
+`calendar` for a timetable or a roster, `form` for fields or settings, `record` for one record's
+summary and sections, `cards` for a dashboard, `stack` for cards one under another, `list` for lines or a feed. The check refuses a screen
+without it. The app finds what the screen reads by drawing it in memory, and fetches it on hover, so
+read through the hooks as you draw, never from an effect, and never print waiting words: for a read
+that comes later draw the shared `PageSkeleton` (on the web `Skeleton` too, for one line; `pnpm lint` refuses the words), and for a button that
+fetches more, `LoadMore`. `place` suggests where the
 screen goes, as an object's does (step 8): a neutral key, never a heading of the pack's own. A screen about the day
 (today's classes, today's checklists) says `onToday: { lead, order }` to be a part of Today's page
 (ADR 1410): `lead` puts it above the day's numbers, else it follows what waits for the person; it

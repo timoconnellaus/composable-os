@@ -6,6 +6,7 @@ import { ChevronLeftIcon } from "lucide-react";
 import { type ReactNode, useEffect, useId, useRef } from "react";
 import { Button } from "../ui-button/button.tsx";
 import { Field, FieldError, FieldLabel, FieldTitle } from "../ui-field/field.tsx";
+import { PageSkeleton, type SkeletonShape } from "../ui-page-skeleton/page-skeleton.tsx";
 import { RadioGroup, RadioGroupItem } from "../ui-radio-group/radio-group.tsx";
 import { ToggleGroup, ToggleGroupItem } from "../ui-toggle-group/toggle-group.tsx";
 
@@ -160,8 +161,9 @@ export function Facts({
   );
 }
 
-export function Loading() {
-  return <p aria-busy="true">{t("gym.oneToOne.loading")}</p>;
+/** What is drawn until a page's own part has come: lines, unless it is another shape. */
+export function Loading({ shape = "list" }: { shape?: SkeletonShape }) {
+  return <PageSkeleton inPage shape={shape} />;
 }
 
 export function CouldNotLoad({ onAgain }: { onAgain: () => void }) {

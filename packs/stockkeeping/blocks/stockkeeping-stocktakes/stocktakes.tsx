@@ -20,6 +20,7 @@ import { EmptyState } from "../ui-empty-state/empty-state.tsx";
 import { Field, FieldError, FieldLabel } from "../ui-field/field.tsx";
 import { ItemSheet } from "../ui-item-sheet/item-sheet.tsx";
 import { OptionCard } from "../ui-option-card/option-card.tsx";
+import { PageSkeleton } from "../ui-page-skeleton/page-skeleton.tsx";
 import { QueueGroup, WorkRow } from "../ui-queue/queue.tsx";
 import { RadioGroup } from "../ui-radio-group/radio-group.tsx";
 import { StocktakeSheet } from "./stocktake.tsx";
@@ -43,7 +44,7 @@ export function Stocktakes({ stockkeeping: stock }: { stockkeeping: Stock }) {
   const refetch = () => void list.refetch?.();
 
   if (list.error) return <FieldError>{refusalWords(list.error)}</FieldError>;
-  if (list.isPending || !list.data) return <p aria-busy="true">Loading the stocktakes…</p>;
+  if (list.isPending || !list.data) return <PageSkeleton shape="table" label="the stocktakes" />;
 
   const takes = list.data.stocktakes;
   const counting = takes.filter((take) => take.state === "counting");
@@ -189,7 +190,7 @@ function NewStocktake({
       {places.error ? (
         <FieldError>{refusalWords(places.error)}</FieldError>
       ) : places.isPending ? (
-        <p aria-busy="true">Loading the places…</p>
+        <PageSkeleton inPage shape="list" label="the places" />
       ) : list.length === 0 ? (
         <EmptyState title="No stock places yet" />
       ) : (

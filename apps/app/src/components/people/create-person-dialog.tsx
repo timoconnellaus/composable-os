@@ -1,4 +1,4 @@
-// "New person" dialog (`c` on People, or from the command palette). Creates via person.create
+// "New person" dialog (`c` on People, or from search). Creates via person.create
 // and opens the new record. As fields are filled it shows possible duplicates (duplicate.check);
 // nothing blocks but a taken email, so the button then reads "Create anyway".
 import { Button } from "@composable-os/ui/components/button";

@@ -99,7 +99,18 @@ function staffAddress(env: object): string | undefined {
     console.error(`staff invite: ${missing}`);
     return undefined;
   }
-  return String((env as { APP_ORIGIN?: string }).APP_ORIGIN).replace(/\/+$/, "");
+  return hostAddress(env);
+}
+
+/**
+ * The host's own address from its environment, for a link made in a call that did not come from
+ * its own pages (a guest's link a member asks for in the app, ADR 2433): never the request's, which
+ * is the client app's or the binding's. Undefined where it is not set, or is not this client's.
+ */
+export function hostAddress(env: object): string | undefined {
+  const { APP_ORIGIN } = env as { APP_ORIGIN?: string };
+  if (perClientMissing(env, "APP_ORIGIN") || !APP_ORIGIN?.trim()) return undefined;
+  return APP_ORIGIN.trim().replace(/\/+$/, "");
 }
 
 /** The host's mail as a staff call sees it: the invite notice, with where to sign in. */

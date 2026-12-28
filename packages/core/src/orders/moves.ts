@@ -21,8 +21,10 @@
 // which only a person with `orders:refund` approves (ADR 0429).
 
 import { listWords } from "@composable-os/sdk";
+import { aboutAdult } from "../ages/adults.ts";
 import { type GuestAcceptance, guestMinorNotice } from "../agreements/enforce.ts";
 import { gearForHeld } from "../bring/enforce.ts";
+import { requireContact } from "../care/enforce.ts";
 import { normaliseCustomerEmail, sameEmailPeople } from "../customers/accounts.ts";
 import type { Deal } from "../discounts/deal.ts";
 import {
@@ -36,11 +38,12 @@ import { requireSigned } from "../family/signed.ts";
 import { getObject, listObjects } from "../fields/index.ts";
 import type { MovesDefinition, ObjectDefinition } from "../fields/types.ts";
 import { newId } from "../ids.ts";
+import { creditGiven } from "../misses/rule.ts";
 import { notifyStatements } from "../notifications/send.ts";
 import { assertThingBookable } from "../occupies/open.ts";
 import type { HandlerContext } from "../operation.ts";
 import { createRecord, updateRecord } from "../operations/record.ts";
-import { enforceHold } from "../person-stops/enforce.ts";
+import { bookedThing, enforceHold } from "../person-stops/enforce.ts";
 import { personMay } from "../person-stops/may.ts";
 import { type Principal, placedAs } from "../principals.ts";
 import { viewColumnOf } from "../records/columns.ts";
@@ -162,9 +165,7 @@ async function priceFor(
       spec.plans ? await reader.read(spec.plans) : null,
     ];
     const forMembers =
-      amount === UNREADABLE
-        ? null
-        : memberPriceIn(amount, plans === UNREADABLE ? null : plans, currency);
+      amount === UNREADABLE || plans === UNREADABLE ? null : memberPriceIn(amount, plans, currency);
     if (forMembers && (await new MembersNow(ctx.db, ctx.now).has(personId, forMembers.plans))) {
       return { price: amount, member: true };
     }
@@ -207,7 +208,10 @@ async function assertBuyerSees(
   for (const [name, value] of Object.entries(values)) {
     const field = object.fields.find((f) => f.name === name);
     const to = field?.fieldType === "relation" ? field.options?.to : undefined;
-    if (!to || value === null || value === undefined) continue;
+    // The adult with a child is asked about where the record is made (ages/adults.ts).
+    if (!to || value === null || value === undefined || name === object.agesOf?.adult?.with) {
+      continue;
+    }
     const target = getObject(to);
     if (
       !target ||
@@ -431,28 +435,28 @@ export async function startHeld(ctx: HandlerContext, input: StartHeldInput): Pro
   // The price of one: the tool's, else the declared path, else the setting, read now (ADR 0505's
   // reader).
   const reader = pathReader(host, object, after);
-  const { price, member } =
-    input.price === undefined
-      ? await priceFor(ctx, reader, object, currency, caller.kind === "public" ? null : holder)
-      : { price: input.price, member: false };
-  if (price === UNREADABLE) throw notForSale();
-  const ownPrice = toMinorUnits(typeof price === "string" ? Number(price) : price, currency);
-  const free = ownPrice === 0 && mayBeFree(object, member);
-  if (ownPrice === null || ownPrice < 0 || (ownPrice === 0 && !free)) {
-    throw new ValidationError("This has no price yet", { rule: "no_price" });
-  }
+  /** What a place costs whoever has it, before their gear (ADR 2430). */
+  const placeFor = async (personId: string | null) => {
+    const { price, member } =
+      input.price === undefined
+        ? await priceFor(ctx, reader, object, currency, personId)
+        : { price: input.price, member: false };
+    if (price === UNREADABLE) throw notForSale();
+    const amount = toMinorUnits(typeof price === "string" ? Number(price) : price, currency);
+    const free = amount === 0 && mayBeFree(object, member);
+    if (amount === null || amount < 0 || (amount === 0 && !free)) {
+      throw new ValidationError("This has no price yet", { rule: "no_price" });
+    }
+    return { amount, member, free };
+  };
+  const place = await placeFor(caller.kind === "public" ? null : holder);
   // The gear borrowed or bought with it (ADR 2390) is paid on the same line, so a refund of the
   // booking gives all of it back.
   const gear = await gearForHeld(ctx, object, after);
   Object.assign(after, gear.values);
   const gearPrice = gear.due > 0 ? toMinorUnits(gear.due, currency) : 0;
   if (gearPrice === null) throw notForSale();
-  const unitPrice = ownPrice + gearPrice;
-  // What is free takes no card (ADR 2431).
-  if (input.inApp && unitPrice > 0) {
-    await assertPaysInApp(ctx);
-    await paymentsTarget(ctx.db);
-  }
+  const unitPrice = place.amount + gearPrice;
   const hold = input.inApp && moves.hold ? await reader.setting(moves.hold.setting) : null;
   const holdMinutes =
     typeof hold === "number" && Number.isFinite(hold)
@@ -460,14 +464,42 @@ export async function startHeld(ctx: HandlerContext, input: StartHeldInput): Pro
       : HOLD_MINUTES.unset;
   const titled = moves.title ? await reader.read(moves.title) : null;
   const own = typeof titled === "string" && titled.trim() ? titled.trim() : object.label;
-  const title = gear.names.length ? `${own}, with ${listWords(gear.names)}` : own;
   // The record holds the price in the major unit, as a sellable's price field does.
   after[sellable.price] = unitPrice / 10 ** currencyDecimals(currency);
 
+  // The adult's place with a child's (ADR 2271) is on the same order, with the gear of their own.
+  const adultWith = object.agesOf?.adult;
+  const adultField = adultWith?.gear ? after[adultWith.with] : null;
+  const adultGear =
+    adultWith?.gear && object.bringOf && adultField
+      ? await gearForHeld(ctx, object, {
+          ...after,
+          [customer.field]: adultField,
+          [object.bringOf.choices]: after[adultWith.gear] ?? null,
+        })
+      : null;
+  const adultGearPrice = adultGear?.due ? toMinorUnits(adultGear.due, currency) : 0;
+  if (adultGearPrice === null) throw notForSale();
+  // They pay what they pay themselves, a member or not, whatever the child does.
+  const adultPlace = adultField ? await placeFor(String(adultField)) : place;
+  const adultPrice = adultPlace.amount + adultGearPrice;
+  const titleWith = (names: readonly string[]) =>
+    names.length ? `${own}, with ${listWords(names)}` : own;
+
   // The record, as the host: its held place is claimed in this batch (the database refuses one
   // past the places, and a second live record where the object declares one per Person).
+  let adultId: string | null = null;
   const recordId = await createRecord(host, object, after, {
     by: "host",
+    adult: {
+      values: {
+        ...adultGear?.values,
+        [sellable.price]: adultPrice / 10 ** currencyDecimals(currency),
+      },
+      made: (id) => {
+        adultId = id;
+      },
+    },
     seamSet: new Set(madeBy ? [madeBy] : []),
     // A Person staff's address made in this same batch cannot be read yet; every reference was
     // judged above.
@@ -523,30 +555,57 @@ export async function startHeld(ctx: HandlerContext, input: StartHeldInput): Pro
   if (caller.kind === "customer" && holder && holder !== caller.personId) {
     ctx.write(linkGuardStatement(caller.personId, holder));
   }
-  const line: PricedLine = {
-    id: newId("orderLine"),
-    position: 0,
-    object: object.name,
-    recordId,
-    title,
-    quantity: 1,
-    unitPrice,
-    total: unitPrice,
-    discount: 0,
-    deposit: null,
-    ...(member ? { member } : {}),
-    ...(free && unitPrice === 0 ? { free } : {}),
-  };
+  // A child's place, and the adult's who needs one with them (ADR 2271): held by one order, paid
+  // for or given back together.
+  const held = [
+    { id: recordId, unitPrice, title: titleWith(gear.names), place },
+    ...(adultId
+      ? [
+          {
+            id: adultId,
+            unitPrice: adultPrice,
+            title: titleWith(adultGear?.names ?? []),
+            place: adultPlace,
+          },
+        ]
+      : []),
+  ];
+  const priced = held.map(
+    ({ id, unitPrice, title, place: { member, free } }, position): PricedLine => ({
+      id: newId("orderLine"),
+      position,
+      object: object.name,
+      recordId: id,
+      title,
+      quantity: 1,
+      unitPrice,
+      total: unitPrice,
+      discount: 0,
+      deposit: null,
+      ...(member ? { member } : {}),
+      ...(free && unitPrice === 0 ? { free } : {}),
+    }),
+  );
   // Nor before a parent or guardian signed that they may join (ADR 2232), as for a booking of their
   // own: the record above is the host's, which is not asked.
-  if (caller.kind === "customer") await requireSigned(ctx, holder);
+  // Nor with nobody to call in an emergency, where the business needs that (ADR 2383).
+  if (caller.kind === "customer") {
+    await requireSigned(ctx, holder);
+    await requireContact(ctx, holder);
+  }
+  // What is free takes no card (ADR 2431).
+  if (input.inApp && priced.some((line) => line.total > 0)) {
+    await assertPaysInApp(ctx);
+    await paymentsTarget(ctx.db);
+  }
   const started = await createOrder(ctx, {
     id: orderId,
-    priced: [line],
-    lines: [{ object: object.name, id: recordId, quantity: 1 }],
+    priced,
+    lines: held.map(({ id }) => ({ object: object.name, id, quantity: 1 })),
     personId: payer,
     // Who it is for: the booking's Person (a child a guardian buys for), not only who pays.
     participantId: holder,
+    books: (await bookedThing(ctx, object, after)).what,
     email,
     placedAs: placedAs(caller),
     // Where it is held (a class at Harbour Road), for the money by location (ADR 2284).
@@ -559,7 +618,16 @@ export async function startHeld(ctx: HandlerContext, input: StartHeldInput): Pro
     ...(input.price !== undefined ? { noDeal: true } : {}),
     ...(input.inApp && moves.hold ? { holdMinutes } : {}),
   });
-  if (caller.kind !== "staff") gear.mustBeSaid();
+  if (caller.kind !== "staff") {
+    gear.mustBeSaid();
+    if (adultId && adultGear) {
+      try {
+        adultGear.mustBeSaid();
+      } catch (error) {
+        throw await aboutAdult(ctx, String(adultField), error);
+      }
+    }
+  }
   return { ...started, recordId, token };
 }
 
@@ -617,7 +685,8 @@ function oweRefund(
   recordId: string,
   entered: string,
   reason: string,
-  payment?: { paymentRef: string; amount: number },
+  /** One payment alone; with no payment named, that much of the whole order. */
+  payment?: { paymentRef: string | null; amount: number },
 ): void {
   ctx.write(
     ctx.db
@@ -1141,7 +1210,17 @@ const recordMoves: MoveHook = async (ctx, move) => {
     return;
   }
   if (order.state !== "paid") return;
-  oweRefund(ctx, order.id, move.object, move.id, to, `${move.object.label}: ${label}`);
+  const reason = `${move.object.label}: ${label}`;
+  // A late cancel gave part of the price back as credit, and they keep it (ADR 2240): only the
+  // rest is owed.
+  const credit = toMinorUnits(move.before ? creditGiven(move.before) : null, order.currency);
+  if (!credit) return oweRefund(ctx, order.id, move.object, move.id, to, reason);
+  const amount = order.total - credit;
+  if (amount <= 0) return;
+  oweRefund(ctx, order.id, move.object, move.id, to, `${reason} (part came back as credit)`, {
+    paymentRef: null,
+    amount,
+  });
 };
 
 onRecordMove("order", orderMoves);

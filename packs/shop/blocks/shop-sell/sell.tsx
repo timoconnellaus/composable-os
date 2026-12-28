@@ -1,5 +1,6 @@
 // A sale at the desk (stage 185): press what they are buying, choose who, take the payment. The host
 // prices it, with their plan's price, and takes it off this location's shelf. A day's-work screen.
+
 import type { ScreenLinks } from "@composable-os/client";
 import { formatMajor } from "@composable-os/client";
 import {
@@ -19,6 +20,7 @@ import { FieldError } from "../ui-field/field.tsx";
 import { Input } from "../ui-input/input.tsx";
 import { ItemButton, ItemContent, ItemDescription, ItemTitle } from "../ui-item/item.tsx";
 import { PageHeader } from "../ui-page-layout/page-layout.tsx";
+import { PageSkeleton } from "../ui-page-skeleton/page-skeleton.tsx";
 import { DockPanel, SideDock } from "../ui-side-dock/side-dock.tsx";
 import { SalePanel } from "./sale.tsx";
 
@@ -52,7 +54,8 @@ export function SellAtDesk({ shop, links }: { shop: SellHooks; links?: ScreenLin
   const [open, setOpen] = useState(false);
   const [said, setSaid] = useState<Said | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
-  if (!ready || asked.isPending) return <p aria-busy="true">{t("shop.loading")}</p>;
+  if (!ready || asked.isPending)
+    return <PageSkeleton shape="cards" label="what you sell" className="p-4 sm:p-6" />;
   if (asked.error || !asked.data) return <FieldError>{t("shop.notLoaded")}</FieldError>;
   const { rows, takeNow } = asked.data;
   const words = typed.trim().toLowerCase();

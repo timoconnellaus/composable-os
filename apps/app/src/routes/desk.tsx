@@ -19,6 +19,7 @@ import { Button } from "@composable-os/ui/components/button";
 import { Field, FieldError, FieldLabel, Form } from "@composable-os/ui/components/field";
 import { Input } from "@composable-os/ui/components/input";
 import { pageWidthClass } from "@composable-os/ui/components/page-layout";
+import { PageSkeleton } from "@composable-os/ui/components/page-skeleton";
 import { cn } from "@composable-os/ui/lib/utils";
 import { createFileRoute } from "@tanstack/react-router";
 import { type FormEvent, useCallback, useEffect, useRef, useState } from "react";
@@ -102,7 +103,7 @@ function DeskPage() {
   }
   return (
     <main className={cn(pageWidthClass("narrow"), "flex min-h-svh flex-col gap-6 p-4 sm:p-10")}>
-      {screen.kind === "loading" && <p className="text-muted-foreground">Getting ready…</p>}
+      {screen.kind === "loading" && <PageSkeleton shape="form" />}
       {screen.kind === "not_enrolled" && (
         <section className="grid gap-3" aria-labelledby="desk-heading">
           <h1 id="desk-heading" className="text-2xl font-semibold">

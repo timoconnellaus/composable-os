@@ -28,7 +28,9 @@
     ],
     "features": {},
     "setup": {
+      "bookings:settings:cancelling": { "kind": "settings", "hash": "3h6c6bq4h7vb43gb" },
       "bookings:settings:overlap": { "kind": "settings", "hash": "pds61q3801t3vrqr" },
+      "bookings:settings:waitlist": { "kind": "settings", "hash": "8qfeznff6dh0x6k2" },
       "core:member-app": {
         "kind": "settings",
         "hash": "mpqrksda2bmkh4t9"
@@ -41,6 +43,14 @@
       "core:owing-tell-staff": {
         "kind": "call",
         "hash": "2v0rq4s0mw3hsgj6"
+      },
+      "core:accident-kind": {
+        "kind": "call",
+        "hash": "p39cvs4vwvtm9kvg"
+      },
+      "core:photos-and-emergencies": {
+        "kind": "call",
+        "hash": "n4q566cwqg2xgfhv"
       },
       "knowledge:section:safety": {
         "kind": "record",

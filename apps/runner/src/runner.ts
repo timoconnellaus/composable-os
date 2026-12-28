@@ -32,9 +32,12 @@ import {
   runAgreementsDue,
   runCampaignsDue,
   runChecklistDue,
+  runDoorsDue,
   runDuplicateCron,
   runFollowUpsDue,
+  runHealthSweep,
   runLendsDue,
+  runMissesDue,
   runOutsideListsDue,
   runOwingDue,
   runPayoutsDue,
@@ -54,11 +57,15 @@ import {
   sendAgreementAskMail,
   sendAgreementCopies,
   sendFamilyMail,
+  sendHealthMail,
   sendOfferMail,
   sendPersonStopMail,
   sendReadyPushes,
   sendReadyTexts,
   sendScheduledTexts,
+  sendSubscriptionMail,
+  sendWaiverMail,
+  sendWarningMail,
   setDeployedProduct,
   setDeployedTestEnvironment,
   type WorkingCopy,
@@ -597,14 +604,20 @@ export async function minuteTick(env: Env, at: Date) {
       repeats: null,
       timedMoves: null,
       lends: null,
+      misses: null,
       acknowledgements: null,
       agreements: null,
       agreementCopies: null,
       agreementAsks: null,
       personStopMail: null,
+      healthMail: null,
+      healthForms: null,
       offerMail: null,
       familyMail: null,
+      waiverMail: null,
       owing: null,
+      warningMail: null,
+      subscriptionMail: null,
       quotes: null,
       customerSignup: null,
       deferredRuns: null,
@@ -612,6 +625,7 @@ export async function minuteTick(env: Env, at: Date) {
       followUps: null,
       campaigns: null,
       accounting: null,
+      doors: null,
     };
   }
   const schedules = await minuteStep("schedules", () => runAutomationCron(env, at));
@@ -694,6 +708,15 @@ export async function minuteTick(env: Env, at: Date) {
       events: jobsEventSink(jobScopeOf(env)),
     }),
   );
+  // Late cancels and no-shows (stage 164, ADR 2240): each that is due comes to what it costs, once.
+  // After the timed moves, which make the no-shows. A quiet minute is one read for each kind of
+  // booking with a cancel rule.
+  const misses = await minuteStep("misses", () =>
+    runMissesDue(env.DB, {
+      floor: parseFloor(env.APPROVAL_FLOOR),
+      events: jobsEventSink(jobScopeOf(env)),
+    }),
+  );
   // The roster (stage 45, ADRs 0623 and 0624): offers past their cut-off lapse; once a day the
   // rosterers hear of shifts with nobody on them. A quiet minute is a few reads and no write.
   const staffing = await minuteStep("staffing", () =>
@@ -756,6 +779,21 @@ export async function minuteTick(env: Env, at: Date) {
       { waiting: hostMail?.holds },
     ),
   );
+  // Health forms (stage 177, ADR 2371): the emails that one was read or is due again, one that has
+  // waited more than a day, and reminders two weeks before what was read runs out.
+  const healthMail = await minuteStep("health emails", () =>
+    sendHealthMail(
+      { db: env.DB.query, integrations: integrationRuntime(env), clock: () => at },
+      { waiting: hostMail?.health },
+    ),
+  );
+  // Days and weeks are what the forms are counted in, so each quarter of an hour is often enough.
+  const healthForms =
+    at.getUTCMinutes() % 15 === 0
+      ? await minuteStep("health forms", () =>
+          runHealthSweep(env.DB, { clock: () => at, floor: parseFloor(env.APPROVAL_FLOOR) }),
+        )
+      : null;
   // The emails about proof and prices (stage 170, ADRs 2301 and 2302).
   const offerMail = await minuteStep("price emails", () =>
     sendOfferMail(
@@ -770,12 +808,33 @@ export async function minuteTick(env: Env, at: Date) {
       { waiting: hostMail?.family },
     ),
   );
+  // Emails about waivers (stage 178): a guest's link to sign, and a signature that runs out.
+  const waiverMail = await minuteStep("waiver emails", () =>
+    sendWaiverMail(
+      { db: env.DB.query, integrations: integrationRuntime(env), clock: () => at },
+      { waiting: hostMail?.waivers },
+    ),
+  );
   // Money owed (stage 160, ADRs 2201 and 2202): emails about it, and amounts to give the payment
   // provider for someone's next payment.
   const owing = await minuteStep("money owed", () =>
     runOwingDue(
       { crm: env.DB, integrations: integrationRuntime(env), clock: () => at },
       { waiting: hostMail?.owing },
+    ),
+  );
+  // The emails about warnings and set fees (stage 180, ADR 2400).
+  const warningMail = await minuteStep("warning emails", () =>
+    sendWarningMail(
+      { db: env.DB.query, integrations: integrationRuntime(env), clock: () => at },
+      { waiting: hostMail?.warnings },
+    ),
+  );
+  // What somebody joined on, a contract about to end, and leaving (stage 161, ADR 2215).
+  const subscriptionMail = await minuteStep("membership emails", () =>
+    sendSubscriptionMail(
+      { db: env.DB.query, integrations: integrationRuntime(env), clock: () => at },
+      { waiting: hostMail?.subscriptions },
     ),
   );
   // Quotes (stage 35 step 6, ADR 0736): sent quotes past their valid-until expire. A quiet minute
@@ -832,6 +891,18 @@ export async function minuteTick(env: Env, at: Date) {
       clock: () => at,
     }),
   );
+  // Linked doors (stage 190, ADR 2501): what happened at them is taken in, and whoever may come in
+  // now and could not, or the other way round, is told to them. Last, so that what this minute's
+  // steps changed is told in it. With no door on it is one indexed read.
+  const doors = await minuteStep("doors", () =>
+    runDoorsDue({
+      db: env.DB,
+      integrations: integrationRuntime(env),
+      clock: () => at,
+      floor: parseFloor(env.APPROVAL_FLOOR),
+      events: jobsEventSink(jobScopeOf(env)),
+    }),
+  );
   return {
     paused: false,
     schedules,
@@ -847,6 +918,7 @@ export async function minuteTick(env: Env, at: Date) {
     repeats,
     timedMoves,
     lends,
+    misses,
     staffing,
     checklists,
     bookingSystemLists,
@@ -855,9 +927,14 @@ export async function minuteTick(env: Env, at: Date) {
     agreementCopies,
     agreementAsks,
     personStopMail,
+    healthMail,
+    healthForms,
     offerMail,
     familyMail,
+    waiverMail,
     owing,
+    warningMail,
+    subscriptionMail,
     quotes,
     customerSignup,
 
@@ -866,6 +943,7 @@ export async function minuteTick(env: Env, at: Date) {
     followUps,
     campaigns,
     accounting,
+    doors,
   };
 }
 

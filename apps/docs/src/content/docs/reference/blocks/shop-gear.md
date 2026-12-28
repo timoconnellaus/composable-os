@@ -16,7 +16,7 @@ Drawn with dummy data.
 | Pack | [shop](/packs/shop/screens/) |
 | Add it | `cos add shop-gear` |
 | Files | `gear.tsx`, `lend.tsx`, `loan.tsx`, `LICENSE` |
-| Depends on | [shop-parts](/reference/blocks/shop-parts/), [ui-button](/reference/blocks/ui-button/), [ui-empty-state](/reference/blocks/ui-empty-state/), [ui-field](/reference/blocks/ui-field/), [ui-input](/reference/blocks/ui-input/), [ui-item](/reference/blocks/ui-item/), [ui-option-card](/reference/blocks/ui-option-card/), [ui-page-layout](/reference/blocks/ui-page-layout/), [ui-radio-group](/reference/blocks/ui-radio-group/), [ui-select](/reference/blocks/ui-select/), [ui-side-dock](/reference/blocks/ui-side-dock/) |
+| Depends on | [shop-parts](/reference/blocks/shop-parts/), [ui-button](/reference/blocks/ui-button/), [ui-empty-state](/reference/blocks/ui-empty-state/), [ui-field](/reference/blocks/ui-field/), [ui-input](/reference/blocks/ui-input/), [ui-item](/reference/blocks/ui-item/), [ui-option-card](/reference/blocks/ui-option-card/), [ui-page-layout](/reference/blocks/ui-page-layout/), [ui-page-skeleton](/reference/blocks/ui-page-skeleton/), [ui-radio-group](/reference/blocks/ui-radio-group/), [ui-select](/reference/blocks/ui-select/), [ui-side-dock](/reference/blocks/ui-side-dock/) |
 | Packages | `@composable-os/client`, `@composable-os/pack-shop`, `lucide-react` |
 
 ## Operations it calls

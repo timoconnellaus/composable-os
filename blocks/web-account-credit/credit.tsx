@@ -19,6 +19,7 @@ import { useState } from "react";
 import { Button } from "../ui-button/button.tsx";
 import { Field, FieldError, FieldLabel, Form } from "../ui-field/field.tsx";
 import { Input } from "../ui-input/input.tsx";
+import { PageSkeleton } from "../ui-page-skeleton/page-skeleton.tsx";
 import { ToggleGroup, ToggleGroupItem } from "../ui-toggle-group/toggle-group.tsx";
 
 /** The hooks this section calls (`createCreditHooks`). */
@@ -29,7 +30,7 @@ const FIRST = 5;
 
 export function YourCredit({ credit }: { credit: YourCreditHooks }) {
   const mine = credit.useCredit();
-  if (mine.isPending) return <p aria-busy="true">Loading your credit…</p>;
+  if (mine.isPending) return <PageSkeleton inPage shape="list" label="your credit" />;
   if (mine.error || !mine.data) {
     return (
       <div className="grid gap-2">

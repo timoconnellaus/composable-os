@@ -23,6 +23,7 @@ import {
 import { type ReactNode, useId, useState } from "react";
 import { Button } from "../ui-button/button.tsx";
 import { FieldError } from "../ui-field/field.tsx";
+import { PageSkeleton } from "../ui-page-skeleton/page-skeleton.tsx";
 import { MyHours, type MyHoursHooks } from "./my-hours.tsx";
 
 type Hooks = Pick<RosteringHooks, "useMe" | "useMine" | "useOffers" | "useOffer" | "useWithdraw"> &
@@ -59,7 +60,7 @@ export function MyShifts({
   const [refusal, setRefusal] = useState<{ id: string; refusal: RosterRefusal } | null>(null);
   const [said, setSaid] = useState<string | null>(null);
   const headingId = useId();
-  if (me.isPending) return <p aria-busy="true">Loading your shifts…</p>;
+  if (me.isPending) return <PageSkeleton shape="list" label="your shifts" />;
   if (me.error || !me.data) return <FieldError>{rosterRefusal(me.error).message}</FieldError>;
   const zone = mine.data?.zone ?? me.data.zone;
   const busy = offer.isPending || withdraw.isPending;
@@ -96,7 +97,7 @@ export function MyShifts({
           {said}
         </p>
       ) : null}
-      {mine.isPending ? <p aria-busy="true">Loading your shifts…</p> : null}
+      {mine.isPending ? <PageSkeleton inPage shape="list" label="your shifts" /> : null}
       {mine.error ? <FieldError>{rosterRefusal(mine.error).message}</FieldError> : null}
       {mine.data?.truncated ? (
         <p role="status" className="text-sm">

@@ -56,6 +56,15 @@ export const MODULE_STATE = {
   "apps/app/src/lib/live.ts#hub": ["call", BROWSER],
   "apps/app/src/lib/live.ts#liveKeys": ["call", BROWSER],
   "apps/app/src/lib/live.ts#keyListeners": ["call", BROWSER],
+  // What the open screens read, by the page's own QueryClient (ADR 2900).
+  "apps/app/src/lib/open-screens.ts#byClient": ["call", BROWSER],
+  "apps/app/src/lib/page-reads.ts#openPage": ["call", BROWSER],
+  "apps/app/src/components/views/list-reads.ts#openView": ["call", BROWSER],
+  // The router a part is drawn with to find its reads, by the QueryClient made with it.
+  "apps/app/src/lib/screen-reads.ts#routers": [
+    "call",
+    "keyed by the page's QueryClient, made with its router: one a request on the server",
+  ],
   "apps/app/src/lib/scroll-memory.ts#offsets": ["call", BROWSER],
   "apps/app/src/routes/_app/settings/checklists.tsx#nextKey": ["call", BROWSER],
   "apps/app/src/routes/_app/settings/notes.tsx#nextRow": ["call", BROWSER],
@@ -132,6 +141,7 @@ export const MODULE_STATE = {
     "independent",
     "under pnpm dev, the one restart of the host after an edit; never in a deployment",
   ],
+  "packages/core/src/ages/adults.ts#leavingNow": ["client", PER_CALL],
   "packages/core/src/repeats/made.ts#made": ["independent", CODE],
   "packages/core/src/held.ts#process_": [
     "independent",
@@ -269,6 +279,7 @@ export const MODULE_STATE = {
     "client",
     "keyed by the client's staff auth secret the ticket key is derived from",
   ],
+  "packages/core/src/misses/enforce.ts#undo": ["independent", CODE],
   "packages/core/src/build/preview.ts#keys": [
     "client",
     "keyed by the client's staff auth secret the preview ticket key is derived from",
@@ -430,10 +441,6 @@ export const MODULE_STATE = {
     "independent",
     "the deployment's own product (its COS_PRODUCT var, or COS_PRESET), read only where no client scope is held: a single client; on a many-client host each client's comes from its scope",
   ],
-  "packages/core/src/product.ts#deployedSideMenu": [
-    "independent",
-    "the deployment's own side menu switch (its COS_SIDE_MENU var, ADR 2700), read only where no client scope is held: a single client; on a many-client host each client's comes from its scope",
-  ],
   "packages/core/src/product.ts#deployedDefinition": [
     "independent",
     "the deployment's own bespoke product, read from BLOBS by the hash its COS_PRODUCT_DEFINITION var pins (stage 81 step 6), read only where no client scope is held: a single client",
@@ -465,6 +472,10 @@ export const MODULE_STATE = {
     "the SDK's test harness's id counter; never in a Worker",
   ],
 
+  "packages/gatekeeper-doors/src/fake.ts#doors": [
+    "independent",
+    "the made-up lock company's doors: development and tests only, never on a host of many clients (ADR 2500)",
+  ],
   "packages/gatekeeper-push/src/fake.ts#ledger": [
     "independent",
     "the fake push provider's phones (what they showed): development and tests only, never on a host of many clients (ADR 2080)",

@@ -197,4 +197,4 @@ set up on is a page of those settings and in no menu. The product check holds ea
 
 Decision 8 (a flat menu) is replaced. A product's `menu.sideMenu` puts what its places hold on pages
 in areas, two levels and never a third. A place is still where a pack's screens and lists are put and
-what a role may open; the side menu draws from it. A business has it once its switch is on.
+what a role may open; the side menu draws from it. Every business has it (amended 2026-12-27).

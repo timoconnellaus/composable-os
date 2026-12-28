@@ -16,7 +16,7 @@ Drawn with dummy data.
 | Pack | [rostering](/packs/rostering/screens/) |
 | Add it | `cos add rostering-hours` |
 | Files | `hours.tsx`, `forms.tsx`, `LICENSE` |
-| Depends on | [ui-alert](/reference/blocks/ui-alert/), [ui-button](/reference/blocks/ui-button/), [ui-field](/reference/blocks/ui-field/), [ui-input](/reference/blocks/ui-input/), [ui-item](/reference/blocks/ui-item/), [ui-select](/reference/blocks/ui-select/), [ui-side-dock](/reference/blocks/ui-side-dock/), [ui-table](/reference/blocks/ui-table/), [ui-weekly-times](/reference/blocks/ui-weekly-times/) |
+| Depends on | [ui-alert](/reference/blocks/ui-alert/), [ui-button](/reference/blocks/ui-button/), [ui-field](/reference/blocks/ui-field/), [ui-input](/reference/blocks/ui-input/), [ui-item](/reference/blocks/ui-item/), [ui-page-skeleton](/reference/blocks/ui-page-skeleton/), [ui-select](/reference/blocks/ui-select/), [ui-side-dock](/reference/blocks/ui-side-dock/), [ui-table](/reference/blocks/ui-table/), [ui-weekly-times](/reference/blocks/ui-weekly-times/) |
 | Packages | `@composable-os/client`, `@composable-os/pack-rostering` |
 
 ## Operations it calls

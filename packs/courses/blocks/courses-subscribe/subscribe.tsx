@@ -47,6 +47,7 @@ import { EmptyState } from "../ui-empty-state/empty-state.tsx";
 import { Field, FieldError, FieldLabel, Form } from "../ui-field/field.tsx";
 import { useForgetOnLeave } from "../ui-hooks/use-forget-on-leave.ts";
 import { Input } from "../ui-input/input.tsx";
+import { PageSkeleton } from "../ui-page-skeleton/page-skeleton.tsx";
 import { GuestAgreementStep, MemberAgreementStep } from "../web-agree/agreement-step.tsx";
 
 /** The agreements hooks the inline step uses: a member's (due, accept) and a visitor's (words). */
@@ -128,7 +129,7 @@ export function Subscribe({
   // Only a signed-in customer has offers; a guest's call would be refused, so it is not made.
   const offers = courses.useMyOffers({ enabled: asCustomer });
   if (isPending || (asCustomer && offers.isPending)) {
-    return <p aria-busy="true">Loading the plans…</p>;
+    return <PageSkeleton inPage shape="stack" label="the plans" />;
   }
   if (error || !data) return <FieldError>We could not load the plans.</FieldError>;
   if (!data.plans.length) return <EmptyState title="No plans are offered yet." />;

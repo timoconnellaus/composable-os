@@ -2,6 +2,8 @@
 // themselves, how, and for how much. Which plans include a room is the Memberships pack's to say, on
 // the same screen (x.memberships.roomPlans).
 import {
+  ADULT_MOST_MAX,
+  ADULT_UNDER_MAX,
   AGE_MAX_YEARS,
   defineTool,
   needsIn,
@@ -64,6 +66,24 @@ const settings = {
   agesFrom: z.number().int().min(0).max(AGE_MAX_YEARS).nullable().default(null),
   agesTo: z.number().int().min(0).max(AGE_MAX_YEARS).nullable().default(null),
   agesIn: z.enum(["years", "months"]).default("years"),
+  // An adult with a child (stage 167): null follows Settings, Ages and families.
+  adultUnder: z
+    .number()
+    .int()
+    .min(0)
+    .max(ADULT_UNDER_MAX)
+    .nullable()
+    .default(null)
+    .describe("Under this age an adult must be with them. 0: nobody; null: the usual setting"),
+  adultMost: z.number().int().min(1).max(ADULT_MOST_MAX).nullable().default(null),
+  adultPlace: z.enum(["stays", "place"]).nullable().default(null),
+  bookingTick: z
+    .string()
+    .trim()
+    .max(300)
+    .nullable()
+    .default(null)
+    .describe("Words ticked before it is booked"),
 };
 
 export const roomSetup = defineTool({
@@ -164,6 +184,10 @@ export const roomSetup = defineTool({
           agesFrom: num(v.agesFrom),
           agesTo: num(v.agesTo),
           agesIn: facts.ages.in,
+          adultUnder: num(v.adultUnder),
+          adultMost: num(v.adultMost),
+          adultPlace: text(v.adultPlace) as "stays" | "place" | null,
+          bookingTick: text(v.bookingTick),
           needs: needsIn(v.needs),
           exclusive: flag(v.exclusive),
           lengths: own.map((l) => ({
@@ -302,6 +326,7 @@ export const roomSave = defineTool({
         field: "agesFrom",
       });
     }
+    rest.bookingTick ||= null;
     const values = {
       ...rest,
       ...(location === null ? {} : { location }),

@@ -92,3 +92,19 @@ first period's order is not flagged when it is at most the price.
 - **A refused pause whose schedule cannot then be released** is an unknown outcome, not a refusal:
   the schedule may still be attached; the host keeps the pause asked for, and staff withdraw it.
 - A late paused read, for a pause that lapsed meanwhile, is followed as that pause (ADR 0530).
+
+## Amended by stage 180 (2026-12-26)
+- **A running pause's end can be moved** ([ADR 2400](2400-a-warning-is-a-record-and-the-steps-are-the-businesss.md)):
+  `unpauseSubscription` takes `until`, and Stripe's pause schedule entry, found by its `key`, is given a
+  new `resume_at` with its `pause` left out (docs.stripe.com/billing/subscriptions/pause/schedules,
+  "Change a pause or resume date", read 2026-12-24). Nothing is charged. Stripe refuses it while a resume
+  waits for its payment. Only the host uses it, to keep a suspended person's payments stopped.
+- **`subscription.unpause` is refused while a suspension stops the payments.** The approval a call waits
+  for is kept on the change (`approval_id`), so it is not asked for twice.
+
+## Amended 2026-12-27 (stage 162)
+Members pause by themselves where the plan says so ([ADR 2221](2221-a-member-pauses-by-themselves-inside-the-rules.md)),
+inside rules kept from when they joined ([ADR 2220](2220-what-pausing-takes-is-kept-on-the-subscription.md)).
+A pause can cost something ([ADR 2222](2222-a-pauses-fee.md)) and moves a contract's end
+([ADR 2223](2223-a-pause-moves-the-contracts-end.md)). A pause that is running can be made longer without
+ending it. A plan that says nothing new is paused by staff only, for free, as here.

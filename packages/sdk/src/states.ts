@@ -142,13 +142,30 @@ export interface WindowNumberFrom {
  * for `{ at }`. When any of them has no value the window cannot be worked out, and a customer's
  * move is refused. Every field a path passes through is this extension's own: a field of its
  * objects, or one it adds to another extension's object (`fields: { "deals.deal": … }`).
+ *
+ * `orLater` (stage 165, ADR 2253) is a datetime field, named as `at` is: when it has a value later
+ * than the moment worked out, it is the moment. Somebody moved in from a waitlist close to a class
+ * is given until then to cancel for free. Empty, it changes nothing.
+ *
+ * `nightBefore` is for something early in the day (stage 164, ADR 2241): what starts before
+ * `startsBefore` (minutes from local midnight) has its moment at `at` the evening before, in place
+ * of `minutesBefore`. Both numbers must have a value, from `field` or from `setting`. While the
+ * number at `unless` has a value of its own, the settings do not apply: only the fields do.
  */
 export interface WindowBound {
   at: string;
   daysBefore?: WindowNumber;
   atMinute?: WindowNumber;
   minutesBefore?: WindowNumber;
+  nightBefore?: { startsBefore: NightNumber; at: NightNumber; unless?: string };
   zone?: string;
+  orLater?: string;
+}
+
+/** A clock time of `nightBefore`: the record's own field, else the extension's setting. */
+export interface NightNumber {
+  field?: string;
+  setting?: string;
 }
 
 /** A window on a move or a create (ADR 0503). */
@@ -237,7 +254,7 @@ export interface StatesSpec {
 const fieldName = z.string().max(40);
 const stateValue = z.string().min(1).max(100);
 const fieldPath = z.string().min(1).max(122);
-const windowNumber = (number: z.ZodNumber) =>
+export const windowNumber = (number: z.ZodNumber) =>
   z.union([
     number,
     fieldPath,
@@ -251,6 +268,10 @@ const windowNumber = (number: z.ZodNumber) =>
       .strict()
       .refine((n) => n.field !== undefined || n.setting !== undefined, "Name a field or a setting"),
   ]);
+const nightNumber = z
+  .object({ field: fieldPath.optional(), setting: z.string().min(1).max(40).optional() })
+  .strict()
+  .refine((n) => n.field !== undefined || n.setting !== undefined, "Name a field or a setting");
 export const windowBoundSchema = z.union([
   fieldPath,
   z
@@ -259,7 +280,12 @@ export const windowBoundSchema = z.union([
       daysBefore: windowNumber(z.number().min(-366).max(366)).optional(),
       atMinute: windowNumber(z.number().int().min(0).max(1439)).optional(),
       minutesBefore: windowNumber(z.number().int().min(-527_040).max(527_040)).optional(),
+      nightBefore: z
+        .object({ startsBefore: nightNumber, at: nightNumber, unless: fieldPath.optional() })
+        .strict()
+        .optional(),
       zone: fieldPath.optional(),
+      orLater: fieldPath.optional(),
     })
     .strict(),
 ]);
@@ -775,10 +801,18 @@ export function windowChecks(
     for (const key of ["daysBefore", "atMinute", "minutesBefore"] as const) {
       checkNumber(b[key], `${path}.${key}`);
     }
+    if (b.nightBefore) {
+      checkNumber(b.nightBefore.startsBefore, `${path}.nightBefore.startsBefore`);
+      checkNumber(b.nightBefore.at, `${path}.nightBefore.at`);
+      if (b.nightBefore.unless !== undefined) {
+        checkPath(b.nightBefore.unless, `${path}.nightBefore.unless`, "number");
+      }
+    }
     if (typeof b.atMinute === "object" && b.atMinute.held !== undefined) {
       contract(`${path}.atMinute.held`, "What a person holds gives days and minutes, not a time");
     }
     if (b.zone !== undefined) checkPath(b.zone, `${path}.zone`, "timezone");
+    if (b.orLater !== undefined) checkPath(b.orLater, `${path}.orLater`, "datetime");
   };
   const checkWindow = (window: MoveWindow | undefined, path: string) => {
     for (const end of ["from", "until"] as const) {

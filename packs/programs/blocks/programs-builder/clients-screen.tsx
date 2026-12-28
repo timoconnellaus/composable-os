@@ -1,7 +1,9 @@
 // The coach's clients (stage 101, ADR 1360): each client's days, program and next session in a
 // list, and a client's panel beside it: the days they train, the program they are on with the
 // next one waiting, and their sessions, planned and done. A client's program opens in the builder
-// a class's does; what is the client's own is at its edge (client-builder.tsx).
+// a class's does; what is the client's own is at its edge (client-builder.tsx). Each person's
+// progress opens from the panel: their lifts, goals, tests and body scans (stage 172), since a
+// coach has no Person page to read them on.
 //
 // A List (docs/screen-standards.md) whose rows open a panel beside the page. Who a client is, what
 // they are on and where each session falls are the host's (`x.programs.clients`); this holds no
@@ -17,6 +19,7 @@ import {
 import { t } from "@composable-os/pack-programs/messages";
 import { PlusIcon, XIcon } from "lucide-react";
 import { useEffect, useState } from "react";
+import { Progress, type ProgressHooks } from "../programs-progress/progress.tsx";
 import { Alert, AlertAction, AlertDescription } from "../ui-alert/alert.tsx";
 import { Avatar, AvatarFallback, AvatarGroup } from "../ui-avatar/avatar.tsx";
 import { Button } from "../ui-button/button.tsx";
@@ -29,7 +32,7 @@ import {
 } from "../ui-dialog/dialog.tsx";
 import { Field, FieldError, FieldLabel, Form } from "../ui-field/field.tsx";
 import { Input } from "../ui-input/input.tsx";
-import { PageHeader } from "../ui-page-layout/page-layout.tsx";
+import { PageBack, PageBackMark, PageHeader } from "../ui-page-layout/page-layout.tsx";
 import { Pressable } from "../ui-pressable/pressable.tsx";
 import { DockPanel, SideDock } from "../ui-side-dock/side-dock.tsx";
 import {
@@ -57,7 +60,9 @@ export type ClientsHooks = BuilderHooks &
     | "usePeople"
     | "usePrograms"
     | "useUpdateClient"
-  >;
+  > &
+  // With these, each client's progress (stage 172): an app built before goes on without.
+  Partial<ProgressHooks>;
 
 type ClientList = NonNullable<ReturnType<ProgramsHooks["useClients"]>["data"]>;
 type Client = ClientList["clients"][number];
@@ -99,6 +104,8 @@ export function ClientsScreen({ programs }: { programs: ClientsHooks }) {
     week: number;
     session: number;
   } | null>(null);
+  /** The person whose progress is open over the list. */
+  const [progressOf, setProgressOf] = useState<{ id: string; name: string | null } | null>(null);
   const [adding, setAdding] = useState(false);
   const [next, setNext] = useState<{ clientId: string; from: string } | null>(null);
   const [added, setAdded] = useState<(ClientProgramStarted & { clientId: string }) | null>(null);
@@ -131,6 +138,32 @@ export function ClientsScreen({ programs }: { programs: ClientsHooks }) {
           void detail.refetch?.();
         }}
       />
+    );
+  }
+
+  const { useHistory, useProgress } = programs;
+  const progressHooks: ProgressHooks | null =
+    useHistory && useProgress ? { ...programs, useHistory, useProgress } : null;
+  if (progressOf && progressHooks) {
+    return (
+      <div className="flex min-w-0 flex-col" data-cos="part:programs.client.progress">
+        <PageHeader
+          title={progressOf.name ?? ""}
+          description={t("gym.training.progress")}
+          count={false}
+          back={
+            <PageBack asChild>
+              <Pressable press={{ onClick: () => setProgressOf(null) }}>
+                <PageBackMark />
+                {t("gym.programs.clients")}
+              </Pressable>
+            </PageBack>
+          }
+        />
+        <div className="max-w-4xl px-6 py-6 phone:px-4">
+          <Progress programs={progressHooks} personId={progressOf.id} />
+        </div>
+      </div>
     );
   }
 
@@ -386,6 +419,20 @@ export function ClientsScreen({ programs }: { programs: ClientsHooks }) {
                   : t("gym.programs.plan.addProgram")}
               </Button>
             </section>
+            {progressHooks ? (
+              <section className="flex flex-col gap-2">
+                {client.people.map((p) => (
+                  <Button
+                    key={p.id}
+                    variant="outline"
+                    className="self-start"
+                    onClick={() => setProgressOf(p)}
+                  >
+                    {t("gym.results.seeProgress", { name: p.name ?? "" })}
+                  </Button>
+                ))}
+              </section>
+            ) : null}
             {client.now && sessions.length ? (
               <section className="flex flex-col gap-2">
                 <h3 className="text-sm font-semibold">{t("gym.programs.clients.sessions")}</h3>

@@ -3,6 +3,7 @@
 // bought here, prices and stock are the host's.
 //
 // `useShopRow` is what an app puts under Account: no row for a business with nothing to buy or hire.
+
 import type { PayInApp } from "@composable-os/client";
 import {
   formatPrice,
@@ -22,6 +23,7 @@ import { EmptyState } from "../native-base/empty-state.tsx";
 import { GroupHeading } from "../native-base/group-heading.tsx";
 import { ItemRow } from "../native-base/item-row.tsx";
 import { List } from "../native-base/list.tsx";
+import { PageSkeleton } from "../native-base/page-skeleton.tsx";
 import { Row } from "../native-base/row.tsx";
 import { Text } from "../native-base/text.tsx";
 import { usePayOffer } from "../native-pay/pay-step.tsx";
@@ -183,9 +185,7 @@ export function ShopScreen({
         </List>
       ) : null}
       {sale.isPending ? (
-        <Text tone="muted" accessibilityRole="progressbar">
-          {t("shop.loading")}
-        </Text>
+        <PageSkeleton shape="list" label="the shop" />
       ) : sale.error ? (
         <Text accessibilityRole="alert">{t("shop.notLoaded")}</Text>
       ) : items.length ? (

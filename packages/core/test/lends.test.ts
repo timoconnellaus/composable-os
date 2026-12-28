@@ -320,6 +320,12 @@ async function onAPlan(personId: string) {
   );
   return id;
 }
+const moveTo = (subscription: string, state: string) =>
+  rawSql.run(
+    "UPDATE core_subscription SET state = ?, version = version + 1, observed_at = '2027-03-06T00:00:00.000Z' WHERE id = ?",
+    state,
+    subscription,
+  );
 const charges = async (personId: string) =>
   (
     await rawSql.all<{ title: string; amount: number; state: string }>(
@@ -348,6 +354,16 @@ const loansOf = async (personId: string) =>
 
 const unitOf = (loan: Record<string, unknown> | undefined) =>
   (loan?.unit as { id?: string } | undefined)?.id ?? loan?.unit;
+
+/** A free locker by the month, and somebody about to take it in the app. */
+async function lockerFor(name: string) {
+  const hire = await create("hire", { name, kind: "locker", monthPrice: 0, open: true });
+  await numbered(hire, [`${name} 1`, `${name} 2`]);
+  const priya = await someone("Priya");
+  const take = () =>
+    priya.call("my.create", { object: o("loan"), values: { hire, each: "month" } });
+  return { hire, priya, take };
+}
 
 beforeAll(async () => {
   admin = await createUser("admin");
@@ -622,6 +638,41 @@ describe("what it costs", () => {
     await create("loan", { ...values, person: priya.personId });
   });
 
+  it.each(["suspended", "health"])("asks what a booking asks: not while %s", async (kind) => {
+    const { hire, priya, take } = await lockerFor("Locker");
+    await rawSql.run(
+      "INSERT INTO core_person_stop (id, person_id, kind, covers, words, starts_at, set_at) VALUES (?, ?, ?, 'both', 'See us first', ?, ?)",
+      unique("pst"),
+      priya.personId,
+      kind,
+      NOW,
+      NOW,
+    );
+    expect(await refusal(take())).toMatchObject({ details: { rule: "person_on_hold" } });
+    await create("loan", { hire, each: "month", person: priya.personId });
+  });
+
+  it("asks what a booking asks: a parent's signature, then who to call", async () => {
+    const { hire, priya, take } = await lockerFor("Locker");
+    await staff("person.birthDate.set", { personId: priya.personId, birthDate: "2012-05-01" });
+    await staff("ages.updateSettings", { parentSigns: true });
+    await staff("care.updateSettings", { emergency: "needed" });
+    try {
+      expect(await refusal(take())).toMatchObject({
+        details: { rule: "guardian_signs", self: true },
+      });
+      await staff("ages.updateSettings", { parentSigns: false });
+      expect(await refusal(take())).toMatchObject({
+        details: { rule: "emergency_contact_needed", self: true },
+      });
+      // The desk sees who it is, and decides.
+      await create("loan", { hire, each: "month", person: priya.personId });
+    } finally {
+      await staff("ages.updateSettings", { parentSigns: false });
+      await staff("care.updateSettings", { emergency: "off" });
+    }
+  });
+
   it("keeps what it is, which one and how it is paid from being changed later", async () => {
     const hire = await create("hire", {
       name: "Locker",
@@ -676,6 +727,64 @@ describe("what it costs", () => {
     expect(await charges(priya.personId)).toHaveLength(1);
     await runTimedMovesDue(db, { clock: at("2027-03-12T01:30:00.000Z") });
     expect((await read("loan", id)).state).toBe("late");
+  });
+
+  it("stays theirs while the plan is paused, paid with the first payment after it", async () => {
+    const hire = await create("hire", { name: "Locker", weekPrice: 5, open: true });
+    await numbered(hire, ["Locker 1"]);
+    const priya = await someone("Priya");
+    const sub = await onAPlan(priya.personId);
+    const { id } = await priya.call("my.create", {
+      object: o("loan"),
+      values: { hire, each: "week" },
+    });
+    await moveTo(sub, "paused");
+    for (const day of ["2027-03-12", "2027-03-19", "2027-03-19"]) {
+      await runLendsDue(db, { clock: at(`${day}T00:00:00.000Z`) });
+    }
+    expect(await read("loan", id)).toMatchObject({
+      paidTo: "2027-03-26T00:00:00.000Z",
+      state: "out",
+    });
+    // Each week once, waiting for the plan: none is an order to pay now.
+    const waiting = await rawSql.all(
+      "SELECT amount::int AS amount, state, subscription_id FROM core_pending_charge WHERE person_id = ?",
+      priya.personId,
+    );
+    expect(waiting).toEqual(
+      Array.from({ length: 3 }, () => ({ amount: 500, state: "waiting", subscription_id: sub })),
+    );
+    // Given up while it is paused: nothing more.
+    await priya.call("my.update", { object: o("loan"), id, values: { stopped: true } });
+    await runLendsDue(db, { clock: at("2027-03-26T00:00:00.000Z") });
+    expect(await charges(priya.personId)).toHaveLength(3);
+  });
+
+  it("stays free while the plan it came with is paused, and is due back once that ends", async () => {
+    const plan = await create("plan", { name: "Unlimited" });
+    const hire = await create("hire", {
+      name: "Locker",
+      weekPrice: 5,
+      memberPrice: 0,
+      memberPlans: [plan],
+      open: true,
+    });
+    await numbered(hire, ["Locker 1"]);
+    const priya = await someone("Priya");
+    const sub = await onAPlan(priya.personId);
+    const membership = await create("membership", { person: priya.personId, plan });
+    const { id } = await priya.call("my.create", {
+      object: o("loan"),
+      values: { hire, each: "week" },
+    });
+    await moveTo(sub, "paused");
+    await update("membership", membership, { state: "ended" });
+    await runLendsDue(db, { clock: at("2027-03-12T00:00:00.000Z") });
+    expect((await read("loan", id)).paidTo).toBe("2027-03-19T00:00:00.000Z");
+    await moveTo(sub, "ended");
+    await runLendsDue(db, { clock: at("2027-03-19T00:00:00.000Z") });
+    expect(await read("loan", id)).toMatchObject({ due: "2027-03-19T00:00:00.000Z", paidTo: null });
+    expect(await charges(priya.personId)).toEqual([]);
   });
 });
 

@@ -29,6 +29,18 @@ export interface ConversationText {
   failed?: boolean;
   /** Why it did not go, as words. */
   why?: string;
+  /** Theirs, where several people write: who wrote it. */
+  name?: string;
+  /** What it answers: drawn over the words. */
+  answers?: { name: string; text: string };
+  /** A picture sent with it, or in place of words. */
+  picture?: ReactNode;
+  /** A few words after the time ("3 likes"). */
+  note?: string;
+  /** A control after the time. */
+  action?: ReactNode;
+  /** A line in its place: whoever wrote it took it back. */
+  instead?: string;
 }
 
 export interface MessageBubbleProps extends Omit<ComponentProps<"div">, "children"> {
@@ -38,6 +50,8 @@ export interface MessageBubbleProps extends Omit<ComponentProps<"div">, "childre
   look?: "written" | "made" | "draft" | "failed";
   meta?: ReactNode;
   why?: string;
+  answers?: { name: string; text: string };
+  picture?: ReactNode;
 }
 
 /** One text. Drawn by `Conversation`, so a text is never shown outside its history. */
@@ -47,6 +61,8 @@ export function MessageBubble({
   look = "written",
   meta,
   why,
+  answers,
+  picture,
   className,
   ...props
 }: MessageBubbleProps) {
@@ -77,6 +93,13 @@ export function MessageBubble({
           from === "us" && look === "failed" && "border-destructive bg-card text-foreground",
         )}
       >
+        {answers && (
+          <div className="mb-1 border-current/40 border-l-2 pl-2 text-xs">
+            <span className="block font-medium">{answers.name}</span>
+            <span className="line-clamp-2">{answers.text}</span>
+          </div>
+        )}
+        {picture}
         {text}
       </div>
       {meta && (
@@ -154,31 +177,50 @@ export function Conversation({
                 {t.day}
               </div>
             )}
-            <MessageBubble
-              from={t.from}
-              text={t.text}
-              look={t.failed ? "failed" : made ? "made" : "written"}
-              why={t.failed ? t.why : undefined}
-              meta={
-                <>
-                  {ours && t.sentBy && (
-                    <>
-                      {t.sentBy.kind === "automatic" && <ZapIcon aria-hidden="true" />}
-                      {t.sentBy.kind === "campaign" && <MegaphoneIcon aria-hidden="true" />}
-                      <span>{t.sentBy.name}</span>
-                      <Dot />
-                    </>
-                  )}
-                  <span>{t.time}</span>
-                  {showState && (
-                    <>
-                      <Dot />
-                      <span className={cn(t.failed && "text-destructive")}>{t.state}</span>
-                    </>
-                  )}
-                </>
-              }
-            />
+            {t.instead ? (
+              <div className="self-center text-muted-foreground text-xs">{t.instead}</div>
+            ) : (
+              <MessageBubble
+                from={t.from}
+                text={t.text}
+                answers={t.answers}
+                picture={t.picture}
+                look={t.failed ? "failed" : made ? "made" : "written"}
+                why={t.failed ? t.why : undefined}
+                meta={
+                  <>
+                    {ours && t.sentBy && (
+                      <>
+                        {t.sentBy.kind === "automatic" && <ZapIcon aria-hidden="true" />}
+                        {t.sentBy.kind === "campaign" && <MegaphoneIcon aria-hidden="true" />}
+                        <span>{t.sentBy.name}</span>
+                        <Dot />
+                      </>
+                    )}
+                    {!ours && t.name && (
+                      <>
+                        <span>{t.name}</span>
+                        <Dot />
+                      </>
+                    )}
+                    <span>{t.time}</span>
+                    {t.note && (
+                      <>
+                        <Dot />
+                        <span>{t.note}</span>
+                      </>
+                    )}
+                    {showState && (
+                      <>
+                        <Dot />
+                        <span className={cn(t.failed && "text-destructive")}>{t.state}</span>
+                      </>
+                    )}
+                    {t.action}
+                  </>
+                }
+              />
+            )}
           </div>
         );
       })}

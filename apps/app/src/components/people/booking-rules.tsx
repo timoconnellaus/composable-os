@@ -117,6 +117,8 @@ function LimitForm({
   const [problem, setProblem] = useState<string | null>(null);
   const save = useOpMutation("person.limit.set");
   const clear = useOpMutation("person.limit.clear");
+  // Only where the business has turned health holds on (stage 177).
+  const hurt = useOp("health.hurt.choices", {}, { staleTime: 5 * 60_000 });
   const busy = save.isPending || clear.isPending;
   const change = (next: Partial<Draft>) => {
     setProblem(null);
@@ -256,6 +258,14 @@ function LimitForm({
             Put on hold
           </Link>
         </Button>
+        {hurt.data?.on ? (
+          <Button asChild variant="ghost" size="sm" className="max-md:h-11">
+            <Link to="/people/$id/hurt" params={{ id: personId }}>
+              <PlusIcon />
+              They got hurt here
+            </Link>
+          </Button>
+        ) : null}
       </div>
     </Form>
   );

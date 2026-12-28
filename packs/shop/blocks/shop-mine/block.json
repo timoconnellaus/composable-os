@@ -4,7 +4,7 @@
   "skin": "web",
   "operations": ["x.shop.myHires", "x.shop.giveUp"],
   "files": ["my-hires.tsx", "LICENSE"],
-  "dependsOn": ["ui-button", "ui-field"],
+  "dependsOn": ["ui-button", "ui-field", "ui-page-skeleton"],
   "packages": {
     "@composable-os/pack-shop": "*"
   }

@@ -8,6 +8,7 @@ import type { ToPay } from "./credit.ts";
 import { formatClock, formatMinor } from "./display.ts";
 import type { ClientHolding, PackClient, UseMutation, UseQuery } from "./hooks.ts";
 import { packHooks } from "./hooks.ts";
+import type { OrderLineExtras } from "./who.ts";
 
 /** A card somebody has with the business already: its brand, as the provider names it, and its end. */
 export interface SavedCard {
@@ -68,13 +69,21 @@ export type PayInAppOperations = {
   };
   "order.startInApp": {
     kind: "mutation";
-    input: { lines: { object: string; id: string; quantity?: number; priceId?: string }[] };
-    output: { id: string; expiresAt: string | null };
+    input: {
+      lines: ({
+        object: string;
+        id: string;
+        quantity?: number;
+        priceId?: string;
+      } & OrderLineExtras)[];
+      forPersonId?: string;
+    };
+    output: { id: string; total: number; expiresAt: string | null };
   };
   "subscription.inAppState": {
     kind: "query";
     input: { id: string };
-    output: { state: InAppOrderState };
+    output: { state: InAppOrderState; waits: boolean };
   };
 };
 
@@ -90,9 +99,10 @@ export interface PaySheet {
 
 /** What came of paying. `words` is what to say on the screen they are back on. */
 export type PayOutcome =
-  | { result: "paid" }
+  /** `waits`: a plan joined, and nothing is charged until its holder can train (stage 177). */
+  | { result: "paid"; waits?: true }
   /** The provider has the payment, and the host has not heard yet. Never "it failed". */
-  | { result: "paying" }
+  | { result: "paying"; waits?: true }
   /** Nothing was taken; what they were buying is still held. */
   | { result: "to_pay"; words: string }
   /** The time to pay ran out, or the host does not sell it in the app any more. */
@@ -185,7 +195,7 @@ export interface PayCalls {
   charge: (input: { id: string; amount: number }) => Promise<{
     status: "paid" | "declined" | "pending";
   }>;
-  state: (id: string) => Promise<{ state: InAppOrderState }>;
+  state: (id: string) => Promise<{ state: InAppOrderState; waits?: boolean }>;
   /** How long a wait takes; a test's takes none. */
   wait?: (ms: number) => Promise<void>;
 }
@@ -201,18 +211,23 @@ export async function hearHowItWent(
   { closed = PAY_WORDS.closed, minutes = null }: { closed?: string; minutes?: number | null } = {},
 ): Promise<PayOutcome> {
   let last: InAppOrderState | null = null;
+  let waits: { waits?: true } = {};
   for (const ms of [0, ...HEAR_AGAIN_MS]) {
     if (ms) await (calls.wait ?? wait)(ms);
     try {
-      last = (await calls.state(id)).state;
+      const now = await calls.state(id);
+      last = now.state;
+      waits = now.waits ? { waits: true } : {};
     } catch {
       last = null;
     }
-    if (last === "paid") return { result: "paid" };
+    if (last === "paid") return { result: "paid", ...waits };
     if (last === "gone") return { result: "gone", words: holdGoneWords(minutes) };
     if (last === "to_pay") return { result: "to_pay", words: closed };
   }
-  return last === "paying" ? { result: "paying" } : { result: "unknown", words: PAY_WORDS.offline };
+  return last === "paying"
+    ? { result: "paying", ...waits }
+    : { result: "unknown", words: PAY_WORDS.offline };
 }
 
 /** Keeps the page up until they are back, or until the host knows how it went. */

@@ -4,6 +4,7 @@
 //
 // Two ways in: `MyHiresScreen` is a section of My account for whoever has one, and the shop opens
 // `MyHiresPage` for whoever may take one.
+
 import { formatMajor } from "@composable-os/client";
 import {
   canGiveUp,
@@ -28,6 +29,7 @@ import { ItemRow } from "../native-base/item-row.tsx";
 import { List } from "../native-base/list.tsx";
 import { Banner } from "../native-base/notice.tsx";
 import { OptionRow } from "../native-base/option-row.tsx";
+import { PageSkeleton } from "../native-base/page-skeleton.tsx";
 import { Row } from "../native-base/row.tsx";
 import { Screen } from "../native-base/screen.tsx";
 import { Text } from "../native-base/text.tsx";
@@ -182,11 +184,7 @@ function Hires({ shop, frame }: { shop: MineHooks; frame: (inside: ReactNode) =>
   const [step, setStep] = useState<Step>(null);
   const [said, setSaid] = useState<string | null>(null);
   if (isPending) {
-    return frame(
-      <Text tone="muted" accessibilityRole="progressbar">
-        {t("shop.loading")}
-      </Text>,
-    );
+    return frame(<PageSkeleton shape="list" label="what you have on hire" />);
   }
   if (error || !data) {
     return frame(<Text accessibilityRole="alert">{t("shop.notLoaded")}</Text>);

@@ -1153,7 +1153,7 @@ describe("the review of PR #274", () => {
     const tool = { name: "list", humanOnly: false, permission: null, startedBy: admin.id };
     const input = { records: `${ext}.seat`, value: slot };
     expect((await invoke("agreement.listHealthNotes", input, asPack(ext, tool))).notes).toEqual([
-      { personId: subject, healthNote: true },
+      { personId: subject, healthNote: true, line: null },
     ]);
     // Every call is audited, with what was asked and not who is marked.
     const rows = await rawSql.all<{ result: string }>(

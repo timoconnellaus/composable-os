@@ -1,6 +1,7 @@
 // Gear and hire (agreed mock-up: .kim/mockups/gym/community/gym-screens.html, #gear): who has
 // something of ours and when it is due back, with one press when it is back, and what is kept for a
 // class to hand out. Lending is a panel beside the list. A day's-work screen.
+
 import { formatDayTime, type ScreenLinks } from "@composable-os/client";
 import {
   dueWords,
@@ -17,6 +18,7 @@ import { Button } from "../ui-button/button.tsx";
 import { FieldError } from "../ui-field/field.tsx";
 import { ItemButton, ItemContent, ItemDescription, ItemTitle } from "../ui-item/item.tsx";
 import { PageHeader } from "../ui-page-layout/page-layout.tsx";
+import { PageSkeleton } from "../ui-page-skeleton/page-skeleton.tsx";
 import { DockPanel, SideDock } from "../ui-side-dock/side-dock.tsx";
 import { LendPanel } from "./lend.tsx";
 import { LoanPanel } from "./loan.tsx";
@@ -105,7 +107,8 @@ export function GearAndHire({ shop, links }: { shop: GearHooks; links?: ScreenLi
   const [said, setSaid] = useState<Said | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const busy = giveBack.isPending || putBackOut.isPending || handOut.isPending;
-  if (asked.isPending) return <p aria-busy="true">{t("shop.loading")}</p>;
+  if (asked.isPending)
+    return <PageSkeleton shape="list" label="gear and hire" className="p-4 sm:p-6" />;
   if (asked.error || !asked.data) return <FieldError>{t("shop.notLoaded")}</FieldError>;
   const { out, needed, timezone } = asked.data;
   const again = async () => {

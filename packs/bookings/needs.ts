@@ -239,16 +239,22 @@ export async function notCovered(
     plansFor(ctx, klass),
     plansFor(ctx, klass, PASS_TYPE),
   ]);
+  // Only what this person could buy, where the host has said what that is (ADR 2423).
+  const buys = Array.isArray(details.covers) ? details.covers.map(String) : null;
   const offers: Covering[] = [
     ...plans.map(({ id, title }) => ({ kind: "plan" as const, id, title })),
     ...passes.map(({ id, title }) => ({ kind: "pass" as const, id, title })),
-  ];
+  ].filter(({ title }) => !buys || buys.includes(title));
   const held = details.reason === "not_covered" ? await heldOf(ctx, details) : null;
   const types = Array.isArray(held?.classTypes) ? held.classTypes.map(String) : [];
   const when =
     held && (!types.length || types.includes(String(klass.classType))) ? coversWhen(held) : null;
   const said = [
-    ...(when && held?.title ? [`${held.title} covers ${when}.`] : []),
+    ...(when && held?.title
+      ? [`${held.title} covers ${when}.`]
+      : details.reason === "not_covered" && typeof details.title === "string"
+        ? [`Your ${details.title} doesn't cover this class.`]
+        : []),
     ...(offers.length ? [inWords(String(klass.title ?? "This class"), offers)] : []),
   ];
   return said.length ? { message: said.join(" "), offers } : null;

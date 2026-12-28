@@ -65,11 +65,19 @@ Courses with set dates, teams and results, parties, and school groups.
 
 ## Status
 
-- **Step 1** — in progress — branch `claude/project-thread-zcqoe6` — The member price, free orders and
+- **Step 1** — built — PR #1393 — The member price, free orders and
   members first in the host. ADRs 2430 and 2431. No migration.
 
-- **Step 2** — not built — needs: step 1 — Who is coming
+- **Step 2** — built — PR #1393 — Who is coming: people on an order,
+  the three limits, and a guest's own link. ADR 2433. Migration 2630.
 
-- **Step 3** — not built — needs: step 2 — Pulling out
+- **Step 3** — built — PR #1393 — One place given up at a time, pay what
+  you like, and gifts. ADRs 2432 and 2434. Migration 2630.
 
-- **Step 4** — not built — needs: step 3 — The screens
+- **Step 4** — built — PR #1393 — The screens: the event page, Home
+  card and calendar in the app (`ticketing-native-events`), booking on a site (`ticketing-book-event`),
+  giving a ticket up from My tickets, a guest's page (`/waiver/<id>`, the one
+  staff's own links open), and staff's "Who's coming" on an
+  event. Member prices on casual visits and one to ones. No drawing shows most of them: they wait for the
+  owner's look. The next event has a card in the Home feed, and a group chat can be
+  for an event. Left: member prices in the shop (piece 45) and gear on a ticket.

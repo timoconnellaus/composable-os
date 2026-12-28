@@ -105,6 +105,9 @@ async function keptWith(ctx: HandlerContext, lender: Lender, sources: string[]):
       lends.states.out,
       lends.states.late,
     ])
+    // Whoever booked first keeps theirs, when a class moves to a time with fewer free.
+    .orderBy("created_at")
+    .orderBy("id")
     .execute()) as Kept[];
 }
 

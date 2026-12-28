@@ -43,7 +43,9 @@ describe("productPacks", () => {
     expect(files).toEqual([
       "automations.ts",
       "dashboards.ts",
+      "events.ts",
       "index.ts",
+      "messages/en.ts",
       "routine-mail.ts",
       "tools.ts",
     ]);

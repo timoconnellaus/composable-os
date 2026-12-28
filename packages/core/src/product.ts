@@ -57,18 +57,6 @@ export function productIdOf(env: object): string | null {
   return null;
 }
 
-/**
- * The client setting that gives a business's staff the one side menu (ADR 2700). It is the
- * operator's, per client (`cos client setting set <id> COS_SIDE_MENU on`), or a single-client
- * deployment's environment; no operation changes it.
- */
-export const SIDE_MENU_VAR = "COS_SIDE_MENU";
-
-/** Whether an environment's switch is on: "on" and nothing else, so a typo leaves today's menu. */
-export function sideMenuSwitch(env: object): boolean {
-  return (env as Record<string, unknown>)[SIDE_MENU_VAR] === "on";
-}
-
 /** The hash an environment pins its bespoke product by, trimmed; null when unset. */
 export function productDefinitionOf(env: object): string | null {
   const value = (env as Record<string, unknown>)[PRODUCT_DEFINITION_VAR];
@@ -187,8 +175,6 @@ function isSetupScreen(value: unknown): boolean {
 
 // Set once per isolate by the host Worker's entry: the deployment's own value, never a client's.
 let deployedProduct: string | null = null;
-/** The deployment's side menu switch, as `deployedProduct`. */
-let deployedSideMenu = false;
 /** The deployment's bespoke product, read from BLOBS; null when it pins none. */
 let deployedDefinition: Product | null = null;
 /** The deployment pins a bespoke product it could not read: it runs with no product. */
@@ -207,7 +193,6 @@ interface DefinitionEnv {
  */
 export async function setDeployedProduct(env: object | null): Promise<void> {
   deployedProduct = env ? productIdOf(env) : null;
-  deployedSideMenu = env ? sideMenuSwitch(env) : false;
   deployedDefinition = null;
   definitionRefused = false;
   const hash = env ? productDefinitionOf(env) : null;
@@ -245,15 +230,6 @@ export function deployedProductNow(): Product | null {
 export function currentProduct(): Product | null {
   if (clientScopesHeld()) return productById(currentClientScope()?.product);
   return deployedProductNow();
-}
-
-/**
- * Whether the business the code runs for has the one side menu (ADR 2700): its switch is on and
- * its product has one. False, everything is as it was before there was a side menu.
- */
-export function sideMenuOn(): boolean {
-  const on = clientScopesHeld() ? currentClientScope()?.sideMenu === true : deployedSideMenu;
-  return on && currentProduct()?.menu.sideMenu !== undefined;
 }
 
 /**

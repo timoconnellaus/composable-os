@@ -94,3 +94,8 @@ dependant's, whose form still takes answers by link, soonest to expire first and
 record is the form (by its published title), its moment the link's expiry, and its new `link` field
 the link's id, which the app sends back as `linkId` to open and answer the form; every other kind's
 `link` is null. It reads one statement for the links and two for each one listed.
+
+## Amended 2026-12-26, `agree_soon` (stage 178, [ADR 2380](2380-a-waiver-ends-on-a-day-and-its-rules-sit-beside-it.md))
+
+A tenth kind: something the customer, or a child they act for, signed runs out within 14 days. It
+leads to the same place as `agree` and goes once it is signed again.
