@@ -8,6 +8,7 @@ import { wearWords } from "../../../src/words.ts";
 import { WeightUnitContext } from "./exercise-card.tsx";
 import { ExerciseList } from "./exercise-list.tsx";
 import { EXERCISES, type ProgramExercise } from "./model.ts";
+import { type Person, PersonContext } from "./person.tsx";
 import { Shortcuts } from "./shortcuts.tsx";
 import { startWith, superset } from "./supersets.ts";
 
@@ -53,9 +54,32 @@ const [squat, press, row, ...others] = EXERCISES as [
 ];
 const START = startWith([squat, superset([press, row]), ...others]);
 
+const SAM: Person = {
+  name: "Sam",
+  progressions: {
+    "Front lever": {
+      current: { key: "Front lever 3", name: "One leg" },
+      done: {
+        "Front lever 1": "3 × 0:20, 3 Nov",
+        "Front lever 2": "3 × 0:12, 24 Nov",
+        "Front lever 3": "3 × 0:11, 21 Dec",
+      },
+    },
+  },
+};
+
 function Page() {
   const [size, setSize] = useState({ width: innerWidth, height: innerHeight });
   const [groups, setGroups] = useState(START);
+  const [person, setPerson] = useState(SAM);
+  const onCurrent = (progression: string, current?: { key: string; name: string }) =>
+    setPerson((all) => ({
+      ...all,
+      progressions: {
+        ...all.progressions,
+        [progression]: { done: all.progressions[progression]?.done ?? {}, current },
+      },
+    }));
   useEffect(() => {
     const on = () => setSize({ width: innerWidth, height: innerHeight });
     addEventListener("resize", on);
@@ -69,7 +93,10 @@ function Page() {
       >
         <ChromeShell chrome={{ ...chrome, width: size.width, height: size.height }}>
           <main className="min-h-0 flex-1 overflow-auto p-8 phone:p-4">
-            <ExerciseList groups={groups} onGroups={setGroups} />
+            <h1 className="mx-auto mb-4 max-w-2xl text-xl font-semibold">Program for Sam</h1>
+            <PersonContext value={{ person, onCurrent }}>
+              <ExerciseList groups={groups} onGroups={setGroups} />
+            </PersonContext>
           </main>
         </ChromeShell>
       </div>

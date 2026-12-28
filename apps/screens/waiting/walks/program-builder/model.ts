@@ -27,6 +27,8 @@ export interface ProgramExercise {
   sets: ProgramSet[];
   /** A progression: its levels, easiest first. What it asks for is then theirs. */
   levels?: ProgramExercise[];
+  /** Of a progression in a program for one person: the key of the level the coach picked. */
+  pick?: string;
 }
 
 /** Across the card, always in this order. */
@@ -270,6 +272,18 @@ const example = (
   added: [],
   sets: [1, 2, 3].map((id) => ({ id, type: "normal", weight, reps, time: "0:30" })),
 });
+const progression = (name: string, levels: [name: string, time: string][]): ProgramExercise => ({
+  ...example(name, ["Up", "Down"], "", ""),
+  type: "time",
+  levels: levels.map(([level, time], i) => ({
+    key: `${name} ${i + 1}`,
+    name: level,
+    type: "time",
+    moves: ["Up", "Down"],
+    added: [],
+    sets: [1, 2, 3].map((id) => ({ id, type: "normal", weight: "", reps: "8", time })),
+  })),
+});
 export const EXERCISES: ProgramExercise[] = [
   {
     ...example("Back squat", ["Down", "Up"], "60", "8"),
@@ -287,23 +301,18 @@ export const EXERCISES: ProgramExercise[] = [
   example("Seated row", ["Pull", "Return"], "40", "10"),
   example("Romanian deadlift", ["Down", "Up"], "50", "10"),
   {
-    ...example("Front lever", ["Up", "Down"], "", ""),
-    type: "time",
-    levels: (
-      [
-        ["Tuck", "0:15"],
-        ["Advanced tuck", "0:12"],
-        ["One leg", "0:10"],
-        ["Straddle", "0:08"],
-        ["Full", "0:05"],
-      ] as const
-    ).map(([name, time], i) => ({
-      key: `Front lever ${i + 1}`,
-      name,
-      type: "time",
-      moves: ["Up", "Down"],
-      added: [],
-      sets: [1, 2, 3].map((id) => ({ id, type: "normal", weight: "", reps: "8", time })),
-    })),
+    ...progression("Front lever", [
+      ["Tuck", "0:15"],
+      ["Advanced tuck", "0:12"],
+      ["One leg", "0:10"],
+      ["Straddle", "0:08"],
+      ["Full", "0:05"],
+    ]),
+    pick: "Front lever 4",
   },
+  progression("Handstand", [
+    ["Chest to wall", "0:40"],
+    ["Heels to wall", "0:30"],
+    ["Freestanding", "0:15"],
+  ]),
 ];

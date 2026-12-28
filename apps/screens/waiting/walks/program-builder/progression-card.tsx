@@ -21,6 +21,7 @@ import {
 import { useGlide } from "./glide.ts";
 import type { ProgramExercise } from "./model.ts";
 import { AddNote, ClinicianNotes, CoachNote, leaveToast, NoteIcon } from "./notes.tsx";
+import { LevelNow, LevelPick, pickOf } from "./person.tsx";
 
 export function ProgressionCard({
   progression,
@@ -44,6 +45,7 @@ export function ProgressionCard({
   place: Place | undefined;
 }) {
   const [open, setOpen] = useState(false);
+  const pick = pickOf(progression);
   const [openLevel, setOpenLevel] = useState<string>();
   // What stands by the time an Undo is pressed.
   const latest = useRef({ progression, levels });
@@ -82,8 +84,20 @@ export function ProgressionCard({
         <div className="flex min-h-10 min-w-0 flex-1 flex-col">
           <div className="flex min-h-10 flex-wrap items-center gap-x-2">
             <h2 className="text-lg leading-7 font-semibold">{progression.name}</h2>
+            <LevelPick
+              progression={progression}
+              onPick={(pick) => onChange({ ...latest.current.progression, pick })}
+            />
           </div>
-          <SetSummary exercise={progression} />
+          <div className="flex flex-wrap items-center gap-x-2 text-base">
+            {pick ? (
+              <span className="text-muted-foreground">
+                Level {levels.indexOf(pick) + 1} of {levels.length} ·
+              </span>
+            ) : null}
+            <SetSummary exercise={pick ?? progression} />
+          </div>
+          <LevelNow progression={progression} />
         </div>
         <CardMenu actions={actions} />
         <OpenButton open={open} what="levels" onOpen={setOpen} />
@@ -108,6 +122,7 @@ export function ProgressionCard({
               <LevelRow
                 level={level}
                 number={i + 1}
+                picked={level === pick}
                 open={openLevel === level.key}
                 onOpen={(open) => setOpenLevel(open ? level.key : undefined)}
                 onChange={(next) =>
@@ -154,6 +169,7 @@ function Path({ from, to }: { from: string; to: string }) {
 function LevelRow({
   level,
   number,
+  picked,
   open,
   onOpen,
   onChange,
@@ -161,6 +177,8 @@ function LevelRow({
 }: {
   level: ProgramExercise;
   number: number;
+  /** The one the program asks this person for. */
+  picked: boolean;
   open: boolean;
   onOpen: (open: boolean) => void;
   onChange: (change: Partial<ProgramExercise>) => void;
@@ -175,7 +193,12 @@ function LevelRow({
       <Path from={number === 1 ? "top-7" : "top-0"} to="bottom-0" />
       <header className="group/level flex cursor-grab items-start gap-3 px-4 py-2 select-none">
         <span className="relative grid h-10 w-10 shrink-0 place-items-center">
-          <span className="grid size-7 place-items-center rounded-full border border-foreground bg-card text-sm font-semibold tabular-nums">
+          <span
+            className={cn(
+              "grid size-7 place-items-center rounded-full border border-foreground bg-card text-sm font-semibold tabular-nums",
+              picked && "bg-foreground text-background",
+            )}
+          >
             <span className="pointer-fine:group-hover/level:hidden">{number}</span>
             <GripVerticalIcon
               aria-hidden
@@ -185,7 +208,10 @@ function LevelRow({
         </span>
         <div className="flex min-h-10 min-w-0 flex-1 flex-wrap items-center gap-x-3">
           {level.name ? (
-            <h3 className="font-semibold">{level.name}</h3>
+            <h3 className="font-semibold">
+              {level.name}
+              {picked ? <span className="sr-only">, in this program</span> : null}
+            </h3>
           ) : (
             <Input
               autoFocus
