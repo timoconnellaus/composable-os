@@ -205,9 +205,16 @@ function SetRows({
   const table = useRef<HTMLTableElement>(null);
   const [justAdded, setJustAdded] = useState<number>();
   const setSets = (next: ProgramSet[]) => onChange({ ...exercise, sets: next });
+  const addAfter = (i: number) => {
+    const set = sets[i];
+    if (!set) return;
+    const id = Math.max(...sets.map((s) => s.id)) + 1;
+    setJustAdded(id);
+    setSets(sets.toSpliced(i + 1, 0, { ...set, id }));
+  };
   const cell = "border-l border-border";
   return (
-    <>
+    <div className="relative mb-2">
       <div className="overflow-x-auto rounded-lg border border-border">
         <table ref={table} aria-label={`Sets of ${exercise.name}`} className="w-full table-fixed">
           <thead className="bg-muted text-sm text-muted-foreground">
@@ -309,7 +316,7 @@ function SetRows({
                       <XIcon aria-hidden />
                     </Button>
                   </div>
-                  {/* A copy goes in where the line is. Under the last set, "Add set" does it. */}
+                  {/* A copy goes in where the line is. The last set's plus is under the table. */}
                   {i < sets.length - 1 && sets.length < MAX_SETS ? (
                     <div className="pointer-events-none absolute inset-x-0 -bottom-2.5 z-10 grid h-5 place-items-center [@media(hover:hover)]:not-has-[:focus-visible]:not-group-hover/set:opacity-0">
                       <span className="absolute inset-x-0 h-0.5 bg-primary/70" aria-hidden />
@@ -317,11 +324,7 @@ function SetRows({
                         type="button"
                         aria-label={`Duplicate set ${labels[i]}`}
                         className="pointer-events-auto relative grid size-5 cursor-pointer place-items-center rounded-full bg-primary text-primary-foreground outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
-                        onClick={() => {
-                          const id = Math.max(...sets.map((s) => s.id)) + 1;
-                          setJustAdded(id);
-                          setSets(sets.toSpliced(i + 1, 0, { ...set, id }));
-                        }}
+                        onClick={() => addAfter(i)}
                       >
                         <PlusIcon className="size-3.5" aria-hidden />
                       </button>
@@ -333,16 +336,18 @@ function SetRows({
           </tbody>
         </table>
       </div>
-      <Button
-        size="sm"
-        className="self-start"
-        disabled={sets.length >= MAX_SETS}
-        onClick={() => setSets(withCount(sets, sets.length + 1))}
-      >
-        <PlusIcon aria-hidden />
-        Add set
-      </Button>
-    </>
+      {sets.length < MAX_SETS ? (
+        // Always there: a set at the end is what's added most.
+        <button
+          type="button"
+          aria-label="Add set"
+          className="absolute -bottom-3 left-1/2 z-10 grid size-6 -translate-x-1/2 cursor-pointer place-items-center rounded-full bg-primary text-primary-foreground outline-none after:absolute after:-inset-x-3 after:top-0 after:-bottom-3 focus-visible:ring-[3px] focus-visible:ring-ring/50"
+          onClick={() => addAfter(sets.length - 1)}
+        >
+          <PlusIcon className="size-4" aria-hidden />
+        </button>
+      ) : null}
+    </div>
   );
 }
 
