@@ -42,7 +42,7 @@ import {
   tempoExample,
   type WeightUnit,
 } from "./model.ts";
-import { AddNote, CoachNote, leaveToast, NoteIcon } from "./notes.tsx";
+import { AddNote, ClinicianNotes, CoachNote, leaveToast, NoteIcon } from "./notes.tsx";
 import { NumberField } from "./number-field.tsx";
 import { TempoGuide } from "./tempo-guide.tsx";
 
@@ -112,13 +112,15 @@ export function ExerciseCard({
         <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-foreground text-primary">
           <DumbbellIcon className="size-5" aria-hidden />
         </span>
-        <div className="flex min-h-10 min-w-0 flex-1 flex-col justify-center gap-0.5">
-          <div className="flex flex-wrap items-center gap-x-2">
+        <div className="flex min-h-10 min-w-0 flex-1 flex-col">
+          {/* As tall as the picture, open or closed, so nothing here moves. */}
+          <div className="flex min-h-10 flex-wrap items-center gap-x-2">
             <h2 className="text-lg leading-7 font-semibold">{exercise.name}</h2>
             <TypeMenu type={exercise.type} onType={(type) => onChange({ ...exercise, type })} />
-            <span className="flex">
+            <span className="flex gap-1">
               <NoteIcon kind="note" exercise={exercise} onChange={onNote} />
-              {open ? null : <NoteIcon kind="coachNote" exercise={exercise} onChange={onNote} />}
+              <NoteIcon kind="coachNote" exercise={exercise} onChange={onNote} />
+              <ClinicianNotes exercise={exercise} />
             </span>
           </div>
           {open ? null : <SetSummary exercise={exercise} />}

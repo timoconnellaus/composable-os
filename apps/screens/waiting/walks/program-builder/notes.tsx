@@ -11,7 +11,7 @@ import {
 import { toast } from "@composable-os/ui/components/sonner";
 import { Textarea } from "@composable-os/ui/components/textarea";
 import { cn } from "@composable-os/ui/lib/utils";
-import { ClipboardIcon, MessageSquareIcon, PlusIcon } from "lucide-react";
+import { EyeIcon, PencilIcon, PlusIcon, StethoscopeIcon } from "lucide-react";
 import { type ReactElement, useLayoutEffect, useRef, useState } from "react";
 import type { ProgramExercise } from "./model.ts";
 
@@ -24,7 +24,7 @@ const NOTES = {
     removed: "Note removed",
     seen: "The member sees this.",
     example: "Keep your heels down",
-    Icon: MessageSquareIcon,
+    Icon: PencilIcon,
   },
   coachNote: {
     name: "Coach note",
@@ -32,7 +32,7 @@ const NOTES = {
     removed: "Coach note removed",
     seen: "Only coaches see this.",
     example: "Show it from the side first",
-    Icon: ClipboardIcon,
+    Icon: EyeIcon,
   },
 };
 
@@ -143,22 +143,60 @@ function NotePopup({ kind, exercise, onChange, children }: NoteProps & { childre
   );
 }
 
-/** Beside the name: there is a note. A press opens it. */
+/** Beside the name, always: a press writes the note or opens it. It stands out once there is one. */
 export function NoteIcon(props: NoteProps) {
-  const { name, Icon } = NOTES[props.kind];
-  if (!props.exercise[props.kind]) return null;
+  const { name, add, Icon } = NOTES[props.kind];
+  const written = Boolean(props.exercise[props.kind]);
   return (
     <NotePopup {...props}>
       <Button
         variant="ghost"
         size="icon-sm"
-        aria-label={name}
-        title={name}
-        className="relative z-10 text-muted-foreground"
+        aria-label={written ? name : add}
+        title={written ? name : add}
+        className={cn(
+          "relative z-10",
+          written ? "bg-muted text-foreground" : "text-muted-foreground",
+        )}
       >
         <Icon aria-hidden />
       </Button>
     </NotePopup>
+  );
+}
+
+/** Beside the name only when a clinician has written one. Only for reading: it is written elsewhere. */
+export function ClinicianNotes({ exercise }: { exercise: ProgramExercise }) {
+  const notes = exercise.clinicianNotes ?? [];
+  if (notes.length === 0) return null;
+  const name = notes.length === 1 ? "Clinician note" : "Clinician notes";
+  return (
+    <Popover>
+      <PopoverTrigger asChild>
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          aria-label={name}
+          title={name}
+          className="relative z-10 bg-kind-amber/25 text-foreground hover:bg-kind-amber/40"
+        >
+          <StethoscopeIcon aria-hidden />
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent
+        align="start"
+        aria-label={name}
+        className="flex w-80 max-w-[calc(100vw-2rem)] flex-col gap-3 text-sm"
+      >
+        <PopoverTitle>{name}</PopoverTitle>
+        {notes.map((note) => (
+          <div key={note.text} className="flex flex-col gap-0.5">
+            <p>{note.text}</p>
+            <p className="text-muted-foreground">{note.by}</p>
+          </div>
+        ))}
+      </PopoverContent>
+    </Popover>
   );
 }
 
@@ -193,7 +231,7 @@ export function CoachNote(props: Omit<NoteProps, "kind">) {
   if (!text) return null;
   return (
     <div className="flex items-start gap-2 rounded-lg bg-muted px-3 py-2 text-sm">
-      <ClipboardIcon aria-hidden className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+      <EyeIcon aria-hidden className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
       <div className="flex min-w-0 flex-1 flex-col items-start">
         <NotePopup kind="coachNote" {...props}>
           <button

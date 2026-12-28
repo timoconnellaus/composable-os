@@ -20,6 +20,8 @@ export interface ProgramExercise {
   note?: string;
   /** Words only coaches see. */
   coachNote?: string;
+  /** Written by the member's physio or dietitian, never here. */
+  clinicianNotes?: { text: string; by: string }[];
   sets: ProgramSet[];
 }
 
@@ -265,6 +267,9 @@ export const EXERCISES: ProgramExercise[] = [
   {
     ...example("Overhead press", ["Up", "Down"], "30", "8"),
     coachNote: "Start with the light bars.",
+    clinicianNotes: [
+      { text: "No overhead pressing on the left shoulder.", by: "Robin Hale, physio" },
+    ],
   },
   example("Seated row", ["Pull", "Return"], "40", "10"),
 ];
