@@ -26,6 +26,7 @@ import { careSteps } from "./care.ts";
 import { communitySteps } from "./community.ts";
 import { doorSteps } from "./door.ts";
 import { familySteps } from "./family.ts";
+import { guestSteps } from "./guests.ts";
 import { healthSteps } from "./health.ts";
 import { levelSteps } from "./levels.ts";
 import { holdSteps, memberSteps, members, warningSteps } from "./members.ts";
@@ -69,6 +70,7 @@ function steps(o: DemoOptions): DemoStep[] {
     ...familySteps(o, classes),
     ...careSteps(o, people),
     ...roomSteps(o, random(o.seed + 2), people),
+    ...guestSteps(),
     ...levelSteps(o),
     ...healthSteps(),
     ...needSteps(o, people),
@@ -94,6 +96,7 @@ export const gym: DemoDataset = {
     "tickets paid through a pretend payment provider when no real one is connected.",
   gaps: [
     "There is no waiver: the words are yours to write, in Settings, Waivers and photos.",
+    "Nobody has brought a guest yet: bring one from Who's in now to see it.",
     "The Inbox is empty: it fills from email the business receives.",
     "Community shows the gym's own posts: members' posts are off until you turn them on, and only a member can write one.",
     "Nobody has a body scan or a goal: scans are off until you turn them on, and both are private to a member and their own coach, who are the only ones who can add one.",

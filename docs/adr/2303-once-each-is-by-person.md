@@ -30,3 +30,8 @@ An intro is once each. A past member with a second email address could take it a
 - A child who turned 18 is still not their parent: point 3 reads every link there was. Who counts as a
   child for a family price reads only the links that are open (ADR 2230).
 - "Once every 12 months" is not built: once each is for good.
+
+## Note (2026-12-28): the same rule for guests (stage 181)
+
+Who counts as the same person is in `customers/same-person.ts`, and a gym's limit on guests asks it too
+([ADR 2411](2411-a-guest-is-known-again-by-what-they-give.md)).

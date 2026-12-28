@@ -2027,6 +2027,10 @@
         "type": "text"
       }
     },
+    "guests": {
+      "people": "people",
+      "place": "inside"
+    },
     "icon": "door-open",
     "indexes": [
       [
@@ -3856,6 +3860,13 @@
         "readOnly": true,
         "type": "boolean"
       },
+      "guestOf": {
+        "description": "The {term:customer} who brings them, set by the host. Empty for everybody else.",
+        "label": "Guest of",
+        "readOnly": true,
+        "to": "person",
+        "type": "relation"
+      },
       "anywayRules": {
         "description": "What staff let them past when they were booked.",
         "label": "Let past",
@@ -4157,6 +4168,10 @@
           ]
         }
       }
+    },
+    "guests": {
+      "mark": "guestOf",
+      "place": "own"
     },
     "healthNotes": {
       "list": "class",

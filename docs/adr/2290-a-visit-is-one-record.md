@@ -47,3 +47,8 @@ someone who comes to a second one in that time has come to both.
 
 An opening by app, card, fob or code is a visit, at the time it happened, even when the door tells of it later
 ([ADR 2504](2504-what-a-door-says-happened.md)). Staff opening a door is not one.
+
+## Note (2026-12-28): a member's guest (stage 181)
+
+Somebody a member brings has visits of their own, counted like anyone's. What they came on is a row beside it
+(`core_guest_visit`, [ADR 2410](2410-one-rule-says-who-may-bring-a-guest.md)).

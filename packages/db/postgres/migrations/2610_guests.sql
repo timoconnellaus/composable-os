@@ -41,7 +41,7 @@ CREATE TABLE core_guest_visit (
   plan_id text COLLATE "C",
   pass_type text COLLATE "C",
   pass_id text COLLATE "C",
-  -- What they gave, as codes nobody can read, so the same details typed again are found again.
+  -- What they gave, hashed, so the same details typed again are found again.
   codes jsonb NOT NULL DEFAULT '[]' CHECK (jsonb_typeof(codes) = 'array'),
   -- Their own link, as a SHA-256 only.
   token_hash text COLLATE "C",

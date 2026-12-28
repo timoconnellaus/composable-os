@@ -2476,6 +2476,16 @@ an opening is a visit, and more than one person for one entry is `host.doorEntri
 `me.door.open`, `door.open` and a code held up to the tablet are judged as they are pressed. All of them are
 a person's: none is on MCP or open to an automation or a pack. No real lock company has a module yet.
 
+**Guests** ([ADRs 2410](adr/2410-one-rule-says-who-may-bring-a-guest.md) to 2413, `packages/core/src/guests/`;
+stage 181). A member brings a Person to a class, a room they booked, or for a visit: one `core_guest_visit`
+row, with who brings them, what it costs and what they gave, hashed. An object is open to guests by declaring
+`guests` (Bookings' `booking`: a place of their own; `roombooking`: inside the member's). `guests/rule.ts` judges for
+`me.guests.*` (the member), `guest.bring` (staff), `guest.visit.*` (the friend's link, `/guest/<id>`) and, through
+`mayComeIn`, every door. Guests are booked under one advisory lock and counted again in the write.
+`guests/follow.ts` gives a guest's place back with the member's; the app's minute step (`runGuestsDue`) follows what the
+host itself took away and settles a visit two hours after it ends, when a price goes to the member's next
+payment (`owing/`). Who is the same Person is `customers/same-person.ts`, shared with once-each offers.
+
 **`keepsHours` and opening hours** ([ADR 2050](adr/2050-opening-hours-and-special-days.md),
 [ADR 2051](adr/2051-a-thing-that-keeps-hours.md), `packages/core/src/opening/`; stage 145). A
 location has weekly opening hours, weekly staffed hours and special days in core tables, and an
