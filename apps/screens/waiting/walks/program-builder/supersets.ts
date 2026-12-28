@@ -73,6 +73,27 @@ export function moveOut(groups: Group[], key: string, before: number): Group[] {
   return filled(without(groups, key).toSpliced(before, 0, alone(moving)));
 }
 
+/** Into a progression, as the level before the one that stands at `before` now. */
+export function moveInto(
+  groups: Group[],
+  key: string,
+  progression: string,
+  before: number,
+): Group[] {
+  const moving = find(groups, key);
+  if (!moving || moving.levels) return groups;
+  return filled(
+    without(groups, key).map((g) => ({
+      ...g,
+      exercises: g.exercises.map((x) =>
+        x.key === progression && x.levels
+          ? { ...x, levels: x.levels.toSpliced(before, 0, moving) }
+          : x,
+      ),
+    })),
+  );
+}
+
 const moved = (all: ProgramExercise[], key: string, before: number) => {
   const at = all.findIndex((x) => x.key === key);
   const moving = all[at];

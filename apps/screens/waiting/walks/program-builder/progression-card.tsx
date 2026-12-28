@@ -20,7 +20,7 @@ import {
 } from "./exercise-card.tsx";
 import { useGlide } from "./glide.ts";
 import type { ProgramExercise } from "./model.ts";
-import { AddNote, CoachNote, leaveToast, NoteIcon } from "./notes.tsx";
+import { AddNote, ClinicianNotes, CoachNote, leaveToast, NoteIcon } from "./notes.tsx";
 
 export function ProgressionCard({
   progression,
@@ -213,6 +213,7 @@ function LevelRow({
             {open || level.coachNote ? (
               <NoteIcon kind="coachNote" exercise={level} onChange={onChange} />
             ) : null}
+            <ClinicianNotes exercise={level} />
           </span>
         </div>
         {actions.length > 0 ? <CardMenu actions={actions} /> : null}

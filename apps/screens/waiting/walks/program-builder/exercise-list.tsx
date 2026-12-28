@@ -8,7 +8,7 @@ import { useGlide, useHoldFill } from "./glide.ts";
 import { FIELDS, fieldProblem, type ProgramExercise, readField } from "./model.ts";
 import { NumberField } from "./number-field.tsx";
 import { ProgressionCard } from "./progression-card.tsx";
-import { find, type Group, join, moveOut, unevenText } from "./supersets.ts";
+import { find, type Group, join, moveInto, moveOut, unevenText } from "./supersets.ts";
 
 export function ExerciseList({
   groups,
@@ -43,7 +43,13 @@ export function ExerciseList({
     }
     const above = groups[g - 1]?.exercises.at(-1);
     const below = groups[g + 1]?.exercises[0];
+    const single = !group?.exercises[0]?.levels;
+    const nextTo = [above, below].filter((x) => single && !!x?.levels).filter((x) => !!x);
     return [
+      ...nextTo.map((x) => ({
+        label: `Add as a level of ${x.name}`,
+        onSelect: () => onGroups((all) => moveInto(all, key, x.key, x.levels?.length ?? 0)),
+      })),
       above && {
         label: `Superset with ${above.name}`,
         onSelect: () => onGroups((all) => join(all, key, above.key, "after")),

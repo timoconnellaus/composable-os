@@ -1,7 +1,7 @@
-// Dragging an exercise, or a level out of its progression or up and down it: into a gap it moves; held still over another, the two show as a superset.
+// Dragging an exercise, or a level, in or out of a progression: into a gap it moves; held still over another, the two show as a superset.
 import { type PointerEvent, type RefObject, useEffect, useRef, useState } from "react";
 import type { ProgramExercise } from "./model.ts";
-import { type Group, join, moveOut, moveWithin } from "./supersets.ts";
+import { find, type Group, join, moveInto, moveOut, moveWithin } from "./supersets.ts";
 
 const STARTS_AFTER = 6; // px, less is a press
 export const HOLD = 800; // ms over another exercise
@@ -16,6 +16,8 @@ interface Gap {
   inside: boolean;
   before: number;
   stays: boolean;
+  /** The progression it would become a level of. */
+  into?: string;
 }
 type Target = { kind: "gap"; gap: Gap } | { kind: "join"; to: string } | undefined;
 
@@ -65,16 +67,27 @@ function gapsWithin(boxes: DOMRect[], at: number): Gap[] {
   });
 }
 
+/** The open progression whose levels it is over, if it can be one of them. */
+function levelsUnder(list: HTMLElement, groups: Group[], key: string, y: number) {
+  // A progression can't be a level of another.
+  if (find(groups, key)?.levels) return undefined;
+  for (const { key: progression, levels } of groups.flatMap((g) => g.exercises)) {
+    if (!levels || !cardOf(list, levels[0]?.key ?? "")) continue;
+    const boxes = boxesOf(list, levels);
+    if (y > (boxes[0]?.top ?? 0) && y < (boxes.at(-1)?.bottom ?? 0) + LEAVES_BELOW)
+      return { progression, boxes, at: levels.findIndex((l) => l.key === key) };
+  }
+  return undefined;
+}
+
 /** Every place it can be put down from here, as it is all laid out now. */
 function gapsFor(list: HTMLElement, groups: Group[], key: string, y: number): Gap[] {
   const at = (all: ProgramExercise[]) => all.findIndex((x) => x.key === key);
-  // Over its own progression's levels a level goes up or down them; anywhere else it comes out.
-  const levels = groups.flatMap((g) => g.exercises).find((x) => at(x.levels ?? []) >= 0)?.levels;
-  if (levels) {
-    const boxes = boxesOf(list, levels);
-    if (y > (boxes[0]?.top ?? 0) && y < (boxes.at(-1)?.bottom ?? 0) + LEAVES_BELOW)
-      return gapsWithin(boxes, at(levels));
-  }
+  const over = levelsUnder(list, groups, key, y);
+  if (over)
+    return gapsWithin(over.boxes, over.at).map((gap) =>
+      over.at < 0 ? { ...gap, into: over.progression, stays: false } : gap,
+    );
   const boxes = groups.map((g) => ({
     cards: boxesOf(list, g.exercises),
     foot: boxOf(list, list.querySelector<HTMLElement>(`[data-rest="${CSS.escape(g.id)}"]`)),
@@ -144,12 +157,14 @@ export function useDrag(
         if (
           box &&
           shown &&
+          !levelsUnder(el, groups, key, at.y) &&
           inBox(new DOMRect(box.x, box.y, box.width, shown.bottom - box.y), at.x, at.y)
         )
           return;
       }
       // Not one it is in a superset with, and not the progression it is a level of.
-      const under = groups
+      const on = levelsUnder(el, groups, key, at.y) ? [] : groups;
+      const under = on
         .filter((g) => !g.exercises.some((x) => x.key === key))
         .flatMap((g) => g.exercises)
         .filter((x) => !x.levels?.some((l) => l.key === key))
@@ -201,6 +216,8 @@ export function useDrag(
       if (moving) {
         const { groups, onGroups } = now.current;
         if (target?.kind === "join") onGroups(join(groups, key, target.to, "after"));
+        else if (target?.gap.into)
+          onGroups(moveInto(groups, key, target.gap.into, target.gap.before));
         else if (target)
           onGroups(
             target.gap.inside
