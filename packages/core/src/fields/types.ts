@@ -280,6 +280,8 @@ export interface ObjectDefinition {
   bring?: BringManifest;
   /** Extension objects: a record that keeps what its person said about the gear, as declared. */
   bringOf?: BringOfManifest;
+  /** Extension objects: members may bring somebody to it (stage 181, ADR 2410), as declared. */
+  guests?: import("@composable-os/sdk").GuestsManifest;
   /** Extension objects: who can have it (stage 170, ADR 2300), local field names. */
   whoCan?: { who: string; away: string; postcodes: string; proofs: string; plans?: string };
   /** Extension objects: a record means its person has been here (ADR 2300), local field names. */

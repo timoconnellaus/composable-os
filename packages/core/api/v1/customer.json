@@ -3293,7 +3293,8 @@
         "additionalProperties": false
       },
       "invalidates": [
-        "guest.view"
+        "guest.view",
+        "guest.visit"
       ]
     },
     {
@@ -3462,6 +3463,543 @@
         "additionalProperties": false
       },
       "invalidates": []
+    },
+    {
+      "name": "guest.visit",
+      "description": "A guest's own page, from the link they were sent: who is bringing them, to what, when and where, what to bring, and what is still asked of them before they come. The link is for that one visit and ends with it. A wrong id, a wrong token and an old link are all not found. Read-only.",
+      "risk": "read",
+      "audiences": [
+        "customer"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The visit's id (gvi_…)"
+          },
+          "token": {
+            "type": "string",
+            "maxLength": 128,
+            "description": "The token in the link"
+          }
+        },
+        "required": [
+          "id",
+          "token"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "ready": {
+            "type": "boolean",
+            "description": "They have said they are coming"
+          },
+          "firstName": {
+            "type": "string"
+          },
+          "lastName": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "member": {
+            "description": "The first name of who brings them",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "business": {
+            "type": "string"
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "startsAt": {
+            "type": "string"
+          },
+          "endsAt": {
+            "type": "string"
+          },
+          "allDay": {
+            "type": "boolean"
+          },
+          "timezone": {
+            "type": "string"
+          },
+          "location": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "address": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "name",
+              "address"
+            ],
+            "additionalProperties": false
+          },
+          "bring": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "youngest": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "memberThere": {
+            "type": "boolean",
+            "description": "They get in once who brings them has checked in"
+          },
+          "asks": {
+            "type": "object",
+            "properties": {
+              "email": {
+                "type": "boolean"
+              },
+              "birthDate": {
+                "type": "boolean"
+              },
+              "news": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "email",
+              "birthDate",
+              "news"
+            ],
+            "additionalProperties": false
+          },
+          "parentSigns": {
+            "type": "boolean"
+          },
+          "documents": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "documentId": {
+                  "type": "string"
+                },
+                "number": {
+                  "type": "number"
+                },
+                "kind": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "body": {},
+                "tickLabel": {
+                  "type": "string"
+                },
+                "childTickLabel": {
+                  "description": "The tick label for a parent or guardian agreeing for a child, {name} for the child",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "questions": {
+                  "anyOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "key": {
+                            "type": "string"
+                          },
+                          "text": {
+                            "type": "string"
+                          },
+                          "childText": {
+                            "description": "As a parent or guardian is asked it, {name} where the child's first name goes",
+                            "type": "string"
+                          },
+                          "noteOnYes": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "key",
+                          "text",
+                          "noteOnYes"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "how": {
+                  "type": "string",
+                  "enum": [
+                    "typed",
+                    "drawn"
+                  ]
+                },
+                "effectiveFrom": {
+                  "type": "string"
+                },
+                "hash": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "documentId",
+                "number",
+                "kind",
+                "title",
+                "body",
+                "tickLabel",
+                "childTickLabel",
+                "questions",
+                "how",
+                "effectiveFrom",
+                "hash"
+              ],
+              "additionalProperties": false
+            },
+            "description": "What to read and agree to, in order"
+          },
+          "code": {
+            "type": "boolean",
+            "description": "There is a door code here, which guest.visit.code gives"
+          }
+        },
+        "required": [
+          "ready",
+          "firstName",
+          "lastName",
+          "member",
+          "business",
+          "title",
+          "startsAt",
+          "endsAt",
+          "allDay",
+          "timezone",
+          "location",
+          "bring",
+          "youngest",
+          "memberThere",
+          "asks",
+          "parentSigns",
+          "documents",
+          "code"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
+      "name": "guest.visit.code",
+      "description": "The door code, for a guest who may come in right now, from their own link; otherwise why not. Judged afresh on every call: show the code only for showFor seconds, and ask again. Each showing is recorded, and counts as coming in.",
+      "risk": "write",
+      "audiences": [
+        "customer"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The visit's id (gvi_…)"
+          },
+          "token": {
+            "type": "string",
+            "maxLength": 128,
+            "description": "The token in the link"
+          }
+        },
+        "required": [
+          "id",
+          "token"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "showFor": {
+            "description": "Seconds",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "reason": {
+            "description": "Why not, in words",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "code",
+          "showFor",
+          "reason"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "guest.view",
+        "guest.visit"
+      ]
+    },
+    {
+      "name": "guest.visit.confirm",
+      "description": "Say you are coming, from a guest's own link: your name, your email and date of birth when they are asked for, whether you want news and offers by text, and each document the page showed (typedName and agreements). Refused when you are too young, or have come as a guest as often as the business lets you. A parent or guardian signs for a child, at the desk.",
+      "risk": "write",
+      "audiences": [
+        "customer"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The visit's id (gvi_…)"
+          },
+          "token": {
+            "type": "string",
+            "maxLength": 128,
+            "description": "The token in the link"
+          },
+          "firstName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60
+          },
+          "lastName": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 60
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "email": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "birthDate": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "A date of birth, YYYY-MM-DD"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "news": {
+            "description": "News and offers by text, with the words you were asked in",
+            "type": "object",
+            "properties": {
+              "yes": {
+                "type": "boolean"
+              },
+              "wording": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 300
+              }
+            },
+            "required": [
+              "yes",
+              "wording"
+            ],
+            "additionalProperties": false
+          },
+          "typedName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "The name the person typed beside the box: personal data, never shown to an AI"
+          },
+          "agreements": {
+            "minItems": 1,
+            "maxItems": 20,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "versionId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64,
+                  "description": "The version read (agv_…)"
+                },
+                "signature": {
+                  "type": "object",
+                  "properties": {
+                    "width": {
+                      "type": "number",
+                      "const": 1000
+                    },
+                    "height": {
+                      "type": "number",
+                      "const": 400
+                    },
+                    "strokes": {
+                      "minItems": 1,
+                      "maxItems": 30,
+                      "type": "array",
+                      "items": {
+                        "minItems": 1,
+                        "maxItems": 5000,
+                        "type": "array",
+                        "items": {
+                          "type": "array",
+                          "prefixItems": [
+                            {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 1000
+                            },
+                            {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 400
+                            }
+                          ],
+                          "items": false,
+                          "minItems": 2,
+                          "maxItems": 2
+                        }
+                      }
+                    }
+                  },
+                  "required": [
+                    "width",
+                    "height",
+                    "strokes"
+                  ],
+                  "additionalProperties": false,
+                  "description": "A drawn signature as strokes in a 1000 by 400 box: personal data"
+                },
+                "answers": {
+                  "minItems": 1,
+                  "maxItems": 40,
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "key": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 40
+                      },
+                      "yes": {
+                        "type": "boolean"
+                      },
+                      "note": {
+                        "type": "string",
+                        "maxLength": 1000
+                      }
+                    },
+                    "required": [
+                      "key",
+                      "yes"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "description": "A health form's answers: health information, never shown to an AI or logged"
+                }
+              },
+              "required": [
+                "versionId"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "id",
+          "token",
+          "firstName"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "ready": {
+            "type": "boolean",
+            "const": true
+          },
+          "firstName": {
+            "type": "string"
+          },
+          "parentSigns": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "ready",
+          "firstName",
+          "parentSigns"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "guest.view",
+        "guest.visit"
+      ]
     },
     {
       "name": "invoice.checkout",
@@ -4461,6 +4999,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.guests",
+        "me.guests.check",
         "me.health",
         "me.health.letterForm",
         "me.location.get",
@@ -4706,6 +5246,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.guests",
+        "me.guests.check",
         "me.health",
         "me.health.letterForm",
         "me.location.get",
@@ -4917,6 +5459,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.guests",
+        "me.guests.check",
         "me.health",
         "me.health.letterForm",
         "me.location.get",
@@ -6397,6 +6941,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.guests",
+        "me.guests.check",
         "me.health",
         "me.health.letterForm",
         "me.location.get",
@@ -6576,6 +7122,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.guests",
+        "me.guests.check",
         "me.health",
         "me.health.letterForm",
         "me.location.get",
@@ -6839,6 +7387,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.guests",
+        "me.guests.check",
         "me.health",
         "me.health.letterForm",
         "me.location.get",
@@ -6904,6 +7454,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.guests",
+        "me.guests.check",
         "me.health",
         "me.health.letterForm",
         "me.location.get",
@@ -7223,6 +7775,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.guests",
+        "me.guests.check",
         "me.health",
         "me.health.letterForm",
         "me.location.get",
@@ -7520,6 +8074,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.guests",
+        "me.guests.check",
         "me.health",
         "me.health.letterForm",
         "me.location.get",
@@ -7779,6 +8335,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.guests",
+        "me.guests.check",
         "me.health",
         "me.health.letterForm",
         "me.location.get",
@@ -8127,6 +8685,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.guests",
+        "me.guests.check",
         "me.health",
         "me.health.letterForm",
         "me.location.get",
@@ -8544,6 +9104,9 @@
                       "bookings_only",
                       "staffed_only",
                       "needs",
+                      "guest_limit",
+                      "guest_age",
+                      "guest_member",
                       "birth_date_needed",
                       "too_young",
                       "with_adult",
@@ -8625,6 +9188,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.guests",
+        "me.guests.check",
         "me.health",
         "me.health.letterForm",
         "me.location.get",
@@ -8717,6 +9282,9 @@
                       "bookings_only",
                       "staffed_only",
                       "needs",
+                      "guest_limit",
+                      "guest_age",
+                      "guest_member",
                       "birth_date_needed",
                       "too_young",
                       "with_adult",
@@ -8796,6 +9364,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.guests",
+        "me.guests.check",
         "me.health",
         "me.health.letterForm",
         "me.location.get",
@@ -8873,6 +9443,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.guests",
+        "me.guests.check",
         "me.health",
         "me.health.letterForm",
         "me.location.get",
@@ -8950,6 +9522,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.guests",
+        "me.guests.check",
         "me.health",
         "me.health.letterForm",
         "me.location.get",
@@ -9133,6 +9707,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.guests",
+        "me.guests.check",
         "me.health",
         "me.health.letterForm",
         "me.location.get",
@@ -9227,6 +9803,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.guests",
+        "me.guests.check",
         "me.health",
         "me.health.letterForm",
         "me.location.get",
@@ -9302,6 +9880,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.guests",
+        "me.guests.check",
         "me.health",
         "me.health.letterForm",
         "me.location.get",
@@ -9377,6 +9957,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.guests",
+        "me.guests.check",
         "me.health",
         "me.health.letterForm",
         "me.location.get",
@@ -9478,6 +10060,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.guests",
+        "me.guests.check",
         "me.health",
         "me.health.letterForm",
         "me.location.get",
@@ -9559,6 +10143,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.guests",
+        "me.guests.check",
         "me.health",
         "me.health.letterForm",
         "me.location.get",
@@ -9692,6 +10278,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.guests",
+        "me.guests.check",
         "me.health",
         "me.health.letterForm",
         "me.location.get",
@@ -10477,6 +11065,9 @@
                       "bookings_only",
                       "staffed_only",
                       "needs",
+                      "guest_limit",
+                      "guest_age",
+                      "guest_member",
                       "birth_date_needed",
                       "too_young",
                       "with_adult",
@@ -10679,6 +11270,9 @@
                       "bookings_only",
                       "staffed_only",
                       "needs",
+                      "guest_limit",
+                      "guest_age",
+                      "guest_member",
                       "birth_date_needed",
                       "too_young",
                       "with_adult",
@@ -10761,6 +11355,906 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.guests",
+        "me.guests.check",
+        "me.health",
+        "me.health.letterForm",
+        "me.location.get",
+        "me.may",
+        "me.phone.alerts",
+        "me.portal",
+        "me.postcode.get",
+        "me.proof.list",
+        "me.sessions.list",
+        "me.warnings",
+        "my.get",
+        "my.given",
+        "my.list"
+      ]
+    },
+    {
+      "name": "me.guests",
+      "description": "Bringing a guest, as a signed-in customer: whether you can, who is coming with you, the free guest visits you have left and when they start again, and who you brought before, to pick again. Read-only.",
+      "risk": "read",
+      "audiences": [
+        "customer"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "on": {
+            "type": "boolean"
+          },
+          "visits": {
+            "type": "boolean",
+            "description": "A guest may come with nothing booked"
+          },
+          "memberThere": {
+            "type": "boolean",
+            "description": "You have to be there too"
+          },
+          "youngest": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "free": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "plan": {
+                  "type": "string"
+                },
+                "left": {
+                  "type": "number"
+                },
+                "of": {
+                  "type": "number"
+                },
+                "per": {
+                  "type": "string",
+                  "enum": [
+                    "month",
+                    "year"
+                  ]
+                },
+                "again": {
+                  "type": "string",
+                  "description": "The day they start again"
+                }
+              },
+              "required": [
+                "plan",
+                "left",
+                "of",
+                "per",
+                "again"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "coming": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "title": {
+                  "description": "The class type or the room; null: a visit",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "startsAt": {
+                  "type": "string"
+                },
+                "allDay": {
+                  "type": "boolean"
+                },
+                "timezone": {
+                  "type": "string"
+                },
+                "location": {
+                  "type": "string"
+                },
+                "record": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "object": {
+                          "type": "string"
+                        },
+                        "id": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "object",
+                        "id"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "ready": {
+                  "type": "boolean",
+                  "description": "They have said they are coming"
+                },
+                "emailed": {
+                  "type": "boolean",
+                  "description": "Their link was emailed; if not, you can pass it on"
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "title",
+                "startsAt",
+                "allDay",
+                "timezone",
+                "location",
+                "record",
+                "ready",
+                "emailed"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "before": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "visitId": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "visitId",
+                "name"
+              ],
+              "additionalProperties": false
+            },
+            "description": "Each person once, the newest first"
+          }
+        },
+        "required": [
+          "on",
+          "visits",
+          "memberThere",
+          "youngest",
+          "free",
+          "coming",
+          "before"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
+      "name": "me.guests.bring",
+      "description": "Bring somebody, as a signed-in customer: to a class, which books your own place too when you have none; to a room you have booked; or for a visit on a day. Both places are booked or neither is. expect is what me.guests.check said it costs: it is refused when that has changed. Their link is emailed when you give an address, else url is their page, to pass on.",
+      "risk": "write",
+      "audiences": [
+        "customer"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "to": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "object": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 81,
+                    "description": "A class, or the member's own room booking"
+                  },
+                  "id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64
+                  }
+                },
+                "required": [
+                  "object",
+                  "id"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "day": {
+                    "type": "string",
+                    "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                    "description": "A visit with nothing booked, on this day"
+                  },
+                  "location": {
+                    "description": "Left out, the main one",
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64
+                  }
+                },
+                "required": [
+                  "day"
+                ],
+                "additionalProperties": false
+              }
+            ],
+            "description": "What to bring them to"
+          },
+          "guest": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "visitId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64,
+                    "description": "Somebody brought before, by that visit"
+                  }
+                },
+                "required": [
+                  "visitId"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "firstName": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 60
+                  },
+                  "lastName": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 60
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "mobile": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 40,
+                        "pattern": "^\\+?[\\d\\s().-]{6,}$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "email": {
+                    "description": "Their link is emailed to it",
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 200
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "firstName"
+                ],
+                "additionalProperties": false
+              }
+            ],
+            "description": "Who to bring"
+          },
+          "expect": {
+            "type": "object",
+            "properties": {
+              "pay": {
+                "type": "string",
+                "enum": [
+                  "free",
+                  "pass",
+                  "price",
+                  "none",
+                  "room"
+                ],
+                "description": "free: one of a plan's free guest visits; pass: a visit from one of their passes; price: an amount; none: nothing; room: the room's own price is for everybody it is booked for"
+              },
+              "amount": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "pay",
+              "amount"
+            ],
+            "additionalProperties": false,
+            "description": "What you were told it costs"
+          }
+        },
+        "required": [
+          "to",
+          "guest",
+          "expect"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string",
+            "description": "Their first name"
+          },
+          "title": {
+            "type": "string"
+          },
+          "startsAt": {
+            "type": "string"
+          },
+          "bookedBoth": {
+            "type": "boolean",
+            "description": "The member's own place was booked with it"
+          },
+          "cost": {
+            "type": "object",
+            "properties": {
+              "pay": {
+                "type": "string",
+                "enum": [
+                  "free",
+                  "pass",
+                  "price",
+                  "none",
+                  "room"
+                ],
+                "description": "free: one of a plan's free guest visits; pass: a visit from one of their passes; price: an amount; none: nothing; room: the room's own price is for everybody it is booked for"
+              },
+              "amount": {
+                "description": "Minor units, for price",
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "currency": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "free": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "left": {
+                        "type": "number"
+                      },
+                      "of": {
+                        "type": "number"
+                      },
+                      "per": {
+                        "type": "string",
+                        "enum": [
+                          "month",
+                          "year"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "left",
+                      "of",
+                      "per"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "With this one used"
+              },
+              "pass": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "title": {
+                        "type": "string"
+                      },
+                      "left": {
+                        "type": [
+                          "number",
+                          "null"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "title",
+                      "left"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "pay",
+              "amount",
+              "currency",
+              "free",
+              "pass"
+            ],
+            "additionalProperties": false
+          },
+          "link": {
+            "type": "object",
+            "properties": {
+              "sent": {
+                "type": "string",
+                "enum": [
+                  "email",
+                  "member",
+                  "none"
+                ],
+                "description": "email: it was emailed to them; member: pass url on to them yourself; none: they give their details at the desk"
+              },
+              "url": {
+                "description": "For member: their page. Shown once",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "sent",
+              "url"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "title",
+          "startsAt",
+          "bookedBoth",
+          "cost",
+          "link"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "me.agreements.asked",
+        "me.agreements.due",
+        "me.agreements.get",
+        "me.agreements.list",
+        "me.agreements.pdf",
+        "me.attention",
+        "me.birthDate.get",
+        "me.birthday.get",
+        "me.calendar",
+        "me.calendarFeed.status",
+        "me.care.view",
+        "me.contact.choices",
+        "me.documents.get",
+        "me.documents.list",
+        "me.family",
+        "me.family.statement",
+        "me.family.tooOldOptions",
+        "me.family.view",
+        "me.get",
+        "me.getIn",
+        "me.guests",
+        "me.guests.check",
+        "me.health",
+        "me.health.letterForm",
+        "me.location.get",
+        "me.may",
+        "me.phone.alerts",
+        "me.portal",
+        "me.postcode.get",
+        "me.proof.list",
+        "me.sessions.list",
+        "me.warnings",
+        "my.get",
+        "my.given",
+        "my.list"
+      ]
+    },
+    {
+      "name": "me.guests.cancel",
+      "description": "Take back a guest you are bringing, as a signed-in customer. You keep your own place. They are told by email when we have their address.",
+      "risk": "write",
+      "audiences": [
+        "customer"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The guest's visit (gvi_…)"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "me.agreements.asked",
+        "me.agreements.due",
+        "me.agreements.get",
+        "me.agreements.list",
+        "me.agreements.pdf",
+        "me.attention",
+        "me.birthDate.get",
+        "me.birthday.get",
+        "me.calendar",
+        "me.calendarFeed.status",
+        "me.care.view",
+        "me.contact.choices",
+        "me.documents.get",
+        "me.documents.list",
+        "me.family",
+        "me.family.statement",
+        "me.family.tooOldOptions",
+        "me.family.view",
+        "me.get",
+        "me.getIn",
+        "me.guests",
+        "me.guests.check",
+        "me.health",
+        "me.health.letterForm",
+        "me.location.get",
+        "me.may",
+        "me.phone.alerts",
+        "me.portal",
+        "me.postcode.get",
+        "me.proof.list",
+        "me.sessions.list",
+        "me.warnings",
+        "my.get",
+        "my.given",
+        "my.list"
+      ]
+    },
+    {
+      "name": "me.guests.check",
+      "description": "What it would cost to bring somebody to a class, a room you have booked, or for a visit on a day, as a signed-in customer; refused with why you can't. guest, somebody you brought before, is checked too. bookBoth says that your own place is booked with it. Read-only.",
+      "risk": "read",
+      "audiences": [
+        "customer"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "to": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "object": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 81,
+                    "description": "A class, or the member's own room booking"
+                  },
+                  "id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64
+                  }
+                },
+                "required": [
+                  "object",
+                  "id"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "day": {
+                    "type": "string",
+                    "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                    "description": "A visit with nothing booked, on this day"
+                  },
+                  "location": {
+                    "description": "Left out, the main one",
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64
+                  }
+                },
+                "required": [
+                  "day"
+                ],
+                "additionalProperties": false
+              }
+            ],
+            "description": "What to bring them to"
+          },
+          "guest": {
+            "type": "object",
+            "properties": {
+              "visitId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64,
+                "description": "The guest's visit (gvi_…)"
+              }
+            },
+            "required": [
+              "visitId"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "to"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "startsAt": {
+            "type": "string"
+          },
+          "allDay": {
+            "type": "boolean"
+          },
+          "timezone": {
+            "type": "string"
+          },
+          "bookBoth": {
+            "type": "boolean"
+          },
+          "cost": {
+            "type": "object",
+            "properties": {
+              "pay": {
+                "type": "string",
+                "enum": [
+                  "free",
+                  "pass",
+                  "price",
+                  "none",
+                  "room"
+                ],
+                "description": "free: one of a plan's free guest visits; pass: a visit from one of their passes; price: an amount; none: nothing; room: the room's own price is for everybody it is booked for"
+              },
+              "amount": {
+                "description": "Minor units, for price",
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "currency": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "free": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "left": {
+                        "type": "number"
+                      },
+                      "of": {
+                        "type": "number"
+                      },
+                      "per": {
+                        "type": "string",
+                        "enum": [
+                          "month",
+                          "year"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "left",
+                      "of",
+                      "per"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "With this one used"
+              },
+              "pass": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "title": {
+                        "type": "string"
+                      },
+                      "left": {
+                        "type": [
+                          "number",
+                          "null"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "title",
+                      "left"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "pay",
+              "amount",
+              "currency",
+              "free",
+              "pass"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "title",
+          "startsAt",
+          "allDay",
+          "timezone",
+          "bookBoth",
+          "cost"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
+      "name": "me.guests.link",
+      "description": "A new link for a guest you are bringing, as a signed-in customer: emailed again, or given to you to pass on. The one before it stops working. At most 5 for one visit.",
+      "risk": "write",
+      "audiences": [
+        "customer"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The guest's visit (gvi_…)"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "sent": {
+            "type": "string",
+            "enum": [
+              "email",
+              "member",
+              "none"
+            ],
+            "description": "email: it was emailed to them; member: pass url on to them yourself; none: they give their details at the desk"
+          },
+          "url": {
+            "description": "For member: their page. Shown once",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "sent",
+          "url"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "me.agreements.asked",
+        "me.agreements.due",
+        "me.agreements.get",
+        "me.agreements.list",
+        "me.agreements.pdf",
+        "me.attention",
+        "me.birthDate.get",
+        "me.birthday.get",
+        "me.calendar",
+        "me.calendarFeed.status",
+        "me.care.view",
+        "me.contact.choices",
+        "me.documents.get",
+        "me.documents.list",
+        "me.family",
+        "me.family.statement",
+        "me.family.tooOldOptions",
+        "me.family.view",
+        "me.get",
+        "me.getIn",
+        "me.guests",
+        "me.guests.check",
         "me.health",
         "me.health.letterForm",
         "me.location.get",
@@ -11128,6 +12622,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.guests",
+        "me.guests.check",
         "me.health",
         "me.health.letterForm",
         "me.location.get",
@@ -11437,6 +12933,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.guests",
+        "me.guests.check",
         "me.health",
         "me.health.letterForm",
         "me.location.get",
@@ -11653,6 +13151,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.guests",
+        "me.guests.check",
         "me.health",
         "me.health.letterForm",
         "me.location.get",
@@ -11739,6 +13239,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.guests",
+        "me.guests.check",
         "me.health",
         "me.health.letterForm",
         "me.location.get",
@@ -11800,6 +13302,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.guests",
+        "me.guests.check",
         "me.health",
         "me.health.letterForm",
         "me.location.get",
@@ -11884,6 +13388,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.guests",
+        "me.guests.check",
         "me.health",
         "me.health.letterForm",
         "me.location.get",
@@ -11945,6 +13451,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.guests",
+        "me.guests.check",
         "me.health",
         "me.health.letterForm",
         "me.location.get",
@@ -12016,6 +13524,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.guests",
+        "me.guests.check",
         "me.health",
         "me.health.letterForm",
         "me.location.get",
@@ -12244,6 +13754,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.guests",
+        "me.guests.check",
         "me.health",
         "me.health.letterForm",
         "me.location.get",
@@ -12418,6 +13930,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.guests",
+        "me.guests.check",
         "me.health",
         "me.health.letterForm",
         "me.location.get",
@@ -12565,6 +14079,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.guests",
+        "me.guests.check",
         "me.health",
         "me.health.letterForm",
         "me.location.get",
@@ -12625,6 +14141,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.guests",
+        "me.guests.check",
         "me.health",
         "me.health.letterForm",
         "me.location.get",
@@ -12757,6 +14275,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.guests",
+        "me.guests.check",
         "me.health",
         "me.health.letterForm",
         "me.location.get",
@@ -12833,6 +14353,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.guests",
+        "me.guests.check",
         "me.health",
         "me.health.letterForm",
         "me.location.get",
@@ -27789,6 +29311,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.guests",
+        "me.guests.check",
         "me.health",
         "me.health.letterForm",
         "me.location.get",
@@ -28334,6 +29858,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.guests",
+        "me.guests.check",
         "me.health",
         "me.health.letterForm",
         "me.location.get",
@@ -29081,6 +30607,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.guests",
+        "me.guests.check",
         "me.health",
         "me.health.letterForm",
         "me.location.get",
@@ -29320,6 +30848,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.guests",
+        "me.guests.check",
         "me.health",
         "me.health.letterForm",
         "me.location.get",
@@ -29817,6 +31347,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.guests",
+        "me.guests.check",
         "me.health",
         "me.health.letterForm",
         "me.location.get",
@@ -30486,6 +32018,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.guests",
+        "me.guests.check",
         "me.health",
         "me.health.letterForm",
         "me.location.get",
@@ -31164,6 +32698,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.guests",
+        "me.guests.check",
         "me.health",
         "me.health.letterForm",
         "me.location.get",
@@ -31808,6 +33344,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.guests",
+        "me.guests.check",
         "me.health",
         "me.health.letterForm",
         "me.location.get",
@@ -32171,6 +33709,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.guests",
+        "me.guests.check",
         "me.health",
         "me.health.letterForm",
         "me.location.get",
@@ -32623,6 +34163,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.guests",
+        "me.guests.check",
         "me.health",
         "me.health.letterForm",
         "me.location.get",
@@ -33568,6 +35110,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.guests",
+        "me.guests.check",
         "me.health",
         "me.health.letterForm",
         "me.location.get",
@@ -33764,6 +35308,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.guests",
+        "me.guests.check",
         "me.health",
         "me.health.letterForm",
         "me.location.get",
@@ -37436,6 +38982,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.guests",
+        "me.guests.check",
         "me.health",
         "me.health.letterForm",
         "me.location.get",
@@ -39137,6 +40685,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.guests",
+        "me.guests.check",
         "me.health",
         "me.health.letterForm",
         "me.location.get",
@@ -39652,6 +41202,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.guests",
+        "me.guests.check",
         "me.health",
         "me.health.letterForm",
         "me.location.get",
@@ -41810,6 +43362,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.guests",
+        "me.guests.check",
         "me.health",
         "me.health.letterForm",
         "me.location.get",
@@ -42973,6 +44527,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.guests",
+        "me.guests.check",
         "me.health",
         "me.health.letterForm",
         "me.location.get",
@@ -43528,6 +45084,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.guests",
+        "me.guests.check",
         "me.health",
         "me.health.letterForm",
         "me.location.get",
@@ -44075,6 +45633,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.guests",
+        "me.guests.check",
         "me.health",
         "me.health.letterForm",
         "me.location.get",
@@ -46133,6 +47693,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.guests",
+        "me.guests.check",
         "me.health",
         "me.health.letterForm",
         "me.location.get",
@@ -46668,6 +48230,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.guests",
+        "me.guests.check",
         "me.health",
         "me.health.letterForm",
         "me.location.get",
@@ -47214,6 +48778,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.guests",
+        "me.guests.check",
         "me.health",
         "me.health.letterForm",
         "me.location.get",
@@ -48565,6 +50131,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.guests",
+        "me.guests.check",
         "me.health",
         "me.health.letterForm",
         "me.location.get",
@@ -48653,6 +50221,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.guests",
+        "me.guests.check",
         "me.health",
         "me.health.letterForm",
         "me.location.get",
@@ -49076,6 +50646,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.guests",
+        "me.guests.check",
         "me.health",
         "me.health.letterForm",
         "me.location.get",
@@ -49369,6 +50941,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.guests",
+        "me.guests.check",
         "me.health",
         "me.health.letterForm",
         "me.location.get",
@@ -49971,6 +51545,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.guests",
+        "me.guests.check",
         "me.health",
         "me.health.letterForm",
         "me.location.get",
@@ -50049,6 +51625,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.guests",
+        "me.guests.check",
         "me.health",
         "me.health.letterForm",
         "me.location.get",
@@ -50131,6 +51709,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.guests",
+        "me.guests.check",
         "me.health",
         "me.health.letterForm",
         "me.location.get",
@@ -50213,6 +51793,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.guests",
+        "me.guests.check",
         "me.health",
         "me.health.letterForm",
         "me.location.get",
@@ -50291,6 +51873,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.guests",
+        "me.guests.check",
         "me.health",
         "me.health.letterForm",
         "me.location.get",
@@ -50390,6 +51974,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.guests",
+        "me.guests.check",
         "me.health",
         "me.health.letterForm",
         "me.location.get",
@@ -50459,6 +52045,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.guests",
+        "me.guests.check",
         "me.health",
         "me.health.letterForm",
         "me.location.get",
@@ -50559,6 +52147,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.guests",
+        "me.guests.check",
         "me.health",
         "me.health.letterForm",
         "me.location.get",
@@ -50646,6 +52236,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.guests",
+        "me.guests.check",
         "me.health",
         "me.health.letterForm",
         "me.location.get",
@@ -50732,6 +52324,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.guests",
+        "me.guests.check",
         "me.health",
         "me.health.letterForm",
         "me.location.get",
@@ -50810,6 +52404,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.guests",
+        "me.guests.check",
         "me.health",
         "me.health.letterForm",
         "me.location.get",
@@ -50888,6 +52484,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.guests",
+        "me.guests.check",
         "me.health",
         "me.health.letterForm",
         "me.location.get",
@@ -51023,6 +52621,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.guests",
+        "me.guests.check",
         "me.health",
         "me.health.letterForm",
         "me.location.get",
@@ -51202,6 +52802,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.guests",
+        "me.guests.check",
         "me.health",
         "me.health.letterForm",
         "me.location.get",
@@ -52387,6 +53989,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.guests",
+        "me.guests.check",
         "me.health",
         "me.health.letterForm",
         "me.location.get",
@@ -52491,6 +54095,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.guests",
+        "me.guests.check",
         "me.health",
         "me.health.letterForm",
         "me.location.get",
@@ -52757,6 +54363,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.guests",
+        "me.guests.check",
         "me.health",
         "me.health.letterForm",
         "me.location.get",
@@ -53078,6 +54686,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.guests",
+        "me.guests.check",
         "me.health",
         "me.health.letterForm",
         "me.location.get",
@@ -53184,6 +54794,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.guests",
+        "me.guests.check",
         "me.health",
         "me.health.letterForm",
         "me.location.get",
@@ -53743,6 +55355,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.guests",
+        "me.guests.check",
         "me.health",
         "me.health.letterForm",
         "me.location.get",
@@ -53879,6 +55493,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.guests",
+        "me.guests.check",
         "me.health",
         "me.health.letterForm",
         "me.location.get",
@@ -55640,6 +57256,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.guests",
+        "me.guests.check",
         "me.health",
         "me.health.letterForm",
         "me.location.get",
@@ -56022,6 +57640,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.guests",
+        "me.guests.check",
         "me.health",
         "me.health.letterForm",
         "me.location.get",
@@ -56159,6 +57779,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.guests",
+        "me.guests.check",
         "me.health",
         "me.health.letterForm",
         "me.location.get",
@@ -56294,6 +57916,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.guests",
+        "me.guests.check",
         "me.health",
         "me.health.letterForm",
         "me.location.get",
@@ -56760,6 +58384,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.guests",
+        "me.guests.check",
         "me.health",
         "me.health.letterForm",
         "me.location.get",
@@ -56883,6 +58509,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.guests",
+        "me.guests.check",
         "me.health",
         "me.health.letterForm",
         "me.location.get",
@@ -57154,6 +58782,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.guests",
+        "me.guests.check",
         "me.health",
         "me.health.letterForm",
         "me.location.get",
@@ -57384,6 +59014,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.guests",
+        "me.guests.check",
         "me.health",
         "me.health.letterForm",
         "me.location.get",
@@ -57627,6 +59259,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.guests",
+        "me.guests.check",
         "me.health",
         "me.health.letterForm",
         "me.location.get",
@@ -58354,6 +59988,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.guests",
+        "me.guests.check",
         "me.health",
         "me.health.letterForm",
         "me.location.get",
@@ -58554,6 +60190,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.guests",
+        "me.guests.check",
         "me.health",
         "me.health.letterForm",
         "me.location.get",
@@ -58680,6 +60318,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.guests",
+        "me.guests.check",
         "me.health",
         "me.health.letterForm",
         "me.location.get",
@@ -58766,6 +60406,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.guests",
+        "me.guests.check",
         "me.health",
         "me.health.letterForm",
         "me.location.get",
@@ -59136,6 +60778,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.guests",
+        "me.guests.check",
         "me.health",
         "me.health.letterForm",
         "me.location.get",
@@ -59787,6 +61431,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.guests",
+        "me.guests.check",
         "me.health",
         "me.health.letterForm",
         "me.location.get",
@@ -59916,6 +61562,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.guests",
+        "me.guests.check",
         "me.health",
         "me.health.letterForm",
         "me.location.get",
@@ -61147,6 +62795,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.guests",
+        "me.guests.check",
         "me.health",
         "me.health.letterForm",
         "me.location.get",
@@ -61609,6 +63259,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.guests",
+        "me.guests.check",
         "me.health",
         "me.health.letterForm",
         "me.location.get",
@@ -61696,6 +63348,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.guests",
+        "me.guests.check",
         "me.health",
         "me.health.letterForm",
         "me.location.get",
@@ -62130,6 +63784,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.guests",
+        "me.guests.check",
         "me.health",
         "me.health.letterForm",
         "me.location.get",
@@ -62361,6 +64017,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.guests",
+        "me.guests.check",
         "me.health",
         "me.health.letterForm",
         "me.location.get",
@@ -63682,6 +65340,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.guests",
+        "me.guests.check",
         "me.health",
         "me.health.letterForm",
         "me.location.get",
@@ -63759,6 +65419,8 @@
         "me.family.view",
         "me.get",
         "me.getIn",
+        "me.guests",
+        "me.guests.check",
         "me.health",
         "me.health.letterForm",
         "me.location.get",

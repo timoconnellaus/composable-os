@@ -601,6 +601,18 @@ const REMAINING: Record<string, [reads: number, why: Why]> = {
   // live Person, and the staff report's names (subscriptions:manage); the customer's own offers
   // read only rows of their own account and Person.
   "subscriptions/offers.ts": [3, WHY.write],
+  // Whether two People are one, by address, mobile or name and date of birth: for the host's own limits
+  // (a guest's visits, stage 181). Only the codes are kept, and no caller is told whose they are.
+  "customers/same-person.ts": [6, WHY.org],
+  // Guests (stage 181, ADRs 2410 to 2413): the guest a member names or a link opens, matched against
+  // the People held; the first name of who brings them; the guests a member brought before; and the
+  // visits the minute step settles, whose bookings and charges it writes.
+  "guests/bring.ts": [1, WHY.write],
+  "guests/door.ts": [1, WHY.host],
+  "guests/link.ts": [3, WHY.write],
+  "guests/settle.ts": [2, WHY.host],
+  "guests/target.ts": [1, WHY.host],
+  "operations/guests.ts": [1, WHY.host],
   "family/requests.ts": [5, WHY.family],
   "family/signing.ts": [2, WHY.family],
   "family/too-old.ts": [1, WHY.family],

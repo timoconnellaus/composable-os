@@ -50,6 +50,7 @@ export * from "./document-rules.ts";
 export * from "./field-types.ts";
 export * from "./file-fields.ts";
 export * from "./gives.ts";
+export * from "./guests.ts";
 export * from "./intake.ts";
 export * from "./journey-signals.ts";
 export * from "./keeps-hours.ts";

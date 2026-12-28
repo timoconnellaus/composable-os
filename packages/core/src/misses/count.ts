@@ -11,7 +11,13 @@ import type { HandlerContext } from "../operation.ts";
 import { viewColumnOf } from "../records/columns.ts";
 import { localDateStart, localDaysBefore, localParts } from "../time/local.ts";
 import { orgReader, visibleSource } from "../visibility/index.ts";
-import { type CancelRule, type MissKind, type MissSettings, withChildField } from "./rule.ts";
+import {
+  type CancelRule,
+  guestField,
+  type MissKind,
+  type MissSettings,
+  withChildField,
+} from "./rule.ts";
 
 type DbContext = Pick<HandlerContext, "db">;
 
@@ -70,6 +76,7 @@ export async function countMisses(
         ${query.kind && order ? sql`AND ${col(order)} IS NULL` : sql``}
         ${query.kind && waived ? sql`AND ${col(waived)} IS NOT TRUE` : sql``})`
     : sql``;
+  const guest = guestField(object);
   const { rows } = await sql<{ n: number }>`
     SELECT count(*) AS n FROM ${sql.table(object.source)} r
     WHERE ${col(person)} = ${query.personId}
@@ -78,6 +85,7 @@ export async function countMisses(
       ${query.until ? sql`AND CAST(${col("missedAt")} AS timestamptz) < CAST(${query.until} AS timestamptz)` : sql``}
       ${states ? sql`AND ${state} IN (${sql.join(states)})` : sql``}
       ${together ? sql`AND NOT (${col(together)} IS TRUE AND ${state} IN (${sql.join(statesOf(rule, "late"))}))` : sql``}
+      ${guest ? sql`AND ${col(guest)} IS NULL` : sql``}
       ${query.except ? sql`AND r.id <> ${query.except}` : sql``}`.execute(ctx.db);
   return Number(rows[0]?.n ?? 0);
 }

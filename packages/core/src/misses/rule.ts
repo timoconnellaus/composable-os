@@ -105,6 +105,8 @@ export interface Booked {
    * child's alone.
    */
   withChild: boolean;
+  /** The place of somebody a member brought (ADR 2411): missing it counts for nothing. */
+  guest: boolean;
   currency: string | null;
   steps: CancelStepNow[];
   missedFee: number | null;
@@ -191,6 +193,7 @@ export async function readBooked(
     paidEach,
     charged,
     withChild: withChildField(object) !== null && flagOf(values[withChildField(object) as string]),
+    guest: guestField(object) !== null && textOf(values[guestField(object) as string]) !== null,
     currency,
     steps,
     missedFee: await amount(rule.missedFee),
@@ -200,6 +203,10 @@ export async function readBooked(
 /** The field saying a record is an adult's place with a child (`agesOf.adult.as`), or null. */
 export const withChildField = (object: ObjectDefinition): string | null =>
   object.agesOf?.adult?.as ?? null;
+
+/** The field saying who brought the person a record is for (`guests.mark`), or null. */
+export const guestField = (object: ObjectDefinition): string | null =>
+  object.guests?.place === "own" ? object.guests.mark : null;
 
 /** Whether the year's free ones are for this one at all. */
 export const mayBeFree = (booked: Booked, kind: MissKind): boolean =>

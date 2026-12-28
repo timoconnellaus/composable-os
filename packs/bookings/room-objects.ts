@@ -526,6 +526,8 @@ export const roomObjects = {
       ...GEAR_CHOICES,
       enter: ["pending", "booked"],
     },
+    // Who they bring is one of the people it is for (stage 181, ADR 2410).
+    guests: { place: "inside", people: "people" },
     // On hold, or limited in what they can book, rooms included (stage 146, ADR 2060).
     personRules: {
       person: "person",

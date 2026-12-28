@@ -1889,7 +1889,7 @@
         "required": ["signed"],
         "additionalProperties": false
       },
-      "invalidates": ["guest.view"]
+      "invalidates": ["guest.view", "guest.visit"]
     },
     {
       "name": "guest.view",
@@ -2029,6 +2029,460 @@
         "additionalProperties": false
       },
       "invalidates": []
+    },
+    {
+      "name": "guest.visit",
+      "description": "A guest's own page, from the link they were sent: who is bringing them, to what, when and where, what to bring, and what is still asked of them before they come. The link is for that one visit and ends with it. A wrong id, a wrong token and an old link are all not found. Read-only.",
+      "risk": "read",
+      "audiences": ["public"],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The visit's id (gvi_…)"
+          },
+          "token": {
+            "type": "string",
+            "maxLength": 128,
+            "description": "The token in the link"
+          }
+        },
+        "required": ["id", "token"],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "ready": {
+            "type": "boolean",
+            "description": "They have said they are coming"
+          },
+          "firstName": {
+            "type": "string"
+          },
+          "lastName": {
+            "type": ["string", "null"]
+          },
+          "member": {
+            "description": "The first name of who brings them",
+            "type": ["string", "null"]
+          },
+          "business": {
+            "type": "string"
+          },
+          "title": {
+            "type": ["string", "null"]
+          },
+          "startsAt": {
+            "type": "string"
+          },
+          "endsAt": {
+            "type": "string"
+          },
+          "allDay": {
+            "type": "boolean"
+          },
+          "timezone": {
+            "type": "string"
+          },
+          "location": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "address": {
+                "type": ["string", "null"]
+              }
+            },
+            "required": ["name", "address"],
+            "additionalProperties": false
+          },
+          "bring": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "youngest": {
+            "type": ["number", "null"]
+          },
+          "memberThere": {
+            "type": "boolean",
+            "description": "They get in once who brings them has checked in"
+          },
+          "asks": {
+            "type": "object",
+            "properties": {
+              "email": {
+                "type": "boolean"
+              },
+              "birthDate": {
+                "type": "boolean"
+              },
+              "news": {
+                "type": "boolean"
+              }
+            },
+            "required": ["email", "birthDate", "news"],
+            "additionalProperties": false
+          },
+          "parentSigns": {
+            "type": "boolean"
+          },
+          "documents": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "documentId": {
+                  "type": "string"
+                },
+                "number": {
+                  "type": "number"
+                },
+                "kind": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "body": {},
+                "tickLabel": {
+                  "type": "string"
+                },
+                "childTickLabel": {
+                  "description": "The tick label for a parent or guardian agreeing for a child, {name} for the child",
+                  "type": ["string", "null"]
+                },
+                "questions": {
+                  "anyOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "key": {
+                            "type": "string"
+                          },
+                          "text": {
+                            "type": "string"
+                          },
+                          "childText": {
+                            "description": "As a parent or guardian is asked it, {name} where the child's first name goes",
+                            "type": "string"
+                          },
+                          "noteOnYes": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": ["key", "text", "noteOnYes"],
+                        "additionalProperties": false
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "how": {
+                  "type": "string",
+                  "enum": ["typed", "drawn"]
+                },
+                "effectiveFrom": {
+                  "type": "string"
+                },
+                "hash": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "documentId",
+                "number",
+                "kind",
+                "title",
+                "body",
+                "tickLabel",
+                "childTickLabel",
+                "questions",
+                "how",
+                "effectiveFrom",
+                "hash"
+              ],
+              "additionalProperties": false
+            },
+            "description": "What to read and agree to, in order"
+          },
+          "code": {
+            "type": "boolean",
+            "description": "There is a door code here, which guest.visit.code gives"
+          }
+        },
+        "required": [
+          "ready",
+          "firstName",
+          "lastName",
+          "member",
+          "business",
+          "title",
+          "startsAt",
+          "endsAt",
+          "allDay",
+          "timezone",
+          "location",
+          "bring",
+          "youngest",
+          "memberThere",
+          "asks",
+          "parentSigns",
+          "documents",
+          "code"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
+      "name": "guest.visit.code",
+      "description": "The door code, for a guest who may come in right now, from their own link; otherwise why not. Judged afresh on every call: show the code only for showFor seconds, and ask again. Each showing is recorded, and counts as coming in.",
+      "risk": "write",
+      "audiences": ["public"],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The visit's id (gvi_…)"
+          },
+          "token": {
+            "type": "string",
+            "maxLength": 128,
+            "description": "The token in the link"
+          }
+        },
+        "required": ["id", "token"],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": ["string", "null"]
+          },
+          "showFor": {
+            "description": "Seconds",
+            "type": ["number", "null"]
+          },
+          "reason": {
+            "description": "Why not, in words",
+            "type": ["string", "null"]
+          }
+        },
+        "required": ["code", "showFor", "reason"],
+        "additionalProperties": false
+      },
+      "invalidates": ["guest.view", "guest.visit"]
+    },
+    {
+      "name": "guest.visit.confirm",
+      "description": "Say you are coming, from a guest's own link: your name, your email and date of birth when they are asked for, whether you want news and offers by text, and each document the page showed (typedName and agreements). Refused when you are too young, or have come as a guest as often as the business lets you. A parent or guardian signs for a child, at the desk.",
+      "risk": "write",
+      "audiences": ["public"],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The visit's id (gvi_…)"
+          },
+          "token": {
+            "type": "string",
+            "maxLength": 128,
+            "description": "The token in the link"
+          },
+          "firstName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60
+          },
+          "lastName": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 60
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "email": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "birthDate": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "A date of birth, YYYY-MM-DD"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "news": {
+            "description": "News and offers by text, with the words you were asked in",
+            "type": "object",
+            "properties": {
+              "yes": {
+                "type": "boolean"
+              },
+              "wording": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 300
+              }
+            },
+            "required": ["yes", "wording"],
+            "additionalProperties": false
+          },
+          "typedName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "The name the person typed beside the box: personal data, never shown to an AI"
+          },
+          "agreements": {
+            "minItems": 1,
+            "maxItems": 20,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "versionId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64,
+                  "description": "The version read (agv_…)"
+                },
+                "signature": {
+                  "type": "object",
+                  "properties": {
+                    "width": {
+                      "type": "number",
+                      "const": 1000
+                    },
+                    "height": {
+                      "type": "number",
+                      "const": 400
+                    },
+                    "strokes": {
+                      "minItems": 1,
+                      "maxItems": 30,
+                      "type": "array",
+                      "items": {
+                        "minItems": 1,
+                        "maxItems": 5000,
+                        "type": "array",
+                        "items": {
+                          "type": "array",
+                          "prefixItems": [
+                            {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 1000
+                            },
+                            {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 400
+                            }
+                          ],
+                          "items": false,
+                          "minItems": 2,
+                          "maxItems": 2
+                        }
+                      }
+                    }
+                  },
+                  "required": ["width", "height", "strokes"],
+                  "additionalProperties": false,
+                  "description": "A drawn signature as strokes in a 1000 by 400 box: personal data"
+                },
+                "answers": {
+                  "minItems": 1,
+                  "maxItems": 40,
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "key": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 40
+                      },
+                      "yes": {
+                        "type": "boolean"
+                      },
+                      "note": {
+                        "type": "string",
+                        "maxLength": 1000
+                      }
+                    },
+                    "required": ["key", "yes"],
+                    "additionalProperties": false
+                  },
+                  "description": "A health form's answers: health information, never shown to an AI or logged"
+                }
+              },
+              "required": ["versionId"],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": ["id", "token", "firstName"],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "ready": {
+            "type": "boolean",
+            "const": true
+          },
+          "firstName": {
+            "type": "string"
+          },
+          "parentSigns": {
+            "type": "boolean"
+          }
+        },
+        "required": ["ready", "firstName", "parentSigns"],
+        "additionalProperties": false
+      },
+      "invalidates": ["guest.view", "guest.visit"]
     },
     {
       "name": "invoice.checkout",

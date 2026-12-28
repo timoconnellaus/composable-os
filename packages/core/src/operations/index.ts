@@ -74,6 +74,7 @@ import { fileOperations } from "./file.ts";
 import { financeOperations } from "./finance.ts";
 import { followUpOperations } from "./follow-up.ts";
 import { giftCardOperations } from "./gift-card.ts";
+import { guestOperations } from "./guests.ts";
 import { healthOperations } from "./health.ts";
 import { homeLocationOperations } from "./home-location.ts";
 import { importOperations } from "./import.ts";
@@ -306,6 +307,7 @@ export const coreOperations = [
   ...comingOperations,
   ...familyOperations,
   ...waiverOperations,
+  ...guestOperations,
   ...careOperations,
   ...owingOperations,
   ...personHoldOperations,

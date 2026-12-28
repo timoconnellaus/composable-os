@@ -126,6 +126,9 @@ export const ID_PREFIXES = {
   /** A guest's link to sign, an email about a waiver, and an answer about photos (stage 178). */
   agreementLink: "agl",
   waiverMail: "wvm",
+  /** One time a member brings somebody, and the emails about it (stage 181). */
+  guestVisit: "gvi",
+  guestMail: "gvm",
   photoConsent: "phc",
   /** A yes on a health form to look at (stage 177, ADR 2370), what was sent, said and emailed. */
   healthCheck: "hck",

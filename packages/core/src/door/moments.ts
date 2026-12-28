@@ -86,7 +86,7 @@ export async function personMoments(
   span: Span,
 ): Promise<string[]> {
   const { db } = ctx;
-  const [held, stops, health, links, late, documents, adults] = await Promise.all([
+  const [held, stops, health, links, late, documents, adults, guest] = await Promise.all([
     db
       .selectFrom("core_allowance")
       .select(["object_type", "record_id", "valid_from", "valid_until", "zone"])
@@ -115,6 +115,7 @@ export async function personMoments(
     lateMoments(ctx, personId, places, span),
     askedAgain(ctx, personId, span),
     adultsGone(ctx, personId, booked, span),
+    guestMoments(ctx, personId, opensMost(places), span),
   ]);
   const pauses = await pausesPlanned(db, held);
   const opens = places.map((p) => p.door.opensBefore);
@@ -141,6 +142,7 @@ export async function personMoments(
     ...late,
     ...documents,
     ...adults,
+    ...guest,
     ...weeks,
   ].filter((at) => inside(span, at));
 }
@@ -188,6 +190,45 @@ async function adultsGone(
     .where("at", ">", iso(Date.parse(span.from) - long))
     .execute();
   return visits.map((v) => iso(Date.parse(v.at) + long));
+}
+
+const opensMost = (places: readonly PlaceFacts[]) => [
+  ...new Set(places.map((p) => p.door.opensBefore)),
+];
+
+/** When a visit a member brings them to opens a door, when it ends, and when that member has left. */
+async function guestMoments(
+  ctx: HandlerContext,
+  personId: string,
+  opens: readonly number[],
+  span: Span,
+): Promise<string[]> {
+  const visits = await ctx.db
+    .selectFrom("core_guest_visit")
+    .select(["member_id", "starts_at", "ends_at"])
+    .where("person_id", "=", personId)
+    .where("state", "in", ["coming", "came"])
+    .where("ends_at", ">", span.from)
+    .where("starts_at", "<", iso(Date.parse(span.until) + DAY_MS))
+    .execute();
+  if (!visits.length) return [];
+  const members = [...new Set(visits.flatMap((v) => v.member_id ?? []))];
+  const long = VISIT_HOURS * 3_600_000;
+  const came = members.length
+    ? await ctx.db
+        .selectFrom("core_visit")
+        .select("at")
+        .where("person_id", "in", members)
+        .where("at", ">", iso(Date.parse(span.from) - long))
+        .execute()
+    : [];
+  return [
+    ...visits.flatMap((v) => [
+      ...opens.map((minutes) => iso(Date.parse(v.starts_at) - minutes * 60_000)),
+      iso(Date.parse(v.ends_at)),
+    ]),
+    ...came.map((v) => iso(Date.parse(v.at) + long)),
+  ];
 }
 
 /** When something signed is to be signed again, within the span. */

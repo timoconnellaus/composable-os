@@ -37,6 +37,8 @@ export interface HostMailWaiting {
   warnings: boolean;
   /** An email about what somebody joined on, or about leaving, is due (ADR 2215). */
   subscriptions: boolean;
+  /** An email about a guest is due, or a visit of one is still to be settled (stage 181). */
+  guests: boolean;
 }
 
 /**
@@ -77,7 +79,12 @@ export async function hostMailWaiting(
       AS warnings,
     EXISTS (SELECT 1 FROM core_subscription_mail
       WHERE state IN ('queued', 'sending', 'waiting') AND next_at <= CAST(${at} AS timestamptz))
-      AS subscriptions`.execute(db);
+      AS subscriptions,
+    (EXISTS (SELECT 1 FROM core_guest_mail
+        WHERE state IN ('queued', 'sending', 'waiting') AND next_at <= CAST(${at} AS timestamptz))
+      OR EXISTS (SELECT 1 FROM core_guest_visit
+        WHERE settled_at IS NULL AND state IN ('coming', 'came', 'missed')))
+      AS guests`.execute(db);
   return {
     asks: Boolean(rows[0]?.asks),
     holds: Boolean(rows[0]?.holds),
@@ -88,6 +95,7 @@ export async function hostMailWaiting(
     waivers: Boolean(rows[0]?.waivers),
     warnings: Boolean(rows[0]?.warnings),
     subscriptions: Boolean(rows[0]?.subscriptions),
+    guests: Boolean(rows[0]?.guests),
   };
 }
 

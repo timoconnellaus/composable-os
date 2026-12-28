@@ -79,6 +79,9 @@ async function joinedOf(
     ])
     .where(person, "in", people);
   if (state && spec.states) query = query.where(state, "in", [...spec.states]);
+  // Somebody's guest has not been here on their own account: they are still new (ADR 2411).
+  const guest = object.guests?.place === "own" ? column(object.guests.mark) : null;
+  if (guest) query = query.where(guest, "is", null);
   const rows = (await query.execute()) as {
     id: string;
     person: string;

@@ -486,6 +486,9 @@ const REASON_LABELS: Record<DoorReasonCode, string> = {
   bookings_only: "Nothing booked now",
   staffed_only: "Only while staff are here",
   needs: "Something they need first",
+  guest_limit: "A guest who has come too often",
+  guest_age: "Too young for a guest",
+  guest_member: "Who brings them isn't here",
   birth_date_needed: "No date of birth",
   too_young: "Too young when nobody is on",
   with_adult: "Needs their adult here first",
@@ -719,7 +722,7 @@ export const visitCheckIn = defineOperation({
     await requirePerson(ctx, input.personId);
     const here = await placeNow(ctx, await requireLocation(ctx, input.location));
     // Staff are at the desk, so somebody is on, whatever the hours say.
-    const { reason, passed } = await mayComeIn(
+    const { reason, passed, guest } = await mayComeIn(
       ctx,
       input.personId,
       { ...here, staffed: { ...here.staffed, now: true } },
@@ -757,7 +760,7 @@ export const visitCheckIn = defineOperation({
       ...(passed.length ? { passed, reason: input.anyway?.reason ?? null } : {}),
     });
     if (ticks) await tick(ctx, ticks);
-    if (!bookings.length) await startAtDoor(ctx, input.personId);
+    if (!bookings.length && !guest) await startAtDoor(ctx, input.personId);
     return {
       result: "checked_in" as const,
       reason: null,
@@ -790,7 +793,18 @@ export const visitUndo = defineOperation({
     if (row.how === "class") {
       throw new ConflictError("Untick them on the class's list instead.", { rule: "visit_class" });
     }
-    ctx.write(ctx.db.deleteFrom("core_visit").where("id", "=", row.id));
+    ctx.write(
+      ctx.db.deleteFrom("core_visit").where("id", "=", row.id),
+      // Brought by a member, they are still to come (stage 181).
+      ctx.db
+        .updateTable("core_guest_visit")
+        .set({ state: "coming", updated_at: ctx.now })
+        .where("person_id", "=", row.person_id)
+        .where("state", "=", "came")
+        .where("booking_id", "is", null)
+        .where("settled_at", "is", null)
+        .where("ends_at", ">", ctx.now),
+    );
     ctx.recordChange({
       object: "person",
       id: row.person_id,
@@ -1092,7 +1106,7 @@ export const meGetInCode = defineOperation({
         rule: "no_door_code",
       });
     }
-    const { reason } = await mayComeIn(ctx, me, here, {
+    const { reason, guest } = await mayComeIn(ctx, me, here, {
       asked: "code",
       why: await hearsOf(ctx, me),
     });
@@ -1110,7 +1124,7 @@ export const meGetInCode = defineOperation({
       .executeTakeFirst();
     await queueDoorEvent(ctx, { location, personId: me, what: "shown" });
     queueVisit(ctx, { personId: me, location, at: ctx.now, how: "code" });
-    if (!(await cameFor(ctx, me, location)).length) await startAtDoor(ctx, me);
+    if (!guest && !(await cameFor(ctx, me, location)).length) await startAtDoor(ctx, me);
     return {
       code,
       showFor: SHOWN_SECONDS,
@@ -1184,7 +1198,10 @@ export const visitArrive = defineOperation({
     if (found.outcome === "locked") return answer("locked", { locked: found.entry });
     if (found.outcome === "not_found") return answer("not_found");
     const { personId } = found;
-    const { reason } = await mayComeIn(ctx, personId, here, { asked: "desk", why: { why: false } });
+    const { reason, guest } = await mayComeIn(ctx, personId, here, {
+      asked: "desk",
+      why: { why: false },
+    });
     if (reason) {
       await queueDoorEvent(ctx, {
         location,
@@ -1206,7 +1223,7 @@ export const visitArrive = defineOperation({
       record: next ? { object: next.object.name, id: next.id } : null,
     });
     if (next?.opens) await tick(ctx, next);
-    if (!bookings.length) await startAtDoor(ctx, personId);
+    if (!bookings.length && !guest) await startAtDoor(ctx, personId);
     const person = await ctx.db
       .selectFrom(visibleSource(orgReader(ctx.db), "person"))
       .select(["given_name", "display_name"])

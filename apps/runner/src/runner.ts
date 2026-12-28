@@ -35,6 +35,7 @@ import {
   runDoorsDue,
   runDuplicateCron,
   runFollowUpsDue,
+  runGuestsDue,
   runHealthSweep,
   runMissesDue,
   runOutsideListsDue,
@@ -56,6 +57,7 @@ import {
   sendAgreementAskMail,
   sendAgreementCopies,
   sendFamilyMail,
+  sendGuestMail,
   sendHealthMail,
   sendOfferMail,
   sendPersonStopMail,
@@ -613,6 +615,8 @@ export async function minuteTick(env: Env, at: Date) {
       offerMail: null,
       familyMail: null,
       waiverMail: null,
+      guests: null,
+      guestMail: null,
       owing: null,
       warningMail: null,
       subscriptionMail: null,
@@ -805,6 +809,21 @@ export async function minuteTick(env: Env, at: Date) {
       { waiting: hostMail?.waivers },
     ),
   );
+  // Guests (stage 181): a visit that is over or left behind, then their links and what is cancelled.
+  const guests = await minuteStep("guests", () =>
+    runGuestsDue(env.DB, {
+      clock: () => at,
+      floor: parseFloor(env.APPROVAL_FLOOR),
+      events: jobsEventSink(jobScopeOf(env)),
+      waiting: hostMail?.guests,
+    }),
+  );
+  const guestMail = await minuteStep("guest emails", () =>
+    sendGuestMail(
+      { db: env.DB.query, integrations: integrationRuntime(env), clock: () => at },
+      { waiting: hostMail?.guests },
+    ),
+  );
   // Money owed (stage 160, ADRs 2201 and 2202): emails about it, and amounts to give the payment
   // provider for someone's next payment.
   const owing = await minuteStep("money owed", () =>
@@ -921,6 +940,8 @@ export async function minuteTick(env: Env, at: Date) {
     offerMail,
     familyMail,
     waiverMail,
+    guests,
+    guestMail,
     owing,
     warningMail,
     subscriptionMail,

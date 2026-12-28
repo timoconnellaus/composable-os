@@ -50,6 +50,7 @@ import { loadDoor, planSources } from "../door/settings.ts";
 import { queueVisit } from "../door/visits.ts";
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "../errors.ts";
 import { getObject, listObjects } from "../fields/index.ts";
+import { guestVisitsNow } from "../guests/door.ts";
 import { newId } from "../ids.ts";
 import { homeOf } from "../locations/home.ts";
 import { defineOperation, type HandlerContext } from "../operation.ts";
@@ -129,7 +130,11 @@ async function queueCameIn(
     how: "door",
     record,
   });
-  if (starts && !booked) await startAtDoor(ctx, person);
+  if (!starts || booked) return;
+  // Somebody a member brings uses nothing of their own.
+  const { location_id: location } = door.row;
+  if ((await guestVisitsNow(ctx, person, location, ctx.now)).length) return;
+  await startAtDoor(ctx, person);
 }
 
 const judge = async (ctx: HandlerContext, person: string, door: HostDoor, why: Hears) =>

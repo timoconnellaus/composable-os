@@ -106,7 +106,7 @@ export interface StartedHeld {
 }
 
 /** The price of one now, in the major unit: the declared path, else the setting (ADR 0505). */
-async function priceNow(reader: PathReader, moves: MovesDefinition): Promise<unknown> {
+export async function priceNow(reader: PathReader, moves: MovesDefinition): Promise<unknown> {
   const price = moves.price?.field === undefined ? null : await reader.read(moves.price.field);
   if ((price === null || price === "") && moves.price?.setting !== undefined) {
     return reader.setting(moves.price.setting);

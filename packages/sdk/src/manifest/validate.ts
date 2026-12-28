@@ -32,6 +32,7 @@ import type { FieldTypeName } from "../field-types.ts";
 import { checkFileFields } from "../file-fields.ts";
 import { checkFormula, type FormulaFieldRef } from "../formula/compile.ts";
 import { checkObjectGives } from "../gives.ts";
+import { checkGuests } from "../guests.ts";
 import { checkObjectIntake } from "../intake.ts";
 import { journeySignalIssues } from "../journey-signals.ts";
 import { checkObjectKeepsHours } from "../keeps-hours.ts";
@@ -636,6 +637,7 @@ function validateWhole(
     checkObjectAgreements(m, name, object, contract);
     checkObjectAges(m, name, object, contract);
     checkObjectBring(m, name, object, contract);
+    checkGuests(m, name, object, contract);
     checkObjectWhoCan(m, name, object, contract);
     checkObjectNeeds(m, name, object, contract);
     checkObjectHealthNotes(m, name, object, contract);

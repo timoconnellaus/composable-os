@@ -7,6 +7,9 @@
 //   extra documents · the adult who is with them, who checks in first (stage 167) · the documents for
 //   getting in · money owed
 //
+// Somebody a member brings (stage 181, ADR 2412) has the visit they were booked for in place of a plan:
+// how often they have come, their age, and the member who checks in first (guests/door.ts).
+//
 // A booking with money still to pay opens nothing by itself (`personRules.came.paid`): where nothing
 // else lets them in, paying for it is what they are asked to do.
 //
@@ -24,6 +27,8 @@ import { ALONE_POINT, DOOR_POINT } from "../agreements/rules.ts";
 import { worksThere } from "../allowance/records.ts";
 import { waitsForStaff } from "../allowance/visits.ts";
 import { NotFoundError } from "../errors.ts";
+import { guestStops, guestVisitsNow } from "../guests/door.ts";
+import type { GuestVisit } from "../guests/rule.ts";
 import { homeOf, mainLocation } from "../locations/home.ts";
 import { refusalFor } from "../needs/enforce.ts";
 import { askedItems, needFacts } from "../needs/facts.ts";
@@ -71,6 +76,9 @@ export const DOOR_REASONS = [
   "bookings_only",
   "staffed_only",
   "needs",
+  "guest_limit",
+  "guest_age",
+  "guest_member",
   "birth_date_needed",
   "too_young",
   "with_adult",
@@ -271,6 +279,8 @@ export interface MayComeIn {
   passed: DoorReasonCode[];
   /** What they are booked into around now, soonest first. */
   booked: BookedNow[];
+  /** The visit a member brings them to, on now; null when something of their own is on. */
+  guest: GuestVisit | null;
 }
 
 /** How far ahead a booking is looked for, to say when the door opens for it. */
@@ -310,12 +320,18 @@ export async function mayComeIn(
     ) ?? (await bookedBetween(ctx, personId, ctx.now, ahead, here.place.id));
   const opens = later(ctx.now, here.door.opensBefore * 60_000);
   const booked = upcoming.filter((b) => b.startsAt <= opens);
+  const visits = await guestVisitsNow(ctx, personId, here.place.id, opens);
+  // One of their own around now is not judged as a guest's.
+  const own = booked.filter((b) => !visits.some((v) => v.booking_id === b.id));
+  const guest = own.some((b) => !b.unpaid) ? null : (visits[0] ?? null);
   const passed: DoorReasonCode[] = [];
-  for await (const reason of reasonsFor(ctx, personId, here, options, upcoming, booked)) {
-    if (reason.final || !options.past?.includes(reason.code)) return { reason, passed, booked };
+  for await (const reason of reasonsFor(ctx, personId, here, options, upcoming, booked, guest)) {
+    if (reason.final || !options.past?.includes(reason.code)) {
+      return { reason, passed, booked, guest };
+    }
     passed.push(reason.code);
   }
-  return { reason: null, passed, booked };
+  return { reason: null, passed, booked, guest };
 }
 
 const later = (now: string, ms: number) => new Date(Date.parse(now) + ms).toISOString();
@@ -328,6 +344,7 @@ async function* reasonsFor(
   options: { asked: "code" | "desk"; why: Hears; door?: DoorFor },
   upcoming: readonly BookedNow[],
   booked: readonly BookedNow[],
+  guest: GuestVisit | null,
 ): AsyncGenerator<DoorReason> {
   const now = ctx.now;
   const zone = here.place.timezone;
@@ -364,7 +381,13 @@ async function* reasonsFor(
     const { room } = door;
     const into = (b: BookedNow) => b.thing?.object === room.object && b.thing.id === room.id;
     const now = booked.filter(into);
-    if (!now.some((b) => !b.unpaid)) {
+    if (
+      guest &&
+      ((guest.thing_type === room.object && guest.thing_id === room.id) ||
+        now.some((b) => b.id === guest.booking_id))
+    ) {
+      yield* guestReasons(guest);
+    } else if (!now.some((b) => !b.unpaid)) {
       const toPay = now[0];
       const next = upcoming.find((b) => into(b) && !b.unpaid);
       const at = next ? later(next.startsAt, -here.door.opensBefore * 60_000) : null;
@@ -377,6 +400,15 @@ async function* reasonsFor(
   } else if (door) {
     yield* planReasons();
     yield* needsReason();
+  } else if (guest) {
+    // A plan of their own that lets them in now is theirs to use: they are nobody's guest.
+    let onPlan = true;
+    for await (const _ of planReasons()) {
+      onPlan = false;
+      break;
+    }
+    if (onPlan) yield* needsReason();
+    else yield* guestReasons(guest);
   } else if (!booked.some((b) => !b.unpaid)) {
     const toPay = booked[0];
     let onPlan = true;
@@ -478,6 +510,14 @@ async function* reasonsFor(
     yield refusal.rule === "birth_date_needed"
       ? says("birth_date_needed", "birth_date", refusal.message)
       : says("needs", refusal.from.length ? "book" : "message", refusal.message);
+  }
+
+  async function* guestReasons(visit: GuestVisit): AsyncGenerator<DoorReason> {
+    // Nothing booked for a time, it is a visit like any other: only while it is open.
+    if (!visit.object_type && !visit.host_id) yield* closedReason();
+    for await (const stop of guestStops(ctx, visit, { zone, alone })) {
+      yield says(stop.code, stop.step, stop.words);
+    }
   }
 
   function* closedReason(): Generator<DoorReason> {

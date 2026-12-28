@@ -1530,6 +1530,14 @@ export default defineExtension({
           description:
             "The place of an adult who comes with a child, made with the child's by the host.",
         },
+        guestOf: {
+          type: "relation",
+          label: "Guest of",
+          to: "person",
+          readOnly: true,
+          description:
+            "The {term:customer} who brings them, set by the host. Empty for everybody else.",
+        },
         // "Book anyway" (stage 144, ADR 2041): what staff let them past, written by the desk's tools.
         ...anywayFields(),
         // Who ticked the name (or marked a no-show), and when (step 7): the coach who was first.
@@ -1760,6 +1768,8 @@ export default defineExtension({
         // Ticked in, they came: a visit (stage 169, ADR 2290). The check-in tablet ticks them.
         came: { state: "attended", ends: "class.endsAt", at: "markedAt" },
       },
+      // Somebody a member brings has a place of their own, made with the member's (stage 181).
+      guests: { place: "own", mark: "guestOf" },
       // A place on the class while held, booked, attended or a no-show (ADR 0501).
       // Its waitlist (ADR 0520): a place given back before the class type's "waitlist stops"
       // time (else the organisation's) goes to the first waiter, whom the host moves in.

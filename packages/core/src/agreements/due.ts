@@ -233,6 +233,7 @@ export async function peopleFacts(
     dependant: number;
     child: number;
     member: boolean;
+    guest: boolean;
     link_as: "guest" | "watching" | null;
     home: string | null;
     today: string;
@@ -247,6 +248,8 @@ export async function peopleFacts(
           AND s.state IN ('trialing', 'active', 'past_due', 'paused'))
         OR EXISTS (SELECT 1 FROM core_allowance a WHERE a.person_id = p.id
           AND a.per <> 'total' AND a.live AND NOT a.trashed)) AS member,
+      EXISTS (SELECT 1 FROM core_guest_visit v WHERE v.person_id = p.id
+        AND v.state IN ('coming', 'came') AND v.ends_at > CAST(${now} AS timestamptz)) AS guest,
       (SELECT l."as" FROM core_agreement_link l WHERE l.person_id = p.id
         AND l.state <> 'cancelled' AND l.expires_at > CAST(${now} AS timestamptz) ORDER BY l.created_at DESC, l.id DESC LIMIT 1) AS link_as,
       coalesce((SELECT h.location_id FROM core_person_location h WHERE h.person_id = p.id),
@@ -263,7 +266,7 @@ export async function peopleFacts(
       child: Boolean(row.child),
       as: flag(row.member)
         ? "members"
-        : row.link_as === "guest"
+        : row.guest || row.link_as === "guest"
           ? "guests"
           : row.link_as === "watching"
             ? "watchers"
