@@ -3,7 +3,7 @@ import { type PointerEvent, type RefObject, useEffect, useRef, useState } from "
 import { type Group, join, moveOut, moveWithin } from "./supersets.ts";
 
 const STARTS_AFTER = 6; // px, less is a press
-const HOLD = 800; // ms over another exercise
+export const HOLD = 800; // ms over another exercise
 const STILL = 12; // px, moving more starts the wait again
 const EDGE = 16; // px at a card's top and bottom that belong to the gap beside it
 const SCROLLS_WITHIN = 56; // px of the top and bottom of the page
@@ -22,16 +22,25 @@ export interface Drag {
   x: number;
   y: number;
   target: Target;
+  /** The exercise it is held still over, and which hold it is, until the two join. */
+  held: { over: string; hold: number } | undefined;
 }
 
 const cardOf = (list: HTMLElement, name: string) =>
   list.querySelector<HTMLElement>(`[data-exercise="${CSS.escape(name)}"]`);
 
+/** Where a row is laid out, wherever it is drawn while it glides there. */
+const boxOf = (list: HTMLElement, el: HTMLElement | null | undefined) => {
+  if (!el) return undefined;
+  const at = list.getBoundingClientRect();
+  return new DOMRect(at.x + el.offsetLeft, at.y + el.offsetTop, el.offsetWidth, el.offsetHeight);
+};
+
 /** Every place the exercise can be put down, as it is laid out now. */
 function gapsFor(list: HTMLElement, groups: Group[], name: string): Gap[] {
   const boxes = groups.map((g) => ({
-    cards: g.exercises.map((x) => cardOf(list, x.name)?.getBoundingClientRect() ?? new DOMRect()),
-    foot: list.querySelector(`[data-rest="${CSS.escape(g.id)}"]`)?.getBoundingClientRect(),
+    cards: g.exercises.map((x) => boxOf(list, cardOf(list, x.name)) ?? new DOMRect()),
+    foot: boxOf(list, list.querySelector<HTMLElement>(`[data-rest="${CSS.escape(g.id)}"]`)),
   }));
   const top = (i: number) => boxes[i]?.cards[0]?.top ?? 0;
   const bottom = (i: number) => boxes[i]?.foot?.bottom ?? boxes[i]?.cards.at(-1)?.bottom ?? 0;
@@ -88,19 +97,26 @@ export function useDrag(
     let still = start;
     let over: string | undefined;
     let target: Target;
+    let hold = 0;
     let moving = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let frame = 0;
 
-    const show = () => setDrag({ name, ...at, target });
+    const show = () =>
+      setDrag({
+        name,
+        ...at,
+        target,
+        held: over && target?.kind !== "join" ? { over, hold } : undefined,
+      });
     const look = () => {
       const el = list.current;
       if (!el) return;
       const { groups } = now.current;
       if (target?.kind === "join") {
         const { to } = target;
-        const shown = el.querySelector("[data-joining]")?.getBoundingClientRect();
-        const box = cardOf(el, to)?.getBoundingClientRect();
+        const shown = boxOf(el, el.querySelector<HTMLElement>("[data-joining]"));
+        const box = boxOf(el, cardOf(el, to));
         // Between the two counts as on them.
         if (
           box &&
@@ -113,11 +129,12 @@ export function useDrag(
       const under = groups
         .filter((g) => g !== mates)
         .flatMap((g) => g.exercises)
-        .find((x) => inBox(cardOf(el, x.name)?.getBoundingClientRect(), at.x, at.y, EDGE))?.name;
+        .find((x) => inBox(boxOf(el, cardOf(el, x.name)), at.x, at.y, EDGE))?.name;
       if (under !== over || Math.hypot(at.x - still.x, at.y - still.y) > STILL) {
         clearTimeout(timer);
         over = under;
         still = at;
+        hold += 1;
         if (under)
           timer = setTimeout(() => {
             target = { kind: "join", to: under };

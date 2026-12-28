@@ -4,6 +4,7 @@ import { DumbbellIcon } from "lucide-react";
 import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
 import { useDrag } from "./drag.ts";
 import { type CardAction, ExerciseCard, StillCard } from "./exercise-card.tsx";
+import { useGlide, useHoldFill } from "./glide.ts";
 import { FIELDS, fieldProblem, type ProgramExercise, readField } from "./model.ts";
 import { NumberField } from "./number-field.tsx";
 import { type Group, join, moveOut, unevenText } from "./supersets.ts";
@@ -53,6 +54,9 @@ export function ExerciseList({
     ].filter((a) => !!a);
   };
 
+  const order = JSON.stringify([groups.map((g) => g.exercises.map((x) => x.name)), joining]);
+  useGlide(list, order, drag?.name);
+
   // The rest it would have once joined, worked out the way letting go does.
   const joined =
     dragged && joining
@@ -72,16 +76,20 @@ export function ExerciseList({
       rows.push(
         <div
           key={ghost ? "joining" : x.name}
+          data-row={ghost ? "joining" : x.name}
           data-exercise={ghost ? undefined : x.name}
           data-joining={ghost || undefined}
           onPointerDown={ghost ? undefined : (e) => onPointerDown(e, x.name)}
           className={cn(
-            "relative",
+            "relative transition-opacity duration-150",
             rows.length > 0 && (i === 0 ? "mt-6" : "mt-2"),
             !ghost && x.name === drag?.name && "opacity-40",
           )}
         >
-          {tied ? <Tie first={i === 0} /> : null}
+          {tied ? <Tie first={i === 0} faint={!ghost && drag?.held?.over === x.name} /> : null}
+          {ghost ? null : (
+            <HoldLine hold={drag?.held?.over === x.name ? drag.held.hold : undefined} />
+          )}
           {ghost ? (
             <StillCard exercise={x} />
           ) : (
@@ -92,7 +100,12 @@ export function ExerciseList({
     });
     if (tied)
       rows.push(
-        <div key={`rest ${group.id}`} data-rest={group.id} className="relative">
+        <div
+          key={`rest ${group.id}`}
+          data-row={`rest ${group.id}`}
+          data-rest={group.id}
+          className="relative"
+        >
           <Tie first={false} foot />
           <Rest
             rest={(shown.some((s) => s.ghost) ? joined : group)?.rest ?? ""}
@@ -117,13 +130,15 @@ export function ExerciseList({
       {drag && dragged ? (
         <div
           aria-hidden
-          className="pointer-events-none fixed z-50 flex items-center gap-2 rounded-lg border border-border bg-card py-1.5 pr-3 pl-1.5 font-semibold text-card-foreground shadow-lg"
-          style={{ left: drag.x + 14, top: drag.y + 10 }}
+          className="pointer-events-none fixed top-0 left-0 z-50"
+          style={{ transform: `translate(${drag.x + 14}px, ${drag.y + 10}px)` }}
         >
-          <span className="grid size-7 place-items-center rounded-md bg-foreground text-primary">
-            <DumbbellIcon className="size-4" />
-          </span>
-          {dragged.name}
+          <div className="flex origin-top-left items-center gap-2 rounded-lg border border-border bg-card py-1.5 pr-3 pl-1.5 font-semibold text-card-foreground shadow-lg transition-[opacity,scale] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] starting:scale-95 starting:opacity-0 motion-reduce:starting:scale-100">
+            <span className="grid size-7 place-items-center rounded-md bg-foreground text-primary">
+              <DumbbellIcon className="size-4" />
+            </span>
+            {dragged.name}
+          </div>
         </div>
       ) : null}
     </section>
@@ -131,15 +146,30 @@ export function ExerciseList({
 }
 
 /** One card's part of the line, up through the gap to the card before it. */
-function Tie({ first, foot }: { first: boolean; foot?: boolean }) {
+function Tie({ first, foot, faint }: { first: boolean; foot?: boolean; faint?: boolean }) {
   return (
     <span
       aria-hidden
       className={cn(
-        "absolute -left-3 w-1 bg-kind-teal",
+        "absolute -left-3 w-1 bg-kind-teal transition-opacity duration-150",
+        faint && "opacity-25",
         first ? "top-0 rounded-t-full" : "-top-2",
         foot ? "bottom-2 rounded-b-full" : "bottom-0",
       )}
+    />
+  );
+}
+
+/** Fills down the card's side while another is held over it. Full, the two join. */
+function HoldLine({ hold }: { hold: number | undefined }) {
+  const line = useRef<HTMLSpanElement>(null);
+  useHoldFill(line, hold);
+  return (
+    <span
+      ref={line}
+      aria-hidden
+      data-holding={hold === undefined ? undefined : ""}
+      className="absolute inset-y-0 -left-3 w-1 origin-top [transform:scaleY(0)] rounded-full bg-kind-teal"
     />
   );
 }
@@ -192,10 +222,10 @@ function GapLine({
       data-gap={inside ? "inside" : "outside"}
       aria-hidden
       className={cn(
-        "pointer-events-none absolute right-0 z-20 h-1 -translate-y-1/2 rounded-full bg-foreground",
+        "pointer-events-none absolute top-0 right-0 z-20 h-1 rounded-full bg-foreground transition-[opacity,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] starting:opacity-0 motion-reduce:transition-opacity",
         inside ? "left-0" : "-left-3",
       )}
-      style={{ top }}
+      style={{ transform: `translateY(${top - 2}px)` }}
     />
   );
 }
