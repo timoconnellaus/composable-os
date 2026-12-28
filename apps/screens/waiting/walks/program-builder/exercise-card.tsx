@@ -1,4 +1,4 @@
-// One exercise in a workout: one line while its sets are the same, a row for each set once opened.
+// One exercise in a workout: its sets summed up while closed, a row for each once opened.
 import { Button } from "@composable-os/ui/components/button";
 import {
   DropdownMenu,
@@ -17,6 +17,7 @@ import {
   Fragment,
   type KeyboardEvent,
   type ReactNode,
+  type RefObject,
   useContext,
   useEffect,
   useLayoutEffect,
@@ -41,6 +42,7 @@ import {
   tempoExample,
   type WeightUnit,
 } from "./model.ts";
+import { AddNote, CoachNote, leaveToast, NoteIcon } from "./notes.tsx";
 import { NumberField } from "./number-field.tsx";
 import { TempoGuide } from "./tempo-guide.tsx";
 
@@ -98,6 +100,9 @@ export function ExerciseCard({
   onChange: (next: ProgramExercise) => void;
 }) {
   const [open, setOpen] = useState(false);
+  const latest = useRef(exercise);
+  latest.current = exercise;
+  const onNote = (change: Partial<ProgramExercise>) => onChange({ ...latest.current, ...change });
   return (
     <article
       aria-label={exercise.name}
@@ -111,8 +116,18 @@ export function ExerciseCard({
           <div className="flex flex-wrap items-center gap-x-2">
             <h2 className="text-lg leading-7 font-semibold">{exercise.name}</h2>
             <TypeMenu type={exercise.type} onType={(type) => onChange({ ...exercise, type })} />
+            <span className="flex">
+              <NoteIcon kind="note" exercise={exercise} onChange={onNote} />
+              {open ? null : <NoteIcon kind="coachNote" exercise={exercise} onChange={onNote} />}
+            </span>
           </div>
           {open ? null : <SetSummary exercise={exercise} />}
+          {open && !(exercise.note && exercise.coachNote) ? (
+            <div className="-ml-3 flex flex-wrap">
+              <AddNote kind="note" exercise={exercise} onChange={onNote} />
+              <AddNote kind="coachNote" exercise={exercise} onChange={onNote} />
+            </div>
+          ) : null}
         </div>
         <Button
           variant="ghost"
@@ -129,7 +144,8 @@ export function ExerciseCard({
           />
         </Button>
       </header>
-      {open ? <SetRows exercise={exercise} onChange={onChange} /> : null}
+      {open ? <CoachNote exercise={exercise} onChange={onNote} /> : null}
+      {open ? <SetRows exercise={exercise} latest={latest} onChange={onChange} /> : null}
     </article>
   );
 }
@@ -193,9 +209,12 @@ function SetSummary({ exercise }: { exercise: ProgramExercise }) {
 
 function SetRows({
   exercise,
+  latest,
   onChange,
 }: {
   exercise: ProgramExercise;
+  /** The exercise as it is by the time an Undo is pressed, the card closed or not. */
+  latest: RefObject<ProgramExercise>;
   onChange: (next: ProgramExercise) => void;
 }) {
   const { sets, type, added } = exercise;
@@ -258,7 +277,15 @@ function SetRows({
     const before = now.current;
     if (before.sets.length === 1) return false;
     setSets(before.sets.toSpliced(i, 1));
-    toast("Set removed", { action: { label: "Undo", onClick: () => onChange(before) } });
+    const gone = before.sets.slice(i, i + 1);
+    // Put back where it was, leaving alone what has changed since.
+    const undo = () => {
+      leaveToast();
+      goTo.current = { row: i, column: 1 };
+      const { sets } = latest.current;
+      onChange({ ...latest.current, sets: sets.toSpliced(i, 0, ...gone) });
+    };
+    toast("Set removed", { action: { label: "Undo", onClick: undo } });
     return true;
   };
 

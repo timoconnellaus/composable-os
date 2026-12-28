@@ -16,6 +16,10 @@ export interface ProgramExercise {
   moves: [first: string, second: string];
   /** The fields somebody added. Each keeps its numbers while it is off. */
   added: Field[];
+  /** Words for the member. */
+  note?: string;
+  /** Words only coaches see. */
+  coachNote?: string;
   sets: ProgramSet[];
 }
 
@@ -252,7 +256,15 @@ const example = (
   sets: [1, 2, 3].map((id) => ({ id, type: "normal", weight, reps, time: "0:30" })),
 });
 export const EXERCISES: ProgramExercise[] = [
-  example("Back squat", ["Down", "Up"], "60", "8"),
-  example("Overhead press", ["Up", "Down"], "30", "8"),
+  {
+    ...example("Back squat", ["Down", "Up"], "60", "8"),
+    note: "Keep your heels down and your chest up.",
+    coachNote:
+      "Show it from the side first, then have everyone do five with just the bar. Watch for knees falling in on the way up. Anyone who can’t keep their heels down can stand on small plates.",
+  },
+  {
+    ...example("Overhead press", ["Up", "Down"], "30", "8"),
+    coachNote: "Start with the light bars.",
+  },
   example("Seated row", ["Pull", "Return"], "40", "10"),
 ];
