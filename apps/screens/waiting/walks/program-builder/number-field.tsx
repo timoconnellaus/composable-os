@@ -97,8 +97,7 @@ export function NumberField({
           onBlur={keep}
           onKeyDown={onKeyDown}
           className={cn(
-            "border-transparent text-center font-semibold tabular-nums shadow-none md:text-base",
-            !editing && "caret-transparent",
+            "border-transparent text-center font-semibold tabular-nums shadow-none focus:placeholder:text-transparent md:text-base",
             className,
           )}
         />
