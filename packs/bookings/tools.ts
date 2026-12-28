@@ -91,6 +91,7 @@ import {
   cancelChildren,
   childrenThere,
   goesToo,
+  guestsGoToo,
   namesList,
   pairRefusal,
   withInput,
@@ -1849,6 +1850,8 @@ export const cancel = defineTool({
     // A drop-in (ADR 0560) gets its money back, not a use: read which this booking is.
     let dropIn = false;
     let adultToo: AdultToo | null = null;
+    // Whom they bring to it, by first name: their places go too.
+    let guests: string[] = [];
     // A parent cancelling a child's reads the child's name.
     let child: string | null = null;
     // What they get for each booking it cancels, where the business gives make-ups (stage 182): said
@@ -1876,6 +1879,7 @@ export const cancel = defineTool({
           : inTime(done),
         gives.also,
         adultToo && goesToo(adultToo, done, late !== null),
+        !done && guests.length && guestsGoToo(guests),
       ];
       return {
         result: done ? state : ("preview" as const),
@@ -1910,11 +1914,13 @@ export const cancel = defineTool({
       // The host's dry run: the state "cancel" would enter now (ADR 0503), whose place goes too (ADR
       // 2271), and what a late one costs (ADR 2240), with the children's there with them.
       const asked = async () => {
-        const resolved = await ctx.ops.call<{ state: string; adultToo: typeof adultToo }>(
-          "state.resolve",
-          { object: BOOKING, id: input.bookingId, request: "cancel" },
-        );
+        const resolved = await ctx.ops.call<{
+          state: string;
+          adultToo: typeof adultToo;
+          guests?: string[];
+        }>("state.resolve", { object: BOOKING, id: input.bookingId, request: "cancel" });
         adultToo = resolved.adultToo;
+        guests = resolved.guests ?? [];
         if (resolved.state !== "late_cancelled") return null;
         return costOfAll(
           await Promise.all([own, ...children].map((one) => costOfCancel(ctx, one.id))),

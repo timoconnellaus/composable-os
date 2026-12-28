@@ -161,6 +161,12 @@ export const goesToo = (adult: AdultToo, done: boolean, late = false): string =>
   return `${goes}${late ? ", with no fee of its own" : ""}${gets}.`;
 };
 
+/** "Tom's place goes too." */
+export const guestsGoToo = (names: readonly string[]): string =>
+  names.length === 1
+    ? `${names[0]}'s place goes too.`
+    : `The places of ${namesList(names)} go too.`;
+
 /** Cancels the children's bookings before the adult's; one that cannot be stops there. */
 export async function cancelChildren(
   ctx: Ctx,

@@ -4,7 +4,9 @@
 import type { CoreDatabase } from "@composable-os/db";
 import type { Kysely } from "kysely";
 import { photosOf } from "../care/store.ts";
+import type { ObjectDefinition } from "../fields/types.ts";
 import { jsonList } from "../records/common.ts";
+import { holds } from "./target.ts";
 
 type Db = Kysely<CoreDatabase>;
 
@@ -94,4 +96,24 @@ export async function guestsWith(
     .orderBy("id")
     .execute();
   return [...new Set(rows.map((r) => r.first_name))];
+}
+
+/** The first names of the guests whose places go with a member's own booking when it enters `state`. */
+export async function guestsGoing(
+  db: Db,
+  object: ObjectDefinition,
+  id: string,
+  state: string,
+): Promise<string[]> {
+  if (!object.guests || holds(object, state)) return [];
+  const rows = await db
+    .selectFrom("core_guest_visit")
+    .select("first_name")
+    .where("host_type", "=", object.name)
+    .where("host_id", "=", id)
+    .where("state", "=", "coming")
+    .orderBy("created_at")
+    .orderBy("id")
+    .execute();
+  return rows.map((r) => r.first_name);
 }
