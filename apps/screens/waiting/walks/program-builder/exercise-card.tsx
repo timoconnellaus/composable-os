@@ -215,7 +215,12 @@ export function ExerciseCard({
               <ClinicianNotes exercise={exercise} />
             </span>
           </div>
-          {open ? null : <SetSummary exercise={exercise} />}
+          {open ? null : (
+            <div className="flex flex-wrap gap-x-3">
+              <SetSummary exercise={exercise} />
+              <When />
+            </div>
+          )}
           {open ? null : <LastTime exercise={exercise} />}
           {open && !(exercise.note && exercise.coachNote) ? (
             <div className="-ml-3 flex flex-wrap">
@@ -241,6 +246,12 @@ export function BlockNumber({ number }: { number: string | undefined }) {
       {number}
     </span>
   ) : null;
+}
+
+/** Its turn, in a block whose exercises take turns. */
+export function When() {
+  const when = useContext(RoundContext)?.when;
+  return when ? <p className="text-base text-muted-foreground tabular-nums">{when}</p> : null;
 }
 
 export function CardMenu({ actions, className }: { actions: CardAction[]; className?: string }) {
@@ -341,8 +352,10 @@ export function SetSummary({ exercise }: { exercise: ProgramExercise }) {
   const unit = useContext(WeightUnitContext);
   const inRound = useContext(RoundContext);
   if (exercise.levels) return <p className="text-base">{levelsText(exercise.levels)}</p>;
-  if (inRound)
-    return <p className="text-base tabular-nums">{roundText(exercise, unit, inRound.count)}</p>;
+  if (inRound) {
+    const text = roundText(exercise, unit, inRound);
+    return text ? <p className="text-base tabular-nums">{text}</p> : null;
+  }
   const groups = setGroups(exercise);
   return (
     <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-base tabular-nums">
@@ -388,6 +401,7 @@ export function SetRows(props: RowsProps) {
     <Rows
       {...props}
       rounds={round.count ? "each" : "alike"}
+      reps={round.reps}
       exercise={{
         ...exercise,
         sets: rounds.map((asks, i) => ({ ...asks, id: i + 1, type: "normal" })),
@@ -409,9 +423,12 @@ function Rows({
   latest,
   onChange,
   rounds,
+  reps,
 }: RowsProps & {
   /** As many as the block says, so none is added or taken away here. Uncounted, all are alike. */
   rounds?: "each" | "alike";
+  /** Set for the whole block, so only read here. */
+  reps?: string | undefined;
 }) {
   const { sets, type, added } = exercise;
   const shown = rounds ? roundFieldsOf(exercise) : fieldsOf(exercise);
@@ -629,33 +646,39 @@ function Rows({
                 ) : null}
                 {shown.map((f) => (
                   <td key={f} className={cn(cell, "p-0")}>
-                    <NumberField
-                      label={`${FIELDS[f].name}, ${rounds === "alike" ? "each round" : `${what} ${labels[i]}`}`}
-                      value={set[f] ?? ""}
-                      example={f === "tempo" ? tempoExample(exercise.moves) : FIELDS[f].example}
-                      offered={sets[i - 1]?.[f]}
-                      hint={FIELDS[f].hint}
-                      guide={
-                        f === "tempo"
-                          ? tempoGuide(
-                              exercise.moves,
-                              sets[i - 1]?.tempo || tempoExample(exercise.moves),
-                            )
-                          : undefined
-                      }
-                      problem={(typed) => fieldProblem(f, typed, unit)}
-                      read={(typed) => readField(f, typed, unit)}
-                      onChange={(v) =>
-                        setSets(sets.map((s) => (s.id === set.id ? { ...s, [f]: v } : s)))
-                      }
-                      onStep={(by) =>
-                        table.current
-                          ?.querySelectorAll<HTMLInputElement>(`input[data-field="${f}"]`)
-                          [i + by]?.focus()
-                      }
-                      field={f}
-                      className="h-10 rounded-none px-1 focus-visible:ring-2 focus-visible:ring-inset"
-                    />
+                    {f === "reps" && reps ? (
+                      <span className="grid h-10 place-items-center text-muted-foreground tabular-nums">
+                        {reps}
+                      </span>
+                    ) : (
+                      <NumberField
+                        label={`${FIELDS[f].name}, ${rounds === "alike" ? "each round" : `${what} ${labels[i]}`}`}
+                        value={set[f] ?? ""}
+                        example={f === "tempo" ? tempoExample(exercise.moves) : FIELDS[f].example}
+                        offered={sets[i - 1]?.[f]}
+                        hint={FIELDS[f].hint}
+                        guide={
+                          f === "tempo"
+                            ? tempoGuide(
+                                exercise.moves,
+                                sets[i - 1]?.tempo || tempoExample(exercise.moves),
+                              )
+                            : undefined
+                        }
+                        problem={(typed) => fieldProblem(f, typed, unit)}
+                        read={(typed) => readField(f, typed, unit)}
+                        onChange={(v) =>
+                          setSets(sets.map((s) => (s.id === set.id ? { ...s, [f]: v } : s)))
+                        }
+                        onStep={(by) =>
+                          table.current
+                            ?.querySelectorAll<HTMLInputElement>(`input[data-field="${f}"]`)
+                            [i + by]?.focus()
+                        }
+                        field={f}
+                        className="h-10 rounded-none px-1 focus-visible:ring-2 focus-visible:ring-inset"
+                      />
+                    )}
                   </td>
                 ))}
                 <td className="p-0 pr-1.5">

@@ -27,6 +27,7 @@ import {
   type ProgramExercise,
   type ProgramSet,
   pastKey,
+  secondsOf,
   setGroups,
   setText,
   type WeightUnit,
@@ -64,8 +65,6 @@ function doneText(
       }`
     : groups.map((g) => groupText(done, g, unit)).join(" · ");
 }
-
-const secondsOf = (time = "0:00") => time.split(":").reduce((all, n) => all * 60 + Number(n), 0);
 
 /** What a set is measured by: the weight, the time held or the reps. */
 const measure = (type: History["type"], set: Session["sets"][number]) =>

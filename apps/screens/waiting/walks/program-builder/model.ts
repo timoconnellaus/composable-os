@@ -1,5 +1,7 @@
 // An exercise in a program, as the business requirements describe it: its type, its sets and the
 // fields each set has.
+import type { Round } from "./context.ts";
+
 export type ExerciseType = "weight-reps" | "reps" | "time" | "distance";
 export type Asks = Partial<Record<Field, string>>;
 export type SetType = "normal" | "warm-up" | "drop";
@@ -157,11 +159,15 @@ function acrossRounds(rounds: Asks[], f: Field): string {
 export const roundFieldsOf = (x: ProgramExercise) => fieldsOf(x).filter((f) => f !== "rest");
 
 /** "8 reps at 60 kg", or "10, 8, 6 reps at 60 kg": what the rounds ask for. */
-export function roundText(x: ProgramExercise, unit: WeightUnit, count?: number): string {
-  const rounds = roundsOf(x, count);
+export function roundText(x: ProgramExercise, unit: WeightUnit, round: Round): string {
+  const rounds = roundsOf(x, round.count);
   const shown = roundFieldsOf(x);
-  const asks = Object.fromEntries(shown.map((f) => [f, acrossRounds(rounds, f)]));
-  return askText({ ...x, added: x.added.filter((f) => f !== "rest") }, asks, unit) || "–";
+  const asks: Asks = Object.fromEntries(shown.map((f) => [f, acrossRounds(rounds, f)]));
+  if (round.reps && asks.reps !== undefined) asks.reps = round.reps;
+  if (asks.reps) asks.reps += asks.reps === "1" ? " rep" : " reps";
+  const text = askText({ ...x, added: x.added.filter((f) => f !== "rest") }, asks, unit);
+  // Where the clock is what's asked for, nothing more has to be.
+  return text || (round.open ? "" : "–");
 }
 
 /** The sets in the order they are done, those in a row that ask for the same put together. */
@@ -200,16 +206,9 @@ function askText(
     .filter(Boolean)
     .join(", ");
   const sets = `${count} ${count === 1 ? "set" : "sets"}`;
-  const start =
-    count === undefined
-      ? of("reps")
-        ? `${amount} reps`
-        : (amount ?? "")
-      : amount
-        ? `${count} × ${amount}`
-        : sets;
+  const start = count === undefined ? (amount ?? "") : amount ? `${count} × ${amount}` : sets;
   return [
-    load ? `${start} at ${load}` : start,
+    load && start ? `${start} at ${load}` : load || start,
     of("rpe") && `RPE ${of("rpe")}`,
     of("tempo") && `tempo ${of("tempo")}`,
     of("rest") && `rest ${of("rest")}`,
@@ -243,7 +242,11 @@ export function setLabels(sets: ProgramSet[]): string[] {
   return sets.map((s) => (s.type === "warm-up" ? "W" : s.type === "drop" ? "D" : String(++n)));
 }
 
-const clock = (seconds: number) =>
+/** The seconds in "1:30". */
+export const secondsOf = (time = "0:00") =>
+  time.split(":").reduce((all, n) => all * 60 + Number(n), 0);
+
+export const clock = (seconds: number) =>
   `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
 
 /** `1:30`, `90` (seconds) or `2 min`, as a clock; null when it is none of them. */
@@ -347,7 +350,7 @@ export function readField(field: Field, typed: string, unit: WeightUnit): string
   }
 }
 
-const example = (
+export const example = (
   name: string,
   moves: ProgramExercise["moves"],
   weight: string,
@@ -449,29 +452,4 @@ export const EXERCISES: ProgramExercise[] = [
     pick: "Front lever 4",
   },
   handstand,
-];
-
-/** What a made-up AMRAP goes round. */
-export const FINISHER: ProgramExercise[] = [
-  { ...example("Pull-up", ["Up", "Down"], "", "5"), type: "reps" },
-  { ...example("Push-up", ["Down", "Up"], "", "10"), type: "reps" },
-  {
-    ...example("Run", ["Down", "Up"], "", ""),
-    type: "distance",
-    sets: [{ id: 1, type: "normal", distance: "200" }],
-  },
-];
-
-/** What a made-up circuit does each round. */
-export const CIRCUIT: ProgramExercise[] = [
-  {
-    ...example("Goblet squat", ["Down", "Up"], "20", "10"),
-    rounds: ["10", "8", "6", "6"].map((reps) => ({ weight: "20", reps })),
-  },
-  { ...example("Ring row", ["Up", "Down"], "", "10"), type: "reps" },
-  {
-    ...example("Plank", ["Down", "Up"], "", ""),
-    type: "time",
-    sets: [{ id: 1, type: "normal", time: "0:30" }],
-  },
 ];

@@ -6,13 +6,14 @@ import { DumbbellIcon, PlusIcon } from "lucide-react";
 import { type ReactNode, useRef } from "react";
 import { AnyExercise } from "./any-exercise.tsx";
 import { BlockHeading } from "./block-heading.tsx";
+import { BlockStrip } from "./block-strip.tsx";
+import { roundOfBlock } from "./block-types.ts";
 import {
   type Block,
   type ChangeWorkout,
   letterOf,
   moveBlock,
   numbersOf,
-  roundOfBlock,
   type Workout,
   withBack,
   withBlock,
@@ -28,7 +29,6 @@ import { useGlide } from "./glide.ts";
 import type { ProgramExercise } from "./model.ts";
 import { leaveToast } from "./notes.tsx";
 import { ProgressionCard } from "./progression-card.tsx";
-import { BlockStrip } from "./round.tsx";
 import { filled, find, type Group, join, moveInto, moveOut, without } from "./supersets.ts";
 import { HoldLine, Rest, Tie } from "./tie.tsx";
 
@@ -265,7 +265,7 @@ export function ExerciseList({
         >
           <BlockStrip
             block={block}
-            alone={own.length === 0}
+            exercises={own.length}
             onChange={(change) => setBlock(block.id, change)}
           />
         </div>,
@@ -274,7 +274,7 @@ export function ExerciseList({
       addGroup(group, groups.indexOf(group), {
         first: n === 0,
         last: n === own.length - 1,
-        round: roundOfBlock(block),
+        round: roundOfBlock(block, n, own.length),
       });
     });
     rows.push(

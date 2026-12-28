@@ -11,7 +11,8 @@ import { Input } from "@composable-os/ui/components/input";
 import { cn } from "@composable-os/ui/lib/utils";
 import { ChevronDownIcon, GripVerticalIcon } from "lucide-react";
 import { useRef, useState } from "react";
-import { BLOCK_TYPES, type Block, type BlockType } from "./blocks.ts";
+import { BLOCK_TYPES, type BlockType } from "./block-types.ts";
+import type { Block } from "./blocks.ts";
 import { type CardAction, CardMenu } from "./exercise-card.tsx";
 import { NoteIcon } from "./notes.tsx";
 
@@ -103,7 +104,10 @@ function BlockTypeMenu({
         >
           {TYPES.map((t) => (
             <DropdownMenuRadioItem key={t} value={t}>
-              {BLOCK_TYPES[t].name}
+              <span>
+                {BLOCK_TYPES[t].name}
+                <span className="block text-muted-foreground">{BLOCK_TYPES[t].about}</span>
+              </span>
             </DropdownMenuRadioItem>
           ))}
           <DropdownMenuRadioItem value="none">{NO_TYPE}</DropdownMenuRadioItem>

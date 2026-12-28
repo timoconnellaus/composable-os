@@ -1,9 +1,9 @@
 // A workout's blocks, in order, and the exercises in each. The groups are one list, block by block.
-import type { Round } from "./context.ts";
+import type { BlockSettings, BlockType } from "./block-types.ts";
 import type { ProgramExercise } from "./model.ts";
 import { type Group, single } from "./supersets.ts";
 
-export interface Block {
+export interface Block extends BlockSettings {
   id: string;
   /** Optional: the letter comes from its place. */
   name: string;
@@ -13,24 +13,7 @@ export interface Block {
   coachNote?: string;
   /** How it is run. Without one, its exercises are done in order, each with its own sets. */
   type?: BlockType | undefined;
-  /** How long it runs for. Kept while it has no block type. */
-  time?: string;
-  /** How many rounds, and the rest after each. Kept the same way. */
-  rounds?: string;
-  rest?: string;
 }
-
-export type BlockType = "rounds" | "amrap";
-
-export const BLOCK_TYPES: Record<BlockType, { name: string }> = {
-  rounds: { name: "Rounds" },
-  amrap: { name: "AMRAP" },
-};
-export const FIRST_TIME = "10:00";
-
-/** What goes round in it; nothing in a block without a block type. */
-export const roundOfBlock = ({ type, rounds }: Block): Round | undefined =>
-  type && (type === "rounds" ? { count: Number(rounds) || 1 } : {});
 
 /** As many rounds as the block had sets, and the rest its superset had. */
 const firstRounds = (own: Group[]): Pick<Block, "rounds" | "rest"> => ({
@@ -90,7 +73,9 @@ export function withType({ blocks, groups }: Workout, id: string, type?: BlockTy
   const own = groups.filter((g) => g.block === id);
   return inOrder(
     blocks.map((b) =>
-      b.id === id ? { ...(type === "rounds" ? firstRounds(own) : {}), ...b, type } : b,
+      b.id === id
+        ? { ...(type === "rounds" || type === "forTime" ? firstRounds(own) : {}), ...b, type }
+        : b,
     ),
     [
       ...groups.filter((g) => g.block !== id),

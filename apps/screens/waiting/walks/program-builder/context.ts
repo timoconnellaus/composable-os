@@ -44,6 +44,12 @@ export const RoundContext = createContext<Round | undefined>(undefined);
 export interface Round {
   /** How many there are, when that is set. Then each can ask for something else. */
   count?: number;
+  /** When it has its turn. */
+  when?: string | undefined;
+  /** Its reps, when the block sets them for every exercise. */
+  reps?: string;
+  /** The clock says how long, so an amount can be left out. */
+  open?: boolean;
 }
 
 /** Undefined where the program is not for one person. */

@@ -5,7 +5,7 @@ import { toast } from "@composable-os/ui/components/sonner";
 import { cn } from "@composable-os/ui/lib/utils";
 import { GripVerticalIcon, PlusIcon } from "lucide-react";
 import { type ReactNode, useContext, useRef, useState } from "react";
-import { DragContext } from "./context.ts";
+import { DragContext, RoundContext } from "./context.ts";
 import {
   BlockNumber,
   CARD,
@@ -18,6 +18,7 @@ import {
   SetRows,
   SetSummary,
   TypeMenu,
+  When,
 } from "./exercise-card.tsx";
 import { useGlide } from "./glide.ts";
 import { LevelParts, partActions } from "./level-parts.tsx";
@@ -48,6 +49,7 @@ export function ProgressionCard({
 }) {
   const [open, setOpen] = useState(false);
   const pick = usePick(progression);
+  const inRound = useContext(RoundContext);
   const { drag, onPointerDown } = useContext(DragContext);
   const joining = drag?.target?.kind === "join" ? drag.target.to : undefined;
   const [openLevel, setOpenLevel] = useState<string>();
@@ -116,95 +118,99 @@ export function ProgressionCard({
               </span>
             ) : null}
             {pick?.parts ? null : <SetSummary exercise={pick ?? progression} />}
+            <When />
           </div>
           <LastTime exercise={progression} />
         </div>
         <CardMenu actions={actions} />
         <OpenButton open={open} what="levels" onOpen={setOpen} />
       </header>
-      {pick?.parts && !open ? (
-        <div className="relative px-4 pb-4">
-          <LevelParts
-            level={pick}
-            onLevel={(change) => setLevel(pick.key, change)}
-            onTakeOut={(x) => onTakeOut(x.key)}
-          />
-        </div>
-      ) : null}
-      {open ? (
-        <div ref={list} className="relative">
-          {levels.map((level, i) => (
-            <div
-              key={level.key}
-              data-row={level.key}
-              data-exercise={level.key}
-              onPointerDown={(e) => {
-                // The card it is in would be dragged too.
-                e.stopPropagation();
-                if (level.name) onPointerDown(e, level.key);
-              }}
-              className={cn(
-                "relative border-t border-border bg-card transition-opacity duration-150",
-                level.key === drag?.key && "opacity-40",
-              )}
-            >
-              <HoldLine
-                hold={drag?.held?.over === level.key ? drag.held.hold : undefined}
-                corners=""
-              />
-              <LevelRow
-                level={level}
-                number={i + 1}
-                picked={level === pick}
-                open={openLevel === level.key}
-                onOpen={(open) => setOpenLevel(open ? level.key : undefined)}
-                onChange={(change) => setLevel(level.key, (l) => ({ ...l, ...change }))}
-                parts={
-                  level.parts || joining === level.key ? (
-                    <LevelParts
-                      level={level}
-                      onLevel={(change) => setLevel(level.key, change)}
-                      onTakeOut={(x) => split(level.key, x)}
-                    />
-                  ) : null
-                }
-                past={
-                  <PastOfLevel
-                    progression={progression}
-                    level={level}
-                    open={openLevel === level.key}
-                  />
-                }
-                actions={[
-                  ...partActions(level, (change) => setLevel(level.key, change)),
-                  ...(level.name && !level.parts
-                    ? [{ label: "Take out of progression", onSelect: () => onTakeOut(level.key) }]
-                    : []),
-                  ...(levels.length > 1
-                    ? [{ label: "Remove level", onSelect: () => remove(level, i) }]
-                    : []),
-                ]}
-              />
-            </div>
-          ))}
-          <div className="relative flex items-center gap-3 border-t border-border px-4 py-2">
-            <Path from="top-0" to="bottom-1/2" />
-            <span className="relative grid w-10 shrink-0 place-items-center">
-              <span className="grid size-7 place-items-center rounded-full border border-dashed border-foreground/40 bg-card text-muted-foreground">
-                <PlusIcon aria-hidden className="size-4" />
-              </span>
-            </span>
-            <Button
-              variant="ghost"
-              size="sm"
-              className="-ml-3 font-normal text-muted-foreground after:absolute after:inset-0"
-              onClick={add}
-            >
-              Add level
-            </Button>
+      {/* Only the progression has a turn, not each exercise in it. */}
+      <RoundContext value={inRound && { ...inRound, when: undefined }}>
+        {pick?.parts && !open ? (
+          <div className="relative px-4 pb-4">
+            <LevelParts
+              level={pick}
+              onLevel={(change) => setLevel(pick.key, change)}
+              onTakeOut={(x) => onTakeOut(x.key)}
+            />
           </div>
-        </div>
-      ) : null}
+        ) : null}
+        {open ? (
+          <div ref={list} className="relative">
+            {levels.map((level, i) => (
+              <div
+                key={level.key}
+                data-row={level.key}
+                data-exercise={level.key}
+                onPointerDown={(e) => {
+                  // The card it is in would be dragged too.
+                  e.stopPropagation();
+                  if (level.name) onPointerDown(e, level.key);
+                }}
+                className={cn(
+                  "relative border-t border-border bg-card transition-opacity duration-150",
+                  level.key === drag?.key && "opacity-40",
+                )}
+              >
+                <HoldLine
+                  hold={drag?.held?.over === level.key ? drag.held.hold : undefined}
+                  corners=""
+                />
+                <LevelRow
+                  level={level}
+                  number={i + 1}
+                  picked={level === pick}
+                  open={openLevel === level.key}
+                  onOpen={(open) => setOpenLevel(open ? level.key : undefined)}
+                  onChange={(change) => setLevel(level.key, (l) => ({ ...l, ...change }))}
+                  parts={
+                    level.parts || joining === level.key ? (
+                      <LevelParts
+                        level={level}
+                        onLevel={(change) => setLevel(level.key, change)}
+                        onTakeOut={(x) => split(level.key, x)}
+                      />
+                    ) : null
+                  }
+                  past={
+                    <PastOfLevel
+                      progression={progression}
+                      level={level}
+                      open={openLevel === level.key}
+                    />
+                  }
+                  actions={[
+                    ...partActions(level, (change) => setLevel(level.key, change)),
+                    ...(level.name && !level.parts
+                      ? [{ label: "Take out of progression", onSelect: () => onTakeOut(level.key) }]
+                      : []),
+                    ...(levels.length > 1
+                      ? [{ label: "Remove level", onSelect: () => remove(level, i) }]
+                      : []),
+                  ]}
+                />
+              </div>
+            ))}
+            <div className="relative flex items-center gap-3 border-t border-border px-4 py-2">
+              <Path from="top-0" to="bottom-1/2" />
+              <span className="relative grid w-10 shrink-0 place-items-center">
+                <span className="grid size-7 place-items-center rounded-full border border-dashed border-foreground/40 bg-card text-muted-foreground">
+                  <PlusIcon aria-hidden className="size-4" />
+                </span>
+              </span>
+              <Button
+                variant="ghost"
+                size="sm"
+                className="-ml-3 font-normal text-muted-foreground after:absolute after:inset-0"
+                onClick={add}
+              >
+                Add level
+              </Button>
+            </div>
+          </div>
+        ) : null}
+      </RoundContext>
     </article>
   );
 }
