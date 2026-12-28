@@ -32,7 +32,7 @@ export const shop: Journey = async ({ admin }) => {
     open: false,
     units: [{ name: "Drying fan 1" }],
   });
-  const personId = await person(admin, "Robin");
+  const personId = await person(admin, "Linden");
   const { loan } = await admin.call<{ loan: { id: string } }>("x.shop.lendOne", {
     hire: hire.id,
     personId,
