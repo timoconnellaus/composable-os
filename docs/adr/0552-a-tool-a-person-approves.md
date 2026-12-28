@@ -48,3 +48,8 @@ With the flag taken out, the assistant's call is applied at once and the test fa
   approving person (the run's `startedBy` is the approver), not the extension principal. No
   shipped `personApproves` tool makes a hand grant today (`cancelClass` grants nothing), so the
   path is not reachable yet; it is set so that it is right when one does.
+
+## Note (2026-12-27, stage 175, ADR 2350)
+
+A tool a person called or approved may also add or take off its own pack's item in the `needs` of another
+pack's record, and write nothing else there, without a second approval.

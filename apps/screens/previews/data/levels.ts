@@ -1,6 +1,6 @@
 // Dummy levels for the Levels pack's pictures: a children's class working through its belts, and an
 // induction. Every answer is one the host could give for the same people.
-import type { LevelsOperations } from "@composable-os/pack-levels/client";
+import type { GradingPerson, LevelsOperations } from "@composable-os/pack-levels/client";
 import { TEMPLATES } from "@composable-os/pack-levels/client";
 import { at } from "../../src/fake.ts";
 
@@ -31,13 +31,15 @@ export const juniors: Set = {
   kind: "levels",
   style: "belt",
   parentsSee: true,
+  inviteWhen: "staff",
+  certificate: true,
   classTypes: ["ct_juniors"],
   skill: null,
   levels: (TEMPLATES[0]?.levels ?? []).map((level, order) => ({
     id: level.name,
     ...level,
     stripes: 0,
-    movedBy: "coach",
+    movedBy: order ? "grading" : "coach",
     classesNeeded: order ? 15 : null,
     classTypes: [],
     time: null,
@@ -93,10 +95,12 @@ const row = (
   attended: number,
   skillsDone: number,
   since = "2025-10-24",
+  invited = false,
 ) => {
   const skillsNeeded = next ? (SKILLS[next]?.length ?? 0) : 0;
   return {
     person: { id: name, name },
+    invited,
     since,
     next: next
       ? {
@@ -115,7 +119,10 @@ const groups: Out<"x.levels.people">["groups"] = [
   { level: look("Orange belt"), people: [row("Zara Grant", "Green belt", 8, 2)] },
   {
     level: look("Yellow belt"),
-    people: [row("Leo Nair", "Orange belt", 15, 4), row("Mia Ellis", "Orange belt", 14, 3)],
+    people: [
+      row("Leo Nair", "Orange belt", 15, 4, "2025-10-24", true),
+      row("Mia Ellis", "Orange belt", 14, 3),
+    ],
   },
   { level: look("White belt"), people: [row("Ava Nair", "Yellow belt", 9, 1)] },
 ];
@@ -149,7 +156,7 @@ const inJuniors = (level: string, next: string, attended: number, done: number):
   level: { ...look(level), standingId: `standing_${level}`, since: "2025-10-24" },
   next: {
     ...look(next),
-    movedBy: "coach",
+    movedBy: "grading",
     classes: { attended, needed: 15 },
     time: null,
     skills: (SKILLS[next] ?? []).map((name, i) =>
@@ -159,6 +166,22 @@ const inJuniors = (level: string, next: string, attended: number, done: number):
   },
   skill: null,
   levels: juniors.levels.map((l) => look(l.name)),
+  history: juniors.levels
+    .slice(0, juniors.levels.findIndex((l) => l.name === level) + 1)
+    .map((l, i) => ({
+      ...look(l.name),
+      standingId: `standing_${l.name}`,
+      on: i ? "2025-10-24" : "2025-03-08",
+      passed: i > 0,
+      elsewhere: false,
+      by: "Rosa Delgado",
+      certificate: true,
+    }))
+    .reverse(),
+  lastGrading:
+    level === "White belt"
+      ? null
+      : { passed: true, level, on: "2025-10-24", by: "Rosa Delgado", note: "Lovely stances." },
 });
 const hadInduction: PersonSet = {
   setId: induction.id,
@@ -169,6 +192,8 @@ const hadInduction: PersonSet = {
   next: null,
   skill: { ...line("Induction", "2025-09-02"), runsOut: "2026-09-02" },
   levels: [],
+  history: [],
+  lastGrading: null,
 };
 
 export const mia: Out<"x.levels.person"> = {
@@ -193,4 +218,152 @@ export const family: Out<"x.levels.mine"> = {
       sets: [mine(inJuniors("White belt", "Yellow belt", 9, 1))],
     },
   ],
+};
+
+// A grading day on the Saturday after next: Leo is invited and booked, Zara is ready, Mia nearly.
+const gradingAt = at("10:00", "2026-03-14");
+const upFor = (
+  name: string,
+  from: string,
+  to: string,
+  attended: number,
+  done: number,
+): GradingPerson => {
+  const { next } = row(name, to, attended, done);
+  return {
+    person: { id: name, name },
+    level: look(to),
+    now: look(from),
+    next,
+    ready: next?.ready ?? false,
+    nearly: !next?.ready,
+    away: false,
+    invitation: null,
+    ticket: "none",
+    result: null,
+  };
+};
+const invited = (declined = false) => ({ id: "inv_1", declined });
+export const gradingDay: Out<"x.levels.grading"> = {
+  event: {
+    id: "evt_grading",
+    name: "Grading",
+    startsAt: gradingAt,
+    timeZone: "Europe/London",
+    day: "coming",
+    takesPeople: true,
+  },
+  grading: {
+    id: "grd_1",
+    set: {
+      id: juniors.id,
+      name: juniors.name,
+      style: "belt",
+      levels: juniors.levels.map((l) => look(l.name)),
+    },
+    levelIds: [],
+    open: false,
+    invitesItself: false,
+  },
+  sets: [
+    {
+      id: juniors.id,
+      name: juniors.name,
+      style: "belt",
+      levels: juniors.levels.map((l) => look(l.name)),
+    },
+  ],
+  people: [
+    {
+      ...upFor("Leo Nair", "Yellow belt", "Orange belt", 15, 4),
+      invitation: invited(),
+      ticket: "booked",
+    },
+    { ...upFor("Noah Sato", "Green belt", "Blue belt", 15, 2), invitation: invited() },
+    upFor("Zara Grant", "Orange belt", "Green belt", 15, 3),
+    upFor("Mia Ellis", "Yellow belt", "Orange belt", 14, 3),
+  ],
+};
+export const onTheDay: Out<"x.levels.grading"> = {
+  ...gradingDay,
+  event: { ...(gradingDay.event as NonNullable<typeof gradingDay.event>), day: "today" },
+  people: [
+    {
+      ...upFor("Leo Nair", "Yellow belt", "Orange belt", 15, 4),
+      invitation: invited(),
+      ticket: "here",
+      result: {
+        id: "res_1",
+        passed: true,
+        note: "Lovely stances.",
+        shared: true,
+        certificate: "standing_Orange belt",
+      },
+    },
+    {
+      ...upFor("Noah Sato", "Green belt", "Blue belt", 15, 2),
+      invitation: invited(),
+      ticket: "here",
+    },
+    {
+      ...upFor("Zara Grant", "Orange belt", "Green belt", 15, 3),
+      invitation: invited(),
+      ticket: "booked",
+    },
+  ],
+};
+
+export const nextGradings: Out<"x.levels.nextGradings"> = {
+  gradings: [
+    {
+      id: "grd_1",
+      eventId: "evt_grading",
+      setId: juniors.id,
+      name: "Grading",
+      startsAt: gradingAt,
+      timeZone: "Europe/London",
+      levelIds: juniors.levels.map((l) => l.id),
+      invited: false,
+    },
+  ],
+};
+export const invitations: Out<"x.levels.myGradings"> = {
+  invitations: [
+    {
+      id: "inv_1",
+      personId: "leo",
+      name: "Leo",
+      self: false,
+      level: look("Orange belt"),
+      style: "belt",
+      event: {
+        id: "evt_grading",
+        name: "Grading",
+        startsAt: gradingAt,
+        timeZone: "Europe/London",
+        venue: "Studio",
+      },
+      booked: false,
+      declined: false,
+    },
+  ],
+};
+export const opens: Out<"x.levels.nextClasses"> = {
+  opens: [
+    { personId: "leo", levelId: "Yellow belt", classes: [{ id: "ct_two", name: "Juniors 2" }] },
+  ],
+};
+export const certificate: Out<"record.certificate"> = {
+  filename: "certificate.pdf",
+  pdf: true,
+  logo: null,
+  certificate: {
+    business: "Kestrel Lane Gym",
+    name: "Leo Nair",
+    says: "has passed the grading for",
+    what: "Yellow belt",
+    on: "Fri 24 Oct 2025",
+    by: "Rosa Delgado",
+    colour: "#ffd43b",
+  },
 };

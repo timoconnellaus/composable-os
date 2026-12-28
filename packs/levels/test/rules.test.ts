@@ -48,6 +48,8 @@ const setOf = (levels: Level[], skills: Skill[] = [], more: Partial<LevelSet> = 
   style: "belt",
   order: 0,
   parentsSee: true,
+  inviteWhen: "staff",
+  certificate: false,
   classTypes: [],
   levels,
   skills,

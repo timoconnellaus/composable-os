@@ -5761,6 +5761,36 @@ _Avoid_: competency, requirement, certificate
 Said of a person who has done everything their next level takes. Someone is never ready for a level
 that asks for nothing: staff give it.
 
+### Grading
+
+(the Levels pack; stage 175, ADR 2352)
+
+An event people are passed at, for a set of levels or some of them (`levels.grading`). Set on the event as
+"Grading for". Only the invited can book it, unless the business opens it to everybody.
+_Avoid_: exam, assessment, test (a test in Programs measures somebody)
+
+### Invitation
+
+(the Levels pack; stage 175)
+
+That somebody was invited to a grading, for one level (`levels.invitation`). "Not this time" still lets them
+book; one taken back does not.
+
+### Pass
+
+and **not yet** (the Levels pack; stage 175)
+
+What a grading's result says (`levels.result`). A pass gives the level. A not yet changes nothing. Not a
+pass somebody buys, which is a pass type's.
+_Avoid_: fail
+
+### Certificate
+
+(stage 175, ADR 2351)
+
+A page that says what somebody reached, read from the record each time it is opened and never stored. Not a
+coach's certificate, which staff keep and which runs out (stage 186).
+
 ### Needs
 
 (stage 157, ADR 2170)

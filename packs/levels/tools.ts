@@ -5,17 +5,23 @@ import { defineTool, type ExtensionContext, z } from "@composable-os/sdk";
 import { reach, settle, takeBack, tick } from "./change.ts";
 import {
   all,
+  among,
   BOOKING,
   CLASS,
   CLASS_TYPE,
   type Ctx,
   codeOf,
   DONE,
+  dayBefore,
   everythingOf,
+  GRADING,
   type HostRecord,
+  INVITATION,
+  is,
   LEVEL,
   namesOf,
   ONE_TO_ONE,
+  RESULT,
   recordsOf,
   SET,
   SKILL,
@@ -25,14 +31,17 @@ import {
   todayOf,
   withBookings,
 } from "./read.ts";
+import { type Result, resultsOf } from "./results.ts";
 import {
   byPerson,
   counts,
   holdsLevel,
   holdsSkill,
+  isCertificate,
   type Level,
   type LevelSet,
   levelOf,
+  type NextLevel,
   nextOf,
   type Records,
   skillState,
@@ -42,7 +51,7 @@ export const COACH = "levels:coach";
 export const SETUP = "levels:setup";
 
 const id = z.string().min(1).max(64);
-const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "A date, YYYY-MM-DD");
+export const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "A date, YYYY-MM-DD");
 const color = z.string().regex(/^#[0-9a-f]{6}$/i, "A colour, #rrggbb");
 const movedBy = z
   .enum(["coach", "grading", "itself"])
@@ -51,11 +60,15 @@ const movedBy = z
       "as everything it takes is done",
   );
 const unit = z.enum(["weeks", "months"]);
-const style = z.enum(["belt", "mark"]).describe("How its levels are drawn");
+export const style = z.enum(["belt", "mark"]).describe("How its levels are drawn");
+
+const inviteWhen = z
+  .enum(["staff", "itself"])
+  .describe("Who invites people to a grading once they are ready: staff, or by itself");
 
 // --- What a screen is given --------------------------------------------------------------------
 
-const levelOut = z.object({
+export const levelOut = z.object({
   id: z.string(),
   name: z.string(),
   color: z.string(),
@@ -96,18 +109,47 @@ const inSetOut = z.object({
     .describe("The level they are at. Null: none yet"),
   next: nextOut.nullable().describe("What is left for the next level. Null: they are at the top"),
   skill: skillOut.nullable().describe("The one skill of a set that is a single skill"),
+  history: z
+    .array(
+      levelOut.extend({
+        standingId: z.string(),
+        on: z.string(),
+        by: z.string().nullable().describe("Who gave it. Null: nobody, it came by itself"),
+        passed: z.boolean().describe("At a grading"),
+        elsewhere: z.boolean(),
+        certificate: z.boolean().describe("There is one to open: record.certificate"),
+      }),
+    )
+    .describe("Every level they reached, newest first"),
+  lastGrading: z
+    .object({
+      on: z.string(),
+      level: z.string(),
+      passed: z.boolean(),
+      note: z.string().nullable(),
+      by: z.string().nullable(),
+    })
+    .nullable()
+    .describe("The last grading they were at. Null: none"),
 });
 export type InSet = z.output<typeof inSetOut>;
 
-const look = (level: Level) => ({
+export const look = (level: Level) => ({
   id: level.id,
   name: level.name,
   color: level.color,
   stripes: level.stripes,
 });
 
-/** One person in one set, as every screen shows it. */
-function inSet(set: LevelSet, records: Records, personId: string, today: string): InSet {
+/** One person in one set, as every screen shows it. `results` are theirs, newest first. */
+function inSet(
+  set: LevelSet,
+  records: Records,
+  personId: string,
+  today: string,
+  results: readonly Result[] = [],
+): InSet {
+  const last = results.find((one) => one.personId === personId && one.setId === set.id);
   const at = levelOf(set, records, personId);
   const lone = set.kind === "skill" ? set.skills[0] : undefined;
   return {
@@ -118,6 +160,32 @@ function inSet(set: LevelSet, records: Records, personId: string, today: string)
     level: at ? { ...look(at.level), standingId: at.standing.id, since: at.standing.since } : null,
     next: set.kind === "levels" ? nextOf(set, records, personId, today) : null,
     skill: lone ? skillState(lone, records, personId, today) : null,
+    history: records.standings
+      .filter((one) => one.personId === personId)
+      .flatMap((one) => {
+        const level = set.levels.find((l) => l.id === one.levelId);
+        return level ? [{ level, one }] : [];
+      })
+      .sort((a, b) => b.one.since.localeCompare(a.one.since) || b.level.order - a.level.order)
+      .map(({ level, one }) => ({
+        ...look(level),
+        standingId: one.id,
+        on: one.since,
+        by: one.by ?? null,
+        passed: one.how === "grading",
+        elsewhere: one.how === "elsewhere",
+        certificate: isCertificate(set, one),
+      })),
+    lastGrading: last
+      ? {
+          on: last.on,
+          level: last.level,
+          passed: last.passed,
+          // Staff read their own note; a customer's read has only the one that was shared.
+          note: last.note ?? last.said,
+          by: last.by,
+        }
+      : null,
   };
 }
 
@@ -186,6 +254,8 @@ const setShape = z.object({
   kind: z.enum(["levels", "skill"]),
   style,
   parentsSee: z.boolean(),
+  inviteWhen,
+  certificate: z.boolean().describe("People can save a certificate for a level they reached"),
   classTypes: z.array(z.string()),
   levels: z.array(levelShape.required().extend({ skills: z.array(skillOnFile) })),
   skill: skillOnFile.nullable(),
@@ -208,6 +278,8 @@ const asSetUp = (set: LevelSet): z.output<typeof setShape> => ({
   kind: set.kind,
   style: set.style,
   parentsSee: set.parentsSee,
+  inviteWhen: set.inviteWhen,
+  certificate: set.certificate,
   classTypes: [...set.classTypes],
   levels: set.levels.map((level) => ({
     ...look(level),
@@ -318,6 +390,11 @@ export const save = defineTool({
       .boolean()
       .optional()
       .describe("Whether a parent sees where their child is. A new one: yes"),
+    inviteWhen: inviteWhen.optional().describe("A new one: staff"),
+    certificate: z
+      .boolean()
+      .optional()
+      .describe("People can open and save a certificate for a level reached here. A new one: no"),
     classTypes: z
       .array(id)
       .max(50)
@@ -401,13 +478,19 @@ export const save = defineTool({
       SET,
       old && {
         id: old.id,
-        values: { ...old, parentsSee: old.parentsSee ? "yes" : "no" },
+        values: {
+          ...old,
+          parentsSee: old.parentsSee ? "yes" : "no",
+          certificate: old.certificate ? "yes" : "no",
+        },
       },
       {
         name: input.name,
         kind: input.kind,
         style: input.style ?? old?.style ?? "mark",
         parentsSee: (input.parentsSee ?? old?.parentsSee ?? true) ? "yes" : "no",
+        inviteWhen: input.inviteWhen ?? old?.inviteWhen ?? "staff",
+        certificate: (input.certificate ?? old?.certificate ?? false) ? "yes" : "no",
         ...(old ? {} : { order: Math.max(-1, ...everySet.map((s) => s.order)) + 1 }),
         ...(classes ? { classTypes: input.classTypes ?? old?.classTypes ?? [] } : {}),
       },
@@ -584,23 +667,30 @@ export const putBack = defineTool({
 // --- Where people are, for staff ---------------------------------------------------------------
 
 const who = z.object({ id: z.string(), name: z.string() });
+/** What somebody has towards their next level, in a list. */
+export const rowNext = z.object({
+  name: z.string(),
+  classes: z.object({ attended: z.number(), needed: z.number() }).nullable(),
+  skillsDone: z.number(),
+  skillsNeeded: z.number(),
+  timeOn: z.string().nullable().describe("The day their time at this level is up, if it is not"),
+  ready: z.boolean(),
+});
+export const towards = (
+  next: Pick<NextLevel, "name" | "classes" | "skills" | "time" | "ready">,
+): z.output<typeof rowNext> => ({
+  name: next.name,
+  classes: next.classes,
+  skillsDone: next.skills.filter((s) => s.done).length,
+  skillsNeeded: next.skills.length,
+  timeOn: next.time && !next.time.met ? next.time.on : null,
+  ready: next.ready,
+});
 const rowOut = z.object({
   person: who,
   since: z.string().nullable(),
-  next: z
-    .object({
-      name: z.string(),
-      classes: z.object({ attended: z.number(), needed: z.number() }).nullable(),
-      skillsDone: z.number(),
-      skillsNeeded: z.number(),
-      timeOn: z
-        .string()
-        .nullable()
-        .describe("The day their time at this level is up, if it is not"),
-      ready: z.boolean(),
-    })
-    .nullable()
-    .describe("What is left for the next level. Null: they are at the top"),
+  next: rowNext.nullable().describe("What is left for the next level. Null: they are at the top"),
+  invited: z.boolean().describe("To a grading of this set still to come"),
 });
 const groupOut = z.object({
   level: levelOut.nullable().describe("Null: no level yet"),
@@ -614,6 +704,7 @@ function groupsOf(
   records: Records,
   people: ReadonlyMap<string, string>,
   today: string,
+  invited: ReadonlySet<string>,
 ): z.output<typeof groupOut>[] {
   const each = byPerson(records);
   const none: Records = { standings: [], done: [], marks: records.marks ? [] : null };
@@ -624,14 +715,8 @@ function groupsOf(
       row: {
         person: { id: personId, name },
         since: level?.since ?? null,
-        next: next && {
-          name: next.name,
-          classes: next.classes,
-          skillsDone: next.skills.filter((s) => s.done).length,
-          skillsNeeded: next.skills.length,
-          timeOn: next.time && !next.time.met ? next.time.on : null,
-          ready: next.ready,
-        },
+        next: next && towards(next),
+        invited: invited.has(`${set.id}/${personId}`),
       },
     };
   });
@@ -646,10 +731,40 @@ function groupsOf(
   ].filter((group) => group.people.length);
 }
 
+/** Who is invited to a grading of these sets still to come, as `<set>/<person>`. */
+async function invitedTo(
+  ctx: ExtensionContext,
+  setIds: readonly string[],
+  today: string,
+): Promise<Set<string>> {
+  if (!setIds.length) return new Set();
+  const gradings = await all(ctx, "record.list", GRADING, {
+    filter: {
+      and: [
+        among("set", setIds),
+        is("state", "on"),
+        { field: "startsAt", op: "gte", value: dayBefore(today) },
+      ],
+    },
+  });
+  if (!gradings.length) return new Set();
+  const setOf = new Map(gradings.map((one) => [one.id, text(one.values.set) ?? ""]));
+  for (const id of setOf.keys()) ctx.live.watch(INVITATION, "grading", id);
+  const invitations = await all(ctx, "record.list", INVITATION, {
+    filter: { and: [among("grading", [...setOf.keys()]), is("state", "invited")] },
+  });
+  return new Set(
+    invitations.map(
+      (one) => `${setOf.get(text(one.values.grading) ?? "")}/${text(one.values.person)}`,
+    ),
+  );
+}
+
 const watchPeople = (ctx: ExtensionContext, people: Iterable<string>) => {
   for (const personId of people) {
     ctx.live.watch(STANDING, "person", personId);
     ctx.live.watch(DONE, "person", personId);
+    ctx.live.watch(RESULT, "person", personId);
   }
 };
 
@@ -697,11 +812,16 @@ export const classLevels = defineTool({
         (!set.classTypes.length || (type !== null && set.classTypes.includes(type))),
     );
     const ids = [...new Set(booked.map((b) => text(b.values.person)).filter((p) => p !== null))];
-    const [names, records] = await Promise.all([
+    const [names, records, invited] = await Promise.all([
       namesOf(ctx, ids),
       theirs.length && ids.length
         ? everythingOf(ctx, "record.list", theirs, ids)
         : { standings: [], done: [], marks: null },
+      invitedTo(
+        ctx,
+        theirs.map((set) => set.id),
+        today,
+      ),
     ]);
     watchPeople(ctx, names.keys());
     return {
@@ -716,7 +836,7 @@ export const classLevels = defineTool({
         id: set.id,
         name: set.name,
         style: set.style,
-        groups: groupsOf(set, records, names, today),
+        groups: groupsOf(set, records, names, today, invited),
       })),
     };
   },
@@ -759,7 +879,8 @@ export const people = defineTool({
         : records.standings.map((s) => s.personId),
     );
     if (set.kind === "levels") {
-      return { groups: groupsOf(set, records, names, today), skill: [] };
+      const invited = await invitedTo(ctx, [set.id], today);
+      return { groups: groupsOf(set, records, names, today, invited), skill: [] };
     }
     return {
       groups: [],
@@ -795,12 +916,15 @@ export const person = defineTool({
       namesOf(ctx, [input.personId]),
       todayOf(ctx),
     ]);
-    const records = await everythingOf(ctx, "record.list", every, [input.personId]);
+    const [records, results] = await Promise.all([
+      everythingOf(ctx, "record.list", every, [input.personId]),
+      resultsOf(ctx, "record.list", [is("person", input.personId)]),
+    ]);
     watchPeople(ctx, [input.personId]);
     return {
       person: { id: input.personId, name: names.get(input.personId) ?? "" },
       sets: every.map((set) => ({
-        ...inSet(set, records, input.personId, today),
+        ...inSet(set, records, input.personId, today, results),
         levels: set.levels.map(look),
       })),
     };
@@ -1050,7 +1174,10 @@ export const mine = defineTool({
       todayOf(ctx),
     ]);
     // The host gives a parent their child's records only where the set says parents see them.
-    const records = await everythingOf(ctx, "my.list", every);
+    const [records, results] = await Promise.all([
+      everythingOf(ctx, "my.list", every),
+      resultsOf(ctx, "my.list", []),
+    ]);
     const everyone = [
       { ...family.self, self: true },
       ...family.dependants.map((d) => ({ ...d, self: false })),
@@ -1064,10 +1191,71 @@ export const mine = defineTool({
         .map((p) => ({
           ...p,
           sets: every
-            .map((set) => inSet(set, records, p.personId, today))
+            .map((set) => inSet(set, records, p.personId, today, results))
             .filter((s) => s.level !== null || s.skill?.doneId),
         }))
         .filter((p) => p.sets.length),
+    };
+  },
+});
+
+export const nextClasses = defineTool({
+  description:
+    "The class types that need a level you, or a child of yours, are at: what a level just reached " +
+    "opens. Read-only.",
+  input: z.object({}),
+  output: z.object({
+    opens: z.array(
+      z.object({
+        personId: z.string(),
+        levelId: z.string(),
+        classes: z.array(z.object({ id: z.string(), name: z.string() })),
+      }),
+    ),
+  }),
+  risk: "read",
+  audiences: ["customer"],
+  live: true,
+  async handler(_input, ctx) {
+    const [every, types] = await Promise.all([
+      setsOf(ctx, "my.list"),
+      all(ctx, "public.list", CLASS_TYPE, { sort: { field: "name", direction: "asc" } }),
+    ]);
+    const { standings } = await recordsOf(ctx, "my.list", {});
+    const people = [...new Set(standings.map((s) => s.personId))];
+    for (const personId of people) ctx.live.watch(STANDING, "person", personId);
+    const at = people.flatMap((personId) =>
+      every.flatMap((set) => {
+        const level = levelOf(set, { standings, done: [], marks: null }, personId)?.level;
+        return level ? [{ personId, levelId: level.id }] : [];
+      }),
+    );
+    if (!at.length || !types.length) return { opens: [] };
+    // The host says what each class type needs to whoever may see it.
+    const needs = new Map<string, string[]>();
+    for (let from = 0; from < types.length; from += 100) {
+      const { items } = await ctx.ops.call<{
+        items: { id: string; needs: { of: string; id: string }[] }[];
+      }>("needs.check", {
+        object: CLASS_TYPE,
+        ids: types.slice(from, from + 100).map((type) => type.id),
+      });
+      for (const item of items) {
+        needs.set(
+          item.id,
+          item.needs.filter((need) => need.of === LEVEL).map((need) => need.id),
+        );
+      }
+    }
+    return {
+      opens: at
+        .map((one) => ({
+          ...one,
+          classes: types
+            .filter((type) => needs.get(type.id)?.includes(one.levelId))
+            .map((type) => ({ id: type.id, name: text(type.values.name) ?? "" })),
+        }))
+        .filter((one) => one.classes.length),
     };
   },
 });

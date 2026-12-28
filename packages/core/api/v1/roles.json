@@ -177,13 +177,19 @@
         "x.knowledge.toRead",
         "x.levels.classLevels",
         "x.levels.find",
+        "x.levels.grade",
+        "x.levels.grading",
         "x.levels.holds",
+        "x.levels.invite",
         "x.levels.move",
+        "x.levels.nextGradings",
         "x.levels.people",
         "x.levels.person",
         "x.levels.sets",
         "x.levels.tickSkill",
+        "x.levels.undoGrade",
         "x.levels.undoMove",
+        "x.levels.uninvite",
         "x.levels.untick",
         "x.stockkeeping.countMine",
         "x.stockkeeping.myPlaces",
@@ -758,7 +764,13 @@
       "pack": "levels",
       "label": "Levels: set up the levels and skills, and what each takes",
       "restricted": false,
-      "operations": ["x.levels.putBack", "x.levels.remove", "x.levels.save", "x.levels.sets"]
+      "operations": [
+        "x.levels.putBack",
+        "x.levels.remove",
+        "x.levels.save",
+        "x.levels.setGrading",
+        "x.levels.sets"
+      ]
     },
     {
       "permission": "memberships:passes",
@@ -1053,6 +1065,14 @@
       }
     },
     "levels": {
+      "gradings": {
+        "label": "Grading days",
+        "needs": ["ticketing"]
+      },
+      "gradingClasses": {
+        "label": "Invited after a class",
+        "needs": ["ticketing", "bookings"]
+      },
       "classes": {
         "label": "Classes",
         "needs": ["bookings"]

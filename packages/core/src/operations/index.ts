@@ -138,6 +138,7 @@ import { queryOperations } from "./query.ts";
 import { quoteOperations } from "./quote.ts";
 import { recordOperations } from "./record.ts";
 import { recordBriefOperations } from "./record-brief.ts";
+import { recordCertificateOperations } from "./record-certificate.ts";
 import { recordContactsOperations } from "./record-contacts.ts";
 import { recordImportOperations } from "./record-import.ts";
 import { recordVersionOperations } from "./record-versions.ts";
@@ -307,6 +308,7 @@ export const coreOperations = [
   ...mePortalOperations,
   ...agesOperations,
   ...needsOperations,
+  ...recordCertificateOperations,
   ...personLinkOperations,
   ...familyOperations,
   ...whoIsHereOperations,

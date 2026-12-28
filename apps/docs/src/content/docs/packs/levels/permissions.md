@@ -12,7 +12,7 @@ A tool with no permission of its own is held by admins and members as any tool i
 
 | Permission | Tools | Restricted | Grantable | Roles holding it | What a grant gives |
 | --- | --- | --- | --- | --- | --- |
-| `levels:coach` | [sets](/packs/levels/tools/#sets), [people](/packs/levels/tools/#people), [person](/packs/levels/tools/#person), [find](/packs/levels/tools/#find), [tickSkill](/packs/levels/tools/#tickskill), [untick](/packs/levels/tools/#untick), [move](/packs/levels/tools/#move), [undoMove](/packs/levels/tools/#undomove), [holds](/packs/levels/tools/#holds) |   |   | `levels.staffmember` |   |
+| `levels:coach` | [sets](/packs/levels/tools/#sets), [people](/packs/levels/tools/#people), [person](/packs/levels/tools/#person), [find](/packs/levels/tools/#find), [tickSkill](/packs/levels/tools/#tickskill), [untick](/packs/levels/tools/#untick), [move](/packs/levels/tools/#move), [undoMove](/packs/levels/tools/#undomove), [grade](/packs/levels/tools/#grade), [undoGrade](/packs/levels/tools/#undograde), [holds](/packs/levels/tools/#holds) |   |   | `levels.staffmember` |   |
 | `levels:setup` | [sets](/packs/levels/tools/#sets), [save](/packs/levels/tools/#save), [remove](/packs/levels/tools/#remove), [putBack](/packs/levels/tools/#putback) |   | yes |   | Levels: set up the levels and skills, and what each takes |
 
 ## Roles

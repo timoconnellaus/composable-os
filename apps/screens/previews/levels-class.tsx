@@ -5,13 +5,14 @@ import {
 } from "@composable-os/pack-levels/client";
 import { ClassLevels } from "../../../packs/levels/blocks/levels-class/class-levels.tsx";
 import { fakeClient, react } from "../src/fake.ts";
-import { classLevels, mia } from "./data/levels.ts";
+import { classLevels, mia, nextGradings } from "./data/levels.ts";
 
 const levels = createLevelsHooks(
   react,
   fakeClient<LevelsOperations>(LEVELS_HOOKS_CALL, {
     "x.levels.classLevels": classLevels,
     "x.levels.person": mia,
+    "x.levels.nextGradings": nextGradings,
   }),
 );
 

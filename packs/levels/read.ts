@@ -10,6 +10,7 @@ import {
   type Level,
   type LevelSet,
   type Mark,
+  type Reached,
   type Records,
   type Skill,
   type Standing,
@@ -20,6 +21,9 @@ export const LEVEL = "levels.level";
 export const SKILL = "levels.skill";
 export const STANDING = "levels.standing";
 export const DONE = "levels.done";
+export const RESULT = "levels.result";
+export const GRADING = "levels.grading";
+export const INVITATION = "levels.invitation";
 export const CLASS = "bookings.class";
 export const CLASS_TYPE = "bookings.classtype";
 export const ONE_TO_ONE = "bookings.service";
@@ -50,7 +54,7 @@ const PEOPLE = 100;
 const AT_ONCE = 4;
 
 /** Which list a caller reads with. */
-export type List = "record.list" | "my.list";
+export type List = "record.list" | "my.list" | "public.list";
 
 /**
  * Every record of `object` matching, however many there are: a count from part of a list would be
@@ -93,8 +97,8 @@ async function inGroups<T, R>(
   return out;
 }
 
-const is = (field: string, value: unknown) => ({ field, op: "eq", value });
-const among = (field: string, value: readonly string[]) => ({ field, op: "in", value });
+export const is = (field: string, value: unknown) => ({ field, op: "eq", value });
+export const among = (field: string, value: readonly string[]) => ({ field, op: "in", value });
 
 function skillOf(record: HostRecord): Skill {
   const v = record.values;
@@ -160,6 +164,8 @@ export async function setsOf(
         style: v.style === "belt" ? "belt" : "mark",
         order: num(v.order) ?? 0,
         parentsSee: v.parentsSee !== "no",
+        inviteWhen: v.inviteWhen === "itself" ? "itself" : "staff",
+        certificate: v.certificate === "yes",
         classTypes: texts(v.classTypes),
         levels: allLevels.filter((level) => level.setId === record.id),
         skills: allSkills.filter((skill) => skill.setId === record.id),
@@ -167,6 +173,9 @@ export async function setsOf(
     })
     .sort(inOrder);
 }
+
+const reachedIn = (value: unknown): Reached =>
+  value === "elsewhere" || value === "itself" || value === "grading" ? value : "here";
 
 /** The live records of these people (everyone the caller reads, when none are named). */
 export async function recordsOf(
@@ -192,6 +201,8 @@ export async function recordsOf(
         personId: text(r.values.person) ?? "",
         levelId: text(r.values.level) ?? "",
         since: text(r.values.since) ?? "",
+        how: reachedIn(r.values.how),
+        by: text(r.values.byName),
       }),
     ),
     done: done.map(
@@ -220,8 +231,9 @@ export async function withBookings<T>(read: () => Promise<T>): Promise<T | null>
   }
 }
 
-/** The start of the day before, as a moment: earlier than any class of a later day is ticked. */
-const dayBefore = (day: Day) => new Date(Date.parse(`${day}T00:00:00Z`) - 86_400_000).toISOString();
+/** The start of the day before, as a moment: earlier than anything of a later day, in any zone. */
+export const dayBefore = (day: Day) =>
+  new Date(Date.parse(`${day}T00:00:00Z`) - 86_400_000).toISOString();
 
 /**
  * The classes each of these people attended on days after their own `after` (all of them for

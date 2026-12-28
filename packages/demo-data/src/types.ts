@@ -105,7 +105,8 @@ export interface DemoDataset {
    * How Clear frees a record that still holds something before deleting it, by object, as staff
    * would: while `field` holds one of `from`, either move it `to` a state (a booking still booked
    * is cancelled, giving its place back) or `call` an operation (a pass is voided with
-   * Memberships' own tool), whose input's "$id" is the record's id.
+   * Memberships' own tool), whose input's "$id" is the record's id and
+   * "$values.event" what its field `event` holds.
    */
   release?: Record<
     string,

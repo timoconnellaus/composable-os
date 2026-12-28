@@ -291,6 +291,8 @@ describe("default closed (criterion 1)", () => {
       "quote.decline",
       // Stage 35 step 8 (ADR 1640): the quote read by its link, without an account.
       "quote.view",
+      // Stage 175 (ADR 2351): a certificate, only of a record the caller may read by the seam.
+      "record.certificate",
       // Stage 166 (ADR 2260): whether one of theirs may have a class every week.
       "repeat.may",
       // Stage 176 (ADR 2362): a crisis line of the business's country, public already.
@@ -951,6 +953,8 @@ describe("the closed handler context (ADR 0413)", () => {
       "quote.view",
       // Stage 172 (ADR 2320): whether the caller is an adult to keep a private record for.
       "record.adultMayKeep",
+      // Stage 175 (ADR 2351): a certificate, only of a record the caller may read by the seam.
+      "record.certificate",
       // Stage 166 (ADR 2260): whether one of theirs may have a class every week.
       "repeat.may",
       // Stage 158 (ADR 2181): a room's free times read its hours, claims and closures, core tables.

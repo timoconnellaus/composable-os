@@ -89,7 +89,8 @@ const JUNIORS = [
     misses: [2, 5, 8, 11],
     can: 3,
   },
-  { key: "noah", who: "person:noah", belt: "green", since: 50, misses: [6], can: 1 },
+  // He passed for green at a grading (grading.ts).
+  { key: "noah", who: "person:noah", belt: "orange", since: 140, misses: [6], can: 3 },
   { key: "zara", who: "person:zara", belt: "orange", since: 30, misses: [], can: 2 },
   {
     key: "finn",
@@ -162,6 +163,8 @@ export function levelSteps(o: DemoOptions): DemoStep[] {
           kind: "levels",
           style: "belt",
           parentsSee: "yes",
+          // Grading days for these are in grading.ts.
+          certificate: "yes",
           order: 0,
           classTypes: [ref("classtype:juniors")],
         },
@@ -181,7 +184,7 @@ export function levelSteps(o: DemoOptions): DemoStep[] {
           color: belt.color,
           stripes: 0,
           order,
-          movedBy: "coach",
+          movedBy: order > 1 ? "grading" : "coach",
           timeUnit: "months",
           classesNeeded: order ? CLASSES_EACH : undefined,
         }),

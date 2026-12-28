@@ -34,6 +34,8 @@ export const Text = (props: Props) => <Host name="text" props={props} />;
 export const Pressable = (props: Props) => <Host name="pressable" props={props} />;
 export const ScrollView = (props: Props) => <Host name="scroll" props={props} />;
 export const SafeAreaView = (props: Props) => <Host name="safe" props={props} />;
+export const Image = (props: Props) => <Host name="image" props={props} />;
+export const Modal = (props: Props) => <Host name="modal" props={props} />;
 export const ActivityIndicator = (props: Props) => <Host name="spinner" props={props} />;
 export const StyleSheet = {
   create: <T,>(styles: T): T => styles,
@@ -74,3 +76,8 @@ export function appStateBecomes(state: "active" | "background" | "inactive") {
 
 /** Opening an address in the device's browser: nothing opens here. */
 export const Linking = { openURL: async (_url: string) => true };
+
+export const BackHandler = {
+  addEventListener: (_type: string, _listener: () => boolean) => ({ remove: () => {} }),
+};
+export const Platform = { OS: "ios" as string };

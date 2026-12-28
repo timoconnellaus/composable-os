@@ -118,6 +118,40 @@ Drop the scheduled publish of a record of a publishable object. What is live sta
 | --- | --- | --- | --- | --- |
 | `cancelled` | string | yes |   | The time it was scheduled for |
 
+## record.certificate
+
+The certificate of one record, such as a level somebody reached: the business's name and logo, the person's name as it is today, what they reached, the day and who gave it. A customer opens their own, and a child's while they are linked. Not found when the business gives no certificate for it. The host draws it as a PDF (`/api/v1/certificates/<object>/<id>.pdf`). Read-only.
+
+|  |  |
+| --- | --- |
+| Permission | `records:read` |
+| Risk | `read` |
+| Audiences | `staff`, `customer` |
+| Also | host-internal (`hostInternal`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `object` | string | yes | min length 1, max length 81 | The object: levels.standing |
+| `id` | string | yes | min length 1, max length 64 |   |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `filename` | string | yes |   |   |
+| `logo` | string or null | yes |   | The business's logo as a data: URL |
+| `pdf` | boolean | yes |   | Whether it can be saved as a PDF. False: it has letters a PDF's fonts lack |
+| `certificate` | object | yes |   |   |
+| `certificate.business` | string | yes |   |   |
+| `certificate.name` | string | yes |   |   |
+| `certificate.says` | string | yes |   | "has passed the grading for" |
+| `certificate.what` | string | yes |   |   |
+| `certificate.on` | string | yes |   | The day, in words |
+| `certificate.by` | string or null | yes |   |   |
+| `certificate.colour` | string or null | yes |   |   |
+
 ## record.compareVersions
 
 Compare two versions of a record of a publishable object, or a version and the working copy: each content field that differs, with its value in both. `to` left out is the working copy (what would be published now). Read-only.

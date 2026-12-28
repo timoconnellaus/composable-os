@@ -7,15 +7,21 @@
 // Both read; the rule itself is asked where someone books or buys (needs/enforce.ts). Which people
 // have something is answered to staff about anyone they see, and to a customer about themselves or
 // someone they act for. A visitor is told only what is needed.
-import type { Needs } from "@composable-os/sdk";
 import { z } from "zod";
 import { ageOn } from "../ages/dates.ts";
 import { savedName } from "../ages/enforce.ts";
 import { birthDatesOf, businessDayAt } from "../ages/store.ts";
 import { NotFoundError, ValidationError } from "../errors.ts";
 import { getObject } from "../fields/index.ts";
-import { neededWords, refusalFor } from "../needs/enforce.ts";
-import { neededObjects, neededRecords, needFacts, needsOfRecords } from "../needs/facts.ts";
+import { type NeedRefusal, neededWords, refusalFor } from "../needs/enforce.ts";
+import {
+  askedItems,
+  type NeedsAsked,
+  neededObjects,
+  neededRecords,
+  needFacts,
+  needsAskedOf,
+} from "../needs/facts.ts";
 import { defineOperation, type HandlerContext } from "../operation.ts";
 import { isLiveDependant } from "../visibility/guardians.ts";
 import { visibleSource } from "../visibility/index.ts";
@@ -115,6 +121,9 @@ export const needsCheck = defineOperation({
       z.object({
         id: z.string(),
         words: z.string().nullable().describe('"Needs Reformer Intro"; null: nothing is needed'),
+        needs: z
+          .array(z.object({ of: z.string(), id: z.string(), upTo: z.string().nullable() }))
+          .describe("The levels and skills themselves, for finding what a level opens"),
         people: z.array(
           z.object({
             personId: z.string(),
@@ -138,10 +147,8 @@ export const needsCheck = defineOperation({
         object: input.object,
       });
     }
-    const found = await needsOfRecords(ctx.db, object, input.ids, ctx);
-    const asks = [...found].flatMap(([id, { title, needs }]) =>
-      needs ? [{ id, title, needs }] : [],
-    );
+    const found = await needsAskedOf(ctx.db, object, input.ids, ctx);
+    const asks = [...found.values()].flat();
     const people = await askable(ctx, input.personIds);
     if (!asks.length) return { items: [...found.keys()].map(nothing(people)) };
     const today = await businessDayAt(ctx.db, ctx.now);
@@ -157,14 +164,18 @@ export const needsCheck = defineOperation({
     const names = new Map<string, string | null>();
     for (const id of people) names.set(id, await savedName(ctx.db, id));
     const self = ctx.principal.kind === "customer" ? ctx.principal.personId : null;
-    const answer = async (title: string, needs: Needs, personId: string) => {
+    const answer = async (asked: readonly NeedsAsked[], personId: string) => {
       const date = born.get(personId)?.birthDate;
-      const refusal = await refusalFor(ctx, facts, {
-        title,
-        needs,
-        who: { personId, name: names.get(personId) ?? null, self: personId === self },
-        age: async () => (date ? ageOn(date, today) : null),
-      });
+      let refusal: NeedRefusal | null = null;
+      for (const { title, needs } of asked) {
+        refusal = await refusalFor(ctx, facts, {
+          title,
+          needs,
+          who: { personId, name: names.get(personId) ?? null, self: personId === self },
+          age: async () => (date ? ageOn(date, today) : null),
+        });
+        if (refusal) break;
+      }
       return {
         personId,
         met: refusal ? (refusal.rule === "birth_date_needed" ? null : false) : true,
@@ -173,15 +184,22 @@ export const needsCheck = defineOperation({
       };
     };
     const items = [];
-    for (const [id, { title, needs }] of found) {
-      const words = needs ? neededWords(facts, needs) : null;
-      if (!needs || !words) {
+    for (const [id, asked] of found) {
+      const words = asked.flatMap(({ needs }) => neededWords(facts, needs) ?? []);
+      if (!words.length) {
         items.push(nothing(people)(id));
         continue;
       }
       const answers = [];
-      for (const personId of people) answers.push(await answer(title, needs, personId));
-      items.push({ id, words, people: answers });
+      for (const personId of people) answers.push(await answer(asked, personId));
+      items.push({
+        id,
+        words: words.join(". "),
+        needs: asked.flatMap(({ needs }) =>
+          askedItems(needs).map((item) => ({ of: item.of, id: item.id, upTo: item.upTo ?? null })),
+        ),
+        people: answers,
+      });
     }
     return { items };
   },
@@ -191,6 +209,7 @@ export const needsCheck = defineOperation({
 const nothing = (people: readonly string[]) => (id: string) => ({
   id,
   words: null,
+  needs: [],
   people: people.map((personId) => ({ personId, met: true, message: null, from: [] })),
 });
 

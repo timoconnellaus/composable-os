@@ -27,6 +27,7 @@ import { communitySteps } from "./community.ts";
 import { doorSteps } from "./door.ts";
 import { familySteps } from "./family.ts";
 import { firstWeeksSteps } from "./first-weeks.ts";
+import { gradingSteps } from "./grading.ts";
 import { healthSteps } from "./health.ts";
 import { hireSteps, loanSteps } from "./hire.ts";
 import { levelSteps } from "./levels.ts";
@@ -74,6 +75,7 @@ function steps(o: DemoOptions): DemoStep[] {
     ...careSteps(o, people),
     ...roomSteps(o, random(o.seed + 2), people),
     ...levelSteps(o),
+    ...gradingSteps(o),
     ...healthSteps(),
     ...needSteps(o, people),
     ...duplicateSteps(o),
@@ -92,7 +94,7 @@ export const gym: DemoDataset = {
   summary:
     "About 180 members with memberships and passes, a weekly timetable with eight weeks of " +
     "classes and attendance and two weeks booked ahead, a parent with two children, children " +
-    "working through their belts, what members said about photos and whom to call, a class that needs Barbell Basics first and one that is asked " +
+    "working through their belts with a grading day coming up, what members said about photos and whom to call, a class that needs Barbell Basics first and one that is asked " +
     "for, programs and test results, courses, an event, a shop, gear and lockers to hire, " +
     "the team's roster, equipment, procedures, a form and tasks, offers with a price for " +
     "students, day passes, a challenge half way through; and memberships, orders and " +
@@ -124,6 +126,14 @@ export const gym: DemoDataset = {
     ],
     // Stopped first, so that nothing more is booked while the demo is cleared.
     "bookings.repeat": [{ field: "state", from: ["active", "asking"], to: "ended" }],
+    // Its event stops asking for the grading's invitation first, which would keep the grading.
+    "levels.grading": [
+      {
+        field: "state",
+        from: ["on"],
+        call: { op: "x.levels.setGrading", input: { eventId: "$values.event", setId: null } },
+      },
+    ],
     // Given back first, so that nothing on hire is left with somebody who is cleared.
     "shop.loan": [
       { field: "state", from: ["out", "late"], to: "back" },

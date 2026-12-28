@@ -2904,6 +2904,26 @@
                   "description": "\"Needs Reformer Intro\"; null: nothing is needed",
                   "type": ["string", "null"]
                 },
+                "needs": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "of": {
+                        "type": "string"
+                      },
+                      "id": {
+                        "type": "string"
+                      },
+                      "upTo": {
+                        "type": ["string", "null"]
+                      }
+                    },
+                    "required": ["of", "id", "upTo"],
+                    "additionalProperties": false
+                  },
+                  "description": "The levels and skills themselves, for finding what a level opens"
+                },
                 "people": {
                   "type": "array",
                   "items": {
@@ -2945,7 +2965,7 @@
                   }
                 }
               },
-              "required": ["id", "words", "people"],
+              "required": ["id", "words", "needs", "people"],
               "additionalProperties": false
             }
           }

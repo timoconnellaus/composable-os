@@ -1382,6 +1382,12 @@
       "toolOnly": true
     },
     {
+      "name": "record.certificate",
+      "audiences": ["staff", "customer"],
+      "risk": "read",
+      "hostInternal": true
+    },
+    {
       "name": "repeat.may",
       "audiences": ["staff", "customer"],
       "risk": "read",
@@ -2367,7 +2373,25 @@
       "pack": "knowledge"
     },
     {
+      "name": "x.levels.answerInvitation",
+      "audiences": ["customer"],
+      "risk": "write",
+      "pack": "levels"
+    },
+    {
       "name": "x.levels.mine",
+      "audiences": ["customer"],
+      "risk": "read",
+      "pack": "levels"
+    },
+    {
+      "name": "x.levels.myGradings",
+      "audiences": ["customer"],
+      "risk": "read",
+      "pack": "levels"
+    },
+    {
+      "name": "x.levels.nextClasses",
       "audiences": ["customer"],
       "risk": "read",
       "pack": "levels"

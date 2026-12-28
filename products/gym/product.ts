@@ -458,6 +458,11 @@ export const gym = defineProduct({
       "levels.skill",
       "levels.standing",
       "levels.done",
+      // A grading is set up and read on its event's page, and an invitation and a result there and
+      // on the person's (stage 175).
+      "levels.grading",
+      "levels.invitation",
+      "levels.result",
       // One to ones are set up on their own screen (stage 152); it opens this list's records.
       "bookings.service",
       // And rooms on theirs (stage 158).

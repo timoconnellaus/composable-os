@@ -5,8 +5,8 @@ import type { ShownPhoto } from "@composable-os/client";
 import { File, Paths } from "expo-file-system";
 import { shareAsync } from "expo-sharing";
 
-/** Opens a file `usePhotos` answered. It throws when the file could not be fetched or opened. */
-export async function openFile(photo: ShownPhoto): Promise<void> {
+/** Opens a file `usePhotos` answered, or any other of the host's by its address. It throws when the file could not be fetched or opened. */
+export async function openFile(photo: Pick<ShownPhoto, "large">): Promise<void> {
   const file = await File.downloadFileAsync(
     photo.large.uri,
     new File(Paths.cache, `file-${Date.now()}.pdf`),

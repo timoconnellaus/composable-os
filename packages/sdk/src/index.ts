@@ -24,6 +24,7 @@ export * from "./by-location.ts";
 export * from "./calendar-entry.ts";
 export * from "./cancel-rule.ts";
 export * from "./capacity.ts";
+export * from "./certificate.ts";
 export * from "./checklists.ts";
 export * from "./circle.ts";
 export * from "./contract.ts";

@@ -303,10 +303,15 @@ export interface ObjectDefinition {
   counted?: import("@composable-os/sdk").CountedManifest;
   /** Extension objects: a record puts its person in something counted (ADR 2440), as declared. */
   tally?: import("@composable-os/sdk").TallyManifest;
-  /** Extension objects: what someone must have first (stage 157, ADR 2170), its document field. */
-  needs?: { field: string };
+  /**
+   * Extension objects: what someone must have first (stage 157, ADR 2170), its document field, and
+   * its relation to a record whose needs are asked too (ADR 2350).
+   */
+  needs?: { field: string; via?: string | undefined };
   /** Extension objects: a record is something that can be needed (ADR 2170), as declared. */
   needed?: import("@composable-os/sdk").NeededManifest;
+  /** Extension objects: a certificate its customer keeps (stage 175, ADR 2351), as declared. */
+  certificate?: import("@composable-os/sdk").CertificateManifest;
   /**
    * Extension objects: an agreement point (stage 44, ADR 0641), as declared (it names no field the
    * registry renames; `person` and `enter` are local names, read only from step 3 on).

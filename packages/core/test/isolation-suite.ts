@@ -975,6 +975,24 @@ export function isolationSuite(how: string, call: CallFn): void {
       );
     });
 
+    // Stage 175 (ADR 2351): a certificate opens for whoever reads its record, and nobody else.
+    it("a certificate opens for its person, and a guardian who may read the record", async () => {
+      const open = (id: string | undefined, principal: typeof a.principal) =>
+        call("record.certificate", { object: GRADE, id }, outside(principal));
+      for (const id of a.records[GRADE] ?? []) {
+        expect(await open(id, a.principal)).toMatchObject({ ok: true });
+      }
+      const asKid = { ...a.principal, personId: a.dependants[0] as string };
+      expect(await open(a.hidden[GRADE]?.[0], asKid)).toMatchObject({ ok: true });
+      const answers = new Set<string>();
+      for (const id of [a.hidden[GRADE]?.[0], ...(b.records[GRADE] ?? []), b.hidden[GRADE]?.[0]]) {
+        const outcome = await open(id, a.principal);
+        expect(outcome).toMatchObject({ ok: false, error: { code: "not_found" } });
+        answers.add(shape(outcome).replaceAll(id as string, "<id>"));
+      }
+      expect(answers.size).toBe(1);
+    });
+
     it("me.calendar holds a customer's own entries and their live dependants', and nobody else's (stage 142)", async () => {
       const now = new Date().toISOString();
       await rawSql.run(

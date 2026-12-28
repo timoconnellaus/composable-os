@@ -265,7 +265,10 @@ export default defineExtension({
         },
         // Lines worth knowing before it (stage 179): on its page, on a ticket and in the reminder.
         goodToKnow: knowField(),
+        // What everybody booking any of its tickets needs first (ADR 2350): an invitation, a level.
+        ...needsField(),
       },
+      needs: NEEDS,
       bring: { know: "goodToKnow" },
       states: {
         field: "status",
@@ -393,7 +396,8 @@ export default defineExtension({
       whoCan: BUYERS,
       // A young child needs an adult on the same booking (ADR 2270), where the business says so.
       ages: AGES_WITH_ADULT,
-      needs: NEEDS,
+      // What its event needs is needed too (ADR 2350).
+      needs: { ...NEEDS, via: "event" },
       capacity: { places: "places", pool: "event", show: "low", lowAt: 10 },
       // Where agreement may be needed (stage 44, ADR 0641): nothing is attached by default, so a
       // ticket sells as before until the business attaches a document (a waiver) to "event". The
@@ -649,7 +653,8 @@ export default defineExtension({
       // A child's ticket is their parent's or guardian's to show as well.
       customer: {
         field: "holder",
-        read: ["event", "tickettype", "code", "state"],
+        // Whose it is: theirs or a child's, for a screen that shows each apart (stage 175).
+        read: ["event", "tickettype", "holder", "code", "state"],
         write: [],
         guardians: {},
       },

@@ -233,6 +233,7 @@ export function planFromState(
       ...(object.counted ? { counted: object.counted } : {}),
       ...(object.tally ? { tally: object.tally } : {}),
       ...(object.needs ? { needs: object.needs } : {}),
+      ...(object.certificate ? { certificate: object.certificate } : {}),
       ...(object.needed ? { needed: object.needed } : {}),
       ...(object.healthNotes ? { healthNotes: object.healthNotes } : {}),
       ...(object.personRules ? { personRules: object.personRules } : {}),

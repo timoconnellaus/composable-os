@@ -194,22 +194,31 @@ export const AGREEMENT_PDF_ROUTE = "/api/v1/agreements/acceptances/";
 
 const ACCEPTANCE_ID = /^aga_[A-Za-z0-9_-]{1,60}$/;
 
+/** Where a signed-in customer downloads a certificate of theirs (stage 175, ADR 2351). */
+export const CERTIFICATE_PDF_ROUTE = "/api/v1/certificates/";
+
+const CERTIFICATE_ID = /^[a-z][A-Za-z0-9_.-]{1,80}\/[A-Za-z0-9_-]{1,64}$/;
+
 /**
  * A signed agreement's PDF, on this site's own hostname (stage 44): `GET
  * /api/v1/agreements/acceptances/<id>.pdf` is forwarded to the host over HOST with the customer's
  * cookie and nothing else, and the file comes back as the host drew it. Whose it may be is the
  * host's answer (`me.agreements.pdf`: the customer's own and their children's); anything else is
- * not found. Never cached. Null for any other request.
+ * not found. Never cached. A certificate (`record.certificate`) comes the same way. Null for any
+ * other request.
  */
 export async function agreementPdfRoute(request: Request, env: HostEnv): Promise<Response | null> {
   const url = new URL(request.url);
-  if (!url.pathname.startsWith(AGREEMENT_PDF_ROUTE)) return null;
+  const certificate = url.pathname.startsWith(CERTIFICATE_PDF_ROUTE);
+  const route = certificate ? CERTIFICATE_PDF_ROUTE : AGREEMENT_PDF_ROUTE;
+  if (!url.pathname.startsWith(route)) return null;
   if (request.method !== "GET") return refuse(405, "invalid_input", "Use GET");
-  const file = decoded(url.pathname.slice(AGREEMENT_PDF_ROUTE.length));
+  const file = decoded(url.pathname.slice(route.length));
   if (file === null) return badPath();
   const id = file.endsWith(".pdf") ? file.slice(0, -4) : "";
-  if (!ACCEPTANCE_ID.test(id)) return refuse(404, "not_found", "Not found");
-  const answer = await env.HOST.fetch(`${BOUND}${AGREEMENT_PDF_ROUTE}${id}.pdf`, {
+  if (!(certificate ? CERTIFICATE_ID : ACCEPTANCE_ID).test(id))
+    return refuse(404, "not_found", "Not found");
+  const answer = await env.HOST.fetch(`${BOUND}${route}${id}.pdf`, {
     method: "GET",
     headers: forVisitor(request),
   });

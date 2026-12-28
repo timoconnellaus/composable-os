@@ -54,7 +54,7 @@ import { openFile } from "./blocks/native-photos/open-file.ts";
 import { TrainingTab } from "./blocks/programs-native-training/training-tab.tsx";
 import { useShopRow } from "./blocks/shop-native-shop/shop-screen.tsx";
 import { eventOpener } from "./blocks/ticketing-native-events/calendar-opener.tsx";
-import { useEventCard } from "./blocks/ticketing-native-events/events-part.tsx";
+import { openEvent, useEventCard } from "./blocks/ticketing-native-events/events-part.tsx";
 import { addToPhone } from "./calendar.ts";
 import { chatOutbox } from "./chats.ts";
 import { keptAs } from "./kept.ts";
@@ -159,6 +159,14 @@ export function useTabs(app: AppParts): readonly [AppTab<TabKey>, ...AppTab<TabK
   // The picture or PDF kept with a body scan, and the photo in an update their coach asked for:
   // private, a PDF opened with the phone's share sheet.
   const files = useMemo(() => ({ ...hooks.photos, onOpenFile: openFile }), [hooks]);
+  // A level's certificate, which the host draws for whoever may read it.
+  const saveFile = useMemo(
+    () => async (path: string) =>
+      openFile({
+        large: { uri: hostUrl.replace(/\/+$/, "") + path, headers: await session.headers() },
+      }),
+    [session, hostUrl],
+  );
   // A doctor's letter, sent from the phone's camera or files to the staff who may read it.
   const health = useMemo(
     () => ({
@@ -218,8 +226,9 @@ export function useTabs(app: AppParts): readonly [AppTab<TabKey>, ...AppTab<TabK
           photos: hooks.photos.hooks,
         }),
         training: <TrainingTab programs={hooks.programs} files={files} />,
-        // Their level and what is left for the next, and a parent's children's.
-        trainingParts: [levelsPart(hooks.levels)],
+        // Their level and what is left for the next, a parent's children's, and a grading any of them
+        // is invited to, which opens the event to book it.
+        trainingParts: [levelsPart(hooks.levels, { event: openEvent(events), saveFile })],
         bookings: hooks.bookings,
         photos: hooks.photos.hooks,
         hours: hooks.hours,
@@ -257,6 +266,7 @@ export function useTabs(app: AppParts): readonly [AppTab<TabKey>, ...AppTab<TabK
     [
       account,
       files,
+      saveFile,
       health,
       hooks,
       mediaUrl,

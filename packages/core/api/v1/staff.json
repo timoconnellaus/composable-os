@@ -79844,6 +79844,33 @@
                     "null"
                   ]
                 },
+                "needs": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "of": {
+                        "type": "string"
+                      },
+                      "id": {
+                        "type": "string"
+                      },
+                      "upTo": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "of",
+                      "id",
+                      "upTo"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "description": "The levels and skills themselves, for finding what a level opens"
+                },
                 "people": {
                   "type": "array",
                   "items": {
@@ -79903,6 +79930,7 @@
               "required": [
                 "id",
                 "words",
+                "needs",
                 "people"
               ],
               "additionalProperties": false
@@ -116994,6 +117022,7 @@
       },
       "invalidates": [
         "record.brief",
+        "record.certificate",
         "record.compareVersions",
         "record.contacts",
         "record.count",
@@ -117007,6 +117036,107 @@
         "record.versions",
         "recurring.exceptions"
       ]
+    },
+    {
+      "name": "record.certificate",
+      "description": "The certificate of one record, such as a level somebody reached: the business's name and logo, the person's name as it is today, what they reached, the day and who gave it. A customer opens their own, and a child's while they are linked. Not found when the business gives no certificate for it. The host draws it as a PDF (`/api/v1/certificates/<object>/<id>.pdf`). Read-only.",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 81,
+            "description": "The object: levels.standing"
+          },
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "required": [
+          "object",
+          "id"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "filename": {
+            "type": "string"
+          },
+          "logo": {
+            "description": "The business's logo as a data: URL",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "pdf": {
+            "type": "boolean",
+            "description": "Whether it can be saved as a PDF. False: it has letters a PDF's fonts lack"
+          },
+          "certificate": {
+            "type": "object",
+            "properties": {
+              "business": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "says": {
+                "type": "string",
+                "description": "\"has passed the grading for\""
+              },
+              "what": {
+                "type": "string"
+              },
+              "on": {
+                "type": "string",
+                "description": "The day, in words"
+              },
+              "by": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "colour": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "business",
+              "name",
+              "says",
+              "what",
+              "on",
+              "by",
+              "colour"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "filename",
+          "logo",
+          "pdf",
+          "certificate"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
     },
     {
       "name": "record.compareVersions",
@@ -117429,6 +117559,7 @@
       },
       "invalidates": [
         "record.brief",
+        "record.certificate",
         "record.compareVersions",
         "record.contacts",
         "record.count",
@@ -117498,6 +117629,7 @@
       },
       "invalidates": [
         "record.brief",
+        "record.certificate",
         "record.compareVersions",
         "record.contacts",
         "record.count",
@@ -117560,6 +117692,7 @@
       },
       "invalidates": [
         "record.brief",
+        "record.certificate",
         "record.compareVersions",
         "record.contacts",
         "record.count",
@@ -117929,6 +118062,7 @@
       },
       "invalidates": [
         "record.brief",
+        "record.certificate",
         "record.compareVersions",
         "record.contacts",
         "record.count",
@@ -118263,6 +118397,7 @@
       },
       "invalidates": [
         "record.brief",
+        "record.certificate",
         "record.compareVersions",
         "record.contacts",
         "record.count",
@@ -118336,6 +118471,7 @@
       },
       "invalidates": [
         "record.brief",
+        "record.certificate",
         "record.compareVersions",
         "record.contacts",
         "record.count",
@@ -118500,6 +118636,7 @@
       },
       "invalidates": [
         "record.brief",
+        "record.certificate",
         "record.compareVersions",
         "record.contacts",
         "record.count",
@@ -118650,6 +118787,7 @@
       },
       "invalidates": [
         "record.brief",
+        "record.certificate",
         "record.compareVersions",
         "record.contacts",
         "record.count",
@@ -118768,6 +118906,7 @@
       },
       "invalidates": [
         "record.brief",
+        "record.certificate",
         "record.compareVersions",
         "record.contacts",
         "record.count",
@@ -118995,6 +119134,7 @@
       },
       "invalidates": [
         "record.brief",
+        "record.certificate",
         "record.compareVersions",
         "record.contacts",
         "record.count",
@@ -119157,6 +119297,7 @@
       },
       "invalidates": [
         "record.brief",
+        "record.certificate",
         "record.compareVersions",
         "record.contacts",
         "record.count",
@@ -119554,6 +119695,7 @@
       },
       "invalidates": [
         "record.brief",
+        "record.certificate",
         "record.compareVersions",
         "record.contacts",
         "record.count",
@@ -119631,6 +119773,7 @@
       },
       "invalidates": [
         "record.brief",
+        "record.certificate",
         "record.compareVersions",
         "record.contacts",
         "record.count",
@@ -119808,6 +119951,7 @@
       },
       "invalidates": [
         "record.brief",
+        "record.certificate",
         "record.compareVersions",
         "record.contacts",
         "record.count",
@@ -119883,6 +120027,7 @@
       },
       "invalidates": [
         "record.brief",
+        "record.certificate",
         "record.compareVersions",
         "record.contacts",
         "record.count",
@@ -119940,6 +120085,7 @@
       },
       "invalidates": [
         "record.brief",
+        "record.certificate",
         "record.compareVersions",
         "record.contacts",
         "record.count",
@@ -120035,6 +120181,7 @@
       },
       "invalidates": [
         "record.brief",
+        "record.certificate",
         "record.compareVersions",
         "record.contacts",
         "record.count",
@@ -202948,12 +203095,17 @@
                                 }
                               ],
                               "description": "What is left for the next level. Null: they are at the top"
+                            },
+                            "invited": {
+                              "type": "boolean",
+                              "description": "To a grading of this set still to come"
                             }
                           },
                           "required": [
                             "person",
                             "since",
-                            "next"
+                            "next",
+                            "invited"
                           ],
                           "additionalProperties": false
                         }
@@ -203048,6 +203200,649 @@
       "pack": "levels"
     },
     {
+      "name": "x.levels.grade",
+      "description": "Record that a person passed a level, or not yet. A pass puts them at the level, dated the grading's day, and they or their parents are told, unless it was over a month ago. Give `gradingId` on a grading day; leave it out for somebody who missed the day and passes later, in a class. `share` lets the person and their parents read the note. The same result twice changes nothing; the other result replaces it. Take it back with undoGrade. (Extension tool from Levels and skills 0.1.0.)",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "personId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "levelId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "passed",
+              "not_yet"
+            ]
+          },
+          "gradingId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 300
+          },
+          "on": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "description": "The day it was. Left out: the grading's, or today"
+          },
+          "share": {
+            "default": false,
+            "description": "The person and their parents can read the note",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "personId",
+          "levelId",
+          "outcome"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "anyOf": [
+          {
+            "type": "object",
+            "properties": {
+              "result": {
+                "type": "string",
+                "enum": [
+                  "passed",
+                  "not_yet"
+                ]
+              },
+              "resultId": {
+                "type": "string"
+              },
+              "level": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "name"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "result",
+              "resultId",
+              "level"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "result": {
+                "type": "string",
+                "const": "already"
+              },
+              "resultId": {
+                "description": "Null: they had the level without a grading",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "level": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "name"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "result",
+              "resultId",
+              "level"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "result": {
+                "type": "string",
+                "enum": [
+                  "not_found",
+                  "no_grading"
+                ]
+              }
+            },
+            "required": [
+              "result"
+            ],
+            "additionalProperties": false
+          }
+        ]
+      },
+      "invalidates": [
+        "x.levels.classLevels",
+        "x.levels.find",
+        "x.levels.grading",
+        "x.levels.holds",
+        "x.levels.nextGradings",
+        "x.levels.people",
+        "x.levels.person",
+        "x.levels.sets"
+      ],
+      "pack": "levels"
+    },
+    {
+      "name": "x.levels.grading",
+      "description": "What an event grades people for, and everybody it concerns: who is ready for their next level, who nearly is and what they lack, who is invited, booked and here, and each result. Read-only. (Extension tool from Levels and skills 0.1.0.)",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "eventId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "required": [
+          "eventId"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "event": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "startsAt": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "timeZone": {
+                    "type": "string"
+                  },
+                  "takesPeople": {
+                    "type": "boolean",
+                    "description": "On sale and not over: people can be invited"
+                  },
+                  "day": {
+                    "type": "string",
+                    "enum": [
+                      "coming",
+                      "today",
+                      "over"
+                    ],
+                    "description": "Its day, on its own clock. today, over: people can be passed"
+                  }
+                },
+                "required": [
+                  "id",
+                  "name",
+                  "startsAt",
+                  "timeZone",
+                  "takesPeople",
+                  "day"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null: it is not here"
+          },
+          "grading": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "set": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "style": {
+                        "type": "string",
+                        "enum": [
+                          "belt",
+                          "mark"
+                        ],
+                        "description": "How its levels are drawn"
+                      },
+                      "levels": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "name": {
+                              "type": "string"
+                            },
+                            "color": {
+                              "type": "string"
+                            },
+                            "stripes": {
+                              "type": "number"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "name",
+                            "color",
+                            "stripes"
+                          ],
+                          "additionalProperties": false
+                        }
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "name",
+                      "style",
+                      "levels"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "levelIds": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "Empty: any of them"
+                  },
+                  "open": {
+                    "type": "boolean",
+                    "description": "Everybody can book, not only the invited"
+                  },
+                  "invitesItself": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "id",
+                  "set",
+                  "levelIds",
+                  "open",
+                  "invitesItself"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null: it is not a grading"
+          },
+          "sets": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "style": {
+                  "type": "string",
+                  "enum": [
+                    "belt",
+                    "mark"
+                  ],
+                  "description": "How its levels are drawn"
+                },
+                "levels": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "color": {
+                        "type": "string"
+                      },
+                      "stripes": {
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "name",
+                      "color",
+                      "stripes"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "style",
+                "levels"
+              ],
+              "additionalProperties": false
+            },
+            "description": "The levels it could be for"
+          },
+          "people": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "person": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name"
+                  ],
+                  "additionalProperties": false
+                },
+                "level": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "color": {
+                      "type": "string"
+                    },
+                    "stripes": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name",
+                    "color",
+                    "stripes"
+                  ],
+                  "additionalProperties": false,
+                  "description": "The level they are graded for"
+                },
+                "now": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "color": {
+                          "type": "string"
+                        },
+                        "stripes": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "name",
+                        "color",
+                        "stripes"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "The level they are at. Null: none yet"
+                },
+                "next": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "classes": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "attended": {
+                                  "type": "number"
+                                },
+                                "needed": {
+                                  "type": "number"
+                                }
+                              },
+                              "required": [
+                                "attended",
+                                "needed"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "skillsDone": {
+                          "type": "number"
+                        },
+                        "skillsNeeded": {
+                          "type": "number"
+                        },
+                        "timeOn": {
+                          "description": "The day their time at this level is up, if it is not",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "ready": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "name",
+                        "classes",
+                        "skillsDone",
+                        "skillsNeeded",
+                        "timeOn",
+                        "ready"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "What they have towards it, while it is their next"
+                },
+                "ready": {
+                  "type": "boolean"
+                },
+                "nearly": {
+                  "type": "boolean",
+                  "description": "Not ready, and may well be by the day"
+                },
+                "away": {
+                  "type": "boolean",
+                  "description": "Ready, and no class in 60 days: not invited with everybody"
+                },
+                "invitation": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "declined": {
+                          "type": "boolean",
+                          "description": "They said not this time"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "declined"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "ticket": {
+                  "type": "string",
+                  "enum": [
+                    "none",
+                    "booked",
+                    "here"
+                  ],
+                  "description": "here: ticked in at the event"
+                },
+                "result": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "passed": {
+                          "type": "boolean"
+                        },
+                        "note": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "shared": {
+                          "type": "boolean",
+                          "description": "The person and their parents can read the note"
+                        },
+                        "certificate": {
+                          "description": "The level given, when it has a certificate",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "passed",
+                        "note",
+                        "shared",
+                        "certificate"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "person",
+                "level",
+                "now",
+                "next",
+                "ready",
+                "nearly",
+                "away",
+                "invitation",
+                "ticket",
+                "result"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "event",
+          "grading",
+          "sets",
+          "people"
+        ],
+        "additionalProperties": false
+      },
+      "live": true,
+      "invalidates": [],
+      "pack": "levels"
+    },
+    {
       "name": "x.levels.holds",
       "description": "Whether a person has a level or higher (and no higher than another, when one is given), or has a skill, today. For a rule that depends on it, such as who may book a class. Read-only. (Extension tool from Levels and skills 0.1.0.)",
       "risk": "read",
@@ -203138,6 +203933,150 @@
         "additionalProperties": false
       },
       "invalidates": [],
+      "pack": "levels"
+    },
+    {
+      "name": "x.levels.invite",
+      "description": "Invite people to a grading: everybody who is ready, or the people named, ready or not. Each is invited for their next level, and they or their parents are told. Somebody ready with no class in 60 days is only invited by name. Nobody is invited twice. (Extension tool from Levels and skills 0.1.0.)",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "gradingId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "personIds": {
+            "minItems": 1,
+            "maxItems": 200,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "description": "Left out: everybody ready"
+          }
+        },
+        "required": [
+          "gradingId"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "anyOf": [
+          {
+            "type": "object",
+            "properties": {
+              "result": {
+                "type": "string",
+                "const": "invited"
+              },
+              "invited": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "invitationId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name",
+                    "invitationId"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "already": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "noLevel": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name"
+                  ],
+                  "additionalProperties": false
+                },
+                "description": "Already at or above every level it is for"
+              }
+            },
+            "required": [
+              "result",
+              "invited",
+              "already",
+              "noLevel"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "result": {
+                "type": "string",
+                "enum": [
+                  "not_found",
+                  "not_on_sale",
+                  "over"
+                ]
+              }
+            },
+            "required": [
+              "result"
+            ],
+            "additionalProperties": false
+          }
+        ]
+      },
+      "invalidates": [
+        "x.levels.classLevels",
+        "x.levels.find",
+        "x.levels.grading",
+        "x.levels.holds",
+        "x.levels.nextGradings",
+        "x.levels.people",
+        "x.levels.person",
+        "x.levels.sets"
+      ],
       "pack": "levels"
     },
     {
@@ -203296,11 +204235,98 @@
       "invalidates": [
         "x.levels.classLevels",
         "x.levels.find",
+        "x.levels.grading",
         "x.levels.holds",
+        "x.levels.nextGradings",
         "x.levels.people",
         "x.levels.person",
         "x.levels.sets"
       ],
+      "pack": "levels"
+    },
+    {
+      "name": "x.levels.nextGradings",
+      "description": "The gradings somebody can be invited to now, soonest first: the set and levels each is for, and whether this person is invited. Read-only. (Extension tool from Levels and skills 0.1.0.)",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "personId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "required": [
+          "personId"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "gradings": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "eventId": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "startsAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "timeZone": {
+                  "type": "string"
+                },
+                "setId": {
+                  "type": "string"
+                },
+                "levelIds": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "Every level it is for"
+                },
+                "invited": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "id",
+                "eventId",
+                "name",
+                "startsAt",
+                "timeZone",
+                "setId",
+                "levelIds",
+                "invited"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "gradings"
+        ],
+        "additionalProperties": false
+      },
+      "live": true,
+      "invalidates": [],
       "pack": "levels"
     },
     {
@@ -203455,12 +204481,17 @@
                           }
                         ],
                         "description": "What is left for the next level. Null: they are at the top"
+                      },
+                      "invited": {
+                        "type": "boolean",
+                        "description": "To a grading of this set still to come"
                       }
                     },
                     "required": [
                       "person",
                       "since",
-                      "next"
+                      "next",
+                      "invited"
                     ],
                     "additionalProperties": false
                   }
@@ -203856,6 +204887,106 @@
                   ],
                   "description": "The one skill of a set that is a single skill"
                 },
+                "history": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "color": {
+                        "type": "string"
+                      },
+                      "stripes": {
+                        "type": "number"
+                      },
+                      "standingId": {
+                        "type": "string"
+                      },
+                      "on": {
+                        "type": "string"
+                      },
+                      "by": {
+                        "description": "Who gave it. Null: nobody, it came by itself",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "passed": {
+                        "type": "boolean",
+                        "description": "At a grading"
+                      },
+                      "elsewhere": {
+                        "type": "boolean"
+                      },
+                      "certificate": {
+                        "type": "boolean",
+                        "description": "There is one to open: record.certificate"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "name",
+                      "color",
+                      "stripes",
+                      "standingId",
+                      "on",
+                      "by",
+                      "passed",
+                      "elsewhere",
+                      "certificate"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "description": "Every level they reached, newest first"
+                },
+                "lastGrading": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "on": {
+                          "type": "string"
+                        },
+                        "level": {
+                          "type": "string"
+                        },
+                        "passed": {
+                          "type": "boolean"
+                        },
+                        "note": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "by": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "on",
+                        "level",
+                        "passed",
+                        "note",
+                        "by"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "The last grading they were at. Null: none"
+                },
                 "levels": {
                   "type": "array",
                   "items": {
@@ -203892,6 +205023,8 @@
                 "level",
                 "next",
                 "skill",
+                "history",
+                "lastGrading",
                 "levels"
               ],
               "additionalProperties": false
@@ -203949,7 +205082,9 @@
       "invalidates": [
         "x.levels.classLevels",
         "x.levels.find",
+        "x.levels.grading",
         "x.levels.holds",
+        "x.levels.nextGradings",
         "x.levels.people",
         "x.levels.person",
         "x.levels.sets"
@@ -204026,7 +205161,9 @@
       "invalidates": [
         "x.levels.classLevels",
         "x.levels.find",
+        "x.levels.grading",
         "x.levels.holds",
+        "x.levels.nextGradings",
         "x.levels.people",
         "x.levels.person",
         "x.levels.sets"
@@ -204073,6 +205210,18 @@
           "parentsSee": {
             "type": "boolean",
             "description": "Whether a parent sees where their child is. A new one: yes"
+          },
+          "inviteWhen": {
+            "type": "string",
+            "enum": [
+              "staff",
+              "itself"
+            ],
+            "description": "A new one: staff"
+          },
+          "certificate": {
+            "type": "boolean",
+            "description": "People can open and save a certificate for a level reached here. A new one: no"
           },
           "classTypes": {
             "maxItems": 50,
@@ -204489,6 +205638,18 @@
                   "parentsSee": {
                     "type": "boolean"
                   },
+                  "inviteWhen": {
+                    "type": "string",
+                    "enum": [
+                      "staff",
+                      "itself"
+                    ],
+                    "description": "Who invites people to a grading once they are ready: staff, or by itself"
+                  },
+                  "certificate": {
+                    "type": "boolean",
+                    "description": "People can save a certificate for a level they reached"
+                  },
                   "classTypes": {
                     "type": "array",
                     "items": {
@@ -204850,6 +206011,8 @@
                   "kind",
                   "style",
                   "parentsSee",
+                  "inviteWhen",
+                  "certificate",
                   "classTypes",
                   "levels",
                   "skill"
@@ -204961,7 +206124,134 @@
       "invalidates": [
         "x.levels.classLevels",
         "x.levels.find",
+        "x.levels.grading",
         "x.levels.holds",
+        "x.levels.nextGradings",
+        "x.levels.people",
+        "x.levels.person",
+        "x.levels.sets"
+      ],
+      "pack": "levels"
+    },
+    {
+      "name": "x.levels.setGrading",
+      "description": "Say what an event grades people for: a set of levels and which of them, or null for nothing. Only the invited can then book it, unless `everybody` is true. When the set invites people by itself, whoever is ready is invited at once. Turning it off keeps every result. Refused with `own_rule` when the event already needs any one of several things, or asks only people under an age: change that first, or set `everybody`. (Extension tool from Levels and skills 0.1.0.)",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "eventId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "setId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "levelIds": {
+            "default": [],
+            "description": "Empty: any of the set's levels",
+            "maxItems": 30,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            }
+          },
+          "everybody": {
+            "default": false,
+            "description": "People can book without an invitation",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "eventId",
+          "setId"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "anyOf": [
+          {
+            "type": "object",
+            "properties": {
+              "result": {
+                "type": "string",
+                "const": "saved"
+              },
+              "gradingId": {
+                "type": "string"
+              },
+              "invited": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "result",
+              "gradingId",
+              "invited"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "result": {
+                "type": "string",
+                "enum": [
+                  "off",
+                  "not_found"
+                ]
+              }
+            },
+            "required": [
+              "result"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "result": {
+                "type": "string",
+                "const": "own_rule"
+              },
+              "rule": {
+                "type": "string",
+                "enum": [
+                  "any",
+                  "age"
+                ]
+              }
+            },
+            "required": [
+              "result",
+              "rule"
+            ],
+            "additionalProperties": false
+          }
+        ]
+      },
+      "invalidates": [
+        "x.levels.classLevels",
+        "x.levels.find",
+        "x.levels.grading",
+        "x.levels.holds",
+        "x.levels.nextGradings",
         "x.levels.people",
         "x.levels.person",
         "x.levels.sets"
@@ -205012,6 +206302,18 @@
                 },
                 "parentsSee": {
                   "type": "boolean"
+                },
+                "inviteWhen": {
+                  "type": "string",
+                  "enum": [
+                    "staff",
+                    "itself"
+                  ],
+                  "description": "Who invites people to a grading once they are ready: staff, or by itself"
+                },
+                "certificate": {
+                  "type": "boolean",
+                  "description": "People can save a certificate for a level they reached"
                 },
                 "classTypes": {
                   "type": "array",
@@ -205374,6 +206676,8 @@
                 "kind",
                 "style",
                 "parentsSee",
+                "inviteWhen",
+                "certificate",
                 "classTypes",
                 "levels",
                 "skill"
@@ -205522,7 +206826,59 @@
       "invalidates": [
         "x.levels.classLevels",
         "x.levels.find",
+        "x.levels.grading",
         "x.levels.holds",
+        "x.levels.nextGradings",
+        "x.levels.people",
+        "x.levels.person",
+        "x.levels.sets"
+      ],
+      "pack": "levels"
+    },
+    {
+      "name": "x.levels.undoGrade",
+      "description": "Take back a pass or a not yet that was a mistake. The level the pass gave goes back too, and if it is done within two minutes nobody is told. The record of it is kept. (Extension tool from Levels and skills 0.1.0.)",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "resultId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "required": [
+          "resultId"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "string",
+            "enum": [
+              "undone",
+              "not_found"
+            ]
+          }
+        },
+        "required": [
+          "result"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "x.levels.classLevels",
+        "x.levels.find",
+        "x.levels.grading",
+        "x.levels.holds",
+        "x.levels.nextGradings",
         "x.levels.people",
         "x.levels.person",
         "x.levels.sets"
@@ -205570,7 +206926,59 @@
       "invalidates": [
         "x.levels.classLevels",
         "x.levels.find",
+        "x.levels.grading",
         "x.levels.holds",
+        "x.levels.nextGradings",
+        "x.levels.people",
+        "x.levels.person",
+        "x.levels.sets"
+      ],
+      "pack": "levels"
+    },
+    {
+      "name": "x.levels.uninvite",
+      "description": "Take back an invitation to a grading. They can't book it any more; a place they have already booked stays. If it is done within two minutes they are not told of the invitation. (Extension tool from Levels and skills 0.1.0.)",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "invitationId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "required": [
+          "invitationId"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "string",
+            "enum": [
+              "withdrawn",
+              "not_found"
+            ]
+          }
+        },
+        "required": [
+          "result"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "x.levels.classLevels",
+        "x.levels.find",
+        "x.levels.grading",
+        "x.levels.holds",
+        "x.levels.nextGradings",
         "x.levels.people",
         "x.levels.person",
         "x.levels.sets"
@@ -205618,7 +207026,9 @@
       "invalidates": [
         "x.levels.classLevels",
         "x.levels.find",
+        "x.levels.grading",
         "x.levels.holds",
+        "x.levels.nextGradings",
         "x.levels.people",
         "x.levels.person",
         "x.levels.sets"

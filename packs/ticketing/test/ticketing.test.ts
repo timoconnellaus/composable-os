@@ -88,7 +88,7 @@ describe("ticketing pack (test host)", () => {
     });
     expect(h.manifest.objects.ticket?.customer).toEqual({
       field: "holder",
-      read: ["event", "tickettype", "code", "state"],
+      read: ["event", "tickettype", "holder", "code", "state"],
       guardians: {},
       write: [],
     });

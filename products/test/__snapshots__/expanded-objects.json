@@ -19530,6 +19530,38 @@
         "required": true,
         "type": "select"
       },
+      "inviteWhen": {
+        "default": "staff",
+        "description": "Who invites people to a grading once they have done all a level takes.",
+        "label": "Invite when ready",
+        "options": [
+          {
+            "label": "By a {term:staffmember}",
+            "value": "staff"
+          },
+          {
+            "label": "By itself",
+            "value": "itself"
+          }
+        ],
+        "type": "select"
+      },
+      "certificate": {
+        "default": "no",
+        "description": "People can open and save a certificate for a level they reached here.",
+        "label": "Certificate",
+        "options": [
+          {
+            "label": "Yes",
+            "value": "yes"
+          },
+          {
+            "label": "No",
+            "value": "no"
+          }
+        ],
+        "type": "select"
+      },
       "order": {
         "internal": true,
         "label": "Order",
@@ -19551,7 +19583,8 @@
         "name",
         "kind",
         "style",
-        "order"
+        "order",
+        "certificate"
       ]
     },
     "titleField": "name"
@@ -19751,6 +19784,29 @@
     "titleField": "name"
   },
   "levels.standing": {
+    "certificate": {
+      "by": "byName",
+      "colour": "level.color",
+      "on": "since",
+      "says": {
+        "field": "how",
+        "words": {
+          "grading": "has passed the grading for",
+          "here": "has reached",
+          "itself": "has reached"
+        }
+      },
+      "states": [
+        "given"
+      ],
+      "what": "name",
+      "when": {
+        "in": [
+          "yes"
+        ],
+        "path": "set.certificate"
+      }
+    },
     "customer": {
       "field": "person",
       "guardians": {
@@ -19768,6 +19824,8 @@
         "set",
         "level",
         "since",
+        "how",
+        "byName",
         "state"
       ],
       "write": []
@@ -19816,6 +19874,10 @@
           {
             "label": "By itself",
             "value": "itself"
+          },
+          {
+            "label": "Passed at a grading",
+            "value": "grading"
           }
         ],
         "type": "select"
@@ -20065,6 +20127,463 @@
         ],
         "states": [
           "done"
+        ]
+      }
+    ]
+  },
+  "levels.grading": {
+    "customerVia": {
+      "field": "grading",
+      "from": "levels.invitation",
+      "read": [
+        "name",
+        "event",
+        "startsAt",
+        "timezone",
+        "set",
+        "state"
+      ]
+    },
+    "description": "What an event grades people for: a set of levels, and which of them. Set on the event.",
+    "fields": {
+      "name": {
+        "label": "Name",
+        "required": true,
+        "type": "text"
+      },
+      "event": {
+        "description": "The event's id.",
+        "label": "Event",
+        "readOnly": true,
+        "type": "text"
+      },
+      "startsAt": {
+        "label": "Starts",
+        "readOnly": true,
+        "type": "datetime"
+      },
+      "timezone": {
+        "label": "Time zone",
+        "readOnly": true,
+        "type": "timezone"
+      },
+      "set": {
+        "label": "Grading for",
+        "required": true,
+        "to": "levels.set",
+        "type": "relation"
+      },
+      "levels": {
+        "description": "Which of the set's levels. Empty: any.",
+        "label": "Levels",
+        "many": true,
+        "to": "levels.level",
+        "type": "relation"
+      },
+      "who": {
+        "default": "invited",
+        "label": "Who can book",
+        "options": [
+          {
+            "label": "Only the invited",
+            "value": "invited"
+          },
+          {
+            "label": "Everybody",
+            "value": "everybody"
+          }
+        ],
+        "required": true,
+        "type": "select"
+      },
+      "state": {
+        "label": "State",
+        "options": [
+          {
+            "label": "On",
+            "value": "on"
+          },
+          {
+            "label": "Off",
+            "value": "off"
+          }
+        ],
+        "type": "select"
+      }
+    },
+    "icon": "award",
+    "indexes": [
+      [
+        "state",
+        "startsAt"
+      ],
+      [
+        "event"
+      ]
+    ],
+    "label": "Grading",
+    "navigation": "settings",
+    "needed": {
+      "as": "grading",
+      "by": "levels.invitation",
+      "called": "an invitation",
+      "person": "person",
+      "states": [
+        "invited",
+        "declined"
+      ]
+    },
+    "place": {
+      "key": "people",
+      "order": 45
+    },
+    "plural": "Gradings",
+    "states": {
+      "field": "state",
+      "initial": "on",
+      "moves": [
+        {
+          "by": [
+            "staff"
+          ],
+          "from": "on",
+          "to": "off"
+        },
+        {
+          "by": [
+            "staff"
+          ],
+          "from": "off",
+          "to": "on"
+        }
+      ]
+    },
+    "titleField": "name",
+    "unique": [
+      {
+        "fields": [
+          "event"
+        ]
+      }
+    ]
+  },
+  "levels.invitation": {
+    "customer": {
+      "field": "person",
+      "guardians": {
+        "write": true
+      },
+      "read": [
+        "name",
+        "person",
+        "grading",
+        "level",
+        "state"
+      ],
+      "write": [
+        "state"
+      ]
+    },
+    "description": "That a person was invited to a grading, for one level. Somebody who said not this time may still book.",
+    "fields": {
+      "name": {
+        "label": "Level",
+        "required": true,
+        "type": "text"
+      },
+      "person": {
+        "label": "Person",
+        "required": true,
+        "to": "person",
+        "type": "relation"
+      },
+      "grading": {
+        "label": "Grading",
+        "required": true,
+        "to": "levels.grading",
+        "type": "relation"
+      },
+      "level": {
+        "label": "The level",
+        "required": true,
+        "to": "levels.level",
+        "type": "relation"
+      },
+      "by": {
+        "label": "By",
+        "readOnly": true,
+        "type": "user"
+      },
+      "byName": {
+        "label": "By",
+        "readOnly": true,
+        "snapshotOf": "by",
+        "type": "text"
+      },
+      "state": {
+        "label": "State",
+        "options": [
+          {
+            "label": "Invited",
+            "value": "invited"
+          },
+          {
+            "label": "Not this time",
+            "value": "declined"
+          },
+          {
+            "label": "Taken back",
+            "value": "withdrawn"
+          }
+        ],
+        "type": "select"
+      }
+    },
+    "icon": "mail",
+    "indexes": [
+      [
+        "grading",
+        "state"
+      ],
+      [
+        "person"
+      ]
+    ],
+    "label": "Invitation to a grading",
+    "live": [
+      "person",
+      "grading"
+    ],
+    "navigation": "settings",
+    "place": {
+      "key": "people",
+      "order": 46
+    },
+    "plural": "Invitations to gradings",
+    "states": {
+      "field": "state",
+      "initial": "invited",
+      "moves": [
+        {
+          "by": [
+            "staff",
+            "customer"
+          ],
+          "from": "invited",
+          "to": "declined"
+        },
+        {
+          "by": [
+            "staff",
+            "customer"
+          ],
+          "from": "declined",
+          "to": "invited"
+        },
+        {
+          "by": [
+            "staff"
+          ],
+          "final": true,
+          "from": [
+            "invited",
+            "declined"
+          ],
+          "to": "withdrawn"
+        }
+      ]
+    },
+    "timelineLinks": [
+      "person"
+    ],
+    "titleField": "name",
+    "unique": [
+      {
+        "fields": [
+          "person",
+          "grading"
+        ],
+        "states": [
+          "invited",
+          "declined"
+        ]
+      }
+    ]
+  },
+  "levels.result": {
+    "customer": {
+      "field": "person",
+      "guardians": {
+        "when": {
+          "field": "parentsSee",
+          "in": [
+            "yes"
+          ],
+          "via": "set"
+        }
+      },
+      "read": [
+        "name",
+        "person",
+        "set",
+        "level",
+        "on",
+        "outcome",
+        "said",
+        "byName",
+        "state"
+      ],
+      "write": []
+    },
+    "description": "That a person passed a level, or not yet: when, and who said so. A mistake is undone and kept.",
+    "fields": {
+      "name": {
+        "label": "Level",
+        "required": true,
+        "type": "text"
+      },
+      "person": {
+        "label": "Person",
+        "required": true,
+        "to": "person",
+        "type": "relation"
+      },
+      "set": {
+        "label": "Set",
+        "required": true,
+        "to": "levels.set",
+        "type": "relation"
+      },
+      "level": {
+        "label": "The level",
+        "required": true,
+        "to": "levels.level",
+        "type": "relation"
+      },
+      "grading": {
+        "description": "Empty: passed on another day.",
+        "label": "Grading",
+        "to": "levels.grading",
+        "type": "relation"
+      },
+      "standing": {
+        "description": "What undoing it takes back. Empty: they had the level already.",
+        "label": "The level given",
+        "to": "levels.standing",
+        "type": "relation"
+      },
+      "on": {
+        "label": "Day",
+        "required": true,
+        "type": "date"
+      },
+      "outcome": {
+        "label": "Result",
+        "options": [
+          {
+            "label": "Passed",
+            "value": "passed"
+          },
+          {
+            "label": "Not yet",
+            "value": "not_yet"
+          }
+        ],
+        "required": true,
+        "type": "select"
+      },
+      "note": {
+        "label": "Staff note",
+        "type": "longText"
+      },
+      "said": {
+        "description": "Read by the person and, where parents see the levels, their parents.",
+        "label": "Note they can read",
+        "type": "longText"
+      },
+      "noteTold": {
+        "description": "They were sent the note they can read. They are sent one once.",
+        "label": "Told of the note",
+        "readOnly": true,
+        "type": "boolean"
+      },
+      "by": {
+        "label": "By",
+        "readOnly": true,
+        "type": "user"
+      },
+      "byName": {
+        "label": "By",
+        "readOnly": true,
+        "snapshotOf": "by",
+        "type": "text"
+      },
+      "state": {
+        "label": "State",
+        "options": [
+          {
+            "label": "Given",
+            "value": "given"
+          },
+          {
+            "label": "Undone",
+            "value": "undone"
+          }
+        ],
+        "type": "select"
+      }
+    },
+    "icon": "award",
+    "indexes": [
+      [
+        "person",
+        "set"
+      ],
+      [
+        "grading",
+        "state"
+      ],
+      [
+        "standing"
+      ]
+    ],
+    "label": "Grading result",
+    "live": [
+      "person",
+      "grading"
+    ],
+    "navigation": "settings",
+    "place": {
+      "key": "people",
+      "order": 47
+    },
+    "plural": "Grading results",
+    "states": {
+      "field": "state",
+      "initial": "given",
+      "moves": [
+        {
+          "by": [
+            "staff"
+          ],
+          "final": true,
+          "from": "given",
+          "to": "undone"
+        }
+      ]
+    },
+    "timelineLinks": [
+      "person"
+    ],
+    "titleField": "name",
+    "unique": [
+      {
+        "fields": [
+          "person",
+          "grading"
+        ],
+        "states": [
+          "given"
         ]
       }
     ]
@@ -35940,6 +36459,66 @@
           }
         },
         "type": "document"
+      },
+      "needs": {
+        "description": "What someone must have first: levels (this or higher, or no higher than `upTo`) and skills, all of them or any one (`match`), for everyone or only people under an age (`under`) or new since a day (`since`). needs.choices lists what can be asked for. Empty: nothing.",
+        "label": "Needs",
+        "personApproves": true,
+        "schema": {
+          "root": {
+            "fields": {
+              "match": {
+                "optional": true,
+                "options": [
+                  "all",
+                  "any"
+                ],
+                "type": "choice"
+              },
+              "under": {
+                "integer": true,
+                "max": 100,
+                "min": 1,
+                "optional": true,
+                "type": "number"
+              },
+              "since": {
+                "max": 10,
+                "min": 10,
+                "optional": true,
+                "type": "text"
+              },
+              "items": {
+                "max": 10,
+                "min": 1,
+                "of": {
+                  "fields": {
+                    "of": {
+                      "max": 81,
+                      "min": 1,
+                      "type": "text"
+                    },
+                    "id": {
+                      "max": 64,
+                      "min": 1,
+                      "type": "text"
+                    },
+                    "upTo": {
+                      "max": 64,
+                      "min": 1,
+                      "optional": true,
+                      "type": "text"
+                    }
+                  },
+                  "type": "object"
+                },
+                "type": "array"
+              }
+            },
+            "type": "object"
+          }
+        },
+        "type": "document"
       }
     },
     "icon": "calendar",
@@ -35953,6 +36532,9 @@
       ]
     ],
     "label": "Event",
+    "needs": {
+      "field": "needs"
+    },
     "place": {
       "key": "events",
       "order": 10
@@ -36340,7 +36922,8 @@
     "label": "Ticket type",
     "navigation": "settings",
     "needs": {
-      "field": "needs"
+      "field": "needs",
+      "via": "event"
     },
     "place": {
       "key": "events"
@@ -36683,6 +37266,7 @@
       "read": [
         "event",
         "tickettype",
+        "holder",
         "code",
         "state"
       ],
