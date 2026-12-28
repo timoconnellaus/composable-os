@@ -21,6 +21,7 @@ import type {
   PersonRulesManifest,
   PlanLeavingSpec,
   PlanPausingSpec,
+  StaffedHeldSpec,
   WorksAtManifest,
 } from "@composable-os/sdk";
 
@@ -757,7 +758,9 @@ export type AllowanceDefinition =
       /** How many uses it spends, kept on it when it is made (ADR 2120). Left out: one. */
       readonly units?: { readonly field: string; readonly from: readonly string[] } | undefined;
       /** Paid for when they come, where `when` allows it: spends nothing (ADR 2120). */
-      readonly owed?: { readonly field: string; readonly when: string } | undefined;
+      readonly owed?:
+        | { readonly field: string; readonly when: string | readonly string[] }
+        | undefined;
       /** The return state the host moves it into when its holder is cooled off (ADR 0647). */
       readonly released?: string | undefined;
       /** States that mean its Person came (ADR 2420). */
@@ -1112,6 +1115,8 @@ export interface StatesDefinition {
         closed?: string | readonly string[] | undefined;
         /** Fields every create gives a value, emptied later only by erase (ADR 0764). */
         requires?: readonly string[] | undefined;
+        /** At least one of these is given while a flag of what it is for is true (ADR 2342). */
+        requiresOne?: { when: string; fields: readonly string[] } | undefined;
       }
     | undefined;
   /** Moves asked for by name, resolved by the host (ADR 0503). */
@@ -1150,6 +1155,8 @@ export type WindowNumberDefinition =
   | number
   | string
   | {
+      /** Read before `field`: while it has a value, that is the number. */
+      first?: string | undefined;
       field?: string | undefined;
       setting?: string | undefined;
       /** A number the Person's holders give (`allowance.holds.windows`, ADR 2130). */
@@ -1313,6 +1320,8 @@ export interface StaffedOpenDefinition {
   rooms?: { field: string } | undefined;
   client?: string | undefined;
   closedBy?: { object: string; from: string; until: string; at?: string | undefined } | undefined;
+  /** The SDK's StaffedHeldSpec (ADR 2341), `object` a registry name. */
+  held?: StaffedHeldSpec | undefined;
   customer?: true | undefined;
 }
 

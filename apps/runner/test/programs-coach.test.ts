@@ -476,10 +476,15 @@ describe("the coach role (ADR 0889)", () => {
       "x.bookings.changeGear",
       // Their own one to ones: the list, one of them, marking it and booking the next (stage 152).
       "x.bookings.coachBookNext",
+      // The same client every week, and who is due a review: their own clients only (stage 174).
+      "x.bookings.coachHoldWeekly",
       "x.bookings.coachMark",
       "x.bookings.coachOneToOne",
       "x.bookings.coachOneToOnes",
+      "x.bookings.coachReviews",
+      "x.bookings.coachStopWeekly",
       "x.bookings.coachTimes",
+      "x.bookings.coachWeeklyTimes",
       "x.bookings.day",
       // The day's locations, to choose one (stage 168).
       "x.bookings.dayLocations",

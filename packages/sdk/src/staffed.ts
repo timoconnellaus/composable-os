@@ -56,6 +56,11 @@ import type { ExtensionManifest, FieldManifest, ObjectManifest } from "./manifes
  *     live shifts of this object do not overlap.
  *   - `closedBy` (optional): another of this extension's objects whose records are date ranges
  *     (`from`, `until`: date fields): nothing is free on their dates.
+ *   - `held` (optional, ADR 2341): another of this extension's objects whose records keep one person
+ *     (`who`, the same relation as `who.field`) for one `client` at one time every week: `weekday`
+ *     (1 is Monday) and `minute` (after midnight) in `zone`, for `minutes`, from the date `from`
+ *     until `until` (empty: no end), in the states `live`, while `when` (a boolean field) is true.
+ *     The time is free for that client alone; staff may still book over it.
  *   - `customer` (optional): `true`: a create or move by a customer or the public must be on a
  *     free time, by every door, in the batch that writes it.
  * - `evidence` (optional): what shows a shift was worked, beside its pay line (ADR 0627): another
@@ -100,7 +105,23 @@ export interface StaffedOpenSpec {
   rooms?: { field: string };
   client?: string;
   closedBy?: { object: string; from: string; until: string; at?: string };
+  held?: StaffedHeldSpec;
   customer?: true;
+}
+
+/** Records that keep a time every week for one client: see `StaffedSpec.open.held`. */
+export interface StaffedHeldSpec {
+  object: string;
+  who: string;
+  client: string;
+  weekday: string;
+  minute: string;
+  minutes: string;
+  zone: string;
+  from: string;
+  until: string;
+  live: readonly string[];
+  when: string;
 }
 
 const fieldName = z.string().max(40);
@@ -142,6 +163,22 @@ export const staffedManifestSchema = z
             from: fieldName,
             until: fieldName,
             at: fieldName.optional(),
+          })
+          .strict()
+          .optional(),
+        held: z
+          .object({
+            object: fieldName,
+            who: fieldName,
+            client: fieldName,
+            weekday: fieldName,
+            minute: fieldName,
+            minutes: fieldName,
+            zone: fieldName,
+            from: fieldName,
+            until: fieldName,
+            live: z.array(z.string().min(1).max(100)).min(1).max(20),
+            when: fieldName,
           })
           .strict()
           .optional(),
@@ -390,6 +427,45 @@ export function checkObjectStaffed(
           `${at}.open.client`,
           `"${open.client}" must be a relation field (one record) of ${name} to person`,
         );
+      }
+    }
+    if (open.held) {
+      const h = open.held;
+      const holds =
+        h.object !== name && Object.hasOwn(m.objects, h.object) ? m.objects[h.object] : undefined;
+      if (!holds) {
+        contract(
+          `${at}.open.held.object`,
+          `"${h.object}" must be another object of this extension`,
+        );
+      } else {
+        const types = {
+          who: "relation",
+          client: "relation",
+          weekday: "number",
+          minute: "number",
+          minutes: "number",
+          zone: "timezone",
+          from: "date",
+          until: "date",
+          when: "boolean",
+        } as const;
+        const states =
+          (holds.states ? own(holds, holds.states.field) : undefined)?.options?.map(
+            (o) => o.value,
+          ) ?? [];
+        if (h.live.some((state) => !states.includes(state))) {
+          contract(`${at}.open.held.live`, `each must be a state of ${h.object}`);
+        }
+        for (const [key, type] of Object.entries(types)) {
+          const field = h[key as keyof typeof types];
+          if (!single(own(holds, field), [type])) {
+            contract(
+              `${at}.open.held.${key}`,
+              `"${field}" must be a ${type} field (one value) of ${h.object}`,
+            );
+          }
+        }
       }
     }
     if (open.closedBy) {

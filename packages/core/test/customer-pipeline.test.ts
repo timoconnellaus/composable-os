@@ -881,6 +881,8 @@ describe("the closed handler context (ADR 0413)", () => {
       // caller, or a child they act for, only.
       "misses.mine",
       "misses.preview",
+      // What cancelling a one to one would cost, before it is booked (stage 174).
+      "misses.terms",
       // Stage 157 (ADR 2170): what something needs, and whether they or their child have it.
       "needs.check",
       // Stage 145 (ADR 2050): the hours and the closed dates; rooms go through the seam.

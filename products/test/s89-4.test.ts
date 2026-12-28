@@ -323,6 +323,8 @@ const BEFORE: Record<string, Record<string, unknown>> = {
     titleField: "title",
   },
   "bookings.appointment": {
+    // With the extras for one to ones (stage 174): its cancel steps, a free one from the business,
+    // a coach paid directly, somebody standing in, and two who both have to come.
     // Since stage 168: the location it is at, and services not offered at one (ADRs 2280, 2285).
     agree: [{ a: "location", b: "room.location" }],
     located: { field: "location" },
@@ -360,8 +362,8 @@ const BEFORE: Record<string, Record<string, unknown>> = {
           fixed: ["startsAt", "endsAt", "service", "lengthOption"],
           state: "moved",
         },
-        owed: { field: "owes", when: "service.owable" },
-        paidBy: ["memberships.membership", "memberships.pass"],
+        owed: { field: "owes", when: ["service.owable", "staffMember.paysDirect"] },
+        paidBy: ["memberships.membership", "memberships.pass", "bookings.freesession"],
         person: "person",
         released: "cancelled_by_us",
         returnIn: ["cancelled", "excused", "cancelled_by_us", "moved"],
@@ -449,7 +451,7 @@ const BEFORE: Record<string, Record<string, unknown>> = {
           "The pass or membership the appointment spent a session of (its id). Left empty, the host chooses the one whose session would lapse first.",
         format: "record",
         label: "Paid from",
-        refersTo: ["memberships.pass", "memberships.membership"],
+        refersTo: ["memberships.pass", "memberships.membership", "bookings.freesession"],
         type: "text",
       },
       serviceId: {
@@ -673,6 +675,7 @@ const BEFORE: Record<string, Record<string, unknown>> = {
           unpaid: ["host"],
         },
         requires: ["person"],
+        requiresOne: { fields: ["secondPerson", "secondName"], when: "service.pairOnly" },
         staffOnly: "service.staffOnly",
         window: {
           from: {
@@ -701,7 +704,14 @@ const BEFORE: Record<string, Record<string, unknown>> = {
           window: {
             until: {
               at: "lateAnchor",
-              minutesBefore: { field: "service.lateMinutes", setting: "appointmentLateMinutes" },
+              zone: "timezone",
+              atMinute: { field: "service.lateAt" },
+              daysBefore: { field: "service.lateDaysNow" },
+              minutesBefore: {
+                first: "service.lateMinutesNow",
+                field: "service.lateMinutes",
+                setting: "appointmentLateMinutes",
+              },
             },
           },
         },
@@ -712,7 +722,14 @@ const BEFORE: Record<string, Record<string, unknown>> = {
           window: {
             from: {
               at: "lateAnchor",
-              minutesBefore: { field: "service.lateMinutes", setting: "appointmentLateMinutes" },
+              zone: "timezone",
+              atMinute: { field: "service.lateAt" },
+              daysBefore: { field: "service.lateDaysNow" },
+              minutesBefore: {
+                first: "service.lateMinutesNow",
+                field: "service.lateMinutes",
+                setting: "appointmentLateMinutes",
+              },
             },
             until: "startsAt",
           },
@@ -723,7 +740,14 @@ const BEFORE: Record<string, Record<string, unknown>> = {
           customerWindow: {
             until: {
               at: "lateAnchor",
-              minutesBefore: { field: "service.lateMinutes", setting: "appointmentLateMinutes" },
+              zone: "timezone",
+              atMinute: { field: "service.moveAtNow" },
+              daysBefore: { field: "service.moveDaysNow" },
+              minutesBefore: {
+                first: "service.moveMinutesNow",
+                field: "service.lateMinutes",
+                setting: "appointmentLateMinutes",
+              },
             },
           },
           final: true,
@@ -767,6 +791,14 @@ const BEFORE: Record<string, Record<string, unknown>> = {
           tools: ["excuseAppointment"],
         },
         {
+          by: ["customer"],
+          final: true,
+          from: "booked",
+          staffOnly: "coverClosed",
+          to: "excused",
+          window: { until: "startsAt" },
+        },
+        {
           by: ["host"],
           final: true,
           from: ["pending", "unpaid", "booked"],
@@ -776,7 +808,7 @@ const BEFORE: Record<string, Record<string, unknown>> = {
         { by: ["host"], from: "booked", to: "lost" },
         { by: ["host"], final: true, from: "lost", to: "cancelled_by_us" },
       ],
-      requests: { cancel: ["cancelled", "late_cancelled"] },
+      requests: { cancel: ["cancelled", "late_cancelled"], move: ["moved"] },
     },
     timelineLinks: ["person"],
     titleDefault: { from: ["service", "person"] },
@@ -1325,6 +1357,18 @@ describe("adopted by Bookings and Jobs", () => {
           expect(after.fields[field], field).toBeDefined();
           delete after.fields[field];
         }
+        // What is new with the extras for one to ones (stage 174) is after what was there.
+        const had = Object.keys(before.fields as Obj);
+        const added = Object.keys(after.fields).filter((field) => !had.includes(field));
+        expect(added).toContain("weekly");
+        for (const field of added) delete after.fields[field];
+        // Its cancel steps, when its video link shows, and the times held every week for somebody.
+        expect(after.cancelRule.steps).toHaveLength(3);
+        delete after.cancelRule;
+        expect(after.gives.videoLink).toBeDefined();
+        delete after.gives;
+        expect(after.staffed.open.held).toMatchObject({ object: "weeklytime", when: "holding" });
+        delete after.staffed.open.held;
       }
       expect(Object.keys(after.fields), `${name}: fields and their order`).toEqual(
         Object.keys(before.fields as Obj),

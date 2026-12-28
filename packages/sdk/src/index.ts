@@ -34,10 +34,12 @@ export * from "./discount.ts";
 // display helper from `/display`.)
 export {
   addDays,
+  currencyDigits,
   dateIn,
   everyWords,
   formatClock,
   formatDay,
+  formatMajor,
   formatMinuteOfDay,
   formatRate,
   momentAt,

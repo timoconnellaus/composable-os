@@ -123,7 +123,31 @@ const ONE_TO_ONE_CALENDAR = {
 } as const;
 
 /** Where to meet, for one by video: the link itself is in the app, never in an email. */
-const BY_VIDEO = "[{video}It is by video. The link is in your booking when you sign in.]";
+const BY_VIDEO =
+  "[{video}It is by video. The link is in your booking from 15 minutes before it starts.]";
+
+/** What a message about a week that was not booked reads of it. */
+const MISSED_SLOTS = {
+  session: { field: "service.title" },
+  short: { field: "service.title", max: 40 },
+  coach: { field: "staffMember.name", optional: true },
+  when: { at: true, zone: "weekly.timezone" },
+  link: { link: "bookingsUrl" },
+} satisfies Record<string, RoutineSlotSpec>;
+
+/** One week that was not booked: why, and what happens next. */
+const missed = (why: string, next: string) => ({
+  subject: "Not booked: {session}, {when}",
+  text: [`{session} on {when} is not booked for you. ${why}`, next, "", SIGN_IN].join("\n"),
+  textMessage: "Not booked: {short}, {when}. The email says why.",
+  push: { title: "Not booked", body: "{short}, {when}." },
+  guardian: {
+    subject: "Not booked: {session}, {when} ({member})",
+    text: [`{session} on {when} is not booked for {member}. ${why}`, next, "", SIGN_IN].join("\n"),
+    textMessage: "{member} is not booked for {short}, {when}. The email says why.",
+    push: { title: "Not booked", body: "{member}: {short}. See the email." },
+  },
+});
 
 /** The messages about one to ones (stage 152): booked or moved, changed, cancelled, a reminder. */
 const oneToOneMail = {
@@ -142,12 +166,14 @@ const oneToOneMail = {
         zone: "movedFrom.timezone",
         optional: true,
       },
+      twoLeft: { flag: true },
     },
     messages: {
       booked: {
         subject: "Booked: {session}",
         text: [
           "You are booked for {session}[ with {coach}] on {when}[, in {room}].",
+          "[{twoLeft}Your pass has two sessions left after this one. Your weekly time stops being booked when they are used.]",
           BY_VIDEO,
           "",
           "The attached file adds it to your calendar.",
@@ -159,6 +185,7 @@ const oneToOneMail = {
           subject: "Booked: {session} ({member})",
           text: [
             "{member} is booked for {session}[ with {coach}] on {when}[, in {room}].",
+            "[{twoLeft}Their pass has two sessions left after this one. Their weekly time stops being booked when they are used.]",
             BY_VIDEO,
             "",
             "The attached file adds it to your calendar.",
@@ -215,8 +242,58 @@ const oneToOneMail = {
       "parents or guardians, with an updated add-to-calendar file.",
     about: "appointment",
     ...ONE_TO_ONE_PHONE,
-    slots: ONE_TO_ONE_SLOTS,
+    slots: { ...ONE_TO_ONE_SLOTS, away: { field: "coverFor.name", optional: true } },
     messages: {
+      standIn: {
+        subject: "Someone else for {session}",
+        text: [
+          "[{away} is away. ]{session} on {when} is now[ with {coach}][, in {room}].",
+          "The time is the same. If this does not suit, move it or cancel it for free when you sign in.",
+          BY_VIDEO,
+          "",
+          "The attached file updates it in your calendar.",
+          SIGN_IN,
+        ].join("\n"),
+        textMessage:
+          "Someone else can take you for {short}, {day} at {time}. The email has the details.",
+        push: { title: "Someone else for {day}", body: "{short} at {time}. The time is the same." },
+        guardian: {
+          subject: "Someone else for {session} ({member})",
+          text: [
+            "[{away} is away. ]{member}'s {session} on {when} is now[ with {coach}][, in {room}].",
+            "The time is the same. If this does not suit, move it or cancel it for free when you sign in.",
+            BY_VIDEO,
+            "",
+            "The attached file updates it in your calendar.",
+            SIGN_IN,
+          ].join("\n"),
+          textMessage: "Someone else can take {member} for {short}, {day} at {time}.",
+          push: { title: "Someone else for {day}", body: "{member}: {short} at {time}." },
+        },
+        calendar: { ...ONE_TO_ONE_CALENDAR, update: true },
+      },
+      asked: {
+        subject: "Pick another time for {session}",
+        text: [
+          "[{coach} is away, and ]nobody else is free for {session} on {when}.",
+          "Move it to another time or with someone else when you sign in, or cancel it for free.",
+          "",
+          SIGN_IN,
+        ].join("\n"),
+        textMessage: "Nobody can take {short}, {day} at {time}. Sign in to pick another time.",
+        push: { title: "Pick another time", body: "Nobody can take {short}, {day} at {time}." },
+        guardian: {
+          subject: "Pick another time for {session} ({member})",
+          text: [
+            "[{coach} is away, and ]nobody else is free for {member}'s {session} on {when}.",
+            "Move it to another time or with someone else when you sign in, or cancel it for free.",
+            "",
+            SIGN_IN,
+          ].join("\n"),
+          textMessage: "Nobody can take {member} for {short}, {day} at {time}. Sign in to move it.",
+          push: { title: "Pick another time", body: "For {member}, {day} at {time}." },
+        },
+      },
       changed: {
         subject: "Changed: {session}",
         text: [
@@ -273,6 +350,7 @@ const oneToOneMail = {
           returned: "They have not lost a session for it.",
         },
       },
+      free: { flag: true },
     },
     messages: {
       cancelled: {
@@ -280,6 +358,7 @@ const oneToOneMail = {
         text: [
           "The {term:business} has cancelled {session}[ with {coach}] on {when}.",
           "{money}",
+          "[{free}We are sorry it was this late, so we have added a free one for you.]",
           "You can book another time when you sign in.",
           "",
           "The attached file takes it off your calendar.",
@@ -293,6 +372,7 @@ const oneToOneMail = {
           text: [
             "The {term:business} has cancelled {member}'s {session}[ with {coach}] on {when}.",
             "{money}",
+            "[{free}We are sorry it was this late, so we have added a free one for them.]",
             "You can book another time when you sign in.",
             "",
             "The attached file takes it off your calendar.",
@@ -303,6 +383,122 @@ const oneToOneMail = {
         },
         calendar: { ...ONE_TO_ONE_CALENDAR, cancelled: true, update: true },
       },
+    },
+  },
+
+  // The same time every week (stage 174, ADR 2341): kept or stopped, and a week left out.
+  oneToOneWeekly: {
+    label: "One to ones every week",
+    description:
+      "When a {term:staffmember} keeps somebody the same time every week, and when it is stopped. " +
+      "To the {term:customer} and their parents or guardians.",
+    about: "weeklytime",
+    channels: ["email", "text", "push"],
+    open: { screen: "timetable" },
+    slots: {
+      session: { field: "service.title" },
+      short: { field: "service.title", max: 40 },
+      coach: { field: "staffMember.name", optional: true },
+      weekday: WEEKDAY,
+      first: { at: true, zone: "timezone" },
+      link: { link: "bookingsUrl" },
+    },
+    messages: {
+      kept: {
+        subject: "Yours every {weekday}: {session}",
+        text: [
+          "You have {session}[ with {coach}] every {weekday}. The first is on {first}.",
+          "Each week is booked for you as booking opens, from your pass or membership. Move or cancel any one of them as usual.",
+          "",
+          SIGN_IN,
+        ].join("\n"),
+        textMessage: "You have {short} every {weekday}, from {first}.",
+        push: { title: "Yours every {weekday}", body: "{short}, from {first}." },
+        guardian: {
+          subject: "Every {weekday}: {session} ({member})",
+          text: [
+            "{member} has {session}[ with {coach}] every {weekday}. The first is on {first}.",
+            "Each week is booked as booking opens, from their pass or membership. Move or cancel any one of them as usual.",
+            "",
+            SIGN_IN,
+          ].join("\n"),
+          textMessage: "{member} has {short} every {weekday}, from {first}.",
+          push: { title: "Every {weekday}", body: "{member} has {short}." },
+        },
+      },
+      stopped: {
+        subject: "No longer every {weekday}: {session}",
+        text: [
+          "We have stopped booking {session}[ with {coach}] for you every {weekday}.",
+          "What is already booked stays booked until you cancel it.",
+          "",
+          SIGN_IN,
+        ].join("\n"),
+        textMessage: "{short} is no longer booked for you every {weekday}.",
+        push: { title: "No longer every {weekday}", body: "{short}. Your bookings are still on." },
+        guardian: {
+          subject: "No longer every {weekday}: {session} ({member})",
+          text: [
+            "We have stopped booking {session}[ with {coach}] for {member} every {weekday}.",
+            "What is already booked stays booked until you cancel it.",
+            "",
+            SIGN_IN,
+          ].join("\n"),
+          textMessage: "{short} is no longer booked for {member} every {weekday}.",
+          push: { title: "No longer every {weekday}", body: "{member}: {short}." },
+        },
+      },
+      paused: {
+        subject: "No longer every {weekday}: {session}",
+        text: [
+          "You are paused, so {session}[ with {coach}] is no longer kept for you every {weekday}.",
+          "Ask for your time again when you are back.",
+          "",
+          SIGN_IN,
+        ].join("\n"),
+        textMessage: "You are paused, so {short} is no longer kept for you every {weekday}.",
+        push: { title: "No longer every {weekday}", body: "You are paused: {short}." },
+        guardian: {
+          subject: "No longer every {weekday}: {session} ({member})",
+          text: [
+            "{member} is paused, so {session}[ with {coach}] is no longer kept for them every {weekday}.",
+            "Ask for the time again when they are back.",
+            "",
+            SIGN_IN,
+          ].join("\n"),
+          textMessage: "{member} is paused, so {short} is no longer kept every {weekday}.",
+          push: { title: "No longer every {weekday}", body: "{member} is paused: {short}." },
+        },
+      },
+    },
+  },
+  oneToOneMissed: {
+    label: "One to one weeks not booked",
+    description:
+      "When one week of a time kept every week could not be booked, and why. To the " +
+      "{term:customer} and their parents or guardians, once for each week.",
+    about: "weeklymiss",
+    channels: ["email", "text", "push"],
+    until: "startsAt",
+    open: { screen: "timetable" },
+    slots: MISSED_SLOTS,
+    messages: {
+      away: missed("[{coach} is away then.]", "Every other week stays as it is."),
+      closed: missed("The {term:business} is closed then.", "Every other week stays as it is."),
+      notFree: missed("The time was not free that week.", "Every other week stays as it is."),
+      // A rule of the business or the person stopped it. Which one is theirs to hear from staff.
+      refused: missed(
+        "It could not be booked that week. Ask at the {term:business}.",
+        "Every other week stays as it is.",
+      ),
+      unpaid: missed(
+        "No pass or membership covers it.",
+        "Once one does, we book it every week again if the time is still free.",
+      ),
+      onHold: missed(
+        "Bookings are on hold for now.",
+        "Once that is sorted, we book it every week again if the time is still free.",
+      ),
     },
   },
 

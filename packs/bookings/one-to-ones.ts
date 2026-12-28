@@ -19,6 +19,18 @@ import {
 } from "@composable-os/sdk";
 import { gearIn, gearValues } from "./gear-said.ts";
 import { needsLine, needsLines } from "./needs.ts";
+import {
+  APPOINTMENT,
+  cancelCostOut,
+  cancelStepsOut,
+  costNow,
+  costWords,
+  oneToOneCost,
+  shortMoney,
+  termsFor,
+} from "./one-to-one-cost.ts";
+import { CLIENT_COACH } from "./one-to-one-objects.ts";
+import { secondKept } from "./one-to-one-rules.ts";
 import { heldFields, holdToPay, payNowInput } from "./pay-now.ts";
 import {
   byIds,
@@ -32,7 +44,7 @@ import {
   text,
 } from "./tools.ts";
 
-export const APPOINTMENT = "bookings.appointment";
+export { APPOINTMENT };
 export const SERVICE = "bookings.service";
 export const LENGTH = "bookings.servicelength";
 export const EXTRA = "bookings.serviceextra";
@@ -134,8 +146,11 @@ const lengthOut = z.object({
   ),
   usual: money.describe("What everybody else pays, when this person's price is another; else null"),
   uses: z.number().describe("How many sessions of a pass or membership it uses"),
+  each: money.describe(
+    "What each of two people pays, where two can come: one price for everybody, on a plan or not",
+  ),
 });
-type LengthOut = z.infer<typeof lengthOut>;
+export type LengthOut = z.infer<typeof lengthOut>;
 
 const picture = z
   .object({ media: z.string() })
@@ -161,12 +176,14 @@ export const lengthsOf = (
       minutes: num(service.length) ?? 0,
       ...pricesOf(service, member),
       uses: num(service.uses) ?? 1,
+      each: num(service.pairPrice) ?? num(service.price),
     },
     ...others.map((l) => ({
       id: l.id,
       minutes: num(l.values.minutes) ?? 0,
       ...pricesOf(l.values, member),
       uses: num(l.values.uses) ?? 1,
+      each: num(l.values.pairPrice) ?? num(l.values.price),
     })),
   ].sort((a, b) => a.minutes - b.minutes);
 
@@ -197,6 +214,12 @@ export const paysThere = (service: Record<string, unknown>) =>
 const sellsNow = (service: Record<string, unknown>) =>
   !flag(service.video) && text(service.whoBooks) !== "members";
 
+/** Whether two people can come, or must. */
+export const forTwoOf = (service: Record<string, unknown>) => {
+  const said = text(service.forTwo);
+  return said === "may" ? ("may" as const) : said === "only" ? ("only" as const) : ("no" as const);
+};
+
 /** Every record of `object` with `field` among `ids`, through a read the caller may use. */
 export async function allWith(
   ctx: Ctx,
@@ -225,6 +248,10 @@ const serviceOut = z.object({
   membersOnly: z.boolean().describe("Only a pass or membership that covers it pays"),
   payThere: z.boolean().describe("Can be booked now and paid for at the business"),
   lengths: z.array(lengthOut).describe("Shortest first"),
+  forTwo: z
+    .enum(["no", "may", "only"])
+    .describe("may: they can bring a second person. only: it is for two people, both named"),
+  split: z.boolean().describe("For two: each can pay their own half, the second when they come"),
   needs: needsLine,
 });
 
@@ -288,6 +315,8 @@ export const oneToOnes = defineTool({
         membersOnly: text(s.values.whoBooks) === "members",
         payThere: paysThere(s.values),
         lengths: lengthsOf(s.values, lengthsFor(s.id), members.has(s.id)),
+        forTwo: forTwoOf(s.values),
+        split: flag(s.values.pairSplit),
         needs: needs.get(s.id) ?? null,
       })),
     };
@@ -305,7 +334,27 @@ const staffOut = z.object({
   name: z.string().nullable(),
   photo: z.string().nullable(),
   extra: z.number().describe("On top of the price with them, in the major unit; 0 for none"),
+  direct: z
+    .boolean()
+    .describe("Clients pay them directly: no pass, and nothing paid to the business"),
+  yours: z.boolean().describe("The one staff set as this person's own"),
 });
+
+/** Whose coach is whose, of the signed-in customer and their children: coach by person. */
+export async function ownCoaches(ctx: Ctx): Promise<Map<string, string>> {
+  if (ctx.caller?.kind !== "customer") return new Map();
+  const found = await ctx.ops.call<ListShape>("my.list", { object: CLIENT_COACH, limit: 50 });
+  return new Map(
+    found.items.map((c) => [text(c.values.person) ?? "", text(c.values.staffMember) ?? ""]),
+  );
+}
+
+/** The coach staff set as this person's own: the one asking about, else whoever is signed in. */
+async function coachOf(ctx: Ctx, personId: string | undefined): Promise<string | null> {
+  const own = await ownCoaches(ctx);
+  if (!own.size) return null;
+  return own.get(personId ?? (await familyOf(ctx)).self.personId) ?? null;
+}
 
 export const timeOut = z.object({
   startsAt: z.string(),
@@ -381,9 +430,10 @@ export const oneToOneTimes = defineTool({
       to: new Date(from + LOOK_DAYS * DAY).toISOString(),
     });
     const ids = [...new Set(free.times.flatMap((t) => t.providers))];
-    const [staff, extras] = await Promise.all([
+    const [staff, extras, theirs] = await Promise.all([
       byIds(ctx, "public.list", STAFF_MEMBER, ids),
       extrasOf(ctx, "public.list", input.serviceId),
+      coachOf(ctx, input.personId),
     ]);
     const days = new Map<string, z.infer<typeof timeOut>[]>();
     for (const t of free.times) {
@@ -400,8 +450,13 @@ export const oneToOneTimes = defineTool({
           name: text(staff.get(staffId)?.name),
           photo: text(staff.get(staffId)?.photo),
           extra: extras.get(staffId) ?? 0,
+          direct: flag(staff.get(staffId)?.paysDirect),
+          yours: staffId === theirs,
         }))
-        .sort((a, b) => (a.name ?? "").localeCompare(b.name ?? "")),
+        // Their own coach first, then by name.
+        .sort(
+          (a, b) => Number(b.yours) - Number(a.yours) || (a.name ?? "").localeCompare(b.name ?? ""),
+        ),
       days: [...days].map(([date, times]) => ({ date, times })),
     };
   },
@@ -423,6 +478,8 @@ export const refused = z.object({
       "being_paid",
       "too_late",
       "late_now",
+      "move_only",
+      "second_person",
       "not_booked",
       "same_time",
       "not_found",
@@ -443,7 +500,8 @@ export const refused = z.object({
         "nobody who gives it is free then. not_open, closed: outside when it may be booked. " +
         "nothing_pays: nothing they hold covers it (detail says why). price_changed: it costs " +
         "something else now. being_paid: their payment for another is going through. too_late: past when it is free to cancel or move, or started. " +
-        "late_now: a cancel they were told was free is late now. ages: it is for other ages. " +
+        "late_now: a cancel costs something else than they were told. move_only: it can only be " +
+        "moved now. second_person: it is for two people, so say who else is coming. ages: it is for other ages. " +
         "birth_date_needed: it has ages and no date of birth is held; the customer gives it once " +
         "(see ages), then tries again. needs: they need a level or a skill first (see needs). " +
         "on_hold: their bookings are on hold, until when in " +
@@ -547,6 +605,9 @@ export function refusalOf(error: unknown, what: "book" | "move" | "cancel" | "ma
       { code, detail: reason },
     );
   }
+  if (code === "state_requires_one") {
+    return no("second_person", "This one is for two people. Add who else is coming.", { code });
+  }
   if (code === "gear") return no("gear", error.message, { code });
   if (code === "being_paid") return no("being_paid", error.message, { code });
   if (details.reason === "payments_not_connected") {
@@ -634,6 +695,61 @@ async function chosen(
 export const costOf = (length: LengthOut, extra: number) =>
   length.price === null ? null : length.price + extra;
 
+/**
+ * What the one who books pays, and what the second person pays when they come: for two, both parts,
+ * or, `split`, each their own. The coach's extra is once for the session, and the booker's.
+ */
+export function priceFor(
+  length: LengthOut,
+  extra: number,
+  two: { split: boolean } | null,
+): { amount: number | null; second: number | null } {
+  if (!two) return { amount: costOf(length, extra), second: null };
+  if (length.each === null) return { amount: null, second: null };
+  return two.split
+    ? { amount: length.each + extra, second: length.each }
+    : { amount: length.each * 2 + extra, second: null };
+}
+
+export const secondIn = z
+  .object({
+    personId: id.optional().describe("One of their family (see family)"),
+    name: z.string().trim().min(1).max(80).optional().describe("Anybody else, by name"),
+    split: z
+      .boolean()
+      .default(false)
+      .describe("Each pays their own half, where the service allows it"),
+  })
+  .refine((s) => (s.personId === undefined) !== (s.name === undefined), {
+    message: "Give a person of theirs, or a name",
+  });
+type SecondIn = z.infer<typeof secondIn>;
+
+/** Why a second person cannot be on this one, or null. A person has to be one of their family. */
+async function secondRefused(
+  ctx: Ctx,
+  service: Record<string, unknown>,
+  second: SecondIn | undefined,
+  personId: string | undefined,
+): Promise<Refused | null> {
+  const how = forTwoOf(service);
+  if (!second) {
+    return how === "only"
+      ? no("second_person", "This one is for two people. Add who else is coming.")
+      : null;
+  }
+  if (how === "no") return no("not_offered", "This one is for one person.");
+  if (second.personId) {
+    const { self, dependants } = await familyOf(ctx);
+    const booker = personId ?? self.personId;
+    const family = [self.personId, ...dependants.map((d) => d.personId)];
+    if (second.personId === booker || !family.includes(second.personId)) {
+      return no("second_person", "Pick somebody else in your family, or type their name.");
+    }
+  }
+  return null;
+}
+
 export const oneToOneCheck = defineTool({
   description:
     "What a customer is shown before they book a one to one: what they hold that pays for it (each " +
@@ -648,6 +764,8 @@ export const oneToOneCheck = defineTool({
     staffMemberId: id.optional().describe("Left out: anyone free then"),
     personId: personIn,
     location: locationIn,
+    two: z.boolean().default(false).describe("A second person comes too"),
+    split: z.boolean().default(false).describe("With two: each pays their own half"),
   }),
   output: z.union([
     z.object({
@@ -675,7 +793,10 @@ export const oneToOneCheck = defineTool({
       there: z
         .object({ amount: z.number() })
         .nullable()
-        .describe("Paid for at the business, and how much; null when it cannot be"),
+        .describe(
+          "Paid for when they come, and how much: at the business, or, when staffMember.direct, " +
+            "to that person; null when it cannot be",
+        ),
       now: z
         .object({ amount: z.number() })
         .nullable()
@@ -683,11 +804,16 @@ export const oneToOneCheck = defineTool({
           "Paid for by card in the phone app (order.inApp says whether that is on), and how " +
             "much; null when it is not sold on its own, or is by video",
         ),
+      second: money.describe("With split: what the second person pays when they come"),
       currency,
       freeUntil: z
         .string()
         .nullable()
-        .describe("Until when cancelling or moving it is free; null: never free"),
+        .describe("Until when cancelling it is free; null: never free"),
+      cancel: z.object({
+        holder: cancelStepsOut.describe("When a pass or membership pays"),
+        alone: cancelStepsOut.describe("When it is paid for on its own"),
+      }),
     }),
     refused,
   ]),
@@ -749,8 +875,28 @@ export const oneToOneCheck = defineTool({
         locationsOf(ctx, "public.list", [{ id: "", values: { location } }]),
       ]);
       const extra = extras.get(staffMemberId) ?? 0;
-      const amount = costOf(length, extra);
+      const direct = flag(staff.get(staffMemberId)?.paysDirect);
+      const two = input.two && forTwoOf(service.values) !== "no";
+      const { amount, second } = priceFor(
+        length,
+        extra,
+        two ? { split: input.split && flag(service.values.pairSplit) } : null,
+      );
       const until = slot.until ?? null;
+      // A pass pays for one person: two on one that is also for one is paid for on its own.
+      const passes = !direct && (!two || forTwoOf(service.values) === "only");
+      const would = {
+        service: input.serviceId,
+        ...(input.lengthId ? { lengthOption: input.lengthId } : {}),
+        startsAt: slot.startsAt,
+        endsAt: slot.endsAt,
+        timezone: free.zone,
+        ...(location ? { location } : {}),
+      };
+      const [holderSteps, aloneSteps] = await Promise.all([
+        termsFor(ctx, would),
+        amount === null ? null : termsFor(ctx, { ...would, amount, owes: true }),
+      ]);
       return {
         result: "check" as const,
         startsAt: slot.startsAt,
@@ -761,11 +907,13 @@ export const oneToOneCheck = defineTool({
           name: text(staff.get(staffMemberId)?.name),
           photo: text(staff.get(staffMemberId)?.photo),
           extra,
+          direct,
+          yours: false,
         },
         location: placeIn(locations, location),
         uses: options.uses,
         holders: options.items
-          .filter((o) => o.reason === null)
+          .filter((o) => passes && o.reason === null)
           .map((o) => ({
             id: o.id,
             title: o.title,
@@ -775,10 +923,13 @@ export const oneToOneCheck = defineTool({
         cannot: options.items
           .filter((o) => o.reason !== null)
           .map((o) => ({ title: o.title, reason: o.reason as string })),
-        there: paysThere(service.values) && amount !== null ? { amount } : null,
-        now: sellsNow(service.values) && amount !== null && amount > 0 ? { amount } : null,
+        there: (direct || paysThere(service.values)) && amount !== null ? { amount } : null,
+        now:
+          !direct && sellsNow(service.values) && amount !== null && amount > 0 ? { amount } : null,
+        second,
         currency: service.currency ?? null,
         freeUntil: until !== null && Date.parse(until) > Date.now() ? until : null,
+        cancel: { holder: holderSteps, alone: aloneSteps ?? holderSteps },
       };
     } catch (error) {
       return refusalOf(error, "book");
@@ -852,12 +1003,24 @@ export const bookOneToOne = defineTool({
       .min(0)
       .optional()
       .describe("Paid on its own: what they were told it costs; refused when it has changed"),
+    second: secondIn.optional().describe("Who else comes, where it is for two"),
     gear: gearIn,
   }),
   output: z.union([booked, oneToOneHeld, refused]),
   risk: "write",
   audiences: ["customer"],
-  customerFields: { [APPOINTMENT]: ["lengthOption", "location", "owes", "amount"] },
+  customerFields: {
+    [APPOINTMENT]: [
+      "lengthOption",
+      "location",
+      "owes",
+      "amount",
+      "secondPerson",
+      "secondName",
+      "secondOwes",
+      "direct",
+    ],
+  },
   async handler(input, ctx) {
     const ask = {
       serviceId: input.serviceId,
@@ -876,6 +1039,11 @@ export const bookOneToOne = defineTool({
       if (input.payNow && !sellsNow(service.values)) {
         return no("nothing_pays", "This one is not sold in the app. Pick another way to pay.");
       }
+      const wrong = await secondRefused(ctx, service.values, input.second, input.personId);
+      if (wrong) return wrong;
+      const two = input.second
+        ? { split: input.second.split && flag(service.values.pairSplit) }
+        : null;
       const alone = input.payThere || input.payNow;
       const starts = new Date(input.startsAt).toISOString();
       const ends = new Date(Date.parse(starts) + length.minutes * MINUTE).toISOString();
@@ -892,14 +1060,28 @@ export const bookOneToOne = defineTool({
         });
         staff = (free.times.find((t) => t.startsAt === starts)?.providers ?? []).slice(0, TRY_MOST);
       }
-      const extras = alone
-        ? await extrasOf(ctx, "public.list", input.serviceId)
-        : new Map<string, number>();
+      const [extras, profiles] = await Promise.all([
+        alone
+          ? extrasOf(ctx, "public.list", input.serviceId)
+          : Promise.resolve(new Map<string, number>()),
+        byIds(ctx, "public.list", STAFF_MEMBER, staff),
+      ]);
       // The first is asked once more at the end: of two people booking at once, the one who missed
       // the first free room may still have the next.
       const tries = [...staff, ...staff.slice(0, 1)];
       for (const [i, staffMemberId] of tries.entries()) {
-        const amount = costOf(length, extras.get(staffMemberId) ?? 0);
+        const { amount, second } = priceFor(length, extras.get(staffMemberId) ?? 0, two);
+        const coach = profiles.get(staffMemberId);
+        const direct = flag(coach?.paysDirect);
+        if (direct && !input.payThere) {
+          return no(
+            "nothing_pays",
+            `You pay ${text(coach?.name) ?? "this {term:staffmember}"} directly. Choose that to book.`,
+          );
+        }
+        if (!alone && two && forTwoOf(service.values) !== "only") {
+          return no("nothing_pays", "A pass pays for one person. Pick another way to pay for two.");
+        }
         if (alone && amount === null) {
           return no(
             "nothing_pays",
@@ -918,6 +1100,10 @@ export const bookOneToOne = defineTool({
           startsAt: starts,
           endsAt: ends,
           ...(location ? { location } : {}),
+          ...(input.second?.personId ? { secondPerson: input.second.personId } : {}),
+          ...(input.second?.name ? { secondName: input.second.name } : {}),
+          ...(alone && second !== null ? { secondOwes: second } : {}),
+          ...(direct ? { direct: true } : {}),
           ...gearValues(input.gear),
         };
         try {
@@ -1005,7 +1191,29 @@ const mineOut = z.object({
     .nullable()
     .describe("The location it is at; null when the business has one"),
   uses: z.number().nullable().describe("Sessions of a pass or membership it used; null: none"),
-  owes: z.number().nullable().describe("Still to pay at the business; null for nothing"),
+  owes: z
+    .number()
+    .nullable()
+    .describe("Still to pay when they come: at the business, or, `direct`, to who gives it"),
+  direct: z.boolean().describe("Paid straight to who gives it, not to the business"),
+  second: z
+    .object({
+      name: z.string().nullable(),
+      owes: money.describe("Their half, still to pay when they come; null for nothing"),
+    })
+    .nullable()
+    .describe("Who comes with them, where it is for two"),
+  weekly: z.string().nullable().describe("The weekly time that booked it (see myWeeklyTimes)"),
+  cover: z
+    .object({
+      kind: z.enum(["stand_in", "asked"]),
+      away: z.string().nullable().describe("Who is away"),
+    })
+    .nullable()
+    .describe(
+      "stand_in: someone else takes it now. asked: nobody can. Either way they may cancel it for " +
+        "nothing until it starts",
+    ),
   paid: money.describe("Paid by card in the app: goes back to the card when cancelled in time"),
   orderId: z
     .string()
@@ -1014,9 +1222,14 @@ const mineOut = z.object({
   freeUntil: z
     .string()
     .nullable()
-    .describe("While booked: until when cancelling or moving it is free; null once it is not"),
+    .describe("While booked: until when cancelling it is free; null once it is not"),
+  moveUntil: z.string().nullable().describe("While booked: until when it can be moved; else null"),
   video: z.boolean(),
-  videoLink: z.string().nullable().describe("Where to meet, for one by video that is booked"),
+  videoLink: z
+    .string()
+    .nullable()
+    .describe("Where to meet, for one by video that is booked: from 15 minutes before"),
+  linkFrom: z.string().nullable().describe("When that link shows; null when there is none to show"),
 });
 
 /** A link the member's phone may open: https only, whatever a profile was given. */
@@ -1025,14 +1238,32 @@ const safeLink = (value: unknown): string | null => {
   return link && /^https:\/\/[^\s/]/i.test(link) ? link : null;
 };
 
-/** The host's answer to "cancel" now: the state it would enter, and until when. */
-async function cancelNow(ctx: Ctx, appointmentId: string) {
+/** The host's answer to a cancel or a move now: the state it would enter, and until when. */
+async function resolveNow(ctx: Ctx, appointmentId: string, request: "cancel" | "move") {
   const resolved = await ctx.ops.call<{ state: string; until: string | null }>("state.resolve", {
     object: APPOINTMENT,
     id: appointmentId,
-    request: "cancel",
+    request,
   });
   return { late: resolved.state === "late_cancelled", until: resolved.until };
+}
+
+/** Until when they can move it, or null once it is too late. */
+const movableUntil = (ctx: Ctx, appointmentId: string) =>
+  resolveNow(ctx, appointmentId, "move")
+    .then((now) => now.until)
+    .catch(() => null);
+
+/** Where to meet by video, as the host gives it: from shortly before until it ends (ADR 2141). */
+async function linkOf(ctx: Ctx, appointmentId: string) {
+  const given = await ctx.ops
+    .call<{ value: string | null; opensAt: string | null }>("my.given", {
+      object: APPOINTMENT,
+      id: appointmentId,
+      key: "videoLink",
+    })
+    .catch(() => null);
+  return { link: safeLink(given?.value), from: given?.opensAt ?? null };
 }
 
 export const minutesOf = (v: Record<string, unknown>) =>
@@ -1082,7 +1313,9 @@ export const myOneToOnes = defineTool({
       limit: input.limit,
     });
     const items = page.items;
-    const [services, staff, rooms, locations, cancels] = await Promise.all([
+    const ahead = (a: RecordShape) =>
+      a.values.state === "booked" && Date.parse(text(a.values.startsAt) ?? "") > Date.now();
+    const [services, staff, rooms, locations, cancels, moves] = await Promise.all([
       // Their own booking's service, still offered or not (`customerVia`), and its link.
       byIds(
         ctx,
@@ -1094,7 +1327,7 @@ export const myOneToOnes = defineTool({
         ctx,
         "my.list",
         STAFF_MEMBER,
-        items.map((a) => text(a.values.staffMember)),
+        items.flatMap((a) => [text(a.values.staffMember), text(a.values.coverFor)]),
       ),
       byIds(
         ctx,
@@ -1104,13 +1337,21 @@ export const myOneToOnes = defineTool({
       ),
       locationsOf(ctx, "public.list", items),
       Promise.all(
-        items.map((a) =>
-          a.values.state === "booked" && Date.parse(text(a.values.startsAt) ?? "") > Date.now()
-            ? cancelNow(ctx, a.id).catch(() => null)
-            : null,
-        ),
+        items.map((a) => (ahead(a) ? resolveNow(ctx, a.id, "cancel").catch(() => null) : null)),
       ),
+      Promise.all(items.map((a) => (ahead(a) ? movableUntil(ctx, a.id) : null))),
     ]);
+    const links = await Promise.all(
+      items.map((a) =>
+        a.values.state === "booked" && flag(services.get(text(a.values.service) ?? "")?.video)
+          ? linkOf(ctx, a.id)
+          : null,
+      ),
+    );
+    const family = items.some((a) => text(a.values.secondPerson)) ? await familyOf(ctx) : null;
+    const nameIn = (personId: string | null) =>
+      [family?.self, ...(family?.dependants ?? [])].find((p) => p?.personId === personId)?.name ??
+      null;
     return {
       currency: page.currency ?? null,
       oneToOnes: items.map((a, i) => {
@@ -1121,6 +1362,8 @@ export const myOneToOnes = defineTool({
         const cancel = cancels[i] ?? null;
         const spends = !flag(v.owes) && !flag(v.paidOtherwise);
         const video = flag(service.video);
+        const cover = text(v.cover);
+        const second = text(v.secondPerson) ? nameIn(text(v.secondPerson)) : text(v.secondName);
         return {
           id: a.id,
           personId: text(v.person),
@@ -1139,44 +1382,60 @@ export const myOneToOnes = defineTool({
           location: placeIn(locations, v.location),
           uses: spends ? (num(v.uses) ?? 1) : null,
           owes: flag(v.owes) && !text(v.paidAt) ? num(v.amount) : null,
+          direct: flag(v.direct),
+          second:
+            text(v.secondPerson) || text(v.secondName)
+              ? { name: second, owes: text(v.secondPaidAt) ? null : num(v.secondOwes) }
+              : null,
+          weekly: text(v.weekly),
+          cover: cover
+            ? {
+                kind: cover === "asked" ? ("asked" as const) : ("stand_in" as const),
+                away: text(staff.get(text(v.coverFor) ?? "")?.name),
+              }
+            : null,
           paid: text(v.paidOrder) && text(v.paidAt) ? num(v.amount) : null,
           orderId: v.state === "pending" ? text(v.paidOrder) : null,
           freeUntil: cancel && !cancel.late ? cancel.until : null,
+          moveUntil: moves[i] ?? null,
           video,
-          videoLink:
-            video && v.state === "booked"
-              ? (safeLink(coach.videoLink) ?? safeLink(service.videoLink))
-              : null,
+          videoLink: links[i]?.link ?? null,
+          linkFrom: links[i]?.from ?? null,
         };
       }),
     };
   },
 });
 
-const sessions = (n: number) => (n === 1 ? "the session" : `the ${n} sessions`);
-
 export const cancelOneToOne = defineTool({
   description:
     "Cancel one of the signed-in customer's own one to ones, or a child's of theirs. First without " +
-    "`confirm`: the host says whether a cancel now is free (the sessions go back, nothing to " +
-    "pay) or late (they stay used, or the price is still to pay). Then with `confirm: true` and " +
-    "`expect` set to that answer: cancelled as said, or refused when it has become late " +
-    "meanwhile, so nobody loses a session they were told they would keep. Once it has started " +
-    "it cannot be cancelled.",
+    "`confirm`: what a cancel costs now, by the host's rule and clock: nothing, the session, or an " +
+    "amount in place of it, and until when moving it is free. Then with `confirm: true`, `expect` " +
+    "and `charge` set to that answer: cancelled as said, or refused when it costs something else " +
+    "by now, so nobody pays what they were not told. Where someone else is to take it, or nobody " +
+    "can, it costs nothing until it starts. Once it has started it cannot be cancelled.",
   input: z.object({
     appointmentId: id,
     confirm: z.boolean().default(false),
-    expect: z.enum(["free", "late"]).optional().describe("What the preview said"),
+    expect: z.enum(["free", "late"]).optional().describe("What the preview said (`late`)"),
+    charge: money.optional().describe("What the preview said it costs (`now.charge`)"),
   }),
   output: z.union([
     z.object({
       result: z.enum(["preview", "cancelled"]),
-      late: z.boolean(),
-      uses: z.number().nullable().describe("Sessions given back, or kept when late; null: none"),
-      paid: money.describe("Paid by card in the app: given back, or kept when late; null: not"),
-      owes: z.number().nullable().describe("Late: what is still to pay at the business"),
+      late: z.boolean().describe("It is not free"),
+      now: cancelCostOut,
+      uses: z.number().nullable().describe("Sessions given back, or used when late; null: none"),
+      paid: money.describe("Paid by card in the app; null: not"),
+      owes: z.number().nullable().describe("Late: what is still to pay when due"),
       freeUntil: z.string().nullable().describe("When it stopped, or stops, being free"),
-      message: z.string(),
+      moveUntil: z
+        .string()
+        .nullable()
+        .describe("Until when it can be moved instead; null: no more"),
+      currency,
+      message: z.string().describe("What it costs, in words"),
     }),
     refused,
   ]),
@@ -1189,51 +1448,72 @@ export const cancelOneToOne = defineTool({
         id: input.appointmentId,
       });
       const v = own.values;
-      const owed = flag(v.owes) && !text(v.paidAt) ? num(v.amount) : null;
-      const uses = flag(v.owes) || flag(v.paidOtherwise) ? null : (num(v.uses) ?? 1);
-      const byCard = Boolean(text(v.paidOrder) && text(v.paidAt));
-      const say = (late: boolean, until: string | null, done: boolean) => ({
-        result: done ? ("cancelled" as const) : ("preview" as const),
-        late,
-        uses,
-        paid: byCard ? num(v.amount) : null,
-        owes: late ? owed : null,
-        freeUntil: until,
-        message: `${done ? "Cancelled. " : ""}${
-          uses !== null
-            ? late
-              ? `It uses ${sessions(uses)}.`
-              : `You get ${sessions(uses)} back.`
-            : byCard
-              ? late
-                ? "The payment is kept."
-                : "Your payment goes back to your card once the {term:business} approves it."
-              : late
-                ? "It is still to pay for."
-                : "There is nothing to pay."
-        }`,
-      });
       if (text(v.state) !== "booked") {
         return no("not_booked", "This one is not booked any more.");
       }
-      if (!input.confirm) {
-        const now = await cancelNow(ctx, own.id);
-        return say(now.late, now.until, false);
+      const cost = await oneToOneCost(ctx, own.id);
+      const covered = text(v.cover) !== null;
+      const moveUntil = covered && !input.confirm ? null : await movableUntil(ctx, own.id);
+      if (cost.cost === "refused" && !covered) {
+        return moveUntil
+          ? no("move_only", "It can only be moved now. Pick another time for it.")
+          : no(
+              "too_late",
+              "It is too late to cancel it. Call the {term:business} if you cannot come.",
+            );
       }
-      const after = await ctx.ops.call<RecordShape>("my.update", {
+      const now = covered
+        ? { cost: "free" as const, charge: null, back: null, backTo: null, on: null }
+        : costNow(cost);
+      const late = now.cost !== "free";
+      const paidBy = {
+        uses: flag(v.owes) || flag(v.paidOtherwise) ? null : (num(v.uses) ?? 1),
+        byCard: Boolean(text(v.paidOrder) && text(v.paidAt)),
+        atDesk: flag(v.paidOtherwise),
+        price: num(v.amount),
+        direct: flag(v.direct)
+          ? (text(
+              (await byIds(ctx, "my.list", STAFF_MEMBER, [text(v.staffMember)])).get(
+                text(v.staffMember) ?? "",
+              )?.name,
+            ) ?? "them")
+          : null,
+      };
+      const owed = flag(v.owes) && !text(v.paidAt) ? num(v.amount) : null;
+      const say = (done: boolean) => ({
+        result: done ? ("cancelled" as const) : ("preview" as const),
+        late,
+        now,
+        uses: paidBy.uses,
+        paid: paidBy.byCard ? paidBy.price : null,
+        owes: late ? (now.charge !== null && owed !== null ? now.charge : owed) : null,
+        freeUntil: cost.freeUntil,
+        moveUntil,
+        currency: cost.currency,
+        message: `${done ? "Cancelled. " : ""}${costWords(now, paidBy, cost.currency)}`,
+      });
+      if (!input.confirm) return say(false);
+      if (input.expect && (input.expect === "late") !== late) {
+        return late
+          ? no("late_now", "It is not free to cancel any more.")
+          : no("changed", "It is still free to cancel. Look again.");
+      }
+      if (input.charge !== undefined && input.charge !== now.charge) {
+        return no(
+          "late_now",
+          now.charge === null
+            ? "It costs something else to cancel now. Look again."
+            : `It costs ${shortMoney(now.charge, cost.currency)} to cancel now. Look again.`,
+        );
+      }
+      const free = covered && cost.cost !== "free" ? "excused" : "cancelled";
+      await ctx.ops.call<RecordShape>("my.update", {
         object: APPOINTMENT,
         id: own.id,
         from: "booked",
-        values: {
-          state:
-            input.expect === "free"
-              ? "cancelled"
-              : input.expect === "late"
-                ? "late_cancelled"
-                : "cancel",
-        },
+        values: { state: late ? "late_cancelled" : free },
       });
-      return say(after.values.state === "late_cancelled", null, true);
+      return say(true);
     } catch (error) {
       const refusal = refusalOf(error, "cancel");
       if (refusal.reason === "too_late" && input.expect === "free") {
@@ -1241,13 +1521,6 @@ export const cancelOneToOne = defineTool({
           ...refusal,
           reason: "late_now" as const,
           message: "It is not free to cancel any more.",
-        };
-      }
-      if (refusal.reason === "not_open" && input.expect === "late") {
-        return {
-          ...refusal,
-          reason: "changed" as const,
-          message: "It is still free to cancel. Look again.",
         };
       }
       return refusal;
@@ -1273,7 +1546,7 @@ export const moveOneToOne = defineTool({
     "Move one of the signed-in customer's own one to ones, or a child's of theirs, to another " +
     "free time, as long as it was booked for though the business has changed its lengths since, " +
     "with the same person or another who is free (staffMemberId). " +
-    "Free until the moment a cancel stops being free, and refused after it. What paid, and how " +
+    "Free for as long as a cancel is, or as the business says, and refused after it. What paid, and how " +
     "many sessions it uses, move with it, it stays at the same location, and when it stops being free to cancel stays counted from the first time it was " +
     "booked for. All in one step: refused whole, the booking as it was, when the time is taken.",
   input: z.object({
@@ -1284,7 +1557,20 @@ export const moveOneToOne = defineTool({
   output: z.union([booked.extend({ fromAppointmentId: z.string() }), refused]),
   risk: "write",
   audiences: ["customer"],
-  customerFields: { [APPOINTMENT]: ["lengthOption", "location", "amount", "paidAt", "movedFrom"] },
+  customerFields: {
+    [APPOINTMENT]: [
+      "lengthOption",
+      "location",
+      "amount",
+      "paidAt",
+      "movedFrom",
+      "secondPerson",
+      "secondName",
+      "secondOwes",
+      "secondPaidAt",
+      "direct",
+    ],
+  },
   async handler(input, ctx) {
     let ask: Parameters<typeof leftThatDay>[1] | null = null;
     let whose: string | null = null;
@@ -1306,6 +1592,16 @@ export const moveOneToOne = defineTool({
       const location = text(v.location);
       ask = { serviceId, lengthId: null, staffMemberId: staffMember, location, moving: old.id };
       const lengthId = await stillThere(ctx, "my.list", text(v.lengthOption));
+      if (staffMember !== before) {
+        const coaches = await byIds(ctx, "public.list", STAFF_MEMBER, [staffMember]);
+        const coach = coaches.get(staffMember ?? "");
+        if (flag(coach?.paysDirect) !== flag(v.direct)) {
+          return no(
+            "other",
+            `${text(coach?.name) ?? "They"} ${coach?.name ? "is" : "are"} paid another way. Cancel this one and book a new one.`,
+          );
+        }
+      }
       // Someone else may cost more or less: what is still to pay follows who gives it.
       let amount = num(v.amount);
       if (amount !== null && staffMember !== before && !text(v.paidAt)) {
@@ -1324,6 +1620,7 @@ export const moveOneToOne = defineTool({
           ...(location ? { location } : {}),
           ...(amount !== null ? { amount } : {}),
           ...(text(v.paidAt) ? { paidAt: text(v.paidAt) } : {}),
+          ...secondKept(v),
         },
         ...(whose ? { forPersonId: whose } : {}),
       });

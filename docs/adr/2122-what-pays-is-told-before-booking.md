@@ -30,3 +30,7 @@ one to one costs more, and a pack may be nearly used up or belong to a child.
   refused with the reason and the check is read again.
 - The phone app's block is not marked `noPurchase` (that mark also forbids showing a price). Nothing in
   it opens a checkout. Card payment in the app is piece 31's.
+
+## Amended 2026-12-27: what a cancel will cost (stage 174, [ADR 2340](2340-what-cancelling-a-one-to-one-costs.md))
+
+What is told before booking now includes each step of what a cancel costs, from `misses.terms`.

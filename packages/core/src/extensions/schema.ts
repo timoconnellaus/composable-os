@@ -1301,6 +1301,14 @@ function staffedDefinition(
                     },
                   }
                 : {}),
+              ...(declared.open.held
+                ? {
+                    held: {
+                      ...declared.open.held,
+                      object: `${object.extensionId}.${declared.open.held.object}`,
+                    },
+                  }
+                : {}),
             },
           }
         : {}),

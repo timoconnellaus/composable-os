@@ -27,6 +27,7 @@ import {
   missSettings,
   neverCounts,
   readBooked,
+  refundsTo,
 } from "../misses/rule.ts";
 import { letOffMiss, NO_SHOW_SETTLES_MS, settleMiss } from "../misses/settle.ts";
 import "../misses/undo.ts";
@@ -97,7 +98,18 @@ const tooManyOut = z
   })
   .nullable();
 
-const costNow = z.enum(["free", "used", "fee", "free_one", "nothing_counted", "refused"]);
+const costNow = z.enum(["free", "used", "fee", "part", "free_one", "nothing_counted", "refused"]);
+const stepsOut = z
+  .array(
+    z.object({
+      from: z.string().nullable().describe("From when (ISO 8601); null: from when it is booked"),
+      cost: z.enum(["free", "uses", "share", "amount", "no"]),
+      charge: z.number().nullable().describe("With share or amount: in minor units"),
+    }),
+  )
+  .describe("What a cancel costs from each moment on, earliest first");
+const stepsOf = (booked: Booked): z.infer<typeof stepsOut> =>
+  booked.steps.map(({ from, cost, charge }) => ({ from, cost, charge }));
 const currencyOut = z.string().nullable();
 
 async function countsOf(
@@ -148,8 +160,20 @@ export const missesPreview = defineOperation({
     cost: costNow.describe(
       "free: in time. used: the visit is used. fee: used, and `fee` is charged. free_one: late, " +
         "but one of the year's free ones. nothing_counted: late, but it does not count (`why`). " +
-        "refused: it can't be cancelled",
+        "part: it costs `charge` in place of the visit, which comes back. refused: it can't be " +
+        "cancelled",
     ),
+    charge: z.number().nullable().describe("With part: what it costs, in minor units"),
+    chargeOn: z
+      .enum(["next_payment", "kept", "there"])
+      .nullable()
+      .describe(
+        "With part: on their next payment, kept of what they paid (the rest, `back`, comes back " +
+          "to them), or still to pay at the business",
+      ),
+    back: z.number().nullable().describe("With part: what comes back, of what they paid"),
+    backTo: z.enum(["card", "credit"]).nullable().describe("With `back`: where it goes"),
+    steps: stepsOut,
     freeUntil: z.string().nullable().describe("When a free cancel ends, or ended (ISO 8601)"),
     fee: z.number().nullable().describe("In minor units of `currency`, tax included"),
     feeAfterFree: z
@@ -179,7 +203,7 @@ export const missesPreview = defineOperation({
     const host = asHost(ctx);
     const booked = await readBooked(host, object, values);
     if (!booked) throw unknownObject(input.object);
-    const { fee, credit } = costOf(booked, "late", ctx.now);
+    const { fee, credit, charge, back } = costOf(booked, "late", ctx.now);
     const until = freeUntil(booked);
     const late = until !== null && ctx.now >= until;
     const why = late ? neverCounts(object, booked) : null;
@@ -199,11 +223,30 @@ export const missesPreview = defineOperation({
           ? "nothing_counted"
           : freeOne
             ? "free_one"
-            : fee
-              ? "fee"
-              : "used";
+            : charge
+              ? "part"
+              : fee
+                ? "fee"
+                : "used";
     return {
       cost,
+      charge: cost === "part" ? charge : null,
+      chargeOn:
+        cost !== "part"
+          ? null
+          : booked.paidEach
+            ? ("kept" as const)
+            : booked.owing
+              ? ("there" as const)
+              : ("next_payment" as const),
+      back: cost === "part" ? back : null,
+      backTo:
+        cost !== "part" || !back
+          ? null
+          : refundsTo(object, booked)
+            ? ("card" as const)
+            : ("credit" as const),
+      steps: stepsOf(booked),
       freeUntil: until,
       fee: cost === "fee" ? fee : null,
       feeAfterFree: cost === "free_one" ? fee : null,
@@ -215,6 +258,28 @@ export const missesPreview = defineOperation({
       free: mayBeFree(booked, "late") ? free : null,
       tooMany,
     };
+  },
+});
+
+export const missesTerms = defineOperation({
+  name: "misses.terms",
+  description:
+    "What cancelling a booking not made yet would cost, from each moment on, for a pack's own tool " +
+    "to show before somebody books: the values it would be made with. By the same rule as the " +
+    "cancel itself. Nothing is made. Read-only.",
+  input: z.object({ object: objectName, values: z.record(z.string(), z.unknown()) }),
+  output: z.object({ currency: currencyOut, steps: stepsOut }),
+  permission: "records:read",
+  risk: "read",
+  audiences: ["staff", "customer"],
+  toolOnly: true,
+  hostInternal: true,
+  mcp: { expose: false },
+  async handler(input, ctx) {
+    const object = ruled(input.object);
+    const booked = await readBooked(asHost(ctx), object, input.values);
+    if (!booked) throw unknownObject(input.object);
+    return { currency: booked.currency, steps: stepsOf(booked) };
   },
 });
 
@@ -264,7 +329,7 @@ export const missesMine = defineOperation({
     const fees = [...rule.steps.map((s) => s.fee), rule.missedFee];
     let any = false;
     for (const fee of fees) {
-      if (fee && Number(await reader.setting(fee.setting)) > 0) any = true;
+      if (fee?.setting && Number(await reader.setting(fee.setting)) > 0) any = true;
     }
     const { timezone: zone } = await loadTimezone(ctx.db);
     const of = (kind: "late" | "missed") =>
@@ -351,7 +416,7 @@ async function dueMisses(
     ${target && relation ? sql`JOIN ${sql.table(target.source)} a ON a.id = ${sql.ref(`r.${viewColumnOf(relation)}`)}` : sql``}
     WHERE ${missedAt} IS NOT NULL AND ${col("missOutcome")} IS NULL
       AND ${time(rule.starts)} > CAST(${oldest} AS timestamptz)
-      AND ((${state} = ${rule.late} AND (${time(rule.starts)} <= ${at} OR ${col("missWhy")} IS NOT NULL))
+      AND ((${state} = ${rule.late} AND (${object.claims ? sql`${time(rule.starts)} <= ${at}` : sql`TRUE`} OR ${col("missWhy")} IS NOT NULL))
         ${rule.missed ? sql`OR (${state} = ${rule.missed} AND ${time(rule.ends)} <= CAST(${ended} AS timestamptz))` : sql``})
       ${options.id ? sql`AND r.id = ${options.id}` : sql``}
       ${options.after ? sql`AND (${missedAt}, r.id) > (CAST(${options.after.at} AS timestamptz), ${options.after.id})` : sql``}
@@ -393,7 +458,13 @@ export const missesSettle = defineOperation({
   },
 });
 
-export const missesOperations = [missesPreview, missesMine, missesLetOff, missesSettle] as const;
+export const missesOperations = [
+  missesPreview,
+  missesTerms,
+  missesMine,
+  missesLetOff,
+  missesSettle,
+] as const;
 
 export interface MissesDueOptions {
   floor?: GateFloor;

@@ -129,7 +129,7 @@ describe("under a class's list", () => {
   });
 });
 
-describe("bookings to sort", () => {
+describe("missed and late", () => {
   it("lists what each came to, and lets someone off with a reason", async () => {
     const sent: In<"x.bookings.letOff">[] = [];
     let read = 0;

@@ -42,3 +42,8 @@ five lists.
 - The desk's "Book an appointment" takes a length and what pays, and lists what is still to pay.
 - Text for the three messages is the gym's to change, and none goes out until a person connects the
   gym's email to them, as with classes.
+
+## Amended 2026-12-27: more tools (stage 174, [ADR 2344](2344-your-coach-and-asking-for-another.md))
+
+The member's tools gain their weekly times and their coach; the coach's gain holding a time and reviews due;
+the desk's gain stand-ins, coach asks and somebody's coach.

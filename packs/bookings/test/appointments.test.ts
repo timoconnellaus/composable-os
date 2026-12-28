@@ -81,7 +81,12 @@ describe("the appointment (manifest)", () => {
         spendIn: ["booked"],
         returnIn: ["cancelled", "excused", "cancelled_by_us", "moved"],
         copy: { serviceId: "service.id" },
-        paidBy: ["memberships.membership", "memberships.pass"],
+        paidBy: [
+          "memberships.membership",
+          "memberships.pass",
+          // One from the business, for one it cancelled late (stage 174).
+          "bookings.freesession",
+        ],
         waived: "paidOtherwise",
       },
     });
@@ -97,9 +102,17 @@ describe("the appointment (manifest)", () => {
         bindsStaff: true,
         window: {
           until: {
-            // Counted from the anchor: its start, or the start of the one it was moved from.
+            // Counted from the anchor: its start, or the start of the one it was moved from. So
+            // many minutes before, or a time of day on a day before (stage 174).
             at: "lateAnchor",
-            minutesBefore: { field: "service.lateMinutes", setting: "appointmentLateMinutes" },
+            zone: "timezone",
+            minutesBefore: {
+              first: "service.lateMinutesNow",
+              field: "service.lateMinutes",
+              setting: "appointmentLateMinutes",
+            },
+            atMinute: { field: "service.lateAt" },
+            daysBefore: { field: "service.lateDaysNow" },
           },
         },
       }),
@@ -109,6 +122,13 @@ describe("the appointment (manifest)", () => {
         from: ["late_cancelled", "no_show"],
         by: ["host"],
         tools: ["excuseAppointment"],
+      }),
+      // Theirs, up to the start, when the business put somebody else on it (stage 174).
+      expect.objectContaining({
+        from: "booked",
+        by: ["customer"],
+        staffOnly: "coverClosed",
+        window: { until: "startsAt" },
       }),
     ]);
     expect(into("cancelled_by_us")).toEqual([
@@ -347,7 +367,7 @@ describe("the appointment tools", () => {
         { appointmentId: "apt_1", reason: "Coach ill" },
         { caller: STAFF },
       ),
-    ).toEqual({ result: "cancelled_by_us", appointmentId: "apt_1" });
+    ).toEqual({ result: "cancelled_by_us", appointmentId: "apt_1", freeSessionId: null });
     expect(h.calls.find((c) => c.operation === "record.update")?.input).toMatchObject({
       from: "booked",
       values: { state: "cancelled_by_us", cancelledReason: "Coach ill" },
@@ -359,6 +379,29 @@ describe("the appointment tools", () => {
         { caller: STAFF },
       ),
     ).rejects.toThrow(/only one still to come/);
+  });
+
+  it("cancelAppointmentByUs gives the free one first, and takes it back when the cancel fails", async () => {
+    const h = host({
+      "record.update": (input) => {
+        if (input.object === "bookings.appointment") refusal("conflict", "moved_on");
+        return input;
+      },
+    });
+    await expect(
+      h.runTool(
+        "cancelAppointmentByUs",
+        { appointmentId: "apt_1", reason: "Coach ill", free: true },
+        { caller: STAFF },
+      ),
+    ).rejects.toThrow(/moved_on/);
+    const wrote = h.calls.filter((c) => /^record\.(create|update)$/.test(c.operation));
+    expect(wrote.map((c) => [c.operation, (c.input as { object: string }).object])).toEqual([
+      ["record.create", "bookings.freesession"],
+      ["record.update", "bookings.appointment"],
+      ["record.update", "bookings.freesession"],
+    ]);
+    expect(wrote[2]?.input).toMatchObject({ from: "ready", values: { state: "taken_off" } });
   });
 
   it("markAppointment marks from where it is, with who marked it; excuseAppointment gives it back", async () => {

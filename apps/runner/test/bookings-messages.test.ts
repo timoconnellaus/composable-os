@@ -64,6 +64,10 @@ const AUTOMATIONS = [
   "oneToOneBooked",
   "oneToOneCancelled",
   "oneToOneReminder",
+  "oneToOneChanged",
+  "oneToOneAsked",
+  "weeklyTimeSaid",
+  "weeklyWeekMissed",
   "makeUpEnding",
 ];
 
@@ -145,13 +149,19 @@ async function member(label: string): Promise<CustomerPrincipal & { email: strin
   return { ...principal, email };
 }
 
-async function givePass(personId: string, uses = 5, validDays = 60): Promise<string> {
+async function givePass(
+  personId: string,
+  uses = 5,
+  validDays = 60,
+  covers?: string[],
+): Promise<string> {
   const type = await create("memberships.passtype", {
     title: unique("Pack "),
     price: 50,
     uses,
     validDays,
     status: "on_sale",
+    ...(covers ? { covers } : {}),
   });
   const given = await run<{ passId: string }>(
     "x.memberships.givePass",
@@ -943,6 +953,109 @@ describe("one to ones (stage 152)", { timeout: 60_000 }, () => {
     expect(last?.text).toContain("You have nothing to pay.");
     // Why is the staff's note: it is never sent.
     expect(last?.text).not.toContain("knee");
+  });
+});
+
+describe("extras for one to ones (stage 174)", { timeout: 90_000 }, () => {
+  it("says a time is theirs every week, the week that is left out and why, and who stands in", async () => {
+    const newCoach = async (name: string) => {
+      const user = await createMember();
+      await rawSql.run(
+        "INSERT INTO core_staff_hours (id, account_id, kind, starts_at, ends_at, zone, set_by, set_at) VALUES (?, ?, 'extra', ?, ?, 'UTC', ?, ?)",
+        unique("hrs_"),
+        user.id,
+        new Date(Date.now() - DAY).toISOString(),
+        new Date(Date.now() + 30 * DAY).toISOString(),
+        admin.id,
+        new Date().toISOString(),
+      );
+      return { id: await create("bookings.staffmember", { name, user: user.id }), user };
+    };
+    const [tess, omar] = [await newCoach("Tess"), await newCoach("Omar")];
+    const { serviceId } = await run<{ serviceId: string }>(
+      "x.bookings.oneToOneSave",
+      {
+        title: unique("Coaching "),
+        lengths: [{ minutes: 60, price: 70 }],
+        staff: [{ staffMemberId: tess.id }, { staffMemberId: omar.id }],
+        closesMinutes: 0,
+        opensDays: 16,
+        online: true,
+      },
+      staff(),
+    );
+    const who = await member("everyweek");
+    await givePass(who.personId, 10, 60, ["sessions"]);
+    const startsAt = Math.ceil(Date.now() / HOUR) * HOUR + 2 * DAY;
+    const { appointmentId } = await run<{ appointmentId: string }>(
+      "x.bookings.bookOneToOne",
+      { serviceId, staffMemberId: tess.id, startsAt: new Date(startsAt).toISOString() },
+      as(who),
+    );
+    await finished("oneToOneBooked", appointmentId);
+    await mailsOnce(who.email, 1);
+    // Tess is away in a week's time, and the weeks after are booked.
+    await rawSql.run(
+      "INSERT INTO core_staff_away (id, account_id, kind, starts_at, ends_at, zone, set_by, set_at) VALUES (?, ?, 'other', ?, ?, 'UTC', ?, ?)",
+      unique("awy_"),
+      tess.user.id,
+      new Date(startsAt + 6 * DAY).toISOString(),
+      new Date(startsAt + 8 * DAY).toISOString(),
+      admin.id,
+      new Date().toISOString(),
+    );
+    const held = await run<{ weeklyId: string; booked: number; missed: unknown[] }>(
+      "x.bookings.coachHoldWeekly",
+      { appointmentId },
+      staff({ user: tess.user }),
+    );
+    expect(held).toMatchObject({ booked: 1, missed: [{ reason: "away" }] });
+    const three = await mailsOnce(who.email, 3);
+    const kept = three.find((m) => m.subject.startsWith("Yours every "));
+    expect(kept?.text).toContain("with Tess every ");
+    const missed = three.find((m) => m.subject.startsWith("Not booked: "));
+    expect(missed?.text).toContain("Tess is away then.");
+    // Nobody is told why Tess is away, and the week that is booked says nothing more. A week the
+    // hourly run leaves out is told the same way.
+    await rawSql.run(
+      "INSERT INTO core_staff_away (id, account_id, kind, starts_at, ends_at, zone, set_by, set_at) VALUES (?, ?, 'other', ?, ?, 'UTC', ?, ?)",
+      unique("awy_"),
+      tess.user.id,
+      new Date(startsAt + 20 * DAY).toISOString(),
+      new Date(startsAt + 22 * DAY).toISOString(),
+      admin.id,
+      new Date().toISOString(),
+    );
+    await run(
+      "record.update",
+      { object: "bookings.service", id: serviceId, values: { opensDays: 24 } },
+      staff(),
+    );
+    const tick = new Date();
+    tick.setUTCMinutes(7, 0, 0);
+    await runAutomationCron(env, tick);
+    const four = await mailsOnce(who.email, 4);
+    expect(four.filter((m) => m.subject.startsWith("Not booked: "))).toHaveLength(2);
+    await run(
+      "x.bookings.coverSave",
+      { bookings: [{ appointmentId, staffMemberId: omar.id }] },
+      staff(),
+    );
+    await finished("oneToOneChanged", appointmentId);
+    const standIn = (await mailsOnce(who.email, 5)).find((m) =>
+      m.subject.startsWith("Someone else for "),
+    );
+    expect(standIn?.text).toContain("Tess is away.");
+    expect(standIn?.text).toContain("is now with Omar");
+    expect(standIn?.text).toContain("cancel it for free");
+    expect(standIn?.attachments?.[0]).toMatchObject({ filename: "invite.ics" });
+    // Nothing in any of them waits for a person.
+    const waiting = await rawSql.all(
+      "SELECT held_reason FROM core_routine_mail WHERE held_reason IS NOT NULL AND record_id IN (?, ?)",
+      appointmentId,
+      held.weeklyId,
+    );
+    expect(waiting).toEqual([]);
   });
 });
 

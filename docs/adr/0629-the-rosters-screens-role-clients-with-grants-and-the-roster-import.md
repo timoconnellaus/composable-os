@@ -180,3 +180,9 @@ balance or who may approve. See
 Where this ADR says D1, read the client's Postgres schema, which the host reaches through
 Hyperdrive; the decision stands. D1's own limits no longer bind; the bounds set from them stay in
 the code as they are.
+
+## Amended 2026-12-27: `staffing.free` says why (stage 174, [ADR 2341](2341-the-same-time-every-week-with-one-coach.md))
+
+A pack's tool that a member of staff called may ask about one start (`at`), offered or not, and is told why it
+is not free: away, closed or busy. An assistant is never told why. `staffing.away` and `staffing.free`
+answer a shipped pack's automation too, which acts for nobody.
