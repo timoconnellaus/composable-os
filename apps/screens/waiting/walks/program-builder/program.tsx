@@ -93,10 +93,14 @@ export function Program({ start, gymLabels }: { start: Phase[]; gymLabels: Phase
               setPicked(added.id);
             },
           },
+          {
+            label: `Add a copy of ${nameOf(last)}`,
+            onSelect: () => addPhase(copyOfPhase(last), phases.length),
+          },
         ]
       : []),
     {
-      label: "Add a phase",
+      label: "Add an empty phase",
       onSelect: () => {
         const added = newPhase();
         addPhase(added, phases.length);
