@@ -108,6 +108,7 @@ const held = (pausing: StaffPlan["pausing"]): StaffPlan => ({
     title: "Unlimited",
     status: "draft",
     summary: null,
+    comesWith: [],
     description: null,
     uses: null,
     per: null,

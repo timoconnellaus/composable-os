@@ -151,7 +151,11 @@ The decisions and their reasons are ADR 1370's. This section says what is built 
 Block **DL** in [`parallel-work.md`](../parallel-work.md): migrations 1950 to 1969, ADRs 1370 to
 1379. ADR 1370 is this spec's.
 
-## The free class page (decided 2026-12-22, drawn, not built)
+## The free class page (decided 2026-12-22; built in stage 187)
+
+Built on 2026-12-27 ([stage 187](187-free-class-and-first-weeks.md), ADR 2470). Different from what follows: it asks
+for an email and a date of birth too, as one person is found by address, mobile, or name with date of birth; a full class
+isn't listed; and the terms and waiver are signed after booking, on signing in.
 
 The owner decided how it works; it is built only after he has seen the mock-ups
 (`.kim/mockups/gym/members-website/free-class-phone.html`, `.kim/mockups/gym/settings/free-class.html`).
@@ -252,7 +256,7 @@ Working in parallel).
   and the host needs to know which (the `stages` behaviour's won and lost).
 - **"New cards go to" offers staff only**, not "the coach of their trial class".
 
-- **The free class page is not built (step 8).** How it works was decided on 2026-12-22 (the
+- **The free class page was not built here (step 8); stage 187 built it.** How it works was decided on 2026-12-22 (the
   section above) and it is drawn as mock-ups; the build waits for the owner to see them, and the
   host's free price rule for its own design note and security review. Until then a class booked
   by any way in (the desk booking someone, a paid single class) moves the card through the same

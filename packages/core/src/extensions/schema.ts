@@ -26,6 +26,7 @@ import {
   documentSchemaOf,
   type FieldManifest,
   type FieldTypeName,
+  type FreeFirstManifest,
   formulaTypeOf,
   type GearManifest,
   type GivesManifest,
@@ -152,6 +153,8 @@ export interface ObjectDefinitionJson {
   /** Who can have it, and records that mean someone has been here (stage 170, ADR 2300). */
   whoCan?: WhoCanManifest;
   joined?: JoinedManifest;
+  /** Somebody new may book one free, once (stage 187, ADR 2470), as declared. */
+  freeFirst?: FreeFirstManifest;
   counted?: CountedManifest;
   tally?: TallyManifest;
   /** What someone must have first, and what can be needed (stage 157, ADR 2170). */
@@ -1622,6 +1625,7 @@ function sellableDefinition(object: ObjectState, own: FieldState[]): ObjectDefin
         }
       : {}),
     ...(declared.onePerPerson ? { onePerPerson: nameOf(declared.onePerPerson) } : {}),
+    ...(declared.onceEvery ? { onceEvery: nameOf(declared.onceEvery) } : {}),
     // Its paths stay as declared, as moves' do.
     usedIn: declared.usedIn ?? "online",
     // Paths (`event.startsAt`) stay as declared, as moves' do; a field of the object is named.
@@ -1744,6 +1748,7 @@ function sellableDefinition(object: ObjectState, own: FieldState[]): ObjectDefin
                       : `${object.extensionId}.${declared.recurring.grants.object}`,
                     set: { ...declared.recurring.grants.set },
                     states: { ...declared.recurring.grants.states },
+                    also: opt(declared.recurring.grants.also),
                   },
                 }
               : {}),
@@ -2009,6 +2014,7 @@ export function buildRegistry(state: SchemaState): Map<string, ObjectDefinition>
       ...(object.definition.lends ? { lends: object.definition.lends } : {}),
       ...(object.definition.whoCan ? { whoCan: object.definition.whoCan } : {}),
       ...(object.definition.joined ? { joined: object.definition.joined } : {}),
+      ...(object.definition.freeFirst ? { freeFirst: object.definition.freeFirst } : {}),
       ...(object.definition.counted ? { counted: object.definition.counted } : {}),
       ...(object.definition.tally ? { tally: object.definition.tally } : {}),
       ...(object.definition.needs ? { needs: object.definition.needs } : {}),

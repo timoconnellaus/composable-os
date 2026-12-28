@@ -80,6 +80,10 @@ Bookings'. It needs no Programs.
   that plan, once, unless they have a membership or a longer pass, or it is not for them.
 - **Needs**: a plan or a pass type may need a level or a skill first (an induction). It goes by what the
   person who will hold it has. Its page shows what is needed, and where to get it, in place of Join.
+- **A free pass**: a pass type that costs nothing and is one each. A signed-in member or visitor takes it
+  themselves with "Get it free", with nothing to pay. A pass that is one each may be had again after so many months.
+- **Comes with**: a plan may name passes given free when somebody joins, each once a person, and a thing to hand
+  over, which makes a task for staff. The plan's page says both before anyone pays.
 - **A pass running out**: told 14 days before its last day and 3, with a link to book.
 
 ## How the pieces fit
@@ -178,7 +182,8 @@ the phone app's plans screen, and stage 171 joining a plan and buying a pass the
 adds joining fees. Stage 161 adds contracts, notice, leaving fees, starting on a later day and the emails
 that go with them. Stage 162 lets members pause themselves, with a fee if the plan has one. Stage 168 adds where a plan and a pass work, and prices by location. Stage 170 adds
 who can have a plan, a price or a pass, offers on them, and the email before an intro ends. Stage 182 adds when a pass's days start, days in a row, rooms on a pass, how many uses one
-thing takes and the messages before a pass runs out. Not in the
+thing takes and the messages before a pass runs out. Stage 187 adds free passes, a pass once in so many months and
+what comes with a plan. Not in the
 code: showing members what a pass pays for in sessions (stage 49's step 6), and the memberships import.
 The prices have run on the pretend payment provider
 only, never on a real Stripe account.

@@ -26,6 +26,7 @@ import { careSteps } from "./care.ts";
 import { communitySteps } from "./community.ts";
 import { doorSteps } from "./door.ts";
 import { familySteps } from "./family.ts";
+import { firstWeeksSteps } from "./first-weeks.ts";
 import { healthSteps } from "./health.ts";
 import { hireSteps, loanSteps } from "./hire.ts";
 import { levelSteps } from "./levels.ts";
@@ -81,6 +82,7 @@ function steps(o: DemoOptions): DemoStep[] {
     ...warningSteps(o, people),
     ...offerSteps(o),
     ...passSteps(o),
+    ...firstWeeksSteps(o),
   ];
 }
 

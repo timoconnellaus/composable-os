@@ -2,8 +2,14 @@
   "name": "forms-native-form",
   "pack": "forms",
   "skin": "native",
-  "operations": ["x.forms.form", "x.forms.submit", "x.forms.linkedForm", "x.forms.submitLinked"],
-  "files": ["form-screen.tsx", "LICENSE"],
+  "operations": [
+    "x.forms.accountForms",
+    "x.forms.form",
+    "x.forms.submit",
+    "x.forms.linkedForm",
+    "x.forms.submitLinked"
+  ],
+  "files": ["form-screen.tsx", "in-account-screen.tsx", "LICENSE"],
   "dependsOn": ["native-base"],
   "packages": {
     "@composable-os/client": "*",

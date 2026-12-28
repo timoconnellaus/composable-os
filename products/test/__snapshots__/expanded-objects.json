@@ -425,6 +425,12 @@
         "to": "bookings.classtype",
         "type": "relation"
       },
+      "freeFirst": {
+        "description": "Someone who has never been can book one of its classes free, when Class settings gives a free class for chosen class types only.",
+        "label": "Free for a first visit",
+        "personApproves": true,
+        "type": "boolean"
+      },
       "agesFrom": {
         "byLocation": true,
         "description": "The youngest it is for. Empty: no youngest.",
@@ -573,7 +579,7 @@
         "type": "document"
       },
       "needs": {
-        "description": "What someone must have first: levels (this or higher, or no higher than `upTo`) and skills, all of them or any one (`match`), for everyone or only people under an age (`under`). needs.choices lists what can be asked for. Empty: nothing.",
+        "description": "What someone must have first: levels (this or higher, or no higher than `upTo`) and skills, all of them or any one (`match`), for everyone or only people under an age (`under`) or new since a day (`since`). needs.choices lists what can be asked for. Empty: nothing.",
         "label": "Needs",
         "personApproves": true,
         "schema": {
@@ -593,6 +599,12 @@
                 "min": 1,
                 "optional": true,
                 "type": "number"
+              },
+              "since": {
+                "max": 10,
+                "min": 10,
+                "optional": true,
+                "type": "text"
               },
               "items": {
                 "max": 10,
@@ -1169,7 +1181,7 @@
         "type": "text"
       },
       "needs": {
-        "description": "What someone must have first: levels (this or higher, or no higher than `upTo`) and skills, all of them or any one (`match`), for everyone or only people under an age (`under`). needs.choices lists what can be asked for. Empty: nothing.",
+        "description": "What someone must have first: levels (this or higher, or no higher than `upTo`) and skills, all of them or any one (`match`), for everyone or only people under an age (`under`) or new since a day (`since`). needs.choices lists what can be asked for. Empty: nothing.",
         "label": "Needs",
         "personApproves": true,
         "schema": {
@@ -1189,6 +1201,12 @@
                 "min": 1,
                 "optional": true,
                 "type": "number"
+              },
+              "since": {
+                "max": 10,
+                "min": 10,
+                "optional": true,
+                "type": "text"
               },
               "items": {
                 "max": 10,
@@ -3936,6 +3954,7 @@
         "toldAt",
         "freeUntil",
         "paidOtherwise",
+        "free",
         "dropInPrice",
         "dropInOrder",
         "repeat",
@@ -4181,6 +4200,19 @@
         "label": "Paid another way",
         "readOnly": true,
         "type": "boolean"
+      },
+      "free": {
+        "description": "Booked free by someone who had never been (stage 187). Set by the host when it is made.",
+        "label": "Free first class",
+        "readOnly": true,
+        "type": "boolean"
+      },
+      "freeGiven": {
+        "description": "The details it was booked with, as codes nobody can read: the same details get no second one. Set by the host when it is made.",
+        "internal": true,
+        "label": "Free first class: who asked",
+        "readOnly": true,
+        "type": "text"
       },
       "dropInPrice": {
         "description": "What the drop-in cost, set by the host when it was bought.",
@@ -4589,6 +4621,28 @@
         "type": "datetime"
       }
     },
+    "freeFirst": {
+      "counts": [
+        "booked",
+        "attended",
+        "late_cancelled",
+        "no_show",
+        "no_show_given",
+        "lost"
+      ],
+      "enter": "booked",
+      "given": "freeGiven",
+      "kind": "class.classType",
+      "mark": "free",
+      "most": "freeClassMost",
+      "of": "class",
+      "on": {
+        "field": "freeFirst",
+        "setting": "freeClass"
+      },
+      "postcodes": "freeClassPostcodes",
+      "who": "freeClassWho"
+    },
     "gives": {
       "onlineLink": {
         "closes": "class.endsAt",
@@ -4648,7 +4702,8 @@
       "person": "person",
       "states": [
         "attended"
-      ]
+      ],
+      "unless": "free"
     },
     "label": "Booking",
     "limits": {
@@ -6722,7 +6777,7 @@
         "type": "document"
       },
       "needs": {
-        "description": "What someone must have first: levels (this or higher, or no higher than `upTo`) and skills, all of them or any one (`match`), for everyone or only people under an age (`under`). needs.choices lists what can be asked for. Empty: nothing.",
+        "description": "What someone must have first: levels (this or higher, or no higher than `upTo`) and skills, all of them or any one (`match`), for everyone or only people under an age (`under`) or new since a day (`since`). needs.choices lists what can be asked for. Empty: nothing.",
         "label": "Needs",
         "personApproves": true,
         "schema": {
@@ -6742,6 +6797,12 @@
                 "min": 1,
                 "optional": true,
                 "type": "number"
+              },
+              "since": {
+                "max": 10,
+                "min": 10,
+                "optional": true,
+                "type": "text"
               },
               "items": {
                 "max": 10,
@@ -15659,6 +15720,17 @@
         "label": "Who is told",
         "type": "user"
       },
+      "inAccount": {
+        "description": "{Term:customers} find the form in their Account, on the website and in the app, while it is open to them. For feedback and complaints.",
+        "label": "Show in Account",
+        "personApproves": true,
+        "type": "boolean"
+      },
+      "makesTask": {
+        "description": "Each answer is a task for whoever is told, until they mark it done. Left with nobody told, the task is for anyone.",
+        "label": "Make a task of each answer",
+        "type": "boolean"
+      },
       "receipt": {
         "default": true,
         "description": "The sender gets a short email saying the answers arrived, with nothing they typed in it. Never on an anonymous form.",
@@ -15722,12 +15794,14 @@
       ]
     ],
     "intake": {
+      "account": "inAccount",
       "anonymous": "anonymous",
       "answeredBy": "answeredBy",
       "closesAt": "closesAt",
       "dailyCap": "dailyCap",
       "destination": "destination",
       "hourlyCap": "hourlyCap",
+      "kind": "kind",
       "notify": "notify",
       "openIn": [
         "open"
@@ -16053,6 +16127,33 @@
         "label": "About (kind)",
         "type": "text"
       },
+      "kind": {
+        "description": "What the form was for when it was answered, set by the host.",
+        "label": "Kind",
+        "options": [
+          {
+            "label": "Enquiry",
+            "value": "enquiry"
+          },
+          {
+            "label": "Sign-up",
+            "value": "signup"
+          },
+          {
+            "label": "Survey",
+            "value": "survey"
+          },
+          {
+            "label": "Feedback",
+            "value": "feedback"
+          },
+          {
+            "label": "Staff form",
+            "value": "staff"
+          }
+        ],
+        "type": "select"
+      },
       "owner": {
         "label": "Owner",
         "type": "user"
@@ -16112,6 +16213,7 @@
       "answers": "answers",
       "certainty": "certainty",
       "form": "form",
+      "kind": "kind",
       "marketing": "marketing",
       "person": "person",
       "rating": "rating",
@@ -20308,7 +20410,7 @@
         "type": "relation"
       },
       "needs": {
-        "description": "What someone must have first: levels (this or higher, or no higher than `upTo`) and skills, all of them or any one (`match`), for everyone or only people under an age (`under`). needs.choices lists what can be asked for. Empty: nothing.",
+        "description": "What someone must have first: levels (this or higher, or no higher than `upTo`) and skills, all of them or any one (`match`), for everyone or only people under an age (`under`) or new since a day (`since`). needs.choices lists what can be asked for. Empty: nothing.",
         "label": "Needs",
         "personApproves": true,
         "schema": {
@@ -20328,6 +20430,12 @@
                 "min": 1,
                 "optional": true,
                 "type": "number"
+              },
+              "since": {
+                "max": 10,
+                "min": 10,
+                "optional": true,
+                "type": "text"
               },
               "items": {
                 "max": 10,
@@ -20373,6 +20481,24 @@
         "description": "Members on this plan get every online course, online programs included, at no extra cost.",
         "label": "Includes online courses",
         "type": "boolean"
+      },
+      "comesWith": {
+        "description": "Passes given free as they join, each once for a person: a first one to one, a guest pass.",
+        "label": "Comes with",
+        "many": true,
+        "to": "memberships.passtype",
+        "type": "relation"
+      },
+      "comesWithThing": {
+        "description": "A T-shirt, a pair of gloves: staff get a task to hand it over.",
+        "label": "And something handed over",
+        "type": "text"
+      },
+      "comesWithWords": {
+        "description": "Written when the plan is saved, from the two above.",
+        "label": "What comes with it, as {term:customers} read it",
+        "readOnly": true,
+        "type": "text"
       },
       "pauseMinDays": {
         "description": "Where the plan says nothing of who pauses, staff do, for at least this long. Empty: 1 day.",
@@ -20831,6 +20957,7 @@
         "roomUses",
         "trialDays",
         "includesOnline",
+        "comesWithWords",
         "opensDays",
         "closesMinutes"
       ],
@@ -20855,6 +20982,7 @@
           "setting": "coolingOffDays"
         },
         "grants": {
+          "also": "comesWith",
           "from": "from",
           "object": "membership",
           "set": {
@@ -22281,7 +22409,7 @@
         "type": "relation"
       },
       "needs": {
-        "description": "What someone must have first: levels (this or higher, or no higher than `upTo`) and skills, all of them or any one (`match`), for everyone or only people under an age (`under`). needs.choices lists what can be asked for. Empty: nothing.",
+        "description": "What someone must have first: levels (this or higher, or no higher than `upTo`) and skills, all of them or any one (`match`), for everyone or only people under an age (`under`) or new since a day (`since`). needs.choices lists what can be asked for. Empty: nothing.",
         "label": "Needs",
         "personApproves": true,
         "schema": {
@@ -22301,6 +22429,12 @@
                 "min": 1,
                 "optional": true,
                 "type": "number"
+              },
+              "since": {
+                "max": 10,
+                "min": 10,
+                "optional": true,
+                "type": "text"
               },
               "items": {
                 "max": 10,
@@ -22338,6 +22472,14 @@
         "description": "A person buys one of these once, across every pass type marked so, signed in.",
         "label": "Intro offer: one per person",
         "type": "boolean"
+      },
+      "onceEveryMonths": {
+        "description": "For an intro offer, counted from when they had one. Empty: once, for good.",
+        "label": "They may have another after (months)",
+        "max": 120,
+        "min": 1,
+        "step": 1,
+        "type": "number"
       },
       "suggestPlan": {
         "description": "Three days before the pass ends, its {term:customer} is emailed this plan, once. Empty: nothing is sent.",
@@ -22399,6 +22541,7 @@
         "agesIn",
         "needs",
         "onePerPerson",
+        "onceEveryMonths",
         "opensDays",
         "closesMinutes"
       ],
@@ -22429,6 +22572,7 @@
           "classTypes": "item.classTypes",
           "covers": "item.covers",
           "days": "item.validDays",
+          "free": "free",
           "fromMinute": "item.fromMinute",
           "locations": "item.locations",
           "order": "order",
@@ -22453,6 +22597,7 @@
         },
         "void": "void"
       },
+      "onceEvery": "onceEveryMonths",
       "onePerPerson": "onePerPerson",
       "price": "price",
       "tax": {
@@ -22841,6 +22986,11 @@
         "readOnly": true,
         "type": "select"
       },
+      "free": {
+        "label": "Free",
+        "readOnly": true,
+        "type": "boolean"
+      },
       "reason": {
         "label": "Why it was given or voided",
         "readOnly": true,
@@ -22967,6 +23117,7 @@
       "states": [
         "active"
       ],
+      "unless": "free",
       "until": "until"
     },
     "label": "Pass",
@@ -24007,7 +24158,7 @@
                         "fields": {
                           "after": {
                             "integer": true,
-                            "max": 10080,
+                            "max": 129600,
                             "min": 0,
                             "type": "number"
                           },
@@ -36065,7 +36216,7 @@
         "type": "select"
       },
       "needs": {
-        "description": "What someone must have first: levels (this or higher, or no higher than `upTo`) and skills, all of them or any one (`match`), for everyone or only people under an age (`under`). needs.choices lists what can be asked for. Empty: nothing.",
+        "description": "What someone must have first: levels (this or higher, or no higher than `upTo`) and skills, all of them or any one (`match`), for everyone or only people under an age (`under`) or new since a day (`since`). needs.choices lists what can be asked for. Empty: nothing.",
         "label": "Needs",
         "personApproves": true,
         "schema": {
@@ -36085,6 +36236,12 @@
                 "min": 1,
                 "optional": true,
                 "type": "number"
+              },
+              "since": {
+                "max": 10,
+                "min": 10,
+                "optional": true,
+                "type": "text"
               },
               "items": {
                 "max": 10,

@@ -66,6 +66,7 @@ A kind of class (Strength, Yoga, Kids): what a series and its classes are of, wi
 | `askFirst` | `boolean` | Ask first |   | a person's to change | Customers ask for a place in its classes, and staff say yes or no on Today. |
 | `makeUps` | `boolean` | Missed classes can be made up |   | a person's to change | When Class settings gives make-ups for chosen class types only. |
 | `makeUpIn` | `relation` | Make-ups can also be used in |   | to `bookings.classtype`, many; a person's to change | Other class types a make-up for one of these may be used in, of the same level. Empty: this class type only. |
+| `freeFirst` | `boolean` | Free for a first visit |   | a person's to change | Someone who has never been can book one of its classes free, when Class settings gives a free class for chosen class types only. |
 | `agesFrom` | `number` | Ages from |   | min 0; max 120; a person's to change | The youngest it is for. Empty: no youngest. |
 | `agesTo` | `number` | Ages to |   | min 0; max 120; a person's to change | The oldest it is for, included. Empty: no oldest. |
 | `agesIn` | `select` | Ages in |   | one of `years`, `months`; a person's to change | Years, or months for little ones. Empty: years. |
@@ -77,7 +78,7 @@ A kind of class (Strength, Yoga, Kids): what a series and its classes are of, wi
 | `watchersNote` | `text` | What it says about watching |   |   | One adult can watch from the side. Empty: that people can come to watch. |
 | `gear` | `relation` | Gear |   | to `bookings.gear`, many | What people need for it. They say how they have each while they book. |
 | `goodToKnow` | `document` | Good to know |   |   | Short lines people read before they book and in their reminder. A line may have a time: No shaving in the 12 hours before, Arrive 10 minutes early. |
-| `needs` | `document` | Needs |   | a person's to change | What someone must have first: levels (this or higher, or no higher than `upTo`) and skills, all of them or any one (`match`), for everyone or only people under an age (`under`). needs.choices lists what can be asked for. Empty: nothing. |
+| `needs` | `document` | Needs |   | a person's to change | What someone must have first: levels (this or higher, or no higher than `upTo`) and skills, all of them or any one (`match`), for everyone or only people under an age (`under`) or new since a day (`since`). needs.choices lists what can be asked for. Empty: nothing. |
 | `rosterBeforeMinutes` | `number` | Set-up minutes (pay) |   | min 0; max 240; a person's to change | Minutes before each class counted in its staff member's pay hours (set-up). Empty: none. They never stop a staff member taking the class before. |
 | `rosterAfterMinutes` | `number` | Pack-down minutes (pay) |   | min 0; max 240; a person's to change | Minutes after each class counted in its staff member's pay hours (pack-down). Empty: none. They never stop a staff member taking the class after. |
 
@@ -325,7 +326,7 @@ Where classes are held, and what customers book for themselves.
 | `adultMost` | `number` | Children for each adult |   | min 1; max 20; a person's to change | The most children one adult can bring. Empty: the organisation's setting. |
 | `adultPlace` | `select` | The adult |   | one of `stays`, `place`; a person's to change | Whether the adult takes a place of their own. Empty: the organisation's setting. |
 | `bookingTick` | `text` | A tick when booking |   | a person's to change | Your own words someone ticks before they book (Toilet trained). Empty: nothing to tick. |
-| `needs` | `document` | Needs |   | a person's to change | What someone must have first: levels (this or higher, or no higher than `upTo`) and skills, all of them or any one (`match`), for everyone or only people under an age (`under`). needs.choices lists what can be asked for. Empty: nothing. |
+| `needs` | `document` | Needs |   | a person's to change | What someone must have first: levels (this or higher, or no higher than `upTo`) and skills, all of them or any one (`match`), for everyone or only people under an age (`under`) or new since a day (`since`). needs.choices lists what can be asked for. Empty: nothing. |
 | `notes` | `longText` | Notes |   |   |   |
 | `gear` | `relation` | Gear |   | to `bookings.gear`, many | What people need for it. They say how they have each while they book. |
 | `goodToKnow` | `document` | Good to know |   |   | Short lines people read before they book and in their reminder. A line may have a time: No shaving in the 12 hours before, Arrive 10 minutes early. |
@@ -1879,7 +1880,7 @@ One person's place in one class.
 | Title field | `title` |
 | Listed in | the menu, in its suggested place |
 | Suggested place | `bookings`, position 32 |
-| Behaviours | [`located`](/reference/behaviours/#located), [`states`](/reference/behaviours/#states), [`healthNotes`](/reference/behaviours/#healthnotes), [`joined`](/reference/behaviours/#joined), [`agesOf`](/reference/behaviours/#agesof), [`agreements`](/reference/behaviours/#agreements), [`personRules`](/reference/behaviours/#personrules), [`claims`](/reference/behaviours/#claims), [`unique`](/reference/behaviours/#unique), [`gives`](/reference/behaviours/#gives), [`limits`](/reference/behaviours/#limits), [`sellable`](/reference/behaviours/#sellable), [`allowance`](/reference/behaviours/#allowance), [`counted`](/reference/behaviours/#counted), [`customer`](/reference/behaviours/#customer), [`calendarEntry`](/reference/behaviours/#calendarentry), [`cancelRule`](/reference/behaviours/#cancelrule), [`bringOf`](/reference/behaviours/#bringof) |
+| Behaviours | [`located`](/reference/behaviours/#located), [`states`](/reference/behaviours/#states), [`healthNotes`](/reference/behaviours/#healthnotes), [`joined`](/reference/behaviours/#joined), [`freeFirst`](/reference/behaviours/#freefirst), [`agesOf`](/reference/behaviours/#agesof), [`agreements`](/reference/behaviours/#agreements), [`personRules`](/reference/behaviours/#personrules), [`claims`](/reference/behaviours/#claims), [`unique`](/reference/behaviours/#unique), [`gives`](/reference/behaviours/#gives), [`limits`](/reference/behaviours/#limits), [`sellable`](/reference/behaviours/#sellable), [`allowance`](/reference/behaviours/#allowance), [`counted`](/reference/behaviours/#counted), [`customer`](/reference/behaviours/#customer), [`calendarEntry`](/reference/behaviours/#calendarentry), [`cancelRule`](/reference/behaviours/#cancelrule), [`bringOf`](/reference/behaviours/#bringof) |
 | Indexes | `class, state`; `person, state`; `state` |
 
 ### Fields
@@ -1900,6 +1901,8 @@ One person's place in one class.
 | `weekday` | `number` | Weekday |   | read-only | The class's local weekday (1 Monday to 7 Sunday), set by the host. |
 | `minute` | `number` | Local start time |   | read-only | The class's local start, in minutes after midnight, set by the host. |
 | `paidOtherwise` | `boolean` | Paid another way |   | read-only | Paid at the desk (a walk-in staff booked) or as a drop-in on the website: it spends no use. Set when it is made. |
+| `free` | `boolean` | Free first class |   | read-only | Booked free by someone who had never been (stage 187). Set by the host when it is made. |
+| `freeGiven` | `text` | Free first class: who asked |   | read-only | The details it was booked with, as codes nobody can read: the same details get no second one. Set by the host when it is made. |
 | `dropInPrice` | `number` | Drop-in paid |   | read-only | What the drop-in cost, set by the host when it was bought. |
 | `dropInOrder` | `text` | Drop-in order |   | read-only | The order that pays for this drop-in, set by the host. |
 | `bookedBy` | `user` | Booked by |   | read-only | The staff account that booked it. Empty when the customer booked. |
@@ -2415,7 +2418,30 @@ One person's place in one class.
     "person": "person",
     "states": [
       "attended"
-    ]
+    ],
+    "unless": "free"
+  },
+  "freeFirst": {
+    "mark": "free",
+    "given": "freeGiven",
+    "on": {
+      "setting": "freeClass",
+      "field": "freeFirst"
+    },
+    "of": "class",
+    "kind": "class.classType",
+    "enter": "booked",
+    "counts": [
+      "booked",
+      "attended",
+      "late_cancelled",
+      "no_show",
+      "no_show_given",
+      "lost"
+    ],
+    "most": "freeClassMost",
+    "who": "freeClassWho",
+    "postcodes": "freeClassPostcodes"
   },
   "agesOf": {
     "person": "person",
@@ -2855,6 +2881,7 @@ One person's place in one class.
       "toldAt",
       "freeUntil",
       "paidOtherwise",
+      "free",
       "dropInPrice",
       "dropInOrder",
       "repeat",
@@ -3675,7 +3702,7 @@ A kind of one-to-one session the business offers (personal training, 60 minutes)
 | `agesIn` | `select` | Ages in |   | one of `years`, `months`; a person's to change | Years, or months for little ones. Empty: years. |
 | `gear` | `relation` | Gear |   | to `bookings.gear`, many | What people need for it. They say how they have each while they book. |
 | `goodToKnow` | `document` | Good to know |   |   | Short lines people read before they book and in their reminder. A line may have a time: No shaving in the 12 hours before, Arrive 10 minutes early. |
-| `needs` | `document` | Needs |   | a person's to change | What someone must have first: levels (this or higher, or no higher than `upTo`) and skills, all of them or any one (`match`), for everyone or only people under an age (`under`). needs.choices lists what can be asked for. Empty: nothing. |
+| `needs` | `document` | Needs |   | a person's to change | What someone must have first: levels (this or higher, or no higher than `upTo`) and skills, all of them or any one (`match`), for everyone or only people under an age (`under`) or new since a day (`since`). needs.choices lists what can be asked for. Empty: nothing. |
 | `whoBooks` | `select` | Who books it |   | one of `members_visitors`, `members`, `staff`; default `"members_visitors"`; a person's to change |   |
 | `active` | `boolean` | Offered |   | default `true` |   |
 | `notHere` | `boolean` | Not offered at a location |   |   | Set for one location: nobody books it there, staff included. |

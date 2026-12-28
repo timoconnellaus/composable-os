@@ -47,6 +47,11 @@ A postcode is given once by the person, and changed by staff. It is not in views
 - Migration 2500 is marked breaking: the release before it does not know the rule and would sell a
   student price to anyone.
 
+## Amended 2026-12-27: what doesn't count as having joined
+
+A free class, a pass taken free and a pass that came with a plan leave somebody "new"
+([ADRs 2470](2470-a-free-first-one-booked-by-the-host.md) and [2471](2471-something-free-taken-by-its-holder.md)).
+
 ## Amended 2026-12-27 (stage 184, [ADR 2442](2442-joining-a-challenge.md))
 
 The rule is also asked where no order is: a record that declares `agesOf` with `who: true` is asked it

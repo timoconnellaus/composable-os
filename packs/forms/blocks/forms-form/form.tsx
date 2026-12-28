@@ -466,10 +466,26 @@ export function FormFields({
   );
 }
 
-function Shell({ title, children }: { title?: string | null; children: ReactNode }) {
+function Shell({
+  title,
+  within,
+  children,
+}: {
+  title?: string | null;
+  within?: boolean | undefined;
+  children: ReactNode;
+}) {
   return (
-    <section className="mx-auto grid w-full max-w-xl gap-6">
-      {title ? <h1 className="text-2xl font-semibold">{title}</h1> : null}
+    <section
+      className={within ? "grid w-full max-w-xl gap-6" : "mx-auto grid w-full max-w-xl gap-6"}
+    >
+      {title ? (
+        within ? (
+          <h3 className="text-lg font-semibold">{title}</h3>
+        ) : (
+          <h1 className="text-2xl font-semibold">{title}</h1>
+        )
+      ) : null}
       {children}
     </section>
   );
@@ -479,18 +495,20 @@ function Opened({
   form,
   filler,
   Turnstile,
+  within,
   onSent,
 }: {
   form: OpenedForm;
   filler: Filler;
   Turnstile?: TurnstileWidget | undefined;
+  within?: boolean | undefined;
   onSent?: (() => void) | undefined;
 }) {
   useEffect(() => {
     if (filler.status === "sent") onSent?.();
   }, [filler.status, onSent]);
   return (
-    <Shell title={form.title}>
+    <Shell title={form.title} within={within}>
       {filler.status === "sent" ? (
         <p role="status" className="whitespace-pre-line">
           {filler.thanks}
@@ -521,6 +539,7 @@ function NotOpen({ error, link }: { error: unknown; link: boolean }) {
  * A form by its address (`slug`), or by a personal link's token (`link`, read once from the page's
  * address with `takeLinkToken` and kept in memory). `via` says where it is: the business's website
  * (`site`, the default) or its app. `Turnstile`: the app's widget, for a visitor on a public form.
+ * `within`: it is part of a page with a heading of its own, so its title is a smaller one.
  */
 export function FormBlock({
   forms,
@@ -528,6 +547,7 @@ export function FormBlock({
   link,
   via = "site",
   Turnstile,
+  within,
   onSent,
 }: {
   forms: Pick<FormsHooks, "useForm" | "useAnswer">;
@@ -535,6 +555,7 @@ export function FormBlock({
   link?: string;
   via?: "site" | "app";
   Turnstile?: TurnstileWidget;
+  within?: boolean;
   onSent?: () => void;
 }) {
   const opened = forms.useForm(link ? { link } : slug ? { slug } : null);
@@ -545,6 +566,7 @@ export function FormBlock({
       form={opened.data}
       filler={filler}
       Turnstile={link ? undefined : Turnstile}
+      within={within}
       onSent={onSent}
     />
   );

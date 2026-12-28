@@ -103,6 +103,12 @@ Web. Paying for one class on a gym's site (stage 31a step 8, a drop-in): the wee
 
 <img class="cos-screen" src="/screens/bookings-drop-in.png" alt="bookings-drop-in, drawn with dummy data" width="720" height="700" loading="lazy" decoding="async" />
 
+### bookings-free-class
+
+Web. A free first class on a business's site (stage 187, ADR 2470): somebody who has never been picks a class, says who they are, and is booked. [The block](/reference/blocks/bookings-free-class/).
+
+<img class="cos-screen" src="/screens/bookings-free-class.png" alt="bookings-free-class, drawn with dummy data" width="720" height="694" loading="lazy" decoding="async" />
+
 ### bookings-house-rules
 
 Web. The house rules on a gym's own site, for anyone to read (stage 179): the ones for everywhere, then each room's and each class's under its name. [The block](/reference/blocks/bookings-house-rules/).
@@ -233,7 +239,7 @@ Web. Today's classes on a wall screen (stage 83 step 5; decision 17): from the b
 
 Web. What cancelling late and not turning up cost, as sentences (stage 164, ADRs 2240 to 2242; the mock-up .kim/mockups/gym/classes, `set`, `set-fee` and `set-stop`). [The block](/reference/blocks/bookings-settings/).
 
-<img class="cos-screen" src="/screens/bookings-settings.png" alt="bookings-settings, drawn with dummy data" width="1100" height="3297" loading="lazy" decoding="async" />
+<img class="cos-screen" src="/screens/bookings-settings.png" alt="bookings-settings, drawn with dummy data" width="1100" height="3411" loading="lazy" decoding="async" />
 
 ### bookings-staff-timetable
 

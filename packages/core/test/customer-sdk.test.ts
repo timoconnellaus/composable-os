@@ -221,6 +221,10 @@ describe("the generic writes are for tools only", () => {
       // Stage 143 (ADR 2031): the calling pack's own settings.
       "extensionSettings.mine",
       // Stage 29 step 2 (ADR 0720): the public-write door, a pack's form opened and answered.
+      // Stage 187: the forms in Account, the free classes there are, and one booked (ADRs 2470, 2476).
+      "intake.account",
+      "intake.firstBook",
+      "intake.firstOpen",
       "intake.open",
       "intake.submit",
       // Stage 185 (ADR 2453): what is free to hire and what it costs the caller, from a pack's tool.
@@ -239,6 +243,8 @@ describe("the generic writes are for tools only", () => {
       "order.onPlan",
       // Stage 31a step 8 (ADR 0560): a drop-in booking made with its order, from a pack's tool.
       "order.startHeld",
+      // Stage 187 (ADR 2471): a pass that costs nothing, taken by its holder.
+      "order.takeFree",
       "public.get",
       "public.list",
       // Stage 172 (ADR 2320): whether the caller is an adult to keep a private record for.

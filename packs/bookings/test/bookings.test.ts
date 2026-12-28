@@ -260,6 +260,8 @@ describe("bookings pack (test host)", () => {
       // Missed classes made up (stage 182).
       "makeUps",
       "makeUpIn",
+      // A free first class (stage 187).
+      "freeFirst",
       // Who it is for (stage 144, ADR 2041).
       "agesFrom",
       "agesTo",
@@ -499,6 +501,9 @@ describe("bookings pack (test host)", () => {
       // Make-ups (stage 182): what saying they can't come gives, whose are still to use, and the
       // business's own clock for a last day.
       "allowance.makeUp",
+      // A free first class, taken at the public-write door (ADR 2470).
+      "intake.firstOpen",
+      "intake.firstBook",
       "allowance.list",
       "settings.timezone",
       "staffing.qualify",
@@ -642,6 +647,9 @@ describe("bookings pack (test host)", () => {
       // Stage 182: their make-up classes, the classes that take one, and what pays for a class.
       ["makeUps", ["customer"], "read"],
       ["makeUpClasses", ["customer"], "read"],
+      // Stage 187: a free first class, for someone who has never been (ADR 2470).
+      ["freeClasses", ["customer", "public"], "read"],
+      ["bookFree", ["customer", "public"], "write"],
       ["payWith", ["customer"], "read"],
       // Stage 167: the adult with a child, asked for and changed.
       ["withAdult", ["staff", "customer"], "read"],

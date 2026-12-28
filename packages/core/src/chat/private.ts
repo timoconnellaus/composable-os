@@ -280,7 +280,8 @@ export async function sendStatements(
   db: Db,
   input: Sending,
 ): Promise<
-  { sent: string; chatId: string } | { id: string; chatId: string; statements: Compilable[] }
+  | { sent: string; chatId: string }
+  | { id: string; chatId: string; first: boolean; statements: Compilable[] }
 > {
   const { personId, userId, from, now } = input;
   const external = externalKey(input, from.side, input.key);
@@ -292,6 +293,7 @@ export async function sendStatements(
   if (before) return { sent: before.id, chatId: before.conversation_id as string };
   const statements: Compilable[] = [];
   let row = await chatRow(db, personId, userId);
+  const first = !row;
   if (!row) {
     const made = await newConversationStatement(db, {
       channel: "chat",
@@ -372,7 +374,7 @@ export async function sendStatements(
       statements.push(...notice.statements);
     }
   }
-  return { id, chatId: row.id, statements };
+  return { id, chatId: row.id, first, statements };
 }
 
 const EMPTY = {

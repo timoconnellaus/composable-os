@@ -50,7 +50,11 @@ training, requires Bookings and assigns its class programs to Bookings' class ty
   minutes counted in its coach's pay, the ages it is for (6 to 12, 16 and over; nobody is
   left out until some are set), and the levels or skills people need first. It may also want an adult
   with somebody under an age, hold a line of the business's own words to tick before booking, and
-  say whether people can come to watch.
+  say whether people can come to watch. It may also be booked free by somebody on their first visit.
+- **Free first class**: one class a person books on the website before they have ever been, with no payment
+  and no account (`bookings-free-class`). The business switches it on, picks the class types, says how many
+  places of one class go free and may keep it for locals. The host decides who has had theirs: the same
+  email, mobile, or name with date of birth is the same person. One cancelled in time gives it back.
 - **Series** (`bookings.series`): a class type on chosen weekdays at a local time, with its coach,
   room and places. The host makes its classes ahead of time. "New weekly class" asks the days and
   times as rows, one per time with its own days, and makes a series for each row: a class at 6 am
@@ -394,6 +398,9 @@ Stage 31a's steps 3 to 9, as the code has them:
   sessions, paying at the business where it is allowed, the phone, website and My account screens, a
   coach's own day, the set-up screen, and the confirmation, change and reminder emails, each with a
   calendar file and also a text where the business turns texts on;
+- a free first class for visitors (stage 187): the website page, its settings, the confirmation, and the
+  email a day after they come, with the plans; and an assessment that is marked as done when somebody comes to the
+  one to one that gives it;
 - extras for one to ones (stage 174): what a cancel costs in up to three steps, a session for two, the same
   time every week, a stand-in for a coach who is away, a free session when the business cancels late,
   "Your coach" and asking for a different one, a review every few weeks, a video link from 15 minutes

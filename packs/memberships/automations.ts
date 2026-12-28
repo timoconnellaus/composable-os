@@ -171,4 +171,48 @@ export const passEnding = defineAutomation({
   },
 });
 
-export const membershipsAutomations = { passEnding };
+export const handOver = defineAutomation({
+  label: "Give new {term:customers} what comes with their plan",
+  description:
+    "When someone joins a plan that comes with something you hand over (a T-shirt), makes a task to " +
+    "give it to them. Not when they have been on that plan before.",
+  trigger: { type: "record", object: MEMBERSHIP, on: ["created"] },
+  steps: [
+    {
+      name: "give",
+      label: "Make a task to hand it over",
+      reads: [MEMBERSHIP, PLAN],
+      writes: [{ object: "task", action: "create", count: 1, titles: ["Give a new member"] }],
+    },
+  ],
+  async run(event, step, ctx) {
+    const data = event.record?.data;
+    const [person, planId] = [text(data?.person), text(data?.plan)];
+    if (!person || !planId) return { made: false };
+    return step.do("give", async () => {
+      const plan = await read(ctx, PLAN, planId);
+      const thing = text(plan.comesWithThing);
+      if (!thing) return { made: false };
+      const { items } = await ctx.ops.call<{ items: RecordShape[] }>("record.list", {
+        object: MEMBERSHIP,
+        filter: {
+          and: [
+            { field: "person", op: "eq", value: person },
+            { field: "plan", op: "eq", value: planId },
+          ],
+        },
+        limit: 2,
+      });
+      if (items.length > 1) return { made: false };
+      await ctx.ops.call("task.create", {
+        title: `Give a new member: ${thing}`,
+        notes: `It comes with ${text(plan.title) ?? "their plan"}.`,
+        assigneeId: null,
+        links: [{ object: "person", id: person }],
+      });
+      return { made: true };
+    });
+  },
+});
+
+export const membershipsAutomations = { passEnding, handOver };

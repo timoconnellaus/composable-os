@@ -201,7 +201,7 @@ One kind of ticket for an event, with its own price and places: a package, a roo
 | `adultUnder` | `number` | An adult with them under |   | min 0; max 18; a person's to change | Under this age an adult must be with them. 0: nobody needs one. Empty: the organisation's setting (Settings, Ages and families). |
 | `adultMost` | `number` | Children for each adult |   | min 1; max 20; a person's to change | The most children one adult can bring. Empty: the organisation's setting. |
 | `adultPlace` | `select` | The adult |   | one of `stays`, `place`; a person's to change | Whether the adult takes a place of their own. Empty: the organisation's setting. |
-| `needs` | `document` | Needs |   | a person's to change | What someone must have first: levels (this or higher, or no higher than `upTo`) and skills, all of them or any one (`match`), for everyone or only people under an age (`under`). needs.choices lists what can be asked for. Empty: nothing. |
+| `needs` | `document` | Needs |   | a person's to change | What someone must have first: levels (this or higher, or no higher than `upTo`) and skills, all of them or any one (`match`), for everyone or only people under an age (`under`) or new since a day (`since`). needs.choices lists what can be asked for. Empty: nothing. |
 | `whoCan` | `multiSelect` | Who can have it |   | one of `new`, `returning`, `locals`, `proof`, `families`, `members`; a person's to change | Empty: anyone. The host asks when someone buys, wherever they buy. |
 | `whoAway` | `number` | Months away |   | min 1; max 120; a person's to change | For Coming back: no plan or pass in this many months. Empty: 1. |
 | `whoPostcodes` | `text` | Postcodes |   | a person's to change | For Locals: 2261, 2260, 2250. |

@@ -57,6 +57,10 @@ words a business starts with come from its product's setup, and the business cha
 - What a step sends is not in this pack. A step's follow-ups (texts and staff tasks) are the
   host's: a person saves them, the host sends them, and the host decides who may be texted (ADR
   1370). The pack only tells the host which card reached which step, and that a card ended.
+- A follow-up can wait up to 90 days, so a pipeline can look after somebody's first weeks: a membership
+  starting puts them on it, and leaving stops what is left.
+- A form of the kind enquiry, and a first chat from somebody who hasn't joined, can each start a card. The same
+  form sent twice makes one.
 - A step's text can hold a detail of the record that brought the card there (the type of service
   that is due), where the pack that keeps the record offers one. The host fills it as the text is
   sent. It can also hold the page where a customer books (`{booking link}`), once the business has
@@ -111,5 +115,5 @@ adds as an enquiry, in the card's first round. Someone already on file, a card a
 event made and a card that came back all need a yes; a person who said no and a child never get
 it. Deleting a card stops everything lined up for it.
 
-Not built: a free trial booking page for visitors (the spec's step 8), an email campaign, a reply moving a card, pipelines only some roles can see, and connecting an outside
+Not built: an email campaign, a reply moving a card, pipelines only some roles can see, and connecting an outside
 source.

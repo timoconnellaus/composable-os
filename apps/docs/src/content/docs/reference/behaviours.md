@@ -96,6 +96,12 @@ A record of it means its person has been here (see JoinedSpec, ADR 2300): a memb
 
 Declared as `joined: JoinedSpec` on an object. Declared by: [`bookings.booking`](/packs/bookings/data-model/), [`bookings.appointment`](/packs/bookings/data-model/), [`memberships.membership`](/packs/memberships/data-model/), [`memberships.pass`](/packs/memberships/data-model/).
 
+## freeFirst
+
+Somebody new may book one free, once (see FreeFirstSpec, ADR 2470). Shipped extensions only.
+
+Declared as `freeFirst: FreeFirstSpec` on an object. Declared by: [`bookings.booking`](/packs/bookings/data-model/).
+
 ## counted
 
 A record of it is something its person did (see CountedSpec, ADR 2440): a class attended, a workout done, a test's result. A `tally`, of any extension, may count it.

@@ -437,6 +437,14 @@ const REMAINING: Record<string, [reads: number, why: Why]> = {
   // Whose a held record on the order is, to ask a code of who it is for (stage 170, ADR 2303).
   "orders/codes.ts": [1, WHY.host],
   "orders/grants.ts": [1, WHY.host],
+  // Whether a Person already had something sold once each, moved out of orders/once.ts (stage 187).
+  "orders/had-once.ts": [1, WHY.host],
+  // The free class (ADR 2470): how many places of a class went free, and whether this Person, or
+  // somebody who is the same, had theirs, by record and by what they gave: a signed-in customer's own
+  // addresses, numbers and name are read for that. The answer to a visitor never says which.
+  "free-first/index.ts": [4, WHY.host],
+  // Who on file could be whoever typed these details, for the host's own checks (ADR 2470).
+  "customers/same-person.ts": [3, WHY.host],
   // Whether a booked place is a young child's or an adult's (stage 183, ADR 2433): counted as the
   // host, and only a refusal's own words come of it.
   "orders/adults.ts": [1, WHY.host],

@@ -19,6 +19,7 @@ import type { DiscountSpec } from "./discount.ts";
 import type { DocumentObjectNode, DocumentPathSpec, DocumentSchema } from "./document.ts";
 import type { DocumentRuleSpec } from "./document-rules.ts";
 import type { FieldTypeName } from "./field-types.ts";
+import type { FreeFirstSpec } from "./free-first.ts";
 import type { GivesSpec } from "./gives.ts";
 import type { IntakeSpec } from "./intake.ts";
 import type { JourneySignalSpec } from "./journey-signals.ts";
@@ -487,6 +488,10 @@ export interface ObjectSpec {
    * a class attended. New and coming back are read from it.
    */
   joined?: JoinedSpec;
+  /**
+   * Somebody new may book one free, once (see FreeFirstSpec, ADR 2470). Shipped extensions only.
+   */
+  freeFirst?: FreeFirstSpec;
   /**
    * A record of it is something its person did (see CountedSpec, ADR 2440): a class attended, a
    * workout done, a test's result. A `tally`, of any extension, may count it.
@@ -2112,7 +2117,9 @@ export interface PortalSectionSpec {
   /**
    * This pack's objects (`<id>.<object>`) that declare a customer, whose records mean the
    * customer has something here: the section shows only then. Never empty: a page anyone may
-   * open ("Buy a pass") is a page the client links to, not a section.
+   * open ("Buy a pass") is a page the client links to, not a section. A form object that lists
+   * its forms in Account (`intake.account`) may be named too: the section shows while there is one
+   * the customer may answer.
    */
   has: readonly string[];
 }

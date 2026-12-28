@@ -564,6 +564,7 @@ Read how people get in at a location: staff let them in, or one door code shown 
 | `needs` | object or null | yes |   | Levels or skills people must have first (needs.choices lists them); null: nothing |
 | `needs.match` | `"all"`, `"any"` | yes | default `"all"` | All of the items, or any one |
 | `needs.under` | integer or null | yes | default `null` | Only people under this age need it; null: everyone |
+| `needs.since` | string |   | pattern `^\d{4}-\d{2}-\d{2}$` | Only people who had not been here before this day need it; left out: everyone |
 | `needs.items` | array of object | yes | at least 1, at most 10 |   |
 | `needs.items[].of` | string | yes | min length 1, max length 81 | The object: levels.level, levels.skill |
 | `needs.items[].id` | string | yes | min length 1, max length 64 |   |
@@ -623,6 +624,7 @@ Change how people get in at a location. Only what is given changes. way code nee
 | `needs` | object or null |   |   | Levels or skills people must have first (needs.choices lists them); null: nothing |
 | `needs.match` | `"all"`, `"any"` |   | default `"all"` | All of the items, or any one |
 | `needs.under` | integer or null |   | default `null` | Only people under this age need it; null: everyone |
+| `needs.since` | string |   | pattern `^\d{4}-\d{2}-\d{2}$` | Only people who had not been here before this day need it; left out: everyone |
 | `needs.items` | array of object | yes | at least 1, at most 10 |   |
 | `needs.items[].of` | string | yes | min length 1, max length 81 | The object: levels.level, levels.skill |
 | `needs.items[].id` | string | yes | min length 1, max length 64 |   |

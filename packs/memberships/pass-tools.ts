@@ -71,6 +71,9 @@ export const savePassType = defineTool({
     untilMinute: minute.describe("For what starts before, minutes after midnight"),
     makeUps: z.boolean().default(true).describe("Its missed classes can be made up"),
     onePerPerson: z.boolean().default(false).describe("An intro offer: one per person"),
+    onceEveryMonths: count(120).describe(
+      "With onePerPerson: they may have another so many months after the last; null: once, for good",
+    ),
     suggestPlan: id.nullable().default(null).describe("The plan to suggest before it ends"),
     agesFrom: age.nullable().default(null),
     agesTo: age.nullable().default(null),
@@ -130,6 +133,7 @@ export const savePassType = defineTool({
       sessionUses: pays("sessions") && fields.uses ? fields.sessionUses : null,
       startWithinMonths: later ? fields.startWithinMonths : null,
       firstDayAhead: fields.startsOn === "bought" ? fields.firstDayAhead : null,
+      onceEveryMonths: fields.onePerPerson ? fields.onceEveryMonths : null,
       ...(needs === undefined ? {} : { needs: needsStored(needs) }),
       // Only a chosen list has locations: an old one never comes back with it.
       ...(fields.worksAt && fields.worksAt !== "chosen" ? { locations: null } : {}),

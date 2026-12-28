@@ -66,6 +66,7 @@ import {
   afterWords,
   allowsWords,
   cancelWords,
+  comesWithWords,
   everyOf,
   feeRows,
   joinRows,
@@ -286,6 +287,7 @@ export function Plans({ planId, forPersonId, ...props }: PlansProps) {
 const linesOf = (plan: Plan) =>
   [
     plan.summary ?? allowsWords(plan),
+    comesWithWords(plan),
     forWords(plan.who),
     plan.ages,
     needsLineOf(plan),

@@ -7,6 +7,9 @@
 // with every signed-in customer). No pack code runs: the declaration is the pack's manifest, and
 // whether a section shows is a count of rows. The client renders the answer.
 //
+// A pack may also name a form object that lists its forms in Account (ADR 2476): that section shows
+// while there is a form the customer may answer, at two reads for each such object.
+//
 // Cost: four statements whatever is installed: what the business asks about photos and
 // emergencies, the installed shipped packs' `portal` declarations,
 // which of them have things for a customer's calendar, and one statement of EXISTS checks (one row, a column each) over every named object and the
@@ -19,6 +22,7 @@ import { type RawBuilder, sql } from "kysely";
 import { type CareSettings, loadCareSettings } from "../care/settings.ts";
 import { OperationError } from "../errors.ts";
 import { getObject } from "../fields/index.ts";
+import { accountForms } from "../intake/forms.ts";
 import type { HandlerContext } from "../operation.ts";
 import { inProductWords } from "../product.ts";
 import { giftCardsExist } from "../stored-value/gift-cards.ts";
@@ -157,6 +161,13 @@ export async function portalOf(
       WHERE does != 'note' AND (person_id = ${me} OR person_id IN (${dependantsSql(me)})))`,
   });
   const held = new Set<string>();
+  // A pack's forms listed in Account (ADR 2476) are nobody's records: the section shows while
+  // there is one this customer may answer.
+  for (const name of objects) {
+    const { intake } = getObject(name) ?? {};
+    if (intake?.role !== "form" || !intake.account) continue;
+    if ((await accountForms(ctx, name)).length) held.add(name);
+  }
   let hasCredit = false;
   let hasWarnings = false;
   let paysSubscription = false;

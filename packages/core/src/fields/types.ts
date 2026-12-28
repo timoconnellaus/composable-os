@@ -182,8 +182,10 @@ export interface ObjectSignal {
   day?: string;
   /** Base objects only: the field `enters` and `from` read, on an object with no `states`. */
   state?: string;
-  /** Base objects only: counts only while this field holds one of these (an invoice's kind). */
+  /** Counts only while this field holds one of these (an invoice's kind, a form's). */
   only?: { field: string; in: readonly string[] };
+  /** Not while this true or false field is true (a pass taken free). */
+  unless?: string;
   /**
    * Base objects only: the field naming the record of the same object this one takes the place
    * of (a revised quote's old one), handed on with the signal.
@@ -290,10 +292,13 @@ export interface ObjectDefinition {
   joined?: {
     person: string;
     states?: readonly string[];
+    unless?: string;
     live?: readonly string[];
     until?: string;
     plan?: string;
   };
+  /** Extension objects: somebody new may book one free, once (stage 187, ADR 2470), as declared. */
+  freeFirst?: import("@composable-os/sdk").FreeFirstManifest;
   /** Extension objects: a record is something its person did (stage 184, ADR 2440), as declared. */
   counted?: import("@composable-os/sdk").CountedManifest;
   /** Extension objects: a record puts its person in something counted (ADR 2440), as declared. */
@@ -905,6 +910,8 @@ export interface SellableDefinition {
     | undefined;
   /** A boolean field: while true, a Person buys the record once across the object (ADR 0512). */
   onePerPerson?: string | undefined;
+  /** Beside it, a number field: they may have another after so many months (ADR 2471). */
+  onceEvery?: string | undefined;
   /** A paid line moves the record it was started for (ADR 0560): the SDK's MovesSpec. */
   moves?: MovesDefinition | undefined;
   /** Used in person or online; left out of a manifest, online (stage 171, ADR 2310). */
@@ -1042,6 +1049,8 @@ export interface RecurringGrantDefinition {
   states: Readonly<
     Record<"trialing" | "active" | "past_due" | "unpaid" | "paused" | "ended", string>
   >;
+  /** The plan's relation to what is given free with it, once a person (ADR 2474). */
+  also?: string | undefined;
 }
 
 /** The SDK's TaxSpec with registry field names. */

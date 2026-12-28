@@ -321,6 +321,7 @@ export const MODULE_STATE = {
     "independent",
     "the release's own built screens, set once by the host",
   ],
+  "packages/core/src/intake/submit.ts#passedTokens": ["client", PER_CALL],
   "packages/core/src/operations/screens.ts#unreadable": ["independent", LOG],
   "packages/core/src/orders/moves.ts#movingNow": ["client", PER_CALL],
   "packages/core/src/photos/links.ts#keys": [

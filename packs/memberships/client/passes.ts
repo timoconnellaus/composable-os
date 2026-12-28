@@ -149,6 +149,8 @@ export interface PassForm {
   untilMinute: number | null;
   makeUps: boolean;
   onePerPerson: boolean;
+  /** With one each: another after so many months. Empty: once, for good. */
+  onceEvery: string;
   suggestPlan: string | null;
   agesFrom: number | null;
   agesTo: number | null;
@@ -186,6 +188,7 @@ export const blankPass = (): PassForm => ({
   untilMinute: null,
   makeUps: true,
   onePerPerson: false,
+  onceEvery: "",
   suggestPlan: null,
   agesFrom: null,
   agesTo: null,
@@ -233,6 +236,7 @@ export function passFormOf(record: { id: string; values: Record<string, unknown>
     untilMinute: whole(v.untilMinute),
     makeUps: v.makeUps !== false,
     onePerPerson: v.onePerPerson === true,
+    onceEvery: typed(v.onceEveryMonths),
     suggestPlan: words(v.suggestPlan) || null,
     agesFrom: whole(v.agesFrom),
     agesTo: whole(v.agesTo),
@@ -265,6 +269,57 @@ const within = (text: string, most: number) => {
   const n = /^\d+$/.test(text) ? Number(text) : 0;
   return n >= 1 && n <= most;
 };
+
+/** Costs nothing and is one for each person: taken with no order and no card (stage 187). */
+export const isFreePass = (type: {
+  price: number | null;
+  onePerPerson: boolean;
+  offer?: { gift?: string | null } | null;
+}) => type.price === 0 && type.onePerPerson;
+
+/** The host's own words when a free one was had already, with when the next can be; else null. */
+export function takenWords(error: unknown): string | null {
+  const { details, message } = error as { details?: { rule?: unknown }; message?: unknown };
+  return details?.rule === "once_per_person" && "again" in details && typeof message === "string"
+    ? message
+    : null;
+}
+
+/** "One per person", or "One each every 12 months", for a pass that is one each; else null. */
+export const oneEachWords = (type: {
+  onePerPerson: boolean;
+  onceEveryMonths: number | null;
+}): string | null =>
+  !type.onePerPerson
+    ? null
+    : type.onceEveryMonths
+      ? t(
+          type.onceEveryMonths === 1
+            ? "gym.memberships.passes.oneEachMonth"
+            : "gym.memberships.passes.oneEachEvery",
+          { count: type.onceEveryMonths },
+        )
+      : t("gym.memberships.app.oneEach");
+
+/**
+ * "Book your free assessment": the button on a pass that pays for one to ones alone and has some
+ * left (what came with a plan); null: no button.
+ */
+export function bookOneToOneWords(held: {
+  kind: string;
+  title: string | null;
+  covers: readonly string[];
+  live: boolean;
+  period: { left: number | null } | null;
+}): string | null {
+  if (held.kind !== "pass" || !held.live || !held.title || held.period?.left === 0) return null;
+  if (held.covers.length !== 1 || held.covers[0] !== "sessions") return null;
+  // A name written in capitals (an acronym) stays as it is.
+  const name = /^[A-Z][a-z]/.test(held.title)
+    ? `${held.title.charAt(0).toLowerCase()}${held.title.slice(1)}`
+    : held.title;
+  return t("gym.memberships.passes.bookYours", { name });
+}
 
 /** What is missing before it is saved. */
 export function passProblems(form: PassForm): PassProblems | null {
@@ -324,6 +379,7 @@ export function passInputOf(form: PassForm, status: PassForm["status"]): PassInp
     untilMinute: form.untilMinute,
     makeUps: form.makeUps,
     onePerPerson: form.onePerPerson,
+    onceEveryMonths: form.onePerPerson ? numberOr(form.onceEvery) : null,
     suggestPlan: form.suggestPlan,
     agesFrom: form.agesFrom,
     agesTo: form.agesTo,

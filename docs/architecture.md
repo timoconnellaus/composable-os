@@ -2221,7 +2221,10 @@ runtime extension may not declare them.
 A signal also starts automations (ADR 1370 as amended 2026-12-22): a trigger of type `signal`,
 optionally only some signals, runs once for each signal a write recorded, with the Person as its
 record and the signal's id and record on the event; it is filed under `person`, which the
-automation must read. `journey.signals` lists what the installed packs declare. Pipelines moves
+automation must read. `journey.signals` lists what the installed packs declare. A
+signal may count only some choices of a field (`only`) or leave a record out while a field is true
+(`unless`), and the host says one of its own, `chat.started`, when somebody who hasn't joined first
+writes (`packages/core/src/journeys/host-signals.ts`, ADR 2472). Forms declares `enquired`. Pipelines moves
 a card this way and names no other pack: Bookings adds `appointmentBooked` for it. A quote and an
 invoice declare theirs in the host's field registry (`packages/core/src/fields/invoice.ts`:
 `quote.sent`, `quote.accepted`, `quote.declined`, `quote.withdrawn`,
@@ -2973,6 +2976,14 @@ asks about somebody at all), and at the door (`door/needs.ts`, kept in `core_set
 [2173](adr/2173-the-door-asks-for-the-same-needs.md)). `needs.choices` lists what can be needed and
 `needs.check` says what some records need and who has it. What is needed is held out of the Trash
 (`records/document-rules.ts`).
+
+A free first one (stage 187, [ADR 2470](adr/2470-a-free-first-one-booked-by-the-host.md),
+`packages/core/src/free-first/`): an object that is booked may declare `freeFirst`, and a visitor then books
+one through `intake.firstOpen` and `intake.firstBook`, behind the intake door's checks. The host decides who has
+had theirs, by person, under one lock. Something free on sale (`sellable.onceEvery`, `order.takeFree`,
+[ADR 2471](adr/2471-something-free-taken-by-its-holder.md)) is taken by its signed-in holder with no order, and what
+comes with a plan ([ADR 2474](adr/2474-what-comes-with-a-plan.md)) is given in the batch that starts the
+membership; both are marked free, which keeps them out of what counts as joining.
 
 `sellable.moves` ([ADR 0560](adr/0560-a-paid-line-moves-a-record-that-exists.md),
 `packages/core/src/orders/moves.ts` and `refund-due.ts`) is a paid line that moves a record that

@@ -30,6 +30,7 @@ import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from ".
 import { extensionLabel } from "../extensions/label.ts";
 import { getObject, signallingObjects } from "../fields/index.ts";
 import { newId } from "../ids.ts";
+import { HOST_SIGNALS } from "../journeys/host-signals.ts";
 import {
   allowedReplyTo,
   definitionSchema,
@@ -930,7 +931,10 @@ async function refuseNotRunnable(ctx: HandlerContext, row: JourneyRow): Promise<
   }
   // Every signal it names is one an installed shipped pack declares (stage 53 step 2, ADR 0802):
   // a journey listening for a signal nothing records would wait for ever.
-  const declared = new Set(signallingObjects().flatMap((o) => (o.signals ?? []).map((s) => s.id)));
+  const declared = new Set([
+    ...signallingObjects().flatMap((o) => (o.signals ?? []).map((s) => s.id)),
+    ...HOST_SIGNALS.map((s) => s.id),
+  ]);
   const missing = signalsNamed(definition).filter((signal) => !declared.has(signal));
   if (missing.length) {
     throw new ConflictError(
@@ -1506,6 +1510,17 @@ export const journeySignalsList = defineOperation({
           blanks: [],
         });
       }
+    }
+    for (const { id, label, description, group } of HOST_SIGNALS) {
+      items.push({
+        id,
+        label,
+        description,
+        pack: group,
+        startsOver: false,
+        sameRecord: false,
+        blanks: [],
+      });
     }
     return { items };
   },

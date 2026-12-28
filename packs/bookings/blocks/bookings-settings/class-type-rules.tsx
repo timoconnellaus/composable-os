@@ -3,7 +3,9 @@
 // for the rest. Choosing "as usual" takes a rule away: the class type then follows Class settings.
 // Above them, "Who can book" (stage 157; the same mock-up's desk side): who books it, its ages, and
 // what somebody needs first.
+
 import type { ScreenLinks } from "@composable-os/client";
+import { formatDay, todayIn } from "@composable-os/client";
 import {
   ADULT_ANY,
   ADULT_UNDER,
@@ -518,6 +520,7 @@ function WhoCanBook({
       />
       {choices.data ? (
         <NeedsPick
+          days={{ today: todayIn(), words: (day) => formatDay(day) }}
           lists={choices.data.lists}
           value={needsIn(values.needs)}
           disabled={busy}

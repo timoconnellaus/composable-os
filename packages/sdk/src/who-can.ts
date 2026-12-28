@@ -52,6 +52,8 @@ export interface WhoCanSpec {
 export interface JoinedSpec {
   person: string;
   states?: readonly string[];
+  /** A boolean field: a record with it true says nothing of having been here (a free first class). */
+  unless?: string;
   live?: readonly string[];
   until?: string;
   plan?: string;
@@ -74,6 +76,7 @@ export const joinedManifestSchema = z
   .object({
     person: fieldName,
     states: z.array(z.string().min(1).max(100)).min(1).max(20).optional(),
+    unless: fieldName.optional(),
     live: z.array(z.string().min(1).max(100)).min(1).max(20).optional(),
     until: fieldName.optional(),
     plan: fieldName.optional(),
@@ -208,6 +211,9 @@ export function checkObjectWhoCan(
   const person = own(object, joined.person);
   if (person?.type !== "relation" || person.many || person.to !== "person") {
     contract(`${at}.person`, "person must be a relation field (one record) to person");
+  }
+  if (joined.unless !== undefined && own(object, joined.unless)?.type !== "boolean") {
+    contract(`${at}.unless`, `"${joined.unless}" must be a boolean field`);
   }
   if (joined.until !== undefined) {
     const type = own(object, joined.until)?.type;

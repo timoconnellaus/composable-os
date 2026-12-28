@@ -82,3 +82,8 @@ start" now reads: at the start, and again when a plan change takes effect.
 A plan paid once, upfront, gives the same record through its order: made when the order is paid, its
 `until` the end of the price's length, moved to the plan's ended state when that day comes, or at once
 when the order is refunded in full. `core_order_grant.ends_at` holds the day.
+
+## Amended 2026-12-27: what else a plan gives
+
+[ADR 2474](2474-what-comes-with-a-plan.md): a plan may name other things on sale (a pass) that are given free in
+the batch that starts the membership, each once a person.

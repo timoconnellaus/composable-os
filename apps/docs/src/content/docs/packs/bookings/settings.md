@@ -30,6 +30,10 @@ Settings are typed, edited in Settings → Extensions. They are about the place 
 | `makeUpUseBy` | `select` | Make-ups: use by | `"next_month"` | one of next_month, term, days, never; a person's to change | The last day to use one. A term's end needs your terms' dates. |
 | `makeUpDays` | `number` | Make-ups: days to use one | `30` | min 1; max 730; a person's to change | With a number of days later: how many, from the day of the missed class. |
 | `makeUpWithinHours` | `number` | Make-ups: classes open to them (hours before) |   | min 1; max 1344; a person's to change | A class can be booked with a make-up only this many hours before it, when there's room. Empty: as soon as booking opens. |
+| `freeClass` | `select` | Free first class | `"off"` | one of off, chosen, all; a person's to change | Whether someone who has never been can book one class free on the website, with no card. |
+| `freeClassMost` | `number` | Free first class: places in each class | `2` | min 1; max 100; a person's to change | The most places in one class that go free. Empty: as many as are left. |
+| `freeClassWho` | `select` | Free first class: who it is for | `"new"` | one of new, locals; a person's to change | Always people who have never been. People nearby give their postcode. |
+| `freeClassPostcodes` | `text` | Free first class: postcodes |   | a person's to change | The postcodes that count as nearby, with commas between them. |
 | `nightBeforeMinute` | `number` | Night before: classes starting before (minutes after midnight) |   | min 0; max 1439; a person's to change | Classes starting before this time are free to cancel until a time the night before, in place of so long before. Empty: every class has the time before. |
 | `nightCutoffMinute` | `number` | Night before: free until (minutes after midnight) |   | min 0; max 1439; a person's to change | The time the night before (1,260 is 9:00 pm), by the class's own clock. |
 | `afterFree` | `select` | Cancelling after that | `"uses"` | one of uses, no; a person's to change | Whether customers may still cancel late, which uses the class, or can't cancel any more. Staff always can. |

@@ -56,8 +56,10 @@ const DAY_MS = 86_400_000;
 /** The text rows that count against a person's limit: one waiting to be handed over counts too. */
 const COUNTED = ["scheduled", "sending", "sent", "delivered"] as const;
 
-/** When a follow-up may be due, in minutes after the card arrives: at once to a week. */
-export const FOLLOW_UP_DELAYS = [0, 60, 120, 1440, 2880, 4320, 7200, 10080] as const;
+/** When a follow-up may be due, in minutes after the card arrives: at once to 90 days. */
+export const FOLLOW_UP_DELAYS = [
+  0, 60, 120, 1440, 2880, 4320, 7200, 10080, 20160, 30240, 43200, 64800, 86400, 129600,
+] as const;
 /** The most follow-ups one step holds. */
 export const FOLLOW_UP_MAX = 8;
 /** The most texts a week one person gets from follow-ups and campaigns together. */
@@ -75,7 +77,7 @@ export const followUpItemSchema = z
       .refine((n) => (FOLLOW_UP_DELAYS as readonly number[]).includes(n), {
         message: "Not one of the times a follow-up can be due",
       })
-      .describe("Minutes after the card arrives: 0, 60, 120, 1440, 2880, 4320, 7200 or 10080"),
+      .describe(`Minutes after the card arrives, one of: ${FOLLOW_UP_DELAYS.join(", ")}`),
     kind: z.enum(["text", "task"]),
     words: z.string().trim().min(1).max(600).describe("The text, or the task's title"),
     assigneeId: z

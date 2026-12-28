@@ -51,6 +51,7 @@ export * from "./document.ts";
 export * from "./document-rules.ts";
 export * from "./field-types.ts";
 export * from "./file-fields.ts";
+export * from "./free-first.ts";
 export * from "./gives.ts";
 export * from "./held-order.ts";
 export * from "./intake.ts";

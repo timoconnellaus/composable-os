@@ -31,6 +31,7 @@ import { checkDocumentRules } from "../document-rules.ts";
 import type { FieldTypeName } from "../field-types.ts";
 import { checkFileFields } from "../file-fields.ts";
 import { checkFormula, type FormulaFieldRef } from "../formula/compile.ts";
+import { checkFreeFirst } from "../free-first.ts";
 import { checkObjectGives } from "../gives.ts";
 import { checkObjectIntake } from "../intake.ts";
 import { journeySignalIssues } from "../journey-signals.ts";
@@ -641,6 +642,7 @@ function validateWhole(
     checkObjectBring(m, name, object, contract);
     checkObjectLends(m, name, object, contract);
     checkObjectWhoCan(m, name, object, contract);
+    checkFreeFirst(m, name, object, contract);
     checkObjectTally(m, name, object, contract);
     checkObjectNeeds(m, name, object, contract);
     checkObjectHealthNotes(m, name, object, contract);

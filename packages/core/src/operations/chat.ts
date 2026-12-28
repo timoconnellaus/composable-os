@@ -44,11 +44,13 @@ import {
 import { newId } from "../ids.ts";
 import type { ConversationRow } from "../inbox/index.ts";
 import { loadInboxSettings } from "../inbox/settings.ts";
+import { CHAT_STARTED } from "../journeys/host-signals.ts";
 import { decodeCursor, encodeCursor } from "../list.ts";
 import { notifyStatements } from "../notifications/send.ts";
 import { defineOperation, type HandlerContext, type RecordChange } from "../operation.ts";
 import { roleHasPermission } from "../principals.ts";
 import { sendReadyPushes } from "../routine-mail/pushes.ts";
+import { hasBeenHere } from "../who-can/facts.ts";
 import { requireConversation } from "./inbox.ts";
 
 const chatId = z.string().startsWith("cnv_").max(64).describe("The chat (cnv_…)");
@@ -420,7 +422,19 @@ export const chatSend = defineOperation({
     });
     if ("sent" in done) return { id: done.sent, chatId: done.chatId };
     ctx.write(...done.statements);
-    record(ctx, { object: "chat", id: done.chatId, action: "update", after: { message: done.id } });
+    // A first message from someone who hasn't joined is an enquiry: a card on a board can start by it.
+    const enquires =
+      done.first &&
+      me.side === "person" &&
+      account === null &&
+      !(await hasBeenHere(ctx.db, [person], ctx.now));
+    record(ctx, {
+      object: "chat",
+      id: done.chatId,
+      action: "update",
+      after: { message: done.id },
+      ...(enquires ? { signals: [{ id: CHAT_STARTED, person }] } : {}),
+    });
     return ctx.afterCommit(async () => {
       if (me.side === "staff") {
         const from = firstName(ctx.user.name);

@@ -286,6 +286,7 @@ describe("the manifest", () => {
       "needs.check",
       "needs.choices",
       "order.start",
+      "order.takeFree",
       "me.family",
     ]);
     const write = (object: string) =>

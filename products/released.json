@@ -36,7 +36,10 @@
         "kind": "settings",
         "hash": "mpqrksda2bmkh4t9"
       },
-      "core:parents-add": { "kind": "call", "hash": "kvf2a89thgg202bq" },
+      "core:parents-add": {
+        "kind": "call",
+        "hash": "kvf2a89thgg202bq"
+      },
       "core:owing-hold": {
         "kind": "call",
         "hash": "3c8stfg9d2h6c574"
@@ -103,7 +106,7 @@
       },
       "pipelines:template:enquiries": {
         "kind": "record",
-        "hash": "drvxwq5gb5kvted8"
+        "hash": "84jqdx95p843kctd"
       },
       "pipelines:template:onlineCoaching": {
         "kind": "record",
@@ -141,7 +144,26 @@
         "kind": "record",
         "hash": "8vhyn0y1pzfbb8s1"
       },
-      "rostering:certificates:start": { "kind": "call", "hash": "wq4whfe4y8vekcjy" }
+      "rostering:certificates:start": {
+        "kind": "call",
+        "hash": "wq4whfe4y8vekcjy"
+      },
+      "forms:form:feedback": {
+        "kind": "record",
+        "hash": "7w4m6xcpswwdrqr6"
+      },
+      "pipelines:move:getInTouch": {
+        "kind": "record",
+        "hash": "5bdm4nve76b463r6"
+      },
+      "pipelines:move:membershipStarted": {
+        "kind": "record",
+        "hash": "xrn0rdnvbwx7e136"
+      },
+      "pipelines:template:firstWeeks": {
+        "kind": "record",
+        "hash": "g2735j0fezpr3d2v"
+      }
     }
   },
   "fixture": {

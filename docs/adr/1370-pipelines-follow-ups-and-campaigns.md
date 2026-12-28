@@ -292,3 +292,9 @@ owner's decision: marketing after someone says no isn't acceptable. For every pr
 Decision 1 said the card is written by hand, because the staged archetype requires a lost reason. The
 archetype may now leave that out ([ADR 1920](1920-one-kind-of-board.md)), so the card takes it. A card
 still moves to "Not now" with no reason given, and nothing stored changes.
+
+## Amended 2026-12-27: enquiries by themselves, and waits up to 90 days
+
+[ADR 2472](2472-an-enquiry-and-a-first-chat-are-signals.md): an enquiry form and a first chat put a card on the
+board. [ADR 2475](2475-messages-for-the-first-weeks.md): a follow-up may wait up to 90 days (point 6 said a week).
+[ADR 2470](2470-a-free-first-one-booked-by-the-host.md) builds the free class page.

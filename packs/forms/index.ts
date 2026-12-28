@@ -28,9 +28,28 @@ import {
 } from "@composable-os/sdk";
 import { formsAutomations } from "./automations.ts";
 import { formsRoutineMail } from "./routine-mail.ts";
-import { enter, form, linkedForm, markSpam, move, notSpam, submit, submitLinked } from "./tools.ts";
+import {
+  accountForms,
+  enter,
+  form,
+  linkedForm,
+  markSpam,
+  move,
+  notSpam,
+  submit,
+  submitLinked,
+} from "./tools.ts";
 
 const INBOX_COLUMNS = ["title", "person", "certainty", "rating", "via", "owner", "createdAt"];
+
+/** What a form is for. An answer keeps its form's, as an enquiry starts what a survey doesn't. */
+const KINDS = [
+  { value: "enquiry", label: "Enquiry" },
+  { value: "signup", label: "Sign-up" },
+  { value: "survey", label: "Survey" },
+  { value: "feedback", label: "Feedback" },
+  { value: "staff", label: "Staff form" },
+];
 
 export default defineExtension({
   id: "forms",
@@ -42,11 +61,13 @@ export default defineExtension({
     "Forms the business builds and publishes (enquiries, sign-ups, surveys, feedback, staff " +
     "reports), and every answer in one inbox, linked to the person who sent it.",
   permissions: {
+    write: ["task"],
     // intake.open and intake.submit: the host's door for this pack's own forms (ADR 0720), from
-    // the `form`, `submit` and `enter` tools. notification.send: the low-rating notice.
+    // the `form`, `accountForms`, `submit` and `enter` tools. task: an answer somebody has to
+    // deal with (ADR 2476). notification.send: the low-rating notice.
     // routine-mail: the receipt (ADR 0724: the host decides who it goes to and what it says),
     // sent from the email-send connection a person binds to the receipt's automation.
-    operations: ["intake.open", "intake.submit", "notification.send"],
+    operations: ["intake.open", "intake.account", "intake.submit", "notification.send"],
     modules: ["ops", "routine-mail", "email-send"],
   },
   objects: {
@@ -76,13 +97,7 @@ export default defineExtension({
           type: "select",
           label: "Kind",
           default: "enquiry",
-          options: [
-            { value: "enquiry", label: "Enquiry" },
-            { value: "signup", label: "Sign-up" },
-            { value: "survey", label: "Survey" },
-            { value: "feedback", label: "Feedback" },
-            { value: "staff", label: "Staff form" },
-          ],
+          options: KINDS,
           description:
             "What the form is for. A staff form (an incident report) is answered by staff only: " +
             "set who may answer to Staff.",
@@ -132,6 +147,22 @@ export default defineExtension({
           type: "user",
           label: "Who is told",
           description: "Told of each answer. Left empty, the admins.",
+        },
+        // Who sees the form in Account takes effect at once: a person's to change (an AI may ask).
+        inAccount: {
+          type: "boolean",
+          label: "Show in Account",
+          description:
+            "{Term:customers} find the form in their Account, on the website and in the app, while it " +
+            "is open to them. For feedback and complaints.",
+          personApproves: true,
+        },
+        makesTask: {
+          type: "boolean",
+          label: "Make a task of each answer",
+          description:
+            "Each answer is a task for whoever is told, until they mark it done. Left with nobody " +
+            "told, the task is for anyone.",
         },
         receipt: {
           type: "boolean",
@@ -201,6 +232,8 @@ export default defineExtension({
         dailyCap: "dailyCap",
         notify: "notify",
         hourlyCap: "hourlyCap",
+        kind: "kind",
+        account: "inAccount",
       },
       indexes: [["status"], ["kind"]],
     },
@@ -286,6 +319,12 @@ export default defineExtension({
           label: "About (kind)",
           description: "What kind of record that is (bookings.booking), set by the host.",
         },
+        kind: {
+          type: "select",
+          label: "Kind",
+          options: KINDS,
+          description: "What the form was for when it was answered, set by the host.",
+        },
         owner: { type: "user", label: "Owner" },
         notes: { type: "longText", label: "Notes" },
         status: {
@@ -326,6 +365,7 @@ export default defineExtension({
         marketing: "marketing",
         about: "about",
         aboutObject: "aboutObject",
+        kind: "kind",
       },
       // The door's caps count by form and time (ADR 0722); the inbox lists by state and time.
       indexes: [
@@ -427,6 +467,29 @@ export default defineExtension({
   },
   automations: formsAutomations,
   routineMail: formsRoutineMail,
+  // The forms shown in Account (feedback, a complaint), while there is one to answer (ADR 2476).
+  portal: {
+    feedback: {
+      label: "Feedback",
+      web: { block: "forms-form", export: "FormsInAccount" },
+      native: { block: "forms-native-form", export: "FormsInAccountScreen" },
+      order: 50,
+      has: ["forms.form"],
+    },
+  },
+  // What an answer means about whoever sent it: a card on a board starts by it (ADR 2472). One kept
+  // as spam is nobody's enquiry, until a person says it isn't spam.
+  journeySignals: {
+    enquired: {
+      label: "Enquiry sent",
+      description: "They answer an enquiry form, or staff enter their answers.",
+      object: "submission",
+      person: "person",
+      enters: ["new"],
+      from: ["spam"],
+      only: { field: "kind", in: ["enquiry"] },
+    },
+  },
   // What a business's rules are built from (stage 82, ADR 1020): a person's latest answer to a
   // choice question a form marks a fact ("Experience"), which the host keeps on submit.
   measures: {
@@ -436,5 +499,5 @@ export default defineExtension({
       shape: "answer",
     },
   },
-  tools: { form, submit, linkedForm, submitLinked, enter, move, markSpam, notSpam },
+  tools: { form, accountForms, submit, linkedForm, submitLinked, enter, move, markSpam, notSpam },
 });

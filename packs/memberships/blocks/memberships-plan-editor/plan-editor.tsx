@@ -7,6 +7,7 @@
 // what somebody needs first (stage 157) have a section here, and pausing (stage 162).
 //
 // Drawn from the mock-up .kim/mockups/gym/plan-prices/gym.html, "New plan".
+import { formatDay, todayIn } from "@composable-os/client";
 import {
   blankPlan,
   formOf,
@@ -29,7 +30,7 @@ import {
 import { t } from "@composable-os/pack-memberships/messages";
 import { type ReactNode, useId, useRef, useState } from "react";
 import { Button } from "../ui-button/button.tsx";
-import { Field, FieldError, FieldLabel } from "../ui-field/field.tsx";
+import { Field, FieldDescription, FieldError, FieldLabel } from "../ui-field/field.tsx";
 import { Input } from "../ui-input/input.tsx";
 import { NeedsPick } from "../ui-needs-pick/needs-pick.tsx";
 import {
@@ -233,6 +234,7 @@ type Extra =
   | "description"
   | "group"
   | "hide"
+  | "comesWith"
   | "showAs";
 
 export function PlanEditor({
@@ -277,6 +279,7 @@ export function PlanEditor({
   const save = memberships.useSavePlan();
   const classTypes = useChoices(memberships, "bookings.classtype");
   const services = useChoices(memberships, "bookings.service");
+  const passTypes = useChoices(memberships, "memberships.passtype");
   const kinds = memberships.useProofKinds();
   const who: WhoChoices = {
     proofs: (kinds.data?.items ?? []).map((k) => ({ value: k.id, label: k.name })),
@@ -308,6 +311,7 @@ export function PlanEditor({
     description: opened.has("description") || form.summary !== "" || form.description !== "",
     group: opened.has("group") || form.group !== "",
     hide: opened.has("hide") || hidesPrices(form),
+    comesWith: opened.has("comesWith") || form.comesWith.length > 0 || form.comesWithThing !== "",
     showAs: opened.has("showAs") || form.showAs !== "weeks",
   };
   const onSale = form.status === "on_sale";
@@ -647,6 +651,49 @@ export function PlanEditor({
               onChange={(fees) => set({ fees })}
             />
           </Section>
+          {shows.comesWith ? (
+            <Section title={t("gym.memberships.plans.comesWith")}>
+              {passTypes.length ? (
+                <>
+                  <span className="text-sm font-medium">
+                    {t("gym.memberships.plans.comesWithPasses")}
+                  </span>
+                  <Chips
+                    label={t("gym.memberships.plans.comesWithPasses")}
+                    choices={passTypes}
+                    value={form.comesWith}
+                    onChange={(comesWith) => {
+                      open("comesWith");
+                      set({ comesWith });
+                    }}
+                  />
+                </>
+              ) : (
+                <p className="text-sm text-muted-foreground">
+                  {t("gym.memberships.plans.comesWithNone")}
+                </p>
+              )}
+              <Field need="optional" className="w-full gap-2">
+                <FieldLabel htmlFor={`${nameId}-thing`}>
+                  {t("gym.memberships.plans.comesWithThing")}
+                </FieldLabel>
+                <Input
+                  id={`${nameId}-thing`}
+                  maxLength={80}
+                  aria-describedby={`${nameId}-thing-help`}
+                  value={form.comesWithThing}
+                  onChange={(e) => {
+                    open("comesWith");
+                    set({ comesWithThing: e.target.value });
+                  }}
+                />
+                <FieldDescription id={`${nameId}-thing-help`}>
+                  {t("gym.memberships.plans.comesWithThingSays")}
+                </FieldDescription>
+              </Field>
+            </Section>
+          ) : null}
+
           {shows.who ? (
             <Section title={t("gym.memberships.plans.who")}>
               <WhoPick
@@ -746,6 +793,7 @@ export function PlanEditor({
           {shows.needs ? (
             <Section title={t("gym.memberships.needs.first")}>
               <NeedsPick
+                days={{ today: todayIn(), words: (day) => formatDay(day) }}
                 lists={needsLists}
                 value={form.needs}
                 onChange={(needs) => {
@@ -899,6 +947,11 @@ export function PlanEditor({
               {shows.payDay ? null : (
                 <AddLink onClick={() => open("payDay")}>
                   {t("gym.memberships.plans.payDay")}
+                </AddLink>
+              )}
+              {shows.comesWith ? null : (
+                <AddLink onClick={() => open("comesWith")}>
+                  {t("gym.memberships.plans.comesWithAdd")}
                 </AddLink>
               )}
               {shows.trial ? null : (

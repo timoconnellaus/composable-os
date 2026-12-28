@@ -20,7 +20,7 @@ import { viewColumnOf } from "../records/columns.ts";
 import { loadGeneralSettings } from "../settings.ts";
 import { addLocalLength } from "../subscriptions/terms.ts";
 import { orgReader, visibleSource } from "../visibility/index.ts";
-import { grantFieldValue, readGrantItem } from "./grants.ts";
+import { giveAlso, grantFieldValue, readGrantItem } from "./grants.ts";
 import { viewRow } from "./sellable.ts";
 
 /** What a line of a plan paid upfront says of how long it gives. */
@@ -128,6 +128,7 @@ export async function grantUpfront(
         ends_at: until,
       }),
     );
+    await giveAlso(ctx, plan, planRow, who.holder);
   }
 }
 

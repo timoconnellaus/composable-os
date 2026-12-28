@@ -62,6 +62,7 @@ import { defineOperation, type HandlerContext } from "../operation.ts";
 import { openCheckout } from "../orders/checkout.ts";
 import { changeOrderCode } from "../orders/codes.ts";
 import { applyPaymentEvent } from "../orders/events.ts";
+import { takeFree } from "../orders/free.ts";
 import { deliveryRequestSchema } from "../orders/goods.ts";
 import { grantsFollowPerson } from "../orders/grants.ts";
 import {
@@ -666,6 +667,51 @@ export const orderStart = defineOperation({
   // Never the token: it is the guest's, and the audit log is read by staff.
   auditSummary: (output) => ({ id: output.id }),
   handler: startOrder,
+});
+
+export const orderTakeFree = defineOperation({
+  name: "order.takeFree",
+  description:
+    "From a pack's tool: a signed-in customer takes something that costs nothing and is one for " +
+    "each person (a free visit, a free trial), for themselves or a child linked to them. The host " +
+    "asks everything buying it would, uses the person's one, and gives it at once. Refused with " +
+    "rule not_free when it costs anything, and once_per_person when they have had theirs, with " +
+    "the day the next can be from when there is one.",
+  input: z.object({
+    object: z.string().min(1).max(80).describe("The object of the record to take"),
+    id: z.string().min(1).max(64).describe("The record to take"),
+    forPersonId: z
+      .string()
+      .min(1)
+      .max(64)
+      .optional()
+      .describe("A child linked to the signed-in parent, who will hold it"),
+    firstDay: z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}$/)
+      .optional()
+      .describe("The first day, when its buyer picks it"),
+    location: z.string().min(1).max(64).optional().describe("The home location of someone new"),
+  }),
+  output: z.object({ recordId: z.string(), title: z.string() }),
+  permission: "records:write",
+  risk: "write",
+  audiences: ["customer"],
+  hostInternal: true,
+  toolOnly: true,
+  mcp: { expose: false },
+  async handler(input, ctx) {
+    const caller = ctx.principal;
+    if (caller.kind !== "customer") throw new NotFoundError("person", "customer");
+    const personId = await heldBy(ctx, caller.personId, input.forPersonId, "forPersonId");
+    if (!personId) throw new NotFoundError("person", caller.personId);
+    const location = await joiningHome(ctx, personId, input.location);
+    return takeFree(
+      ctx,
+      { object: input.object, id: input.id, firstDay: input.firstDay },
+      { personId, payerId: caller.personId, location: location ?? null },
+    );
+  },
 });
 
 /** order.start's work, which starting one in the phone app shares (order.startInApp). */
@@ -2912,6 +2958,7 @@ export const orderOperations = [
   orderApplyGiftCard,
   orderRemoveGiftCard,
   orderStart,
+  orderTakeFree,
   orderQuote,
   orderDeliveryGet,
   orderStartHeld,
