@@ -272,7 +272,7 @@ export function LibraryPanel({
             <Row
               key={idOf(item)}
               item={item}
-              count={phone ? counts.get(countId(item.name, !!item.progression)) : 0}
+              count={counts.get(countId(item.name, !!item.progression))}
               disabled={!place}
               open={opened === idOf(item)}
               onOpen={(open) => setOpened(open ? idOf(item) : undefined)}
@@ -319,7 +319,7 @@ export function LibraryPanel({
           found={foundSaved}
           searching={!!typed.trim()}
           disabled={!savedPlace}
-          countOf={(one) => (phone ? savedCount(one.name) : 0)}
+          countOf={(one) => savedCount(one.name)}
           onAdd={(one) => {
             onSaved(one);
             saySo(one.name);
