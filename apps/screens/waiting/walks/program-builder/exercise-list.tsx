@@ -1,6 +1,6 @@
-// The exercises in order. A line down the side ties those done together; cards drag to move or join.
+// The exercises in order. Those done together share one box with a coloured left edge; cards drag to move or join.
 import { cn } from "@composable-os/ui/lib/utils";
-import { DumbbellIcon, Link2Icon } from "lucide-react";
+import { DumbbellIcon } from "lucide-react";
 import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
 import { useDrag } from "./drag.ts";
 import { type CardAction, ExerciseCard, StillCard } from "./exercise-card.tsx";
@@ -87,9 +87,11 @@ export function ExerciseList({
           )}
         >
           {tied ? <Tie first={i === 0} faint={!ghost && drag?.held?.over === x.name} /> : null}
-          {i > 0 ? <Clip /> : null}
           {ghost ? null : (
-            <HoldLine hold={drag?.held?.over === x.name ? drag.held.hold : undefined} />
+            <HoldLine
+              hold={drag?.held?.over === x.name ? drag.held.hold : undefined}
+              corners={!tied ? "rounded-xl" : i === 0 ? "rounded-t-xl" : ""}
+            />
           )}
           {ghost ? (
             <StillCard exercise={x} place="later" />
@@ -151,46 +153,45 @@ export function ExerciseList({
   );
 }
 
-/** One card's part of the line. */
-function Tie({ first, foot, faint }: { first: boolean; foot?: boolean; faint?: boolean }) {
+/** The left edge of a box, its corners cut to the box's own. */
+function Edge({ corners, children }: { corners: string; children: ReactNode }) {
   return (
     <span
       aria-hidden
-      className={cn(
-        "absolute -left-3 w-1 bg-kind-teal transition-opacity duration-150",
-        faint && "opacity-25",
-        "inset-y-0",
-        first && "rounded-t-full",
-        foot && "rounded-b-full",
-      )}
-    />
-  );
-}
-
-/** Holds two cards together where they meet, under the pictures. */
-function Clip() {
-  return (
-    <span
-      aria-hidden
-      data-clip=""
-      className="pointer-events-none absolute top-0 left-9 z-10 grid size-6 -translate-1/2 place-items-center rounded-full bg-kind-teal text-white ring-2 ring-card transition-[opacity,scale] delay-150 duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] starting:scale-75 starting:opacity-0 motion-reduce:starting:scale-100"
+      className={cn("pointer-events-none absolute inset-0 z-10 overflow-hidden", corners)}
     >
-      <Link2Icon className="size-3.5 rotate-90" />
+      {children}
     </span>
   );
 }
 
-/** Fills down the card's side while another is held over it. Full, the two join. */
-function HoldLine({ hold }: { hold: number | undefined }) {
+/** One box's part of the coloured left edge that a superset's boxes share. */
+function Tie({ first, foot, faint }: { first: boolean; foot?: boolean; faint?: boolean }) {
+  return (
+    <Edge corners={cn(first && "rounded-t-xl", foot && "rounded-b-xl")}>
+      <span
+        data-tie=""
+        className={cn(
+          "absolute inset-y-0 left-0 w-1 bg-kind-teal transition-opacity duration-150",
+          faint && "opacity-25",
+        )}
+      />
+    </Edge>
+  );
+}
+
+/** Fills down the card's left edge while another is held over it. Full, the two join. */
+function HoldLine({ hold, corners }: { hold: number | undefined; corners: string }) {
   const line = useRef<HTMLSpanElement>(null);
   useHoldFill(line, hold);
   return (
-    <span
-      ref={line}
-      aria-hidden
-      data-holding={hold === undefined ? undefined : ""}
-      className="absolute inset-y-0 -left-3 w-1 origin-top [transform:scaleY(0)] rounded-full bg-kind-teal"
-    />
+    <Edge corners={corners}>
+      <span
+        ref={line}
+        data-holding={hold === undefined ? undefined : ""}
+        className="absolute inset-y-0 left-0 w-1 origin-top [transform:scaleY(0)] bg-kind-teal"
+      />
+    </Edge>
   );
 }
 
