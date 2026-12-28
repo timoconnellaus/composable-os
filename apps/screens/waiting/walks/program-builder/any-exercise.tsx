@@ -36,6 +36,12 @@ export function AnyExercise({
   const latest = useRef(exercise);
   latest.current = exercise;
   const [adding, setAdding] = useState(false);
+  // From when the box opens until another tab is pressed, so the box and an open menu stay the same ones.
+  const [steady, setSteady] = useState(false);
+  const startAdding = () => {
+    setAdding(true);
+    setSteady(true);
+  };
   const adder = adding ? (
     <AddBox
       label="Add alternative"
@@ -58,7 +64,7 @@ export function AnyExercise({
       <ExerciseCard
         {...{ exercise, onChange, place, number, open }}
         onOpen={setOpen}
-        actions={[...actions, { label: "Add alternative", onSelect: () => setAdding(true) }]}
+        actions={[...actions, { label: "Add alternative", onSelect: startAdding }]}
       />
     );
 
@@ -85,8 +91,7 @@ export function AnyExercise({
   };
   return (
     <ExerciseCard
-      // The box stays the same box while the first one goes in.
-      key={adder ? "adding" : shown.key}
+      key={steady ? "steady" : shown.key}
       exercise={shown}
       place={place}
       open={open}
@@ -106,8 +111,11 @@ export function AnyExercise({
           number={number}
           all={tabs}
           shown={shown.key}
-          onShow={setTab}
-          onAdd={() => setAdding(true)}
+          onShow={(key) => {
+            setTab(key);
+            setSteady(false);
+          }}
+          onAdd={startAdding}
           adder={adder}
         />
       }

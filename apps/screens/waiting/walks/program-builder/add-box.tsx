@@ -45,6 +45,8 @@ export function AddBox({
   const first = useRef<string>(undefined);
   const pressing = useRef(false);
   const input = useRef<HTMLInputElement>(null);
+  /** The menu it was opened from, still on its way out. */
+  const [menu] = useState(() => document.querySelector("[role=menu]"));
 
   const name = typed.trim().replace(/^./, (c) => c.toUpperCase());
   const found = search(library, typed).filter((x) => progressions || !x.progression);
@@ -138,7 +140,7 @@ export function AddBox({
             onBlur={(e) => {
               // The menu it was opened from holds on to the keys until it has gone, and another window isn't a press elsewhere.
               const to = e.relatedTarget;
-              if (to?.closest("[role=menu]") || document.activeElement === e.target) return;
+              if (menu?.contains(to) || document.activeElement === e.target) return;
               // It goes once the press is over, so what is pressed doesn't move from under it.
               if (pressing.current)
                 addEventListener("pointerup", () => setTimeout(onClose), { once: true });
