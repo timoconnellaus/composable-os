@@ -7,12 +7,12 @@ import { type ReactNode, useRef } from "react";
 import { AnyExercise } from "./any-exercise.tsx";
 import { BlockHeading } from "./block-heading.tsx";
 import {
-  BLOCK_TYPES,
   type Block,
   type ChangeWorkout,
   letterOf,
   moveBlock,
   numbersOf,
+  roundOfBlock,
   type Workout,
   withBack,
   withBlock,
@@ -20,7 +20,7 @@ import {
   withoutBlock,
   withType,
 } from "./blocks.ts";
-import { DragContext, RoundContext } from "./context.ts";
+import { DragContext, type Round, RoundContext } from "./context.ts";
 import { useDrag } from "./drag.ts";
 import { Carried, GapLine } from "./drag-parts.tsx";
 import { type CardAction, StillCard } from "./exercise-card.tsx";
@@ -28,7 +28,7 @@ import { useGlide } from "./glide.ts";
 import type { ProgramExercise } from "./model.ts";
 import { leaveToast } from "./notes.tsx";
 import { ProgressionCard } from "./progression-card.tsx";
-import { Clock } from "./round.tsx";
+import { BlockStrip } from "./round.tsx";
 import { filled, find, type Group, join, moveInto, moveOut, without } from "./supersets.ts";
 import { HoldLine, Rest, Tie } from "./tie.tsx";
 
@@ -36,7 +36,7 @@ import { HoldLine, Rest, Tie } from "./tie.tsx";
 interface Standing {
   first: boolean;
   last: boolean;
-  round: boolean;
+  round: Round | undefined;
 }
 
 export function ExerciseList({
@@ -263,11 +263,10 @@ export function ExerciseList({
           data-clock={block.id}
           className={cn("mt-2 transition-opacity duration-150", faint)}
         >
-          <Clock
-            of={BLOCK_TYPES[block.type]}
+          <BlockStrip
             block={block}
             alone={own.length === 0}
-            onTime={(time) => setBlock(block.id, { time })}
+            onChange={(change) => setBlock(block.id, change)}
           />
         </div>,
       );
@@ -275,7 +274,7 @@ export function ExerciseList({
       addGroup(group, groups.indexOf(group), {
         first: n === 0,
         last: n === own.length - 1,
-        round: !!block.type,
+        round: roundOfBlock(block),
       });
     });
     rows.push(

@@ -79,8 +79,9 @@ export function ProgressionCard({
     setLevels((all) => {
       const above = all.at(-1);
       if (!above) return all;
-      const { type, moves, added, sets } = above;
-      return [...all, { key: crypto.randomUUID(), name: "", type, moves, added, sets }];
+      const { type, moves, added, sets, rounds } = above;
+      const asks = { type, moves, added, sets, ...(rounds && { rounds }) };
+      return [...all, { ...asks, key: crypto.randomUUID(), name: "" }];
     });
   const remove = (level: ProgramExercise, i: number) => {
     setLevels((all) => all.filter((l) => l.key !== level.key));
@@ -326,7 +327,7 @@ function LevelRow({
           )}
           <CoachNote exercise={level} onChange={onChange} />
           <Best exercise={level} />
-          {inRound ? (
+          {inRound && inRound.count === undefined ? (
             <RoundFields exercise={level} onChange={onChange} />
           ) : (
             <SetRows exercise={level} latest={latest} onChange={onChange} />

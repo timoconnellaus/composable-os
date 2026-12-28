@@ -1,4 +1,5 @@
 // A workout's blocks, in order, and the exercises in each. The groups are one list, block by block.
+import type { Round } from "./context.ts";
 import type { ProgramExercise } from "./model.ts";
 import { type Group, single } from "./supersets.ts";
 
@@ -14,15 +15,35 @@ export interface Block {
   type?: BlockType | undefined;
   /** How long it runs for. Kept while it has no block type. */
   time?: string;
+  /** How many rounds, and the rest after each. Kept the same way. */
+  rounds?: string;
+  rest?: string;
 }
 
-export type BlockType = "amrap";
-export type Timed = Pick<Block, "time">;
+export type BlockType = "rounds" | "amrap";
 
-export const BLOCK_TYPES: Record<BlockType, { name: string; what: string }> = {
-  amrap: { name: "AMRAP", what: "As many rounds as possible in the time" },
+export const BLOCK_TYPES: Record<BlockType, { name: string }> = {
+  rounds: { name: "Rounds" },
+  amrap: { name: "AMRAP" },
 };
 export const FIRST_TIME = "10:00";
+
+/** What goes round in it; nothing in a block without a block type. */
+export const roundOfBlock = ({ type, rounds }: Block): Round | undefined =>
+  type && (type === "rounds" ? { count: Number(rounds) || 1 } : {});
+
+/** As many rounds as the block had sets, and the rest its superset had. */
+const firstRounds = (own: Group[]): Pick<Block, "rounds" | "rest"> => ({
+  rounds: String(
+    Math.max(
+      1,
+      ...own
+        .flatMap((g) => g.exercises)
+        .map((x) => x.sets.filter((s) => s.type === "normal").length),
+    ),
+  ),
+  rest: own.find((g) => g.exercises.length > 1)?.rest || "1:30",
+});
 
 export interface Workout {
   blocks: Block[];
@@ -68,7 +89,9 @@ export function withType({ blocks, groups }: Workout, id: string, type?: BlockTy
   };
   const own = groups.filter((g) => g.block === id);
   return inOrder(
-    blocks.map((b) => (b.id === id ? { ...b, type } : b)),
+    blocks.map((b) =>
+      b.id === id ? { ...(type === "rounds" ? firstRounds(own) : {}), ...b, type } : b,
+    ),
     [
       ...groups.filter((g) => g.block !== id),
       ...(type ? own.flatMap(apart) : own.reduce(together, [])),

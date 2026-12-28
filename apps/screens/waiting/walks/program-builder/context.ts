@@ -39,7 +39,12 @@ export const DragContext = createContext<{
 }>({ onPointerDown: () => undefined });
 
 /** In a block with a block type: an exercise asks for one round, not for sets. */
-export const RoundContext = createContext(false);
+export const RoundContext = createContext<Round | undefined>(undefined);
+
+export interface Round {
+  /** How many there are, when that is set. Then each can ask for something else. */
+  count?: number;
+}
 
 /** Undefined where the program is not for one person. */
 export const PersonContext = createContext<

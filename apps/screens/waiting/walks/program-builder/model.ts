@@ -1,6 +1,7 @@
 // An exercise in a program, as the business requirements describe it: its type, its sets and the
 // fields each set has.
 export type ExerciseType = "weight-reps" | "reps" | "time" | "distance";
+export type Asks = Partial<Record<Field, string>>;
 export type SetType = "normal" | "warm-up" | "drop";
 /** What the gym weighs in. */
 export type WeightUnit = "kg" | "lb";
@@ -27,8 +28,8 @@ export interface ProgramExercise {
   /** Written by the member's physio or dietitian, never here. */
   clinicianNotes?: { text: string; by: string }[];
   sets: ProgramSet[];
-  /** What it asks for each round, once it has been in a block with a block type. */
-  round?: Partial<Record<Field, string>>;
+  /** What each round asks for, once that was typed in a block with a block type. */
+  rounds?: Asks[];
   /** A progression: its levels, easiest first. What it asks for is then theirs. */
   levels?: ProgramExercise[];
   /** Of a progression in a program for one person: the key of the level the coach picked. */
@@ -127,23 +128,37 @@ export const fieldsOf = (x: ProgramExercise): Field[] =>
       TYPES[x.type].always.includes(f) || (TYPES[x.type].extra.includes(f) && x.added.includes(f)),
   );
 
-/** What it asks for each round: what was typed for it, or else what its first full set asks. */
-export const roundOf = (x: ProgramExercise): Partial<Record<Field, string>> => {
-  if (x.round) return x.round;
-  const {
-    id: _,
-    type: __,
-    ...asks
-  } = x.sets.find((s) => s.type === "normal") ?? x.sets[0] ?? { id: 0, type: "normal" };
-  return asks;
-};
+/** What each round asks for, of as many as there are. One more asks for what the last one does. */
+export function roundsOf(x: ProgramExercise, count = 1): Asks[] {
+  const normal = x.sets.filter((s) => s.type === "normal");
+  const asked: Asks[] =
+    x.rounds ?? (normal.length > 0 ? normal : x.sets).map(({ id: _, type: __, ...asks }) => asks);
+  return Array.from({ length: count }, (_, i) => asked[i] ?? asked.at(-1) ?? {});
+}
+
+/** The rounds changed, with any past the last one kept for when there are more again. */
+export const withRounds = (x: ProgramExercise, rounds: Asks[]): ProgramExercise => ({
+  ...x,
+  rounds: [...rounds, ...(x.rounds ?? []).slice(rounds.length)],
+});
+
+/** The one thing every round asks for, or each round's in order: "10, 8, 6". */
+export function acrossRounds(rounds: Asks[], f: Field): { same: boolean; text: string } {
+  const each = rounds.map((r) => r[f] ?? "");
+  const same = each.every((v) => v === each[0]);
+  return { same, text: same ? (each[0] ?? "") : each.map((v) => v || "–").join(", ") };
+}
 
 /** The rest is between sets, so a round has none. */
 export const roundFieldsOf = (x: ProgramExercise) => fieldsOf(x).filter((f) => f !== "rest");
 
-/** "8 at 60 kg": what a round asks for. */
-export const roundText = (x: ProgramExercise, unit: WeightUnit) =>
-  askText({ ...x, added: x.added.filter((f) => f !== "rest") }, roundOf(x), unit);
+/** "8 at 60 kg", or "10, 8, 6 at 60 kg": what the rounds ask for. */
+export function roundText(x: ProgramExercise, unit: WeightUnit, count?: number): string {
+  const rounds = roundsOf(x, count);
+  const shown = roundFieldsOf(x);
+  const asks = Object.fromEntries(shown.map((f) => [f, acrossRounds(rounds, f).text]));
+  return askText({ ...x, added: x.added.filter((f) => f !== "rest") }, asks, unit);
+}
 
 /** The sets in the order they are done, those in a row that ask for the same put together. */
 export function setGroups(x: ProgramExercise): { set: ProgramSet; count: number }[] {
@@ -433,5 +448,19 @@ export const FINISHER: ProgramExercise[] = [
     ...example("Run", ["Down", "Up"], "", ""),
     type: "distance",
     sets: [{ id: 1, type: "normal", distance: "200" }],
+  },
+];
+
+/** What a made-up circuit does each round. */
+export const CIRCUIT: ProgramExercise[] = [
+  {
+    ...example("Goblet squat", ["Down", "Up"], "20", "10"),
+    rounds: ["10", "8", "6", "6"].map((reps) => ({ weight: "20", reps })),
+  },
+  { ...example("Ring row", ["Up", "Down"], "", "10"), type: "reps" },
+  {
+    ...example("Plank", ["Down", "Up"], "", ""),
+    type: "time",
+    sets: [{ id: 1, type: "normal", time: "0:30" }],
   },
 ];

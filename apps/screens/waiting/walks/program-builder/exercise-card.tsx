@@ -47,6 +47,8 @@ import {
   type ProgramExercise,
   type ProgramSet,
   readField,
+  roundFieldsOf,
+  roundsOf,
   roundText,
   type SetType,
   setGroups,
@@ -54,6 +56,7 @@ import {
   setText,
   TYPES,
   tempoExample,
+  withRounds,
 } from "./model.ts";
 import { NameInput } from "./name-input.tsx";
 import { AddNote, ClinicianNotes, CoachNote, leaveToast, NoteIcon } from "./notes.tsx";
@@ -179,7 +182,15 @@ export function ExerciseCard({
   latest.current = exercise;
   const onNote = (change: Partial<ProgramExercise>) => onChange({ ...latest.current, ...change });
   const inRound = useContext(RoundContext);
-  const open = opened && !inRound;
+  // With the rounds counted, each has its own row.
+  const opens = !inRound || inRound.count !== undefined;
+  const open = opened && opens;
+  // More than one number doesn't fit beside the name, so they go beside the history.
+  const wide = roundFieldsOf(exercise).length > 1;
+  const asks =
+    inRound && !open ? (
+      <RoundFields exercise={exercise} onChange={onNote} className="ml-auto phone:ml-0" />
+    ) : null;
   return (
     <article
       aria-label={exercise.name || "New exercise"}
@@ -213,12 +224,15 @@ export function ExerciseCard({
               <NoteIcon kind="coachNote" exercise={exercise} onChange={onNote} />
               <ClinicianNotes exercise={exercise} />
             </span>
-            {inRound ? (
-              <RoundFields exercise={exercise} onChange={onNote} className="ml-auto phone:ml-0" />
-            ) : null}
+            {wide ? null : asks}
           </div>
           {open || inRound ? null : <SetSummary exercise={exercise} />}
-          {open ? null : <LastTime exercise={exercise} />}
+          {open ? null : (
+            <div className="flex flex-wrap items-center gap-x-4">
+              <LastTime exercise={exercise} />
+              {wide ? asks : null}
+            </div>
+          )}
           {open && !(exercise.note && exercise.coachNote) ? (
             <div className="-ml-3 flex flex-wrap">
               <AddNote kind="note" exercise={exercise} onChange={onNote} />
@@ -226,8 +240,10 @@ export function ExerciseCard({
             </div>
           ) : null}
         </div>
-        <CardMenu actions={actions} className={inRound ? "mr-9" : ""} />
-        {inRound ? null : <OpenButton open={open} what="sets" onOpen={onOpen} />}
+        <CardMenu actions={actions} className={opens ? "" : "mr-9"} />
+        {opens ? (
+          <OpenButton open={open} what={inRound ? "rounds" : "sets"} onOpen={onOpen} />
+        ) : null}
       </header>
       {open ? <CoachNote exercise={exercise} onChange={onNote} /> : null}
       {open ? <Best exercise={exercise} /> : null}
@@ -343,7 +359,8 @@ export function SetSummary({ exercise }: { exercise: ProgramExercise }) {
   const unit = useContext(WeightUnitContext);
   const inRound = useContext(RoundContext);
   if (exercise.levels) return <p className="text-base">{levelsText(exercise.levels)}</p>;
-  if (inRound) return <p className="text-base tabular-nums">{roundText(exercise, unit)}</p>;
+  if (inRound)
+    return <p className="text-base tabular-nums">{roundText(exercise, unit, inRound.count)}</p>;
   const groups = setGroups(exercise);
   return (
     <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-base tabular-nums">
@@ -372,18 +389,51 @@ export function SetSummary({ exercise }: { exercise: ProgramExercise }) {
   );
 }
 
-export function SetRows({
-  exercise,
-  latest,
-  onChange,
-}: {
+interface RowsProps {
   exercise: ProgramExercise;
   /** The exercise as it is by the time an Undo is pressed, the card closed or not. */
   latest: RefObject<ProgramExercise>;
   onChange: (next: ProgramExercise) => void;
+}
+
+/** A row for each set or, in a block that counts its rounds, for each round. */
+export function SetRows(props: RowsProps) {
+  const count = useContext(RoundContext)?.count;
+  const { exercise, onChange } = props;
+  if (count === undefined) return <Rows {...props} />;
+  const rounds = roundsOf(exercise, count);
+  return (
+    <Rows
+      {...props}
+      rounds
+      exercise={{
+        ...exercise,
+        sets: rounds.map((asks, i) => ({ ...asks, id: i + 1, type: "normal" })),
+      }}
+      onChange={({ sets, ...next }) =>
+        onChange(
+          withRounds(
+            { ...next, sets: exercise.sets },
+            sets.map(({ id: _, type: __, ...asks }) => asks),
+          ),
+        )
+      }
+    />
+  );
+}
+
+function Rows({
+  exercise,
+  latest,
+  onChange,
+  rounds = false,
+}: RowsProps & {
+  /** As many as the block says, so none is added or taken away here. */
+  rounds?: boolean;
 }) {
   const { sets, type, added } = exercise;
-  const shown = fieldsOf(exercise);
+  const shown = rounds ? roundFieldsOf(exercise) : fieldsOf(exercise);
+  const what = rounds ? "round" : "set";
   const labels = setLabels(sets);
   const history = useLastTime(exercise);
   /** What they did last time in the same place among the sets of its type. */
@@ -436,11 +486,11 @@ export function SetRows({
   };
   const setSets = (next: ProgramSet[]) => onChange({ ...now.current, sets: next });
   const setType = (i: number, t: SetType) =>
-    setSets(now.current.sets.map((s, at) => (at === i ? { ...s, type: t } : s)));
+    !rounds && setSets(now.current.sets.map((s, at) => (at === i ? { ...s, type: t } : s)));
   const addAfter = (i: number) => {
     const all = now.current.sets;
     const set = all[i];
-    if (!set || all.length >= MAX_SETS) return false;
+    if (rounds || !set || all.length >= MAX_SETS) return false;
     const id = Math.max(...all.map((s) => s.id)) + 1;
     setJustAdded(id);
     setSets(all.toSpliced(i + 1, 0, { ...set, id }));
@@ -448,7 +498,7 @@ export function SetRows({
   };
   const remove = (i: number) => {
     const before = now.current;
-    if (before.sets.length === 1) return false;
+    if (rounds || before.sets.length === 1) return false;
     setSets(before.sets.toSpliced(i, 1));
     const gone = before.sets.slice(i, i + 1);
     // Put back where it was, leaving alone what has changed since.
@@ -483,6 +533,8 @@ export function SetRows({
       return;
     }
     if (at.dataset.editing || e.metaKey || e.ctrlKey || e.altKey) return;
+    // A round has no type and stays, so these keys are for its number.
+    if (rounds && !e.key.startsWith("Arrow")) return;
     const asked = typeOfKey(e);
     if (asked) {
       done();
@@ -501,13 +553,17 @@ export function SetRows({
   };
   const cell = "border-l border-border";
   return (
-    <div data-typing={typing || undefined} className="group/sets relative mb-2">
+    <div data-typing={typing || undefined} className={cn("group/sets relative", !rounds && "mb-2")}>
       <div className="overflow-x-auto rounded-lg border border-border">
-        <table ref={table} aria-label={`Sets of ${exercise.name}`} className="w-full table-fixed">
+        <table
+          ref={table}
+          aria-label={`${rounds ? "Rounds" : "Sets"} of ${exercise.name}`}
+          className="w-full table-fixed"
+        >
           <thead className="bg-muted text-sm text-muted-foreground">
             <tr>
-              <th scope="col" className="w-14 font-medium">
-                Set
+              <th scope="col" className={cn("font-medium", rounds ? "w-16" : "w-14")}>
+                {rounds ? "Round" : "Set"}
               </th>
               {history ? (
                 <th
@@ -532,22 +588,24 @@ export function SetRows({
                     </Button>
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end">
-                    {TYPES[type].extra.map((f) => (
-                      <DropdownMenuCheckboxItem
-                        key={f}
-                        checked={added.includes(f)}
-                        // It stays open, to turn on several.
-                        onSelect={(e) => e.preventDefault()}
-                        onCheckedChange={(on) =>
-                          onChange({
-                            ...exercise,
-                            added: on ? [...added, f] : added.filter((x) => x !== f),
-                          })
-                        }
-                      >
-                        {FIELDS[f].name}
-                      </DropdownMenuCheckboxItem>
-                    ))}
+                    {TYPES[type].extra
+                      .filter((f) => !rounds || f !== "rest")
+                      .map((f) => (
+                        <DropdownMenuCheckboxItem
+                          key={f}
+                          checked={added.includes(f)}
+                          // It stays open, to turn on several.
+                          onSelect={(e) => e.preventDefault()}
+                          onCheckedChange={(on) =>
+                            onChange({
+                              ...exercise,
+                              added: on ? [...added, f] : added.filter((x) => x !== f),
+                            })
+                          }
+                        >
+                          {FIELDS[f].name}
+                        </DropdownMenuCheckboxItem>
+                      ))}
                   </DropdownMenuContent>
                 </DropdownMenu>
               </th>
@@ -567,7 +625,13 @@ export function SetRows({
                 )}
               >
                 <th scope="row" className="font-normal">
-                  <SetMenu label={labels[i] ?? ""} set={set} onType={(t) => setType(i, t)} />
+                  {rounds ? (
+                    <span className="grid h-10 place-items-center">
+                      <SetBadge type="normal">{labels[i]}</SetBadge>
+                    </span>
+                  ) : (
+                    <SetMenu label={labels[i] ?? ""} set={set} onType={(t) => setType(i, t)} />
+                  )}
                 </th>
                 {history ? (
                   <td
@@ -582,7 +646,7 @@ export function SetRows({
                 {shown.map((f) => (
                   <td key={f} className={cn(cell, "p-0")}>
                     <NumberField
-                      label={`${FIELDS[f].name}, set ${labels[i]}`}
+                      label={`${FIELDS[f].name}, ${what} ${labels[i]}`}
                       value={set[f] ?? ""}
                       example={f === "tempo" ? tempoExample(exercise.moves) : FIELDS[f].example}
                       offered={sets[i - 1]?.[f]}
@@ -611,46 +675,50 @@ export function SetRows({
                   </td>
                 ))}
                 <td className="p-0 pr-1.5">
-                  {/* A mouse sees it on its row; with no mouse to hover with, it always shows. */}
-                  <div className="flex justify-end opacity-100 group-data-typing/sets:invisible [@media(hover:hover)]:not-group-hover/set:opacity-0">
-                    <Button
-                      variant="ghost"
-                      size="icon-sm"
-                      aria-label={`Remove set ${labels[i]}`}
-                      aria-keyshortcuts="Delete"
-                      // Tab goes from number to number; a key does this.
-                      tabIndex={-1}
-                      title="Remove set"
-                      className="text-muted-foreground"
-                      disabled={sets.length === 1}
-                      onClick={() => remove(i)}
-                    >
-                      <XIcon aria-hidden />
-                    </Button>
-                  </div>
-                  {/* A copy goes in where the line is. The last set's plus is under the table. */}
-                  {i < sets.length - 1 && sets.length < MAX_SETS ? (
-                    <div className="pointer-events-none absolute inset-x-0 -bottom-2.5 z-10 grid h-5 place-items-center group-data-typing/sets:invisible [@media(hover:hover)]:not-group-hover/set:opacity-0">
-                      <span className="absolute inset-x-0 h-0.5 bg-primary/70" aria-hidden />
-                      <button
-                        type="button"
-                        aria-label={`Duplicate set ${labels[i]}`}
-                        aria-keyshortcuts="Meta+D Control+D"
-                        tabIndex={-1}
-                        className="pointer-events-auto relative grid size-5 cursor-pointer place-items-center rounded-full bg-primary text-primary-foreground outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
-                        onClick={() => addAfter(i)}
-                      >
-                        <PlusIcon className="size-3.5" aria-hidden />
-                      </button>
-                    </div>
-                  ) : null}
+                  {rounds ? null : (
+                    <>
+                      {/* A mouse sees it on its row; with no mouse to hover with, it always shows. */}
+                      <div className="flex justify-end opacity-100 group-data-typing/sets:invisible [@media(hover:hover)]:not-group-hover/set:opacity-0">
+                        <Button
+                          variant="ghost"
+                          size="icon-sm"
+                          aria-label={`Remove set ${labels[i]}`}
+                          aria-keyshortcuts="Delete"
+                          // Tab goes from number to number; a key does this.
+                          tabIndex={-1}
+                          title="Remove set"
+                          className="text-muted-foreground"
+                          disabled={sets.length === 1}
+                          onClick={() => remove(i)}
+                        >
+                          <XIcon aria-hidden />
+                        </Button>
+                      </div>
+                      {/* A copy goes in where the line is. The last set's plus is under the table. */}
+                      {i < sets.length - 1 && sets.length < MAX_SETS ? (
+                        <div className="pointer-events-none absolute inset-x-0 -bottom-2.5 z-10 grid h-5 place-items-center group-data-typing/sets:invisible [@media(hover:hover)]:not-group-hover/set:opacity-0">
+                          <span className="absolute inset-x-0 h-0.5 bg-primary/70" aria-hidden />
+                          <button
+                            type="button"
+                            aria-label={`Duplicate set ${labels[i]}`}
+                            aria-keyshortcuts="Meta+D Control+D"
+                            tabIndex={-1}
+                            className="pointer-events-auto relative grid size-5 cursor-pointer place-items-center rounded-full bg-primary text-primary-foreground outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                            onClick={() => addAfter(i)}
+                          >
+                            <PlusIcon className="size-3.5" aria-hidden />
+                          </button>
+                        </div>
+                      ) : null}
+                    </>
+                  )}
                 </td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
-      {sets.length < MAX_SETS ? (
+      {!rounds && sets.length < MAX_SETS ? (
         // Always there: a set at the end is what's added most.
         <button
           type="button"
