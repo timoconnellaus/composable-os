@@ -4,6 +4,7 @@ import { StrictMode, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { type Chrome, ChromeShell } from "../../../parts/shell/chrome.tsx";
 import "../../../frames/frames.css";
+import "./phone.css";
 import { wearWords } from "../../../src/words.ts";
 import { inOrder } from "./blocks.ts";
 import {
@@ -179,7 +180,7 @@ function Page() {
       >
         <ChromeShell chrome={{ ...chrome, width: size.width, height: size.height }}>
           <div className="flex min-h-0 flex-1">
-            <main className="min-h-0 min-w-0 flex-1 overflow-auto p-8 phone:p-4">
+            <main className="min-h-0 min-w-0 flex-1 overflow-auto p-8 phone:scroll-pt-14 phone:p-4">
               <PersonContext value={{ person, onCurrent }}>
                 <LibraryContext
                   value={{

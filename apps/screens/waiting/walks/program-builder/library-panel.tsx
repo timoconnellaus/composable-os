@@ -10,8 +10,16 @@ import {
 import { Input } from "@composable-os/ui/components/input";
 import { Tabs, TabsList, TabsTrigger } from "@composable-os/ui/components/tabs";
 import { cn } from "@composable-os/ui/lib/utils";
-import { ChevronDownIcon, DumbbellIcon, PlayIcon, PlusIcon, SearchIcon, XIcon } from "lucide-react";
-import { type PointerEvent, useContext, useRef, useState } from "react";
+import {
+  CheckIcon,
+  ChevronDownIcon,
+  DumbbellIcon,
+  PlayIcon,
+  PlusIcon,
+  SearchIcon,
+  XIcon,
+} from "lucide-react";
+import { type PointerEvent, useContext, useEffect, useRef, useState } from "react";
 import {
   byName,
   cueOf,
@@ -93,6 +101,16 @@ export function LibraryPanel({
   const [opened, setOpened] = useState<string>();
   const [added, setAdded] = useState(0);
   const list = useRef<HTMLUListElement>(null);
+  /** On a phone the workout is behind it, so it says what went in. */
+  const [said, setSaid] = useState<{ name: string }>();
+  useEffect(() => {
+    const wait = said && setTimeout(() => setSaid(undefined), 1800);
+    return () => clearTimeout(wait);
+  }, [said]);
+  const saySo = (name: string) => {
+    setAdded((n) => n + 1);
+    setSaid({ name });
+  };
   const placed = tab === "exercises" ? !!place : savedPlace;
   const kind = tab === "blocks" ? "block" : "workout";
   const foundSaved = saved
@@ -115,7 +133,7 @@ export function LibraryPanel({
   const add = (item: LibraryItem, type: ExerciseType = item.types[0]) => {
     if (!place) return;
     place.onAdd(fromLibrary(item, type));
-    setAdded((n) => n + 1);
+    saySo(item.name);
   };
 
   return (
@@ -282,11 +300,21 @@ export function LibraryPanel({
           disabled={!savedPlace}
           onAdd={(one) => {
             onSaved(one);
-            setAdded((n) => n + 1);
+            saySo(one.name);
           }}
           onDrag={onDragSaved}
         />
       )}
+      {said ? (
+        <p
+          aria-hidden
+          data-said=""
+          className="pointer-events-none absolute inset-x-4 bottom-6 mx-auto hidden w-fit max-w-full items-center gap-2 rounded-full bg-foreground px-4 py-2.5 text-sm font-medium text-background shadow-lg transition-[opacity,translate] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] starting:translate-y-2 starting:opacity-0 motion-reduce:starting:translate-y-0 phone:flex"
+        >
+          <CheckIcon aria-hidden className="size-4 shrink-0" />
+          <span className="truncate">{said.name} added</span>
+        </p>
+      ) : null}
     </aside>
   );
 }

@@ -2,7 +2,7 @@
 import { Button } from "@composable-os/ui/components/button";
 import { toast } from "@composable-os/ui/components/sonner";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@composable-os/ui/components/tabs";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { copyOfWeek, type Week } from "./blocks.ts";
 import { type CardAction, CardMenu } from "./exercise-card.tsx";
 import { NewLabel } from "./new-label.tsx";
@@ -24,6 +24,7 @@ import {
   withWeeksAt,
 } from "./phases.ts";
 import { ReadWeek } from "./read-week.tsx";
+import { WeekBar } from "./week-bar.tsx";
 import { WeekList } from "./week-list.tsx";
 import { WholeProgram } from "./whole-program.tsx";
 
@@ -46,6 +47,7 @@ export function Program({
   const [open, setOpen] = useState(() =>
     (start[0]?.weeks[0]?.own?.workouts ?? []).slice(0, 1).map((w) => w.id),
   );
+  const strip = useRef<HTMLElement>(null);
   const change: ChangePhases = setPhases;
   const weeks = weeksOf(phases);
   const shown = weeks.find((w) => w.id === picked) ?? weeks[0];
@@ -125,6 +127,10 @@ export function Program({
     },
   ];
 
+  const show = (id: string) => {
+    setPicked(id);
+    setSought(undefined);
+  };
   const { number, repeats, repeatedIn, phase, week } = shown;
   const [first] = phase.weeks;
   const firstNumber = weeks.find((w) => w.id === first?.id)?.number;
@@ -183,17 +189,16 @@ export function Program({
       </TabsContent>
       <TabsContent value="week">
         <Seek workout={sought} />
+        <WeekBar {...{ strip, weeks, labels }} shown={shown.id} onShow={show} />
         <div className="mx-auto mb-6 max-w-2xl">
           <div className="-mx-5 phone:-mx-3">
             <PhaseStrip
+              strip={strip}
               phases={phases}
               weeks={weeks}
               labels={labels}
               shown={shown.id}
-              onShow={(id) => {
-                setPicked(id);
-                setSought(undefined);
-              }}
+              onShow={show}
               onLabel={(id, label) => change((now) => withLabel(now, id, label))}
               onNewLabel={setLabelling}
               onLength={setLength}

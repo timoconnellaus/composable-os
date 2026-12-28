@@ -56,6 +56,7 @@ export function BlockStrip({
     return (
       <NumberField
         label={label}
+        typed={time ? "time" : "count"}
         value={settingOf(block, setting)}
         example={example}
         hint={hint}
@@ -148,6 +149,7 @@ export function BlockStrip({
   };
   return (
     <div
+      data-numbers=""
       className={cn(
         "flex flex-wrap items-center gap-x-6 gap-y-1 rounded-t-xl border border-border bg-muted px-4 py-1.5 text-sm text-muted-foreground shadow-xs",
         exercises === 0 && "rounded-b-xl",

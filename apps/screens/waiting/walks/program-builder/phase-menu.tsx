@@ -28,7 +28,8 @@ export function PhaseMenu({
   const [open, setOpen] = useState(false);
   const length = phase.weeks.length;
   return (
-    <Popover open={open} onOpenChange={setOpen}>
+    // Over the whole page on a phone, so a press beside it only closes it.
+    <Popover open={open} onOpenChange={setOpen} modal={matchMedia("(width < 48rem)").matches}>
       <PopoverTrigger asChild>
         <Button
           variant="ghost"
@@ -40,7 +41,12 @@ export function PhaseMenu({
           <EllipsisIcon aria-hidden />
         </Button>
       </PopoverTrigger>
-      <PopoverContent align="start" aria-label={name} className="flex w-60 flex-col gap-1 p-2">
+      <PopoverContent
+        data-sheet=""
+        align="start"
+        aria-label={name}
+        className="flex w-60 flex-col gap-1 p-2"
+      >
         <div className="flex items-center justify-between py-1 pl-2 text-sm font-medium">
           Weeks
           <span className="flex items-center">

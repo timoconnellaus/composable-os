@@ -35,7 +35,7 @@ export function WholeProgram({
     // The names stay in view while the weeks go under them.
     <div className="overflow-x-auto pb-2">
       <div
-        className="grid gap-x-1.5 gap-y-3 [--names:9rem] phone:[--names:6.5rem]"
+        className="grid gap-x-1.5 gap-y-3 [--names:9rem] phone:[--names:5rem]"
         style={{
           // As wide as the screen, or as its columns at their narrowest.
           minWidth: `calc(var(--names) + ${weeks.map((w) => (w.repeats ? 2.375 : 9.125)).reduce((a, b) => a + b, 0)}rem)`,
@@ -106,7 +106,7 @@ export function WholeProgram({
             >
               <Button
                 variant="ghost"
-                className="h-auto w-full flex-col items-start gap-0.5 rounded-lg p-2 text-left whitespace-normal"
+                className="h-auto w-full flex-col items-start gap-0.5 rounded-lg p-2 text-left whitespace-normal phone:px-0 phone:text-xs"
                 aria-label={`Workout ${at + 1}${name && `, ${name}`} across the weeks`}
                 onClick={() => setAcross(at)}
               >

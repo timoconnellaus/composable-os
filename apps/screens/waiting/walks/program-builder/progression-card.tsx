@@ -19,6 +19,7 @@ import {
   SetRows,
   SetSummary,
   TypeMenu,
+  UNDER_DOTS,
   When,
 } from "./exercise-card.tsx";
 import { useGlide } from "./glide.ts";
@@ -109,18 +110,20 @@ export function ProgressionCard({
               onPick={(pick) => onChange({ ...latest.current.progression, pick })}
             />
           </div>
-          <div className="flex flex-wrap items-center gap-x-2 text-base">
-            <Steps of={levels.length} at={pick ? levels.indexOf(pick) + 1 : 0} />
-            {pick ? (
-              <span className="text-muted-foreground">
-                Level {levels.indexOf(pick) + 1} of {levels.length}
-                {pick.parts ? null : " ·"}
-              </span>
-            ) : null}
-            {pick?.parts ? null : <SetSummary exercise={pick ?? progression} />}
-            <When />
+          <div className={UNDER_DOTS}>
+            <div className="flex flex-wrap items-center gap-x-2 text-base">
+              <Steps of={levels.length} at={pick ? levels.indexOf(pick) + 1 : 0} />
+              {pick ? (
+                <span className="text-muted-foreground">
+                  Level {levels.indexOf(pick) + 1} of {levels.length}
+                  {pick.parts ? null : " ·"}
+                </span>
+              ) : null}
+              {pick?.parts ? null : <SetSummary exercise={pick ?? progression} />}
+              <When />
+            </div>
+            <LastTime exercise={progression} />
           </div>
-          <LastTime exercise={progression} />
         </div>
         <CardMenu actions={actions} />
         <OpenButton open={open} what="levels" onOpen={setOpen} />

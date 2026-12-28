@@ -15,12 +15,15 @@ import {
   supersetInLevel,
 } from "./supersets.ts";
 
+/** How long a finger holds a card to pick it up. Moving before that scrolls the page. */
+const PICKS_UP = 350; // ms
 const STARTS_AFTER = 6; // px, less is a press
 export const HOLD = 800; // ms over another exercise
 const STILL = 12; // px, moving more starts the wait again
 const EDGE = 16; // px at a card's top and bottom that belong to the gap beside it
 const LEAVES_BELOW = 24; // px under the last level that still count as the end of the levels
 const SCROLLS_WITHIN = 56; // px of the top and bottom of the page
+const SCROLLS_WITHIN_TOUCH = 88; // the weeks stand over its top on a phone
 
 interface Gap {
   y: number;
@@ -50,6 +53,7 @@ export interface Drag {
   target: Target;
   /** The exercise or closed workout it is held still over, and which hold it is. */
   held: { over: string; hold: number } | undefined;
+  touch: boolean;
   /** From the library, not in the week yet. */
   fresh?: Fresh | undefined;
 }
@@ -232,16 +236,46 @@ export function useDrag(
   now.current = { week, onWeek, onOpen };
   const stop = useRef<() => void>(undefined);
   useEffect(() => () => stop.current?.(), []);
+  const finger = useRef<"holds" | "drags">(undefined);
+  // The page scrolls under a finger unless it is told not to, by a listener that was there before.
+  const onTouchMove = (e: TouchEvent) => {
+    if (finger.current === "drags" && e.cancelable) e.preventDefault();
+  };
+  const onTouchEnd = (e: TouchEvent) => {
+    // Letting go is not a press on what is under the finger.
+    onTouchMove(e);
+    if (e.touches.length === 0) finger.current = undefined;
+  };
+  // biome-ignore lint/correctness/useExhaustiveDependencies: they only read what finger holds
+  useEffect(() => {
+    const el = list.current;
+    if (!el) return;
+    const onMenu = (e: Event) => {
+      if (finger.current) e.preventDefault();
+    };
+    el.addEventListener("touchmove", onTouchMove, { passive: false });
+    el.addEventListener("touchend", onTouchEnd, { passive: false });
+    el.addEventListener("touchcancel", onTouchEnd);
+    el.addEventListener("contextmenu", onMenu);
+    return () => {
+      el.removeEventListener("touchmove", onTouchMove);
+      el.removeEventListener("touchend", onTouchEnd);
+      el.removeEventListener("touchcancel", onTouchEnd);
+      el.removeEventListener("contextmenu", onMenu);
+    };
+  }, [list]);
 
   const onPointerDown = (e: PointerEvent<HTMLElement>, key: string, fresh?: Fresh) => {
     const on = e.target as HTMLElement;
-    // A finger scrolls the page; it has the card's menu. A pop-up's own presses reach here too.
-    if (e.button !== 0 || e.pointerType === "touch" || !e.currentTarget.contains(on)) return;
+    const touch = e.pointerType === "touch";
+    // A pop-up's own presses reach here too. On a phone the library covers the week.
+    if (e.button !== 0 || (touch && fresh) || !e.currentTarget.contains(on)) return;
     if (!fresh && !on.closest("header")) return;
     const control = on.closest("button, input");
     if (control && !control.hasAttribute("data-opens-card")) return;
     stop.current?.();
 
+    const pointer = e.pointerId;
     const start = { x: e.clientX, y: e.clientY };
     let at = start;
     let still = start;
@@ -250,6 +284,7 @@ export function useDrag(
     let hold = 0;
     let moving = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
+    let holding: ReturnType<typeof setTimeout> | undefined;
     let frame = 0;
 
     const show = () =>
@@ -258,6 +293,7 @@ export function useDrag(
         ...at,
         target,
         fresh,
+        touch,
         held: over && target?.kind !== "join" ? { over, hold } : undefined,
       });
     const look = () => {
@@ -344,8 +380,8 @@ export function useDrag(
       const page = list.current?.closest("main");
       const box = page?.getBoundingClientRect();
       if (page && box && at.x < box.right) {
-        const by =
-          at.y < box.top + SCROLLS_WITHIN ? -8 : at.y > box.bottom - SCROLLS_WITHIN ? 8 : 0;
+        const within = touch ? SCROLLS_WITHIN_TOUCH : SCROLLS_WITHIN;
+        const by = at.y < box.top + within ? -8 : at.y > box.bottom - within ? 8 : 0;
         const before = page.scrollTop;
         page.scrollTop += by;
         if (page.scrollTop !== before) {
@@ -355,14 +391,23 @@ export function useDrag(
       }
       frame = requestAnimationFrame(scroll);
     };
+    const pickUp = () => {
+      moving = true;
+      getSelection()?.removeAllRanges();
+      document.body.classList.add("select-none", "*:cursor-grabbing!");
+      frame = requestAnimationFrame(scroll);
+    };
     const onMove = (e: globalThis.PointerEvent) => {
+      if (e.pointerId !== pointer) return;
       at = { x: e.clientX, y: e.clientY };
       if (!moving) {
-        if (Math.hypot(at.x - start.x, at.y - start.y) < STARTS_AFTER) return;
-        moving = true;
-        getSelection()?.removeAllRanges();
-        document.body.classList.add("select-none", "*:cursor-grabbing!");
-        frame = requestAnimationFrame(scroll);
+        const far = Math.hypot(at.x - start.x, at.y - start.y);
+        if (touch) {
+          if (far > STILL) end();
+          return;
+        }
+        if (far < STARTS_AFTER) return;
+        pickUp();
       }
       look();
       show();
@@ -407,6 +452,7 @@ export function useDrag(
     };
     const end = () => {
       clearTimeout(timer);
+      clearTimeout(holding);
       cancelAnimationFrame(frame);
       removeEventListener("pointermove", onMove);
       removeEventListener("pointerup", onUp);
@@ -417,6 +463,19 @@ export function useDrag(
       setDrag(undefined);
     };
     stop.current = end;
+    if (touch) {
+      finger.current = "holds";
+      // The card can be drawn anew elsewhere while it is held. The touch stays with the old one.
+      on.addEventListener("touchmove", onTouchMove, { passive: false });
+      on.addEventListener("touchend", onTouchEnd, { passive: false, once: true });
+      holding = setTimeout(() => {
+        finger.current = "drags";
+        pickUp();
+        navigator.vibrate?.(10);
+        look();
+        show();
+      }, PICKS_UP);
+    }
     addEventListener("pointermove", onMove);
     addEventListener("pointerup", onUp);
     addEventListener("pointercancel", end);

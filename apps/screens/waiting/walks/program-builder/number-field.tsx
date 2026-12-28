@@ -13,8 +13,11 @@ import {
   useState,
 } from "react";
 
+import { asTime, KeyBar, keypadOf, onPhone, type Typed } from "./key-bar.tsx";
+
 export function NumberField({
   label,
+  typed: kind,
   value,
   example,
   offered,
@@ -28,6 +31,8 @@ export function NumberField({
   className,
 }: {
   label: string;
+  /** What is typed in it, for a phone to show the right keys. */
+  typed: Typed;
   value: string;
   /** What could go here, shown grey once the empty field is reached. */
   example?: string;
@@ -78,6 +83,29 @@ export function NumberField({
     if (kept !== value) onChange(kept);
     return true;
   };
+  const phone = onPhone();
+  /** The next number in the same table or strip. */
+  const following = () => {
+    const all = [
+      ...(input.current
+        ?.closest("table, [data-numbers]")
+        ?.querySelectorAll<HTMLInputElement>("input") ?? []),
+    ];
+    return input.current ? all[all.indexOf(input.current) + 1] : undefined;
+  };
+  const goOn = () => {
+    const next = following();
+    if (text === "" && above) onChange(above);
+    else if (!keep()) return;
+    if (next) next.focus();
+    else input.current?.blur();
+  };
+  const type = (next: string) => {
+    setText(phone && (kind === "time" || kind === "rest") ? asTime(next) : next);
+    setWrong(false);
+    setHere(true);
+    setEditing(true);
+  };
   const onKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
     if (e.key === "Escape") {
       // The first puts back what stood there and closes the field, the second leaves it.
@@ -121,12 +149,9 @@ export function NumberField({
               ? { textAlign: "left", paddingLeft: `calc(50% - ${grey.length / 2}ch)` }
               : undefined
           }
-          onChange={(e) => {
-            setText(e.target.value);
-            setWrong(false);
-            setHere(true);
-            setEditing(true);
-          }}
+          inputMode={phone ? keypadOf(kind) : undefined}
+          enterKeyHint="next"
+          onChange={(e) => type(e.target.value)}
           onFocus={(e) => {
             setHere(true);
             e.currentTarget.select();
@@ -147,13 +172,25 @@ export function NumberField({
           }}
           onKeyDown={onKeyDown}
           className={cn(
-            "border-transparent text-center font-semibold tabular-nums shadow-none placeholder:font-normal focus:placeholder:text-muted-foreground/60 md:text-base",
+            "scroll-my-20 border-transparent text-center font-semibold tabular-nums shadow-none placeholder:font-normal focus:placeholder:text-muted-foreground/60 md:text-base",
             // The page a drawing is on turns every cursor on, so this one is told harder.
             !here && "caret-transparent!",
             className,
           )}
         />
       </PopoverAnchor>
+      {phone && here ? (
+        <KeyBar
+          typed={kind}
+          last={!following()}
+          onKey={(key) => {
+            // A dash goes on from the number, even one that is picked whole.
+            const from = key === "–" || (key === "X" && editing) ? text : "";
+            type(from.replace(/–$/, "") + key);
+          }}
+          onNext={goOn}
+        />
+      ) : null}
       <PopoverContent
         id={hintId}
         role={guide ? "note" : "alert"}

@@ -63,6 +63,7 @@ export function Rest({
       <span>Rest</span>
       <NumberField
         label={`Rest after each round of ${exercises.map((x) => x.name).join(" and ")}`}
+        typed="rest"
         value={rest}
         example={FIELDS.rest.example}
         hint={FIELDS.rest.hint}

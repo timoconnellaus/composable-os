@@ -83,7 +83,7 @@ export function AcrossWeeks({
         return [
           <h3
             key={id}
-            className="sticky left-0 z-10 flex min-h-12 items-center bg-background px-2 text-sm font-semibold"
+            className="sticky left-0 z-10 flex min-h-12 items-center bg-background px-2 text-sm font-semibold phone:px-0 phone:text-xs"
             style={{ gridRow: r + 3, gridColumn: 1 }}
           >
             {exercise.name}

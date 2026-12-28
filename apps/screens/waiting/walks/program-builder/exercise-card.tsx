@@ -148,6 +148,9 @@ export function StillCard(props: { exercise: ProgramExercise; place: Place }) {
   );
 }
 
+/** On a phone, a line below the name goes on under the dots and the arrow. */
+export const UNDER_DOTS = "phone:-mr-18";
+
 export interface CardAction {
   label: string;
   onSelect: () => void;
@@ -183,7 +186,7 @@ export function ExerciseCard({
   return (
     <article aria-label={exercise.name} className={cn(CARD, place && PLACE[place], "group/card")}>
       {tabs}
-      <header className="flex min-h-10 cursor-grab items-start gap-3 select-none">
+      <header className="flex min-h-10 cursor-grab items-start gap-3 select-none phone:gap-2">
         <Picture />
         <div className="flex min-h-10 min-w-0 flex-1 flex-col">
           {/* As tall as the picture, open or closed, so nothing here moves. */}
@@ -192,24 +195,35 @@ export function ExerciseCard({
             <h2 className={tabs ? "sr-only" : "text-lg leading-7 font-semibold"}>
               {exercise.name}
             </h2>
-            <TypeMenu
-              type={exercise.type}
-              onType={(type) => onChange({ ...exercise, type })}
-              className={tabs ? "-ml-3" : ""}
-            />
-            <span className="flex gap-1">
-              <NoteIcon kind="note" exercise={exercise} onChange={onNote} />
-              <NoteIcon kind="coachNote" exercise={exercise} onChange={onNote} />
-              <ClinicianNotes exercise={exercise} />
-            </span>
+            {/* On a phone they share a line, which goes on under the dots. */}
+            <div
+              className={cn(
+                "contents phone:flex phone:items-center",
+                tabs ? "phone:flex-wrap" : UNDER_DOTS,
+                !tabs && "phone:shrink-0 phone:basis-[calc(100%+4.5rem)]",
+              )}
+            >
+              <TypeMenu
+                type={exercise.type}
+                onType={(type) => onChange({ ...exercise, type })}
+                className={tabs ? "-ml-3 phone:-ml-1 phone:has-[>svg]:px-1" : ""}
+              />
+              <span className={cn("flex gap-1", !tabs && "phone:gap-2")}>
+                <NoteIcon kind="note" exercise={exercise} onChange={onNote} />
+                <NoteIcon kind="coachNote" exercise={exercise} onChange={onNote} />
+                <ClinicianNotes exercise={exercise} />
+              </span>
+            </div>
           </div>
           {open ? null : (
-            <div className="flex flex-wrap gap-x-3">
-              <SetSummary exercise={exercise} />
-              <When />
+            <div className={UNDER_DOTS}>
+              <div className="flex flex-wrap gap-x-3">
+                <SetSummary exercise={exercise} />
+                <When />
+              </div>
+              <LastTime exercise={exercise} />
             </div>
           )}
-          {open ? null : <LastTime exercise={exercise} />}
           {open && !(exercise.note && exercise.coachNote) ? (
             <div className="-ml-3 flex flex-wrap">
               <AddNote kind="note" exercise={exercise} onChange={onNote} />
@@ -251,7 +265,7 @@ export function CardMenu({ actions, className }: { actions: CardAction[]; classN
           size="icon"
           aria-label="More"
           title="More"
-          className={cn("relative z-10 -mr-3 text-muted-foreground", className)}
+          className={cn("relative z-10 -mr-3 text-muted-foreground phone:-mr-1", className)}
         >
           <EllipsisIcon aria-hidden />
         </Button>
@@ -293,7 +307,7 @@ export function OpenButton({
       data-opens-card=""
       aria-expanded={open}
       aria-label={`${open ? "Close" : "Open"} the ${what}`}
-      className={cn(!open && "after:absolute after:inset-0 after:rounded-[inherit]")}
+      className={cn("phone:-mr-2", !open && "after:absolute after:inset-0 after:rounded-[inherit]")}
       onClick={() => onOpen(!open)}
     >
       <ChevronDownIcon aria-hidden className={cn("transition-transform", open && "rotate-180")} />
@@ -316,7 +330,7 @@ export function TypeMenu({
         <Button
           variant="ghost"
           size="sm"
-          className={cn("relative z-10 font-normal text-muted-foreground phone:-ml-3", className)}
+          className={cn("relative z-10 font-normal text-muted-foreground phone:-ml-2.5", className)}
         >
           {TYPES[type].name}
           <ChevronDownIcon aria-hidden className="size-3.5" />
@@ -548,17 +562,19 @@ function Rows({
           ref={table}
           aria-label={`${rounds ? "Rounds" : "Sets"} of ${exercise.name}`}
           className="w-full table-fixed"
+          // Never too narrow for a number: past that, the table scrolls sideways.
+          style={{ minWidth: `${(history ? 10 : 5) + shown.length * 3.25}rem` }}
         >
           <thead className="bg-muted text-sm text-muted-foreground">
             <tr>
-              <th scope="col" className={cn("font-medium", rounds ? "w-16" : "w-14")}>
+              <th scope="col" className={cn("font-medium", rounds ? "w-16" : "w-14 phone:w-10")}>
                 {rounds ? "Round" : "Set"}
               </th>
               {history ? (
                 <th
                   scope="col"
                   title={dateOf(history.on)}
-                  className={cn(cell, "w-32 font-medium text-kind-violet phone:w-24")}
+                  className={cn(cell, "w-32 font-medium text-kind-violet phone:w-20 phone:text-xs")}
                 >
                   <span className="sr-only">Last time, </span>
                   {ago(history.on)}
@@ -569,7 +585,9 @@ function Rows({
                   {f === "weight" ? unit : FIELDS[f].head}
                 </th>
               ))}
-              <th className={cn(cell, "w-12 pr-1.5 text-right font-medium")}>
+              <th
+                className={cn(cell, "w-12 pr-1.5 text-right font-medium phone:w-10 phone:pr-0.5")}
+              >
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
                     <Button variant="ghost" size="icon-sm" aria-label="Fields" className="my-0.5">
@@ -641,6 +659,7 @@ function Rows({
                     ) : (
                       <NumberField
                         label={`${FIELDS[f].name}, ${rounds === "alike" ? "each round" : `${what} ${labels[i]}`}`}
+                        typed={f}
                         value={set[f] ?? ""}
                         example={f === "tempo" ? tempoExample(exercise.moves) : FIELDS[f].example}
                         offered={sets[i - 1]?.[f]}
@@ -664,16 +683,16 @@ function Rows({
                             [i + by]?.focus()
                         }
                         field={f}
-                        className="h-10 rounded-none px-1 focus-visible:ring-2 focus-visible:ring-inset"
+                        className="h-10 rounded-none px-1 phone:h-11 focus-visible:ring-2 focus-visible:ring-inset"
                       />
                     )}
                   </td>
                 ))}
-                <td className="p-0 pr-1.5">
+                <td className="p-0 pr-1.5 phone:pr-0.5">
                   {rounds ? null : (
                     <>
                       {/* A mouse sees it on its row; with no mouse to hover with, it always shows. */}
-                      <div className="flex justify-end opacity-100 group-data-typing/sets:invisible [@media(hover:hover)]:not-group-hover/set:opacity-0">
+                      <div className="flex justify-end opacity-100 [@media(hover:hover)]:group-data-typing/sets:invisible [@media(hover:hover)]:not-group-hover/set:opacity-0">
                         <Button
                           variant="ghost"
                           size="icon-sm"
@@ -691,7 +710,7 @@ function Rows({
                       </div>
                       {/* A copy goes in where the line is. The last set's plus is under the table. */}
                       {i < sets.length - 1 && sets.length < MAX_SETS ? (
-                        <div className="pointer-events-none absolute inset-x-0 -bottom-2.5 z-10 grid h-5 place-items-center group-data-typing/sets:invisible [@media(hover:hover)]:not-group-hover/set:opacity-0">
+                        <div className="pointer-events-none absolute inset-x-0 -bottom-2.5 z-10 grid h-5 place-items-center [@media(hover:hover)]:group-data-typing/sets:invisible [@media(hover:none)]:group-has-[input:focus]/sets:invisible [@media(hover:hover)]:not-group-hover/set:opacity-0">
                           <span className="absolute inset-x-0 h-0.5 bg-primary/70" aria-hidden />
                           <button
                             type="button"

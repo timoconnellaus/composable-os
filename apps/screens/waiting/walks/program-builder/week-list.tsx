@@ -615,12 +615,18 @@ export function WeekList({
         </DragContext>
         {gap ? <GapLine list={list} y={gap.y} inside={gap.inside} /> : null}
         {drag && dragged ? (
-          <Carried x={drag.x} y={drag.y} picture={<DumbbellIcon className="size-4" />}>
+          <Carried
+            touch={drag.touch}
+            x={drag.x}
+            y={drag.y}
+            picture={<DumbbellIcon className="size-4" />}
+          >
             {dragged.name}
           </Carried>
         ) : null}
         {drag && carried ? (
           <Carried
+            touch={drag.touch}
             x={drag.x}
             y={drag.y}
             picture={
@@ -636,6 +642,7 @@ export function WeekList({
         ) : null}
         {drag && carriedWorkout >= 0 ? (
           <Carried
+            touch={drag.touch}
             x={drag.x}
             y={drag.y}
             picture={drag.fresh ? <LayersIcon className="size-4" /> : carriedWorkout + 1}

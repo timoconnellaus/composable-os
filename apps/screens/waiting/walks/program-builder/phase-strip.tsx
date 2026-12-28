@@ -8,15 +8,17 @@ import {
 } from "@composable-os/ui/components/dropdown-menu";
 import { cn } from "@composable-os/ui/lib/utils";
 import { PlusIcon } from "lucide-react";
-import { useLayoutEffect, useRef } from "react";
+import { type RefObject, useLayoutEffect } from "react";
 import { Carried } from "./drag-parts.tsx";
 import type { CardAction } from "./exercise-card.tsx";
 import { usePhaseDrag } from "./phase-drag.ts";
 import { striped, written } from "./phase-look.ts";
 import { PhaseMenu } from "./phase-menu.tsx";
 import type { Phase, PhaseLabel, PlacedWeek } from "./phases.ts";
+import { intoLine } from "./week-bar.tsx";
 
 export function PhaseStrip({
+  strip,
   phases,
   weeks,
   labels,
@@ -29,6 +31,7 @@ export function PhaseStrip({
   actionsFor,
   adding,
 }: {
+  strip: RefObject<HTMLElement | null>;
   phases: Phase[];
   weeks: PlacedWeek[];
   labels: PhaseLabel[];
@@ -41,16 +44,13 @@ export function PhaseStrip({
   actionsFor: (phase: Phase, i: number) => CardAction[];
   adding: CardAction[];
 }) {
-  const strip = useRef<HTMLElement>(null);
   const { drag, onPointerDown } = usePhaseDrag(strip, onMove);
   const nameOf = (p: Phase) =>
     labels.find((l) => l.id === p.label)?.name ?? `Phase ${phases.indexOf(p) + 1}`;
   const dragged = drag && phases.find((p) => p.id === drag.id);
   // biome-ignore lint/correctness/useExhaustiveDependencies: only when another week is shown
   useLayoutEffect(() => {
-    strip.current
-      ?.querySelector('[aria-current="true"]')
-      ?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    strip.current && intoLine(strip.current);
   }, [shown]);
   return (
     <nav
