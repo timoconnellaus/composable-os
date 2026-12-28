@@ -3,13 +3,22 @@
 import { Input } from "@composable-os/ui/components/input";
 import { Popover, PopoverAnchor, PopoverContent } from "@composable-os/ui/components/popover";
 import { cn } from "@composable-os/ui/lib/utils";
-import { type KeyboardEvent, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import {
+  type KeyboardEvent,
+  type ReactNode,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 
 export function NumberField({
   label,
   value,
   example,
   hint,
+  guide,
   read,
   onChange,
   onStep,
@@ -22,6 +31,8 @@ export function NumberField({
   example?: string;
   /** What to type instead, when what was typed can't be read. */
   hint: string;
+  /** Drawn under the field while it is being filled in, in place of the hint. */
+  guide?: ((typed: string, wrong: boolean) => ReactNode) | undefined;
   /** What was typed, as it is kept; null when it can't be read. */
   read: (typed: string) => string | null;
   onChange: (value: string) => void;
@@ -70,7 +81,7 @@ export function NumberField({
     }
   };
   return (
-    <Popover open={wrong}>
+    <Popover open={wrong || (here && guide !== undefined)}>
       <PopoverAnchor asChild>
         <Input
           ref={input}
@@ -79,7 +90,7 @@ export function NumberField({
           data-editing={editing || undefined}
           aria-label={label}
           aria-invalid={wrong || undefined}
-          aria-describedby={wrong ? hintId : undefined}
+          aria-describedby={wrong || (here && guide) ? hintId : undefined}
           autoComplete="off"
           value={text}
           placeholder={here && example ? example : "–"}
@@ -120,13 +131,13 @@ export function NumberField({
       </PopoverAnchor>
       <PopoverContent
         id={hintId}
-        role="alert"
-        side="top"
-        className="w-auto px-3 py-2 text-sm"
+        role={guide ? "note" : "alert"}
+        side={guide ? "bottom" : "top"}
+        className={guide ? "w-56 p-3" : "w-auto px-3 py-2 text-sm"}
         onOpenAutoFocus={(e) => e.preventDefault()}
         onCloseAutoFocus={(e) => e.preventDefault()}
       >
-        {hint}
+        {guide ? guide(text, wrong) : hint}
       </PopoverContent>
     </Popover>
   );

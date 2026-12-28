@@ -40,9 +40,22 @@ export const FIELDS: Record<Field, { head: string; name: string; example: string
     reps: { head: "Reps", name: "Reps", example: "8", hint: "Type reps, like 8, 8–12 or max" },
     time: { head: "Time", name: "Time", example: "0:30", hint: "Type a time, like 0:30" },
     rpe: { head: "RPE", name: "RPE", example: "8", hint: "Type 1 to 10, like 8 or 7–8" },
-    tempo: { head: "Tempo", name: "Tempo", example: "3010", hint: "Type four counts, like 3010" },
+    tempo: {
+      head: "Tempo",
+      name: "Tempo",
+      example: "3010",
+      hint: "Four counts. Only Up can be X.",
+    },
     rest: { head: "Rest", name: "Rest", example: "1:30", hint: "Type a time, like 1:30" },
   };
+
+/** A tempo's four counts, in seconds, always in this order. Only the way up can be an X. */
+export const TEMPO_COUNTS = [
+  { id: "down", name: "Down" },
+  { id: "bottom", name: "Pause" },
+  { id: "up", name: "Up" },
+  { id: "top", name: "Pause" },
+];
 
 export const MAX_SETS = 20;
 
@@ -99,7 +112,7 @@ export function readField(field: Field, typed: string): string | null {
     case "rpe":
       return readNumber(text, 1, 10, 0.5);
     case "tempo":
-      return /^[\dx]{4}$/.test(text) ? text.toUpperCase() : null;
+      return /^\d\d[\dx]\d$/.test(text) ? text.toUpperCase() : null;
     case "time":
     case "rest":
       return readTime(text);
