@@ -99,7 +99,7 @@ const toSchema = z
   .union([
     z
       .object({
-        object: z.string().min(1).max(81).describe("A class, or the member's own room booking"),
+        object: z.string().min(1).max(81).describe("A class, or the customer's own room booking"),
         id: z.string().min(1).max(64),
       })
       .strict(),
@@ -158,10 +158,10 @@ const linkOut = z.object({
   sent: z
     .enum(["email", "member", "none"])
     .describe(
-      "email: it was emailed to them; member: pass url on to them yourself; none: they give their " +
-        "details at the desk",
+      "email: it was emailed to them; none: they give their details at the desk; else pass url on " +
+        "to them yourself",
     ),
-  url: z.string().nullable().describe("For member: their page. Shown once"),
+  url: z.string().nullable().describe("Their page, when it is yours to pass on. Shown once"),
 });
 
 const broughtOut = z.object({
@@ -169,7 +169,7 @@ const broughtOut = z.object({
   name: z.string().describe("Their first name"),
   title: z.string(),
   startsAt: z.string(),
-  bookedBoth: z.boolean().describe("The member's own place was booked with it"),
+  bookedBoth: z.boolean().describe("The customer's own place was booked with it"),
   cost: costOut,
   link: linkOut,
 });
@@ -205,7 +205,7 @@ const choice = z.object({ name: z.string(), kind: z.string().describe("Its kind'
 export const guestSettingsGet = defineOperation({
   name: "guest.settings",
   description:
-    "The rules for bringing a guest: whether members can, how many at a time, how often the same " +
+    "The rules for bringing a guest: whether customers can, how many at a time, how often the same " +
     "person may come (a month, a year, ever), whether who brings them has to be there, the youngest, " +
     "what it costs, the free ones each plan gives, and class types and rooms that differ. choices " +
     "names the plans, passes, class types and rooms there are. Read-only.",
@@ -363,7 +363,7 @@ const visitOut = z.object({
   record: z
     .object({ object: z.string(), id: z.string() })
     .nullable()
-    .describe("What they come to: the class, or the member's room booking"),
+    .describe("What they come to: the class, or the customer's room booking"),
   booking: z.string().nullable().describe("Their own booking"),
   ready: z.boolean().describe("They said on their link that they are coming"),
   signed: z.boolean().describe("Nothing is left for them to sign"),
@@ -379,7 +379,7 @@ const visitOut = z.object({
 export const guestList = defineOperation({
   name: "guest.list",
   description:
-    "Guests members bring, soonest first: each with who brings them, whether they have signed and " +
+    "Guests customers bring, soonest first: each with who brings them, whether they have signed and " +
     "whether there is a photo of them. By day at a location (left out, today at the main one), by " +
     "what they come to (record), or everyone one person brought or who came as that person " +
     "(personId, the newest first). Read-only.",
@@ -531,7 +531,7 @@ const forStaff = (input: {
 export const guestCheck = defineOperation({
   name: "guest.check",
   description:
-    "What it would cost a member to bring somebody to a class, a room they have booked, or for a " +
+    "What it would cost a customer to bring somebody to a class, a room they have booked, or for a " +
     "visit on a day; refused with the rule that stops it. guest by an earlier visit also checks " +
     "that person. Read-only: nothing is booked.",
   input: z.object({ memberId: personId, to: toSchema, guest: guestSchema.optional() }),
@@ -554,7 +554,7 @@ export const guestCheck = defineOperation({
 export const guestBring = defineOperation({
   name: "guest.bring",
   description:
-    "Book somebody as a member's guest: to a class or a room the member has booked, or for a visit " +
+    "Book somebody as a customer's guest: to a class or a room the customer has booked, or for a visit " +
     "on a day. Their link is emailed, or given back to pass on. Refused with the rule that stops it; " +
     "a person on the staff may book them anyway, with a reason that is kept. Only a person can do " +
     "this.",
@@ -581,7 +581,7 @@ export const guestCancel = defineOperation({
   name: "guest.cancel",
   description:
     "Take back a guest's visit that is still to come. Their place is free again, a free guest visit " +
-    "or a pass's visit comes back, and both are told by email. The member keeps their own place.",
+    "or a pass's visit comes back, and both are told by email. The customer keeps their own place.",
   input: z.object({ id: visitId }),
   output: z.object({ id: z.string() }),
   permission: "records:write",
@@ -640,7 +640,7 @@ const beforeOut = z
 export const guestOptions = defineOperation({
   name: "guest.options",
   description:
-    "What a member could bring somebody to: the classes and rooms they have booked, whether a visit " +
+    "What a customer could bring somebody to: the classes and rooms they have booked, whether a visit " +
     "with nothing booked is allowed, and who they brought before. Read-only.",
   input: z.object({ memberId: personId }),
   output: z.object({ on: z.boolean(), visits: z.boolean(), to: choicesOut, before: beforeOut }),

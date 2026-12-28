@@ -4209,7 +4209,7 @@ const careMarks = z
       .describe("Whether photos of them may be used; null: not answered, or not asked here"),
     sign: z.enum(["due", "witness"]).nullable().describe("What a signature still waits for"),
     care: z.boolean().describe("There is somebody to call, or a child's care details (careOf)"),
-    guestOf: z.string().nullable().describe("Who brings them, for a member's guest"),
+    guestOf: z.string().nullable().describe("Who brings them, for a customer's guest"),
     checkId: z.boolean().describe("No photo is held of a guest, or of who said no to one"),
   })
   .nullable()

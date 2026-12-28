@@ -15,6 +15,7 @@ A capability is platform work any pack composes: core tables, operations and beh
 | [Consent to be contacted](/capabilities/contact/) | One register of a person's contact choices, one suppression list, the one-tap stop, and one check every message to people passes before it leaves, whoever sends it. |
 | [Getting in](/capabilities/getting-in/) | Whether a person may come in now, the door code on their phone, the check-in tablet, and one record of every visit. |
 | [Finance](/capabilities/finance/) | The business's figures for the books, by the business's own day. Day summaries, Sales, Tax, Refunds and the payment provider's payouts, a monthly close that keeps a month exactly as it was, and one CSV file per report for its accountant. |
+| [Guests](/capabilities/guests/) | A member brings a friend to a class, a room or a visit, and the friend signs on a page of their own first. |
 | [Health answers that hold](/capabilities/health-holds/) | What a yes on a health question does, a doctor's letter sent from the app, and staff saying somebody can train. |
 | [Invoices](/capabilities/invoices/) | Quotes, invoices and credit notes with numbers nobody reuses and documents nobody changes. An issued invoice is an order, paid online or recorded by a person, and put right with a credit note. |
 | [Late cancels and no-shows](/capabilities/late-cancels/) | Until when a cancel is free, what it costs after that, how many a year are free, and when too many stop somebody booking ahead. |

@@ -5,6 +5,7 @@
 // Who a guest is: somebody the member brought before, by that visit; whoever has the address they
 // give; else a new Person. A mobile alone never says it is somebody on file, because their link goes
 // to the member to pass on. Nothing here tells a member whose record an address or a mobile found.
+import { jsonColumn } from "@composable-os/db";
 import { type CompiledQuery, sql } from "kysely";
 import { bumpRev } from "../agreements/documents.ts";
 import { spendStatements } from "../allowance/index.ts";
@@ -183,7 +184,7 @@ export async function checkBring(
 
 /** The codes kept on a visit. */
 export const codesIn = (row: Pick<GuestVisit, "codes">): string[] =>
-  (typeof row.codes === "string" ? JSON.parse(row.codes) : row.codes) as string[];
+  jsonColumn<string[]>(row.codes);
 
 /** Books somebody, and both places when the member has none. Queues it all in the calling batch. */
 export async function bring(ctx: HandlerContext, input: Bring): Promise<Brought> {

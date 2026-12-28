@@ -19,8 +19,9 @@ import { holds } from "./target.ts";
 
 export type Why = "member" | "staff" | "booking" | "class";
 
-/** The visits whose own place is being given back with them now: its move asks nothing more. */
-const going = new Set<string>();
+/** On the context a guest's place is given back in, the visit it goes with: its move asks nothing more. */
+const TAKEN_WITH: unique symbol = Symbol("guest-visit");
+type Taking = HandlerContext & { readonly [TAKEN_WITH]?: string };
 
 /** A booking that keeps its place but nobody came: a no-show. */
 export const wasMissed = (object: ObjectDefinition, state: unknown): boolean =>
@@ -65,19 +66,15 @@ async function cancelBooking(ctx: HandlerContext, visit: GuestVisit): Promise<vo
   const field = object.states?.field as string;
   if (!record || !holds(object, record.values[field])) return;
   const { updateRecord } = await import("../operations/record-update.ts");
-  going.add(visit.id);
-  try {
-    await updateRecord(
-      // In the member's own cancel too, the guest's place is the host's to give back.
-      asHostChange(hostView(ctx), { object: object.name, id: visit.booking_id }),
-      object,
-      visit.booking_id,
-      { [field]: "cancel" },
-      { by: "customer" },
-    );
-  } finally {
-    going.delete(visit.id);
-  }
+  // In the member's own cancel too, the guest's place is the host's to give back.
+  const host = asHostChange(hostView(ctx), { object: object.name, id: visit.booking_id });
+  await updateRecord(
+    Object.create(host, { [TAKEN_WITH]: { value: visit.id } }) as Taking,
+    object,
+    visit.booking_id,
+    { [field]: "cancel" },
+    { by: "customer" },
+  );
 }
 
 async function guestOnMove(ctx: HandlerContext, move: RecordMove): Promise<void> {
@@ -111,7 +108,7 @@ async function followOwn(ctx: HandlerContext, move: RecordMove, state: unknown):
     .where("booking_type", "=", object.name)
     .where("booking_id", "=", move.id)
     .executeTakeFirst();
-  if (!visit || visit.state === "cancelled" || going.has(visit.id)) return;
+  if (!visit || visit.state === "cancelled" || (ctx as Taking)[TAKEN_WITH] === visit.id) return;
   const next = wasMissed(object, state)
     ? "missed"
     : !holds(object, state)

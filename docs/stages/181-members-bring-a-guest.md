@@ -80,10 +80,10 @@ Small choices, each one the owner can change:
 
 ## Status
 
-- **Step 1** — built — PR #PRNUM — The rule, the friend's link, the door and what follows a cancelled place,
+- **Step 1** — built — PR #1434 — The rule, the friend's link, the door and what follows a cancelled place,
   in the host. ADRs 2410 to 2413. Migration 2610, which only adds.
 
-- **Step 2** — built — PR #PRNUM — The screens: "Bring someone" and "Bring a friend" in the app
+- **Step 2** — built — PR #1434 — The screens: "Bring someone" and "Bring a friend" in the app
   (`native-guests`) and on the website (`web-guests`), the friend's page (`/guest/<id>`), Settings, Guests, and
   guests on Who's in now, the class list and a person's page. No drawing shows the desk's part: it waits for
   the owner's look. Waits for a real phone: sharing the link from the app, and the map.

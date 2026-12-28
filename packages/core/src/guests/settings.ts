@@ -22,8 +22,8 @@ export const PRICES = ["casual", "amount", "none", "no"] as const;
 
 export const guestSettingsSchema = z
   .object({
-    on: z.boolean().describe("Members can bring a guest"),
-    atOnce: z.number().int().min(1).max(20).describe("How many one member may bring at a time"),
+    on: z.boolean().describe("Customers can bring a guest"),
+    atOnce: z.number().int().min(1).max(20).describe("How many one customer may bring at a time"),
     same: sameSchema.describe("How often the same person can be brought, whoever brings them"),
     memberThere: z.boolean().describe("A guest gets in only while who brought them is there"),
     price: z

@@ -71,7 +71,7 @@ export function GuestVisitPage({
   const [sending, setSending] = useState(false);
 
   const { documents, business } = visit;
-  const title = `${visit.member ?? "A member"} is bringing you to ${visit.title ?? business}`;
+  const title = `${visit.member ?? "Somebody"} is bringing you to ${visit.title ?? business}`;
   if (visit.ready) return <AllSet link={link} visit={visit} />;
 
   /** A child reads nothing here: a parent or guardian signs at the desk. */
@@ -300,14 +300,14 @@ function WhoYouAre({
             className="flex gap-6"
           >
             {(["yes", "no"] as const).map((value) => (
-              <label
+              <FieldLabel
                 key={value}
                 htmlFor={`${id}-${value}`}
-                className="flex min-h-11 cursor-pointer items-center gap-2"
+                className="flex min-h-11 cursor-pointer items-center gap-2 font-normal"
               >
                 <RadioGroupItem id={`${id}-${value}`} value={value} />
                 {value === "yes" ? "Yes" : "No"}
-              </label>
+              </FieldLabel>
             ))}
           </RadioGroup>
         </FieldSet>

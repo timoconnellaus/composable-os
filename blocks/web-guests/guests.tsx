@@ -219,17 +219,17 @@ function Choices({
       className="gap-0 divide-y rounded-md border"
     >
       {items.map((item) => (
-        <label
+        <FieldLabel
           key={item.key}
           htmlFor={`${id}-${item.key}`}
-          className="flex min-h-11 cursor-pointer items-center gap-3 px-3 py-2"
+          className="flex min-h-11 w-full cursor-pointer items-center gap-3 px-3 py-2 font-normal"
         >
           <RadioGroupItem id={`${id}-${item.key}`} value={item.key} />
           <span className="grid">
             <span>{item.title}</span>
             {item.line ? <span className="text-sm text-muted-foreground">{item.line}</span> : null}
           </span>
-        </label>
+        </FieldLabel>
       ))}
     </RadioGroup>
   );
@@ -263,9 +263,7 @@ function CopyLink({ url }: { url: string }) {
   const id = useId();
   return (
     <div className="grid gap-2">
-      <label htmlFor={id} className="text-sm font-medium">
-        Their link
-      </label>
+      <FieldLabel htmlFor={id}>Their link</FieldLabel>
       <div className="flex gap-2">
         <Input id={id} readOnly value={url} onFocus={(event) => event.target.select()} />
         <Button

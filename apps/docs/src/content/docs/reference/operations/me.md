@@ -969,7 +969,7 @@ Your own code for the doors, as a signed-in customer who may come in; otherwise 
 | `fresh` | boolean | yes |   |   |
 | `showFor` | number or null | yes |   |   |
 | `reason` | object or null | yes |   |   |
-| `reason.code` | `"on_hold"`, `"paused"`, `"no_plan"`, `"not_here"`, `"closed"`, `"plan_hours"`, `"bookings_only"`, `"staffed_only"`, `"needs"`, `"birth_date_needed"`, `"too_young"`, `"with_adult"`, `"sign_alone"`, `"sign"`, `"owing"` | yes |   |   |
+| `reason.code` | `"on_hold"`, `"paused"`, `"no_plan"`, `"not_here"`, `"closed"`, `"plan_hours"`, `"bookings_only"`, `"staffed_only"`, `"needs"`, `"guest_limit"`, `"guest_age"`, `"guest_member"`, `"birth_date_needed"`, `"too_young"`, `"with_adult"`, `"sign_alone"`, `"sign"`, `"owing"` | yes |   |   |
 | `reason.words` | string | yes |   |   |
 | `reason.step` | `"message"`, `"pay"`, `"sign"`, `"birth_date"`, `"book"`, `"plans"`, `"wait"`, `"health"` | yes |   |   |
 | `reason.from` | string or null | yes |   |   |
@@ -1002,7 +1002,7 @@ Open a door you, a signed-in customer, are at. Judged as you press: result is op
 | --- | --- | --- | --- | --- |
 | `result` | `"open"`, `"no"`, `"far"` | yes |   |   |
 | `reason` | object or null | yes |   |   |
-| `reason.code` | `"on_hold"`, `"paused"`, `"no_plan"`, `"not_here"`, `"closed"`, `"plan_hours"`, `"bookings_only"`, `"staffed_only"`, `"needs"`, `"birth_date_needed"`, `"too_young"`, `"with_adult"`, `"sign_alone"`, `"sign"`, `"owing"` | yes |   |   |
+| `reason.code` | `"on_hold"`, `"paused"`, `"no_plan"`, `"not_here"`, `"closed"`, `"plan_hours"`, `"bookings_only"`, `"staffed_only"`, `"needs"`, `"guest_limit"`, `"guest_age"`, `"guest_member"`, `"birth_date_needed"`, `"too_young"`, `"with_adult"`, `"sign_alone"`, `"sign"`, `"owing"` | yes |   |   |
 | `reason.words` | string | yes |   |   |
 | `reason.step` | `"message"`, `"pay"`, `"sign"`, `"birth_date"`, `"book"`, `"plans"`, `"wait"`, `"health"` | yes |   |   |
 | `reason.from` | string or null | yes |   |   |
@@ -1474,7 +1474,7 @@ Whether you, a signed-in customer, may come in right now, and if not the first r
 | `button` | boolean | yes |   |   |
 | `comeIn` | boolean | yes |   |   |
 | `reason` | object or null | yes |   |   |
-| `reason.code` | `"on_hold"`, `"paused"`, `"no_plan"`, `"not_here"`, `"closed"`, `"plan_hours"`, `"bookings_only"`, `"staffed_only"`, `"needs"`, `"birth_date_needed"`, `"too_young"`, `"with_adult"`, `"sign_alone"`, `"sign"`, `"owing"` | yes |   |   |
+| `reason.code` | `"on_hold"`, `"paused"`, `"no_plan"`, `"not_here"`, `"closed"`, `"plan_hours"`, `"bookings_only"`, `"staffed_only"`, `"needs"`, `"guest_limit"`, `"guest_age"`, `"guest_member"`, `"birth_date_needed"`, `"too_young"`, `"with_adult"`, `"sign_alone"`, `"sign"`, `"owing"` | yes |   |   |
 | `reason.words` | string | yes |   |   |
 | `reason.step` | `"message"`, `"pay"`, `"sign"`, `"birth_date"`, `"book"`, `"plans"`, `"wait"`, `"health"` | yes |   |   |
 | `reason.from` | string or null | yes |   |   |
@@ -1515,11 +1515,196 @@ The door code, as a signed-in customer who may come in right now; otherwise the 
 | `showFor` | number or null | yes |   | Seconds |
 | `warning` | string or null | yes |   |   |
 | `reason` | object or null | yes |   |   |
-| `reason.code` | `"on_hold"`, `"paused"`, `"no_plan"`, `"not_here"`, `"closed"`, `"plan_hours"`, `"bookings_only"`, `"staffed_only"`, `"needs"`, `"birth_date_needed"`, `"too_young"`, `"with_adult"`, `"sign_alone"`, `"sign"`, `"owing"` | yes |   |   |
+| `reason.code` | `"on_hold"`, `"paused"`, `"no_plan"`, `"not_here"`, `"closed"`, `"plan_hours"`, `"bookings_only"`, `"staffed_only"`, `"needs"`, `"guest_limit"`, `"guest_age"`, `"guest_member"`, `"birth_date_needed"`, `"too_young"`, `"with_adult"`, `"sign_alone"`, `"sign"`, `"owing"` | yes |   |   |
 | `reason.words` | string | yes |   |   |
 | `reason.step` | `"message"`, `"pay"`, `"sign"`, `"birth_date"`, `"book"`, `"plans"`, `"wait"`, `"health"` | yes |   |   |
 | `reason.from` | string or null | yes |   |   |
 | `reason.documentIds` | array of string | yes |   | For sign: what to sign, by document |
+
+## me.guests
+
+Bringing a guest, as a signed-in customer: whether you can, who is coming with you, the free guest visits you have left and when they start again, and who you brought before, to pick again. Read-only.
+
+|  |  |
+| --- | --- |
+| Permission | `records:read` |
+| Risk | `read` |
+| Audiences | `customer` |
+| Also | host-internal (`hostInternal`); not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+No fields.
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `on` | boolean | yes |   |   |
+| `visits` | boolean | yes |   | You may bring one on a day you have nothing booked |
+| `memberThere` | boolean | yes |   | You have to be there too |
+| `youngest` | number or null | yes |   |   |
+| `free` | array of object | yes |   |   |
+| `free[].plan` | string | yes |   |   |
+| `free[].left` | number | yes |   |   |
+| `free[].of` | number | yes |   |   |
+| `free[].per` | `"month"`, `"year"` | yes |   |   |
+| `free[].again` | string | yes |   | The day they start again |
+| `to` | array of object | yes |   | Classes and rooms booked that somebody could be brought to, soonest first |
+| `to[].to` | object | yes |   |   |
+| `to[].to.object` | string | yes |   |   |
+| `to[].to.id` | string | yes |   |   |
+| `to[].title` | string | yes |   |   |
+| `to[].startsAt` | string | yes |   |   |
+| `to[].timezone` | string | yes |   |   |
+| `coming` | array of object | yes |   |   |
+| `coming[].id` | string | yes |   |   |
+| `coming[].name` | string | yes |   |   |
+| `coming[].title` | string or null | yes |   | The class type or the room; null: a visit |
+| `coming[].startsAt` | string | yes |   |   |
+| `coming[].allDay` | boolean | yes |   |   |
+| `coming[].timezone` | string | yes |   |   |
+| `coming[].location` | string | yes |   |   |
+| `coming[].record` | object or null | yes |   |   |
+| `coming[].record.object` | string | yes |   |   |
+| `coming[].record.id` | string | yes |   |   |
+| `coming[].ready` | boolean | yes |   | They have said they are coming |
+| `coming[].emailed` | boolean | yes |   | Their link was emailed; if not, you can pass it on |
+| `before` | array of object | yes |   | Each person brought before, once, the newest first |
+| `before[].visitId` | string | yes |   |   |
+| `before[].name` | string | yes |   |   |
+
+## me.guests.bring
+
+Bring somebody, as a signed-in customer: to a class, which books your own place too when you have none; to a room you have booked; or for a visit on a day. Both places are booked or neither is. expect is what me.guests.check said it costs: it is refused when that has changed. Their link is emailed when you give an address, else url is their page, to pass on.
+
+|  |  |
+| --- | --- |
+| Permission | `records:write` |
+| Risk | `write` |
+| Audiences | `customer` |
+| Also | host-internal (`hostInternal`); not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `to` | object | yes |   | What to bring them to |
+| `guest` | object | yes |   | Who to bring |
+| `expect` | object | yes |   | What you were told it costs |
+| `expect.pay` | `"free"`, `"pass"`, `"price"`, `"none"`, `"room"` | yes |   | free: one of a plan's free guest visits; pass: a visit from one of their passes; price: an amount; none: nothing; room: the room's own price is for everybody it is booked for |
+| `expect.amount` | integer or null | yes |   |   |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `id` | string | yes |   |   |
+| `name` | string | yes |   | Their first name |
+| `title` | string | yes |   |   |
+| `startsAt` | string | yes |   |   |
+| `bookedBoth` | boolean | yes |   | The customer's own place was booked with it |
+| `cost` | object | yes |   |   |
+| `cost.pay` | `"free"`, `"pass"`, `"price"`, `"none"`, `"room"` | yes |   | free: one of a plan's free guest visits; pass: a visit from one of their passes; price: an amount; none: nothing; room: the room's own price is for everybody it is booked for |
+| `cost.amount` | number or null | yes |   | Minor units, for price |
+| `cost.currency` | string or null | yes |   |   |
+| `cost.free` | object or null | yes |   | With this one used |
+| `cost.free.left` | number | yes |   |   |
+| `cost.free.of` | number | yes |   |   |
+| `cost.free.per` | `"month"`, `"year"` | yes |   |   |
+| `cost.pass` | object or null | yes |   |   |
+| `cost.pass.title` | string | yes |   |   |
+| `cost.pass.left` | number or null | yes |   |   |
+| `link` | object | yes |   |   |
+| `link.sent` | `"email"`, `"member"`, `"none"` | yes |   | email: it was emailed to them; none: they give their details at the desk; else pass url on to them yourself |
+| `link.url` | string or null | yes |   | Their page, when it is yours to pass on. Shown once |
+
+## me.guests.cancel
+
+Take back a guest you are bringing, as a signed-in customer. You keep your own place. They are told by email when we have their address.
+
+|  |  |
+| --- | --- |
+| Permission | `records:write` |
+| Risk | `write` |
+| Audiences | `customer` |
+| Also | host-internal (`hostInternal`); not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `id` | string | yes | min length 1, max length 64 | The guest's visit (gvi_…) |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `id` | string | yes |   |   |
+
+## me.guests.check
+
+What it would cost to bring somebody to a class, a room you have booked, or for a visit on a day, as a signed-in customer; refused with why you can't. guest, somebody you brought before, is checked too. bookBoth says that your own place is booked with it. Read-only.
+
+|  |  |
+| --- | --- |
+| Permission | `records:read` |
+| Risk | `read` |
+| Audiences | `customer` |
+| Also | host-internal (`hostInternal`); not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `to` | object | yes |   | What to bring them to |
+| `guest` | object |   |   |   |
+| `guest.visitId` | string | yes | min length 1, max length 64 | The guest's visit (gvi_…) |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `title` | string | yes |   |   |
+| `startsAt` | string | yes |   |   |
+| `allDay` | boolean | yes |   |   |
+| `timezone` | string | yes |   |   |
+| `bookBoth` | boolean | yes |   |   |
+| `cost` | object | yes |   |   |
+| `cost.pay` | `"free"`, `"pass"`, `"price"`, `"none"`, `"room"` | yes |   | free: one of a plan's free guest visits; pass: a visit from one of their passes; price: an amount; none: nothing; room: the room's own price is for everybody it is booked for |
+| `cost.amount` | number or null | yes |   | Minor units, for price |
+| `cost.currency` | string or null | yes |   |   |
+| `cost.free` | object or null | yes |   | With this one used |
+| `cost.free.left` | number | yes |   |   |
+| `cost.free.of` | number | yes |   |   |
+| `cost.free.per` | `"month"`, `"year"` | yes |   |   |
+| `cost.pass` | object or null | yes |   |   |
+| `cost.pass.title` | string | yes |   |   |
+| `cost.pass.left` | number or null | yes |   |   |
+
+## me.guests.link
+
+A new link for a guest you are bringing, as a signed-in customer: emailed again, or given to you to pass on. The one before it stops working. At most 5 for one visit.
+
+|  |  |
+| --- | --- |
+| Permission | `records:write` |
+| Risk | `write` |
+| Audiences | `customer` |
+| Also | host-internal (`hostInternal`); not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `id` | string | yes | min length 1, max length 64 | The guest's visit (gvi_…) |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `sent` | `"email"`, `"member"`, `"none"` | yes |   | email: it was emailed to them; none: they give their details at the desk; else pass url on to them yourself |
+| `url` | string or null | yes |   | Their page, when it is yours to pass on. Shown once |
 
 ## me.health
 

@@ -53,7 +53,7 @@ Check a person in: they came, with or without something booked. What they are bo
 | `personId` | string | yes | min length 1, max length 64 | The person (per_…) |
 | `location` | string |   | min length 1, max length 64 | The location (loc_…); left out, the main one |
 | `anyway` | object |   |   | Let them in although something stops them. Kept with the visit. |
-| `anyway.rules` | array of `"on_hold"`, `"paused"`, `"no_plan"`, `"not_here"`, `"closed"`, `"plan_hours"`, `"bookings_only"`, `"staffed_only"`, `"needs"`, `"birth_date_needed"`, `"too_young"`, `"with_adult"`, `"sign_alone"`, `"sign"`, `"owing"` | yes | at least 1, at most 15 | The reasons you were shown. Any other still stops them |
+| `anyway.rules` | array of `"on_hold"`, `"paused"`, `"no_plan"`, `"not_here"`, `"closed"`, `"plan_hours"`, `"bookings_only"`, `"staffed_only"`, `"needs"`, `"guest_limit"`, `"guest_age"`, `"guest_member"`, `"birth_date_needed"`, `"too_young"`, `"with_adult"`, `"sign_alone"`, `"sign"`, `"owing"` | yes | at least 1, at most 18 | The reasons you were shown. Any other still stops them |
 | `anyway.reason` | string | yes | min length 1, max length 300 | Why, in your words |
 
 ### Output
@@ -62,7 +62,7 @@ Check a person in: they came, with or without something booked. What they are bo
 | --- | --- | --- | --- | --- |
 | `result` | `"checked_in"`, `"already"`, `"refused"` | yes |   |   |
 | `reason` | object or null | yes |   |   |
-| `reason.code` | `"on_hold"`, `"paused"`, `"no_plan"`, `"not_here"`, `"closed"`, `"plan_hours"`, `"bookings_only"`, `"staffed_only"`, `"needs"`, `"birth_date_needed"`, `"too_young"`, `"with_adult"`, `"sign_alone"`, `"sign"`, `"owing"` | yes |   |   |
+| `reason.code` | `"on_hold"`, `"paused"`, `"no_plan"`, `"not_here"`, `"closed"`, `"plan_hours"`, `"bookings_only"`, `"staffed_only"`, `"needs"`, `"guest_limit"`, `"guest_age"`, `"guest_member"`, `"birth_date_needed"`, `"too_young"`, `"with_adult"`, `"sign_alone"`, `"sign"`, `"owing"` | yes |   |   |
 | `reason.label` | string | yes |   | What stops them, in a few words, for staff |
 | `reason.words` | string or null | yes |   | The sentence the person reads; null for an AI |
 | `reason.step` | `"message"`, `"pay"`, `"sign"`, `"birth_date"`, `"book"`, `"plans"`, `"wait"`, `"health"` | yes |   | What puts it right |
@@ -75,6 +75,9 @@ Check a person in: they came, with or without something booked. What they are bo
 | `ticked.startsAt` | string | yes |   |   |
 | `ticked.came` | boolean | yes |   | Ticked as here already |
 | `at` | string or null | yes |   | When they came in |
+| `checkId` | boolean | yes |   | Look at a photo ID: no picture is held of a guest, or of who said no to one |
+| `guestOf` | string or null | yes |   | Who brings them, for somebody's guest |
+| `guests` | array of string | yes |   | Who this person brings now, by first name |
 
 ## visit.list
 
@@ -106,6 +109,7 @@ Visits, newest first: with personId one person's, else everyone who came to a lo
 | `items[].at` | string | yes |   |   |
 | `items[].how` | `"tablet"`, `"code"`, `"staff"`, `"door"`, `"class"` | yes |   |   |
 | `items[].title` | string or null | yes |   | What they came for, when it was booked |
+| `items[].guestOf` | string or null | yes |   | Who brought them, for somebody's guest |
 | `items[].by` | string or null | yes |   | Who on the staff let them in |
 | `items[].passed` | string or null | yes |   | What staff let them past, in a few words |
 | `items[].reason` | string or null | yes |   | Why, as staff said it; null for an AI |

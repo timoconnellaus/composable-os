@@ -2,6 +2,7 @@
 // to, who they are, what to sign, and then how to get in. It is theirs for that one visit and ends
 // with it. Emailed when there is an address, and then never shown to who brings them; else given to
 // the member to pass on. What it shows is what was typed for this visit, never what is on a record.
+import { jsonColumn } from "@composable-os/db";
 import type { CompiledQuery } from "kysely";
 import { ageOn } from "../ages/dates.ts";
 import { loadAgeSettings } from "../ages/settings.ts";
@@ -300,7 +301,7 @@ export async function confirm(
 }
 
 export const passedOf = (visit: Pick<GuestVisit, "passed">): string[] =>
-  (typeof visit.passed === "string" ? JSON.parse(visit.passed) : visit.passed) as string[];
+  jsonColumn<string[]>(visit.passed);
 
 /** Whether a parent or guardian signs for them: as held, or by the date they give now. */
 async function under(ctx: HandlerContext, personId: string, born: string | null): Promise<boolean> {

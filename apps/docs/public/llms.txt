@@ -260,6 +260,12 @@
 - [Getting in: operations](https://docs.composableos.dev/capabilities/getting-in/operations/)
 - [Getting in: permissions](https://docs.composableos.dev/capabilities/getting-in/permissions/)
 - [Getting in: screens](https://docs.composableos.dev/capabilities/getting-in/screens/)
+- [Guests: behaviours](https://docs.composableos.dev/capabilities/guests/behaviours/)
+- [Guests: decisions](https://docs.composableos.dev/capabilities/guests/decisions/)
+- [Guests](https://docs.composableos.dev/capabilities/guests/): A member brings a friend to a class, a room or a visit, and the friend signs on a page of their own first.
+- [Guests: operations](https://docs.composableos.dev/capabilities/guests/operations/)
+- [Guests: permissions](https://docs.composableos.dev/capabilities/guests/permissions/)
+- [Guests: screens](https://docs.composableos.dev/capabilities/guests/screens/)
 - [Health answers that hold: behaviours](https://docs.composableos.dev/capabilities/health-holds/behaviours/)
 - [Health answers that hold: decisions](https://docs.composableos.dev/capabilities/health-holds/decisions/)
 - [Health answers that hold](https://docs.composableos.dev/capabilities/health-holds/): What a yes on a health question does, a doctor's letter sent from the app, and staff saying somebody can train.
@@ -470,6 +476,7 @@
 - [native-chat](https://docs.composableos.dev/reference/blocks/native-chat/): An open chat's page (stage 159; the mock-up .kim/mockups/gym/community/member-app.html#run): who it is with along the top, what was said, and the box to write in along the foot, over the keyboard.
 - [native-family](https://docs.composableos.dev/reference/blocks/native-family/): A page of the family screens, for the mobile app: its way back, what went wrong, and its buttons at the bottom.
 - [native-get-in](https://docs.composableos.dev/reference/blocks/native-get-in/): Get in, for a customer's phone app (stage 169, ADR 2291): the small button across from a tab's title (the shell's `headerRight`), which opens the door code or says why the door won't open yet.
+- [native-guests](https://docs.composableos.dev/reference/blocks/native-guests/): \"Bring a friend\" (stage 181), from the phone app's Account: the free guest visits left and when they start again, who is coming and what they have still to do, and the way to bring somebody.
 - [native-health](https://docs.composableos.dev/reference/blocks/native-health/): Your health (stage 177, ADR 2372), in a member's phone app: what staff need before they, or their child, can train, sent from here, and once it is read, until when they are OK to train and the one line their coaches see.
 - [native-locations](https://docs.composableos.dev/reference/blocks/native-locations/): The location a tab of a customer's phone app is about (stage 168): chips to pick it under the tab's title, and the picked one with whether it is open, which opens its page.
 - [native-my-agreements](https://docs.composableos.dev/reference/blocks/native-my-agreements/): My agreements (stage 44 step 5), for the mobile app: what the signed-in member and each child linked to them has agreed to (the document, the version, when, how and by whom), what is due (with a notice when a document changed), the signed PDF, and a health form's answers to update.
@@ -657,6 +664,7 @@
 - [web-conversation](https://docs.composableos.dev/reference/blocks/web-conversation/): A person's texts (stage 98, ADR 1320), for the web: every text to and from one person, with the box to write the next one under them.
 - [web-family](https://docs.composableos.dev/reference/blocks/web-family/): A parent or guardian signs that a child may join (stage 163, ADR 2232), for the web: shown in place when the host refused a booking or a plan until it is done (`guardian_signs`), or from Family.
 - [web-gift-card](https://docs.composableos.dev/reference/blocks/web-gift-card/): Buying a gift card (stage 155), for the web: an amount, who it is for and their email, a message, and the day it is sent.
+- [web-guests](https://docs.composableos.dev/reference/blocks/web-guests/): \"Bring a friend\" (stage 181), for the web: the free guest visits left and when they start again, who is coming and what they have still to do, and bringing somebody to a class or a room they have booked, or for a visit.
 - [web-locations](https://docs.composableos.dev/reference/blocks/web-locations/): One location's page on the company's website (stage 168, ADR 2286), for anyone: what it looks like, where it is and how to get in, what it has, and its hours.
 - [web-my-agreements](https://docs.composableos.dev/reference/blocks/web-my-agreements/): My agreements (stage 44 step 5), for the web: what the signed-in member, and each child linked to them, has agreed to (each document, the version, when, how and by whom), what is due (with a notice when a document changed and must be agreed to again), the signed PDF, and a health form's answers to update.
 - [web-note-composer](https://docs.composableos.dev/reference/blocks/web-note-composer/): The note composer (stage 56 step 2), for the web: a staff screen writes a note about a Person (and, beside them, a class, a session, a job): it picks a kind, fills the kind's template (or writes the note, for a kind with none) and picks who reads it from the levels the host lists for that kind.

@@ -11618,7 +11618,7 @@
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 81,
-                    "description": "A class, or the member's own room booking"
+                    "description": "A class, or the customer's own room booking"
                   },
                   "id": {
                     "type": "string",
@@ -11783,7 +11783,7 @@
           },
           "bookedBoth": {
             "type": "boolean",
-            "description": "The member's own place was booked with it"
+            "description": "The customer's own place was booked with it"
           },
           "cost": {
             "type": "object",
@@ -11890,10 +11890,10 @@
                   "member",
                   "none"
                 ],
-                "description": "email: it was emailed to them; member: pass url on to them yourself; none: they give their details at the desk"
+                "description": "email: it was emailed to them; none: they give their details at the desk; else pass url on to them yourself"
               },
               "url": {
-                "description": "For member: their page. Shown once",
+                "description": "Their page, when it is yours to pass on. Shown once",
                 "type": [
                   "string",
                   "null"
@@ -12048,7 +12048,7 @@
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 81,
-                    "description": "A class, or the member's own room booking"
+                    "description": "A class, or the customer's own room booking"
                   },
                   "id": {
                     "type": "string",
@@ -12263,10 +12263,10 @@
               "member",
               "none"
             ],
-            "description": "email: it was emailed to them; member: pass url on to them yourself; none: they give their details at the desk"
+            "description": "email: it was emailed to them; none: they give their details at the desk; else pass url on to them yourself"
           },
           "url": {
-            "description": "For member: their page. Shown once",
+            "description": "Their page, when it is yours to pass on. Shown once",
             "type": [
               "string",
               "null"

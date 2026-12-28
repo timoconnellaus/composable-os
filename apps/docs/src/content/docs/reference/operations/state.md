@@ -65,3 +65,4 @@ From a tool: which state a requested move (such as `cancel`) would move a record
 | `adultToo.name` | string | yes |   |   |
 | `adultToo.self` | boolean | yes |   | The one asking |
 | `adultToo.makeUp` | boolean | yes |   | They get a make-up for it (`allowance.makeUp`): said to them and to staff only |
+| `guests` | array of string | yes |   | The first names of the guests they bring, whose places are given back with it |

@@ -354,9 +354,7 @@ function Booked({ done, onClose }: { done: Brought; onClose: () => void }) {
       </p>
       {url ? (
         <div className="grid gap-1.5">
-          <label htmlFor={id} className="text-sm font-medium">
-            Their link
-          </label>
+          <FieldLabel htmlFor={id}>Their link</FieldLabel>
           <div className="flex gap-2">
             <Input id={id} readOnly value={url} onFocus={(event) => event.target.select()} />
             <Button

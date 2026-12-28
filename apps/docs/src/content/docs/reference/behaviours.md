@@ -84,6 +84,12 @@ A record that keeps what its person said about the gear (see BringOfSpec, ADR 23
 
 Declared as `bringOf: BringOfSpec` on an object. Declared by: [`bookings.roombooking`](/packs/bookings/data-model/), [`bookings.booking`](/packs/bookings/data-model/), [`bookings.appointment`](/packs/bookings/data-model/).
 
+## guests
+
+Members may bring somebody to it (see GuestsSpec, ADR 2410). Shipped extensions only.
+
+Declared as `guests: GuestsSpec` on an object. Declared by: [`bookings.roombooking`](/packs/bookings/data-model/), [`bookings.booking`](/packs/bookings/data-model/).
+
 ## whoCan
 
 Who can have it (see WhoCanSpec, ADR 2300): new people, people coming back, locals, people with proof, families, people on a plan. Asked by the host when someone buys it.

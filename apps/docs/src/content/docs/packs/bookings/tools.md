@@ -1126,12 +1126,14 @@ A class's list for staff: the class (as on the day view) and every booking of it
 | `bookings[].cancelBy` | string or null | yes |   | While booked: until when a cancel is in time and gives the use back (ISO 8601), as the host says (as on mine); null once a cancel would be late, or when not booked |
 | `bookings[].healthNote` | boolean or null | yes |   | A yes on their current health form: a mark only (staff who may read health answers open it from the Person page). Null when not shown. |
 | `bookings[].healthLine` | string or null | yes |   | What the staff who read health answers wrote for a staff member (stage 177), such as "No jumping until 1 May". Null when there is none or it is not shown. |
-| `bookings[].care` | object or null | yes |   | Photos, signing and whether there is somebody to call: marks only. Null when not shown |
+| `bookings[].care` | object or null | yes |   | Photos, signing, whether there is somebody to call, and who brings a guest: marks only. Null when not shown |
 | `bookings[].care.photos` | object or null | yes |   | Whether photos of them may be used; null: not answered, or not asked here |
 | `bookings[].care.photos.app` | boolean or null | yes |   |   |
 | `bookings[].care.photos.ads` | boolean or null | yes |   |   |
 | `bookings[].care.sign` | `"due"`, `"witness"` or null | yes |   | What a signature still waits for |
 | `bookings[].care.care` | boolean | yes |   | There is somebody to call, or a child's care details (careOf) |
+| `bookings[].care.guestOf` | string or null | yes |   | Who brings them, for a customer's guest |
+| `bookings[].care.checkId` | boolean | yes |   | No photo is held of a guest, or of who said no to one |
 | `bookings[].onHold` | boolean or null | yes |   | They are on hold: a mark only, never why. Null when not shown. |
 | `bookings[].passedOver` | string or null | yes |   | While waiting: why a free place could not be theirs (what they hold) |
 | `bookings[].waitlist` | object or null | yes |   | Asked about a place, or told of one; null when neither |
@@ -1243,12 +1245,14 @@ A class's list for its staff member: the class (as on the day view) and every bo
 | `bookings[].waitlist.toldAt` | string or null | yes |   | When they were last told that a place was free to whoever took it first |
 | `bookings[].healthNote` | boolean or null | yes |   | A yes on their current health form: a mark only (staff who may read health answers open it from the Person page). Null when not shown. |
 | `bookings[].healthLine` | string or null | yes |   | What the staff who read health answers wrote for a staff member (stage 177), such as "No jumping until 1 May". Null when there is none or it is not shown. |
-| `bookings[].care` | object or null | yes |   | Photos, signing and whether there is somebody to call: marks only. Null when not shown |
+| `bookings[].care` | object or null | yes |   | Photos, signing, whether there is somebody to call, and who brings a guest: marks only. Null when not shown |
 | `bookings[].care.photos` | object or null | yes |   | Whether photos of them may be used; null: not answered, or not asked here |
 | `bookings[].care.photos.app` | boolean or null | yes |   |   |
 | `bookings[].care.photos.ads` | boolean or null | yes |   |   |
 | `bookings[].care.sign` | `"due"`, `"witness"` or null | yes |   | What a signature still waits for |
 | `bookings[].care.care` | boolean | yes |   | There is somebody to call, or a child's care details (careOf) |
+| `bookings[].care.guestOf` | string or null | yes |   | Who brings them, for a customer's guest |
+| `bookings[].care.checkId` | boolean | yes |   | No photo is held of a guest, or of who said no to one |
 | `bookings[].online` | boolean | yes |   | They join online, and take no place in the room |
 | `bookings[].onHold` | boolean or null | yes |   | They are on hold: a mark only, never why. Null when not shown. |
 | `bookings[].adult` | object or null | yes |   | The adult coming with them, by first name; null when nobody is needed |
