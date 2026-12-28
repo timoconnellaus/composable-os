@@ -4,10 +4,8 @@ import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
   DropdownMenuContent,
-  DropdownMenuItem,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
-  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@composable-os/ui/components/dropdown-menu";
 import { toast } from "@composable-os/ui/components/sonner";
@@ -18,7 +16,7 @@ import {
   CopyIcon,
   DumbbellIcon,
   PlusIcon,
-  Trash2Icon,
+  XIcon,
 } from "lucide-react";
 import { Fragment, type ReactNode, useRef, useState } from "react";
 import {
@@ -228,7 +226,7 @@ function SetRows({
                   {FIELDS[f].head}
                 </th>
               ))}
-              <th className={cn(cell, "w-11 font-medium")}>
+              <th className={cn(cell, "w-20 pr-1.5 text-right font-medium")}>
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
                     <Button variant="ghost" size="icon-sm" aria-label="Fields" className="my-0.5">
@@ -259,26 +257,14 @@ function SetRows({
           </thead>
           <tbody>
             {sets.map((set, i) => (
-              <tr key={set.id} className={cn("border-t border-border", ROW[set.type])}>
+              <tr key={set.id} className={cn("group/set border-t border-border", ROW[set.type])}>
                 <th scope="row" className="font-normal">
                   <SetMenu
                     label={labels[i] ?? ""}
                     set={set}
-                    only={sets.length === 1}
-                    full={sets.length >= MAX_SETS}
                     onType={(t) =>
                       setSets(sets.map((s) => (s.id === set.id ? { ...s, type: t } : s)))
                     }
-                    onDuplicate={() => {
-                      const id = Math.max(...sets.map((s) => s.id)) + 1;
-                      setSets(sets.toSpliced(i + 1, 0, { ...set, id }));
-                    }}
-                    onRemove={() => {
-                      setSets(sets.filter((s) => s.id !== set.id));
-                      toast("Set removed", {
-                        action: { label: "Undo", onClick: () => onChange(exercise) },
-                      });
-                    }}
                   />
                 </th>
                 {shown.map((f) => (
@@ -301,7 +287,41 @@ function SetRows({
                     />
                   </td>
                 ))}
-                <td />
+                <td className="p-0 pr-1.5">
+                  {/* A mouse sees them on its row; with no mouse to hover with, they always show. */}
+                  <div className="flex justify-end opacity-100 [@media(hover:hover)]:not-focus-within:not-group-hover/set:opacity-0">
+                    <Button
+                      variant="ghost"
+                      size="icon-sm"
+                      aria-label={`Duplicate set ${labels[i]}`}
+                      title="Duplicate set"
+                      className="text-muted-foreground"
+                      disabled={sets.length >= MAX_SETS}
+                      onClick={() => {
+                        const id = Math.max(...sets.map((s) => s.id)) + 1;
+                        setSets(sets.toSpliced(i + 1, 0, { ...set, id }));
+                      }}
+                    >
+                      <CopyIcon aria-hidden />
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="icon-sm"
+                      aria-label={`Remove set ${labels[i]}`}
+                      title="Remove set"
+                      className="text-muted-foreground"
+                      disabled={sets.length === 1}
+                      onClick={() => {
+                        setSets(sets.filter((s) => s.id !== set.id));
+                        toast("Set removed", {
+                          action: { label: "Undo", onClick: () => onChange(exercise) },
+                        });
+                      }}
+                    >
+                      <XIcon aria-hidden />
+                    </Button>
+                  </div>
+                </td>
               </tr>
             ))}
           </tbody>
@@ -323,19 +343,11 @@ function SetRows({
 function SetMenu({
   label,
   set,
-  only,
-  full,
   onType,
-  onDuplicate,
-  onRemove,
 }: {
   label: string;
   set: ProgramSet;
-  only: boolean;
-  full: boolean;
   onType: (type: SetType) => void;
-  onDuplicate: () => void;
-  onRemove: () => void;
 }) {
   return (
     <DropdownMenu>
@@ -356,15 +368,6 @@ function SetMenu({
             </DropdownMenuRadioItem>
           ))}
         </DropdownMenuRadioGroup>
-        <DropdownMenuSeparator />
-        <DropdownMenuItem disabled={full} onSelect={onDuplicate}>
-          <CopyIcon aria-hidden />
-          Duplicate set
-        </DropdownMenuItem>
-        <DropdownMenuItem variant="destructive" disabled={only} onSelect={onRemove}>
-          <Trash2Icon aria-hidden />
-          Remove set
-        </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
   );
