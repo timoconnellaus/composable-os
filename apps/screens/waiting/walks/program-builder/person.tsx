@@ -14,7 +14,6 @@ import { useContext } from "react";
 import { singlesOf } from "./alternatives.ts";
 import {
   type History,
-  type LevelRef,
   type Person,
   PersonContext,
   type Session,
@@ -30,6 +29,7 @@ import {
   secondsOf,
   setGroups,
   setText,
+  sourceKey,
   type WeightUnit,
 } from "./model.ts";
 import { leaveToast } from "./notes.tsx";
@@ -199,14 +199,14 @@ function CurrentLevel({
   const person = useContext(PersonContext)?.person;
   const unit = useContext(WeightUnitContext);
   const pick = usePick(progression);
-  const actions = useSetCurrent(progression.key)(pick);
+  const actions = useSetCurrent(sourceKey(progression))(pick);
   if (!person) return null;
-  const current = person.currentLevels[progression.key];
-  const level = levels.find((l) => l.key === current?.key);
+  const current = person.currentLevels[sourceKey(progression)];
+  const level = levels.find((l) => sourceKey(l) === current?.key);
   const done = level && person.history[pastKey(level)];
   const history = !level?.parts && done?.type === level?.type ? done : undefined;
   const times = timesOf(levels, person, unit);
-  const same = !!pick && pick.key === current?.key;
+  const same = !!pick && sourceKey(pick) === current?.key;
   // Each of its exercises says its own.
   if (same && pick.parts) return null;
   const words = current ? `Current level: ${current.name}` : "No current level";
@@ -242,7 +242,7 @@ export function PastOfLevel({
   const unit = useContext(WeightUnitContext);
   const { person, history } = useHistory(level);
   if (!person || !level.name) return null;
-  const current = person.currentLevels[progression.key]?.key === level.key;
+  const current = person.currentLevels[sourceKey(progression)]?.key === sourceKey(level);
   if (open || level.parts) return current ? <PastLine>Current level</PastLine> : null;
   const before = current ? "Current level · " : "";
   if (!history) return <PastLine>{before + NONE}</PastLine>;
@@ -258,8 +258,10 @@ export function PastOfLevel({
 /** The level the program asks for: the one the coach picked, or else the one the person is on. */
 export function usePick(progression: ProgramExercise) {
   const person = useContext(PersonContext)?.person;
-  const key = progression.pick ?? person?.currentLevels[progression.key]?.key;
-  return progression.levels?.find((l) => l.key === key);
+  const current = person?.currentLevels[sourceKey(progression)]?.key;
+  return progression.levels?.find((l) =>
+    progression.pick ? l.key === progression.pick : sourceKey(l) === current,
+  );
 }
 
 /** Which level the program asks for, each with the last time the person did it. */
@@ -274,7 +276,7 @@ export function LevelPick({
   const unit = useContext(WeightUnitContext);
   const pick = usePick(progression);
   if (!person) return null;
-  const current = person.currentLevels[progression.key];
+  const current = person.currentLevels[sourceKey(progression)];
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -299,7 +301,7 @@ export function LevelPick({
                 <DropdownMenuRadioItem key={l.key} value={l.key}>
                   <span>
                     {l.name}
-                    {l.key === current?.key ? (
+                    {sourceKey(l) === current?.key ? (
                       <span className="block text-kind-violet">Current level</span>
                     ) : null}
                   </span>
@@ -322,16 +324,16 @@ export function LevelPick({
 /** Says they are on this level, unless they are already. */
 export function useSetCurrent(progression: string) {
   const context = useContext(PersonContext);
-  return (level: LevelRef | undefined): CardAction[] => {
+  return (level: ProgramExercise | undefined): CardAction[] => {
     if (!context || !level?.name) return [];
     const { person, onCurrent } = context;
     const before = person.currentLevels[progression];
-    if (before?.key === level.key) return [];
+    if (before?.key === sourceKey(level)) return [];
     return [
       {
         label: `Set ${level.name} as ${person.name}’s current level`,
         onSelect: () => {
-          onCurrent(progression, { key: level.key, name: level.name });
+          onCurrent(progression, { key: sourceKey(level), name: level.name });
           toast(`${level.name} is ${person.name}’s current level`, {
             action: {
               label: "Undo",

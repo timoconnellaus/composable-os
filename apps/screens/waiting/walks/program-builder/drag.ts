@@ -1,6 +1,6 @@
-// Dragging an exercise, or a level, in or out of a progression: into a gap it moves; held still over another, the two show as a superset.
+// Dragging a workout, a block, an exercise or a level. In a gap it moves. An exercise held still over another shows as a superset with it, and a closed workout opens.
 import { type PointerEvent, type RefObject, useEffect, useRef, useState } from "react";
-import { moveBlock, type Workout } from "./blocks.ts";
+import { type Block, moveBlock, moveWorkout, type Week } from "./blocks.ts";
 import type { ProgramExercise } from "./model.ts";
 import {
   find,
@@ -29,17 +29,22 @@ interface Gap {
   /** The block it would be in, when it leaves where it is. */
   block?: string;
   stays: boolean;
+  /** The workout it would be in, for a block. */
+  workout?: string;
   /** The progression it would become a level of. */
   into?: string;
 }
-type Target = { kind: "gap" | "block"; gap: Gap } | { kind: "join"; to: string } | undefined;
+type Target =
+  | { kind: "gap" | "block" | "workout"; gap: Gap }
+  | { kind: "join"; to: string }
+  | undefined;
 
 export interface Drag {
   key: string;
   x: number;
   y: number;
   target: Target;
-  /** The exercise it is held still over, and which hold it is, until the two join. */
+  /** The exercise or closed workout it is held still over, and which hold it is. */
   held: { over: string; hold: number } | undefined;
 }
 
@@ -94,8 +99,8 @@ function levelsUnder(list: HTMLElement, groups: Group[], key: string, y: number)
 }
 
 /** Every place it can be put down from here, as it is all laid out now. */
-function gapsFor(list: HTMLElement, workout: Workout, key: string, y: number): Gap[] {
-  const { blocks, groups } = workout;
+function gapsFor(list: HTMLElement, week: Week, key: string, y: number): Gap[] {
+  const { blocks, groups } = week;
   const at = (all: ProgramExercise[]) => all.findIndex((x) => x.key === key);
   const over = levelsUnder(list, groups, key, y);
   if (!over && find(groups, key)?.parts?.as === "superset") return [];
@@ -122,6 +127,8 @@ function gapsFor(list: HTMLElement, workout: Workout, key: string, y: number): G
     const from = first;
     const to = from + groups.filter((g) => g.block === block).length;
     first = to;
+    // Its workout is closed.
+    if (!list.querySelector(`[data-block="${block}"]`)) return [];
     const heading = boxOf(
       list,
       list.querySelector<HTMLElement>(`[data-clock="${block}"]`) ??
@@ -145,19 +152,45 @@ function gapsFor(list: HTMLElement, workout: Workout, key: string, y: number): G
   return mates.length > 1 ? [...gaps, ...gapsWithin(boxes[own]?.cards ?? [], at(mates))] : gaps;
 }
 
-/** Between the blocks, for one that is being moved. */
-function blockGaps(list: HTMLElement, { blocks }: Workout, id: string): Gap[] {
-  const at = blocks.findIndex((b) => b.id === id);
+/** Between the blocks of every open workout, for one that is being moved. */
+function blockGaps(list: HTMLElement, { workouts, blocks }: Week, moving: Block): Gap[] {
+  const at = blocks.indexOf(moving);
+  const box = (what: string, id: string | undefined) =>
+    boxOf(list, list.querySelector<HTMLElement>(`[data-${what}="${id}"]`));
+  return workouts.flatMap(({ id: workout }) => {
+    if (!box("workout-end", workout)) return [];
+    const own = blocks.filter((b) => b.workout === workout);
+    const heading = box("workout", workout)?.bottom ?? 0;
+    return Array.from({ length: own.length + 1 }, (_, n): Gap => {
+      const [last, next] = [own[n - 1], own[n]];
+      const above = box("block-end", last?.id)?.bottom;
+      const below = box("block", next?.id)?.top;
+      const y =
+        above === undefined
+          ? (heading + (below ?? heading + 16)) / 2
+          : below === undefined
+            ? above + 4
+            : (above + below) / 2;
+      const i = next ? blocks.indexOf(next) : last ? blocks.indexOf(last) + 1 : blocks.length;
+      const stays = moving.workout === workout && (i === at || i === at + 1);
+      return { y, inside: false, before: i, workout, stays };
+    });
+  });
+}
+
+/** Between the workouts, for one that is being moved. */
+function workoutGaps(list: HTMLElement, { workouts }: Week, id: string): Gap[] {
+  const at = workouts.findIndex((w) => w.id === id);
   const box = (what: string, i: number) =>
-    boxOf(list, list.querySelector<HTMLElement>(`[data-${what}="${blocks[i]?.id}"]`));
-  return Array.from({ length: blocks.length + 1 }, (_, i) => {
-    const above = box("block-end", i - 1)?.bottom;
-    const below = box("block", i)?.top;
+    boxOf(list, list.querySelector<HTMLElement>(`[data-${what}="${workouts[i]?.id}"]`));
+  return Array.from({ length: workouts.length + 1 }, (_, i) => {
+    const above = (box("workout-end", i - 1) ?? box("workout", i - 1))?.bottom;
+    const below = box("workout", i)?.top;
     const y =
       above === undefined
         ? (below ?? 0) - 8
         : below === undefined
-          ? above + 4
+          ? above + 8
           : (above + below) / 2;
     return { y, inside: false, before: i, stays: i === at || i === at + 1 };
   });
@@ -171,12 +204,13 @@ const inBox = (box: DOMRect | undefined, x: number, y: number, inset = 0) =>
 
 export function useDrag(
   list: RefObject<HTMLElement | null>,
-  workout: Workout,
-  onWorkout: (next: Workout) => void,
+  week: Week,
+  onWeek: (next: Week) => void,
+  onOpen: (workout: string) => void,
 ) {
   const [drag, setDrag] = useState<Drag>();
-  const now = useRef({ workout, onWorkout });
-  now.current = { workout, onWorkout };
+  const now = useRef({ week, onWeek, onOpen });
+  now.current = { week, onWeek, onOpen };
   const stop = useRef<() => void>(undefined);
   useEffect(() => () => stop.current?.(), []);
 
@@ -209,13 +243,17 @@ export function useDrag(
     const look = () => {
       const el = list.current;
       if (!el) return;
-      const { workout } = now.current;
-      const { groups } = workout;
-      if (workout.blocks.some((b) => b.id === key)) {
-        const gap = nearest(blockGaps(el, workout, key), at.y);
-        target = !gap || gap.stays ? undefined : { kind: "block", gap };
+      const { week } = now.current;
+      const { groups } = week;
+      if (week.workouts.some((w) => w.id === key)) {
+        const gap = nearest(workoutGaps(el, week, key), at.y);
+        target = !gap || gap.stays ? undefined : { kind: "workout", gap };
         return;
       }
+      const block = week.blocks.find((b) => b.id === key);
+      const closed = week.workouts.find((w) =>
+        inBox(boxOf(el, el.querySelector<HTMLElement>(`[data-closed="${w.id}"]`)), at.x, at.y),
+      )?.id;
       if (target?.kind === "join") {
         const { to } = target;
         const shown = boxOf(el, el.querySelector<HTMLElement>("[data-joining]"));
@@ -232,34 +270,48 @@ export function useDrag(
       }
       const dragged = find(groups, key);
       // Not one it is in a superset with, and not the progression it is in.
-      const outside = levelsUnder(el, groups, key, at.y)
-        ? []
-        : groups
-            .filter((g) => !g.exercises.some((x) => x.key === key))
-            // In a block with a block type it only takes a place in the round.
-            .filter((g) => !workout.blocks.find((b) => b.id === g.block)?.type)
-            .flatMap((g) => g.exercises)
-            .filter((x) => !holds(x, key));
+      const outside =
+        block || levelsUnder(el, groups, key, at.y)
+          ? []
+          : groups
+              .filter((g) => !g.exercises.some((x) => x.key === key))
+              // In a block with a block type it only takes a place in the round.
+              .filter((g) => !week.blocks.find((b) => b.id === g.block)?.type)
+              .flatMap((g) => g.exercises)
+              .filter((x) => !holds(x, key));
       // A level that is a superset only moves among the levels.
       const under =
-        dragged?.parts?.as === "superset"
+        closed ??
+        (dragged?.parts?.as === "superset"
           ? undefined
           : [...joinableInLevels(groups, key), ...outside].find((x) =>
               inBox(boxOf(el, cardOf(el, x.key)), at.x, at.y, EDGE),
-            )?.key;
+            )?.key);
       if (under !== over || Math.hypot(at.x - still.x, at.y - still.y) > STILL) {
         clearTimeout(timer);
         over = under;
         still = at;
         hold += 1;
-        if (under)
+        if (closed)
+          timer = setTimeout(() => {
+            now.current.onOpen(closed);
+            // Once it is open.
+            requestAnimationFrame(() => {
+              if (!moving) return;
+              look();
+              show();
+            });
+          }, HOLD);
+        else if (under)
           timer = setTimeout(() => {
             target = { kind: "join", to: under };
             show();
           }, HOLD);
       }
-      const gap = nearest(gapsFor(el, workout, key, at.y), at.y);
-      target = !gap || gap.stays ? undefined : { kind: "gap", gap };
+      const gap = closed
+        ? undefined
+        : nearest(block ? blockGaps(el, week, block) : gapsFor(el, week, key, at.y), at.y);
+      target = !gap || gap.stays ? undefined : { kind: block ? "block" : "gap", gap };
     };
     const scroll = () => {
       const page = list.current?.closest("main");
@@ -290,10 +342,12 @@ export function useDrag(
     };
     const onUp = (e?: globalThis.PointerEvent) => {
       if (moving) {
-        const { workout, onWorkout } = now.current;
-        const { groups } = workout;
-        const onGroups = (groups: Group[]) => onWorkout({ ...workout, groups });
-        if (target?.kind === "block") onWorkout(moveBlock(workout, key, target.gap.before));
+        const { week, onWeek } = now.current;
+        const { groups } = week;
+        const onGroups = (groups: Group[]) => onWeek({ ...week, groups });
+        if (target?.kind === "workout") onWeek(moveWorkout(week, key, target.gap.before));
+        else if (target?.kind === "block")
+          onWeek(moveBlock(week, key, target.gap.before, target.gap.workout ?? ""));
         else if (target?.kind === "join") onGroups(join(groups, key, target.to, "after"));
         else if (target?.gap.into)
           onGroups(moveInto(groups, key, target.gap.into, target.gap.before));

@@ -7,13 +7,12 @@ import {
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
 } from "@composable-os/ui/components/dropdown-menu";
-import { Input } from "@composable-os/ui/components/input";
-import { cn } from "@composable-os/ui/lib/utils";
 import { ChevronDownIcon, GripVerticalIcon } from "lucide-react";
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { BLOCK_TYPES, type BlockType } from "./block-types.ts";
 import type { Block } from "./blocks.ts";
 import { type CardAction, CardMenu } from "./exercise-card.tsx";
+import { NameLine } from "./name-line.tsx";
 import { NoteIcon } from "./notes.tsx";
 
 export function BlockHeading({
@@ -46,10 +45,11 @@ export function BlockHeading({
         <span className="pointer-fine:group-hover/block:hidden">{letter}</span>
         <GripVerticalIcon className="hidden size-6 pointer-fine:group-hover/block:block" />
       </span>
-      <BlockName
+      <NameLine
         key={block.name}
-        block={block}
-        letter={letter}
+        label={`Name of block ${letter}`}
+        placeholder="Name this block"
+        name={block.name}
         onName={(name) => onChange({ name })}
       />
       {block.type || picking ? (
@@ -114,40 +114,5 @@ function BlockTypeMenu({
         </DropdownMenuRadioGroup>
       </DropdownMenuContent>
     </DropdownMenu>
-  );
-}
-
-/** Reads as the name until it is pressed. Escape puts back what was there. */
-function BlockName({
-  block,
-  letter,
-  onName,
-}: {
-  block: Block;
-  letter: string;
-  onName: (name: string) => void;
-}) {
-  const [name, setName] = useState(block.name);
-  const dropped = useRef(false);
-  return (
-    <Input
-      aria-label={`Name of block ${letter}`}
-      placeholder="Name this block"
-      value={name}
-      onChange={(e) => setName(e.target.value)}
-      onKeyDown={(e) => {
-        if (e.key === "Escape") dropped.current = true;
-        if (e.key === "Enter" || e.key === "Escape") e.currentTarget.blur();
-      }}
-      onBlur={() => {
-        if (dropped.current) setName(block.name);
-        else if (name.trim() !== block.name) onName(name.trim());
-        dropped.current = false;
-      }}
-      className={cn(
-        "field-sizing-content h-9 w-auto min-w-20 max-w-full border-transparent px-2 text-xl font-semibold shadow-none hover:border-border md:text-xl",
-        "placeholder:text-base placeholder:font-normal",
-      )}
-    />
   );
 }

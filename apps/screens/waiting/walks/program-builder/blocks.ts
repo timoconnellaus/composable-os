@@ -1,10 +1,22 @@
-// A workout's blocks, in order, and the exercises in each. The groups are one list, block by block.
+// A week's workouts in order, the blocks in each and the exercises in those. Blocks and groups are one list each, workout by workout.
 import type { BlockSettings, BlockType } from "./block-types.ts";
-import type { ProgramExercise } from "./model.ts";
+import { type ProgramExercise, pastKey, sourceKey } from "./model.ts";
 import { type Group, single } from "./supersets.ts";
+
+export interface Workout {
+  id: string;
+  /** Optional: without one it goes by its place, like Workout 1. */
+  name: string;
+  /** Words for the member. */
+  note?: string;
+  /** Words only coaches see. */
+  coachNote?: string;
+}
 
 export interface Block extends BlockSettings {
   id: string;
+  /** The workout it is in. */
+  workout: string;
   /** Optional: the letter comes from its place. */
   name: string;
   /** Words for the member. */
@@ -28,38 +40,56 @@ const firstRounds = (own: Group[]): Pick<Block, "rounds" | "rest"> => ({
   rest: own.find((g) => g.exercises.length > 1)?.rest || "1:30",
 });
 
-export interface Workout {
+export interface Week {
+  workouts: Workout[];
   blocks: Block[];
   groups: Group[];
 }
 
-export type ChangeWorkout = (change: (workout: Workout) => Workout) => void;
+export type ChangeWeek = (change: (week: Week) => Week) => void;
 
 /** A to Z, then AA. */
 export const letterOf = (i: number): string =>
   (i < 26 ? "" : letterOf(Math.floor(i / 26) - 1)) + String.fromCharCode(65 + (i % 26));
 
-/** A1, A2 and so on, by each exercise's key. */
-export const numbersOf = ({ blocks, groups }: Workout) =>
+/** A1, A2 and so on, by each exercise's key. The letters start again in each workout. */
+export const numbersOf = ({ workouts, blocks, groups }: Week) =>
   new Map(
-    blocks.flatMap((b, i) =>
-      groups
-        .filter((g) => g.block === b.id)
-        .flatMap((g) => g.exercises)
-        .map((x, n) => [x.key, `${letterOf(i)}${n + 1}`] as const),
+    workouts.flatMap((w) =>
+      blocks
+        .filter((b) => b.workout === w.id)
+        .flatMap((b, i) =>
+          groups
+            .filter((g) => g.block === b.id)
+            .flatMap((g) => g.exercises)
+            .map((x, n) => [x.key, `${letterOf(i)}${n + 1}`] as const),
+        ),
     ),
   );
 
-const inOrder = (blocks: Block[], groups: Group[]): Workout => ({
-  blocks,
-  groups: blocks.flatMap((b) => groups.filter((g) => g.block === b.id)),
-});
+export function inOrder(week: Week): Week {
+  const blocks = week.workouts.flatMap((w) => week.blocks.filter((b) => b.workout === w.id));
+  return {
+    workouts: week.workouts,
+    blocks,
+    groups: blocks.flatMap((b) => week.groups.filter((g) => g.block === b.id)),
+  };
+}
+
+const moved = <T extends { id: string }>(all: T[], id: string, before: number): T[] => {
+  const at = all.findIndex((x) => x.id === id);
+  const moving = all[at];
+  return moving
+    ? all.toSpliced(at, 1).toSpliced(before > at ? before - 1 : before, 0, moving)
+    : all;
+};
 
 /**
  * Run another way. A block type has every exercise in the round, so a superset comes apart, and what
  * is still side by side goes back together when the block type goes.
  */
-export function withType({ blocks, groups }: Workout, id: string, type?: BlockType): Workout {
+export function withType(week: Week, id: string, type?: BlockType): Week {
+  const { blocks, groups } = week;
   const apart = (g: Group): Group[] =>
     g.exercises.length === 1
       ? [g]
@@ -71,73 +101,144 @@ export function withType({ blocks, groups }: Workout, id: string, type?: BlockTy
       : [...all, was ? { ...g, ...was } : g];
   };
   const own = groups.filter((g) => g.block === id);
-  return inOrder(
-    blocks.map((b) =>
+  return inOrder({
+    ...week,
+    blocks: blocks.map((b) =>
       b.id === id
         ? { ...(type === "rounds" || type === "forTime" ? firstRounds(own) : {}), ...b, type }
         : b,
     ),
-    [
+    groups: [
       ...groups.filter((g) => g.block !== id),
       ...(type ? own.flatMap(apart) : own.reduce(together, [])),
     ],
-  );
+  });
 }
 
-/** Before the block that stands at `before` now. */
-export function moveBlock({ blocks, groups }: Workout, id: string, before: number): Workout {
-  const at = blocks.findIndex((b) => b.id === id);
-  const moving = blocks[at];
-  if (!moving) return { blocks, groups };
-  return inOrder(
-    blocks.toSpliced(at, 1).toSpliced(before > at ? before - 1 : before, 0, moving),
-    groups,
-  );
-}
+/** Into this workout, before the block that stands at `before` now. */
+export const moveBlock = (week: Week, id: string, before: number, workout: string): Week =>
+  inOrder({
+    ...week,
+    blocks: moved(week.blocks, id, before).map((b) => (b.id === id ? { ...b, workout } : b)),
+  });
 
-export const withoutBlock = ({ blocks, groups }: Workout, id: string): Workout => ({
-  blocks: blocks.filter((b) => b.id !== id),
-  groups: groups.filter((g) => g.block !== id),
+/** Before the workout that stands at `before` now. */
+export const moveWorkout = (week: Week, id: string, before: number): Week =>
+  inOrder({ ...week, workouts: moved(week.workouts, id, before) });
+
+export const withoutBlock = (week: Week, id: string): Week => ({
+  ...week,
+  blocks: week.blocks.filter((b) => b.id !== id),
+  groups: week.groups.filter((g) => g.block !== id),
 });
 
-export const withBlock = (
-  { blocks, groups }: Workout,
-  block: Block,
-  at: number,
-  its: Group[],
-): Workout => inOrder(blocks.toSpliced(at, 0, block), [...groups, ...its]);
+export const withBlock = (week: Week, block: Block, at: number, its: Group[]): Week =>
+  inOrder({
+    ...week,
+    blocks: week.blocks.toSpliced(at, 0, block),
+    groups: [...week.groups, ...its],
+  });
+
+/** One workout, with its blocks and their exercises. */
+export function onlyWorkout({ workouts, blocks, groups }: Week, id: string): Week {
+  const own = blocks.filter((b) => b.workout === id);
+  return {
+    workouts: workouts.filter((w) => w.id === id),
+    blocks: own,
+    groups: groups.filter((g) => own.some((b) => b.id === g.block)),
+  };
+}
+
+export const withoutWorkout = (week: Week, id: string): Week =>
+  inOrder({ ...week, workouts: week.workouts.filter((w) => w.id !== id) });
+
+export const withWorkout = (week: Week, its: Week, at: number): Week =>
+  inOrder({
+    workouts: week.workouts.toSpliced(at, 0, ...its.workouts),
+    blocks: [...week.blocks, ...its.blocks],
+    groups: [...week.groups, ...its.groups],
+  });
+
+export const newBlock = (workout: string): Block => ({
+  id: crypto.randomUUID(),
+  workout,
+  name: "",
+});
+
+/** An empty one, with a block to start in. */
+export function newWorkout(): Week {
+  const id = crypto.randomUUID();
+  return { workouts: [{ id, name: "" }], blocks: [newBlock(id)], groups: [] };
+}
+
+function copyOfExercise(x: ProgramExercise): ProgramExercise {
+  const levels = x.levels?.map(copyOfExercise);
+  const pick = levels?.[x.levels?.findIndex((l) => l.key === x.pick) ?? -1]?.key;
+  return {
+    ...x,
+    key: crypto.randomUUID(),
+    exercise: pastKey(x),
+    copyOf: sourceKey(x),
+    ...(levels ? { levels } : {}),
+    ...(pick ? { pick } : {}),
+    ...(x.parts ? { parts: { ...x.parts, exercises: x.parts.exercises.map(copyOfExercise) } } : {}),
+  };
+}
+
+/** The same workout again, under keys of its own. */
+export function copyOfWorkout(week: Week, id: string): Week {
+  const { workouts, blocks, groups } = onlyWorkout(week, id);
+  const ids = new Map<string, string>();
+  const fresh = (old: string) => {
+    const known = ids.get(old) ?? crypto.randomUUID();
+    ids.set(old, known);
+    return known;
+  };
+  return {
+    workouts: workouts.map((w) => ({ ...w, id: fresh(w.id), name: w.name && `${w.name} copy` })),
+    blocks: blocks.map((b) => ({ ...b, id: fresh(b.id), workout: fresh(b.workout) })),
+    groups: groups.map((g) => ({
+      ...g,
+      id: fresh(g.id),
+      block: fresh(g.block),
+      exercises: g.exercises.map(copyOfExercise),
+      ...(g.was ? { was: { ...g.was, id: fresh(g.was.id) } } : {}),
+    })),
+  };
+}
 
 /** At this place in its block, or as near as the block has. */
-export function withGroup({ blocks, groups }: Workout, group: Group, at: number): Workout {
+export function withGroup(week: Week, group: Group, at: number): Week {
+  const { groups } = week;
   const own = groups.filter((g) => g.block === group.block);
   const others = groups.filter((g) => g.block !== group.block);
-  return inOrder(blocks, [...others, ...own.toSpliced(at, 0, group)]);
+  return inOrder({ ...week, groups: [...others, ...own.toSpliced(at, 0, group)] });
 }
 
 /** A new one at the end of a block, to be named. */
-export const withNew = (workout: Workout, block: string): Workout => {
+export const withNew = (week: Week, block: string): Week => {
   const exercise: ProgramExercise = {
     key: crypto.randomUUID(),
     name: "",
-    type: workout.blocks.find((b) => b.id === block)?.type ? "reps" : "weight-reps",
+    type: week.blocks.find((b) => b.id === block)?.type ? "reps" : "weight-reps",
     moves: ["Down", "Up"],
     added: [],
     sets: [1, 2, 3].map((id) => ({ id, type: "normal", weight: "", reps: "" })),
   };
-  return withGroup(workout, single(exercise, block), workout.groups.length);
+  return withGroup(week, single(exercise, block), week.groups.length);
 };
 
 /** Puts back an exercise that was removed, into its superset if that is still there. */
 export function withBack(
-  workout: Workout,
+  week: Week,
   { group, at, exercise }: { group: Group; at: number; exercise: ProgramExercise },
-): Workout {
+): Week {
   const i = group.exercises.findIndex((x) => x.key === exercise.key);
-  if (!workout.groups.some((g) => g.id === group.id))
-    return withGroup(workout, { ...group, exercises: [exercise] }, at);
+  if (!week.groups.some((g) => g.id === group.id))
+    return withGroup(week, { ...group, exercises: [exercise] }, at);
   return {
-    ...workout,
-    groups: workout.groups.map((g) =>
+    ...week,
+    groups: week.groups.map((g) =>
       g.id === group.id ? { ...g, exercises: g.exercises.toSpliced(i, 0, exercise) } : g,
     ),
   };

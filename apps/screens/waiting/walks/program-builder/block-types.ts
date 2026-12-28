@@ -130,3 +130,27 @@ export const intervalsTime = (block: Typed, exercises: number): string =>
       Math.max(1, exercises) *
       (secondsOf(settingOf(block, "work")) + secondsOf(settingOf(block, "off") || "0:00")),
   );
+
+/** The block type and its main setting, on a closed workout. */
+export function typeText(block: Typed): string | undefined {
+  const at = (setting: Setting) => settingOf(block, setting);
+  const rounds = `${at("rounds")} ${at("rounds") === "1" ? "round" : "rounds"}`;
+  switch (block.type) {
+    case undefined:
+      return undefined;
+    case "rounds":
+      return rounds;
+    case "forTime":
+      return `${rounds} for time`;
+    case "everyMinute":
+      return `Every ${at("every") === "1:00" ? "minute" : at("every")} for ${at("time")}`;
+    case "intervals":
+      return `${rounds} of ${at("work")}${at("off") ? ` on, ${at("off")} off` : ""}`;
+    case "ladder":
+      return `Ladder ${at("from")} to ${at("to")}`;
+    case "deathBy":
+      return BLOCK_TYPES.deathBy.name;
+    default:
+      return `${BLOCK_TYPES[block.type].name} ${at("time")}`;
+  }
+}

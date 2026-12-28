@@ -159,7 +159,7 @@ export function NoteIcon(props: NoteProps) {
         title={written ? name : add}
         className={cn(
           "relative z-10",
-          written ? "bg-muted text-foreground" : "text-muted-foreground",
+          written ? "bg-foreground/10 text-foreground" : "text-muted-foreground",
         )}
       >
         <Icon aria-hidden />

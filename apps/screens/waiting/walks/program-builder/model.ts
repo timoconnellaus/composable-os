@@ -34,6 +34,8 @@ export interface ProgramExercise {
   rounds?: Asks[];
   /** A progression: its levels, easiest first. What it asks for is then theirs. */
   levels?: ProgramExercise[];
+  /** Of a copy: the key of what it was made from, so a person's level is the same in both. */
+  copyOf?: string;
   /** Of a progression in a program for one person: the key of the level the coach picked. */
   pick?: string;
   /** Of a level that is more than one exercise. Its own sets then don't count. */
@@ -50,6 +52,9 @@ export interface Parts {
 
 /** What someone's history of it is kept under. */
 export const pastKey = (x: ProgramExercise) => x.exercise ?? x.key;
+
+/** Which progression or level it is, in every copy. */
+export const sourceKey = (x: ProgramExercise) => x.copyOf ?? x.key;
 
 /** Across the card, always in this order. */
 const ORDER: Field[] = ["weight", "percent", "reps", "distance", "time", "rpe", "tempo", "rest"];

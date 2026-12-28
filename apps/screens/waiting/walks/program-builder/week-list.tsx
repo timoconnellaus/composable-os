@@ -1,25 +1,40 @@
-// The exercises in order. Those done together share one box with a coloured left edge; cards drag to move or join.
+// A week: its workouts down the page, each open or closed, and the exercises of the open ones. Those done together share one box with a coloured left edge; cards drag to move or join.
 import { Button } from "@composable-os/ui/components/button";
 import { toast } from "@composable-os/ui/components/sonner";
 import { cn } from "@composable-os/ui/lib/utils";
 import { DumbbellIcon, PlusIcon } from "lucide-react";
-import { type ReactNode, useRef } from "react";
+import {
+  type CSSProperties,
+  cloneElement,
+  type ReactElement,
+  type ReactNode,
+  useRef,
+  useState,
+} from "react";
 import { AnyExercise } from "./any-exercise.tsx";
 import { BlockHeading } from "./block-heading.tsx";
 import { BlockStrip } from "./block-strip.tsx";
 import { roundOfBlock } from "./block-types.ts";
 import {
   type Block,
-  type ChangeWorkout,
+  type ChangeWeek,
+  copyOfWorkout,
   letterOf,
   moveBlock,
+  moveWorkout,
+  newBlock,
+  newWorkout,
   numbersOf,
+  onlyWorkout,
+  type Week,
   type Workout,
   withBack,
   withBlock,
   withNew,
   withoutBlock,
+  withoutWorkout,
   withType,
+  withWorkout,
 } from "./blocks.ts";
 import { DragContext, type Round, RoundContext } from "./context.ts";
 import { useDrag } from "./drag.ts";
@@ -31,6 +46,10 @@ import { leaveToast } from "./notes.tsx";
 import { ProgressionCard } from "./progression-card.tsx";
 import { filled, find, type Group, join, moveInto, moveOut, without } from "./supersets.ts";
 import { HoldLine, Rest, Tie } from "./tie.tsx";
+import { WorkoutHeading } from "./workout-heading.tsx";
+
+/** Between one workout and the next. */
+const WORKOUT_GAP = "mt-8";
 
 /** Where a group stands in its block, and whether the block goes round. */
 interface Standing {
@@ -39,21 +58,24 @@ interface Standing {
   round: Round | undefined;
 }
 
-export function ExerciseList({
-  workout,
-  onWorkout,
-}: {
-  workout: Workout;
-  onWorkout: ChangeWorkout;
-}) {
-  const { blocks, groups } = workout;
+export function WeekList({ week, onWeek }: { week: Week; onWeek: ChangeWeek }) {
+  const { workouts, blocks, groups } = week;
+  const [open, setOpen] = useState(() => workouts.slice(0, 1).map((w) => w.id));
+  const openWorkout = (id: string, to: boolean) =>
+    setOpen((now) => [...now.filter((o) => o !== id), ...(to ? [id] : [])]);
   const onGroups = (change: (groups: Group[]) => Group[]) =>
-    onWorkout((now) => ({ ...now, groups: change(now.groups) }));
+    onWeek((now) => ({ ...now, groups: change(now.groups) }));
   const list = useRef<HTMLElement>(null);
-  const { drag, onPointerDown } = useDrag(list, workout, (next) => onWorkout(() => next));
+  const { drag, onPointerDown } = useDrag(
+    list,
+    week,
+    (next) => onWeek(() => next),
+    (id) => openWorkout(id, true),
+  );
   const joining = drag?.target?.kind === "join" ? drag.target.to : undefined;
   const dragged = drag && find(groups, drag.key);
   const carried = drag && blocks.find((b) => b.id === drag.key);
+  const carriedWorkout = workouts.findIndex((w) => w.id === drag?.key);
 
   const setExercise = (next: ProgramExercise) =>
     onGroups((all) =>
@@ -62,13 +84,13 @@ export function ExerciseList({
         exercises: g.exercises.map((x) => (x.key === next.key ? next : x)),
       })),
     );
-  const undo = (label: string, back: (now: Workout) => Workout) =>
+  const undo = (label: string, back: (now: Week) => Week) =>
     toast(label, {
       action: {
         label: "Undo",
         onClick: () => {
           leaveToast();
-          onWorkout(back);
+          onWeek(back);
         },
       },
     });
@@ -78,23 +100,60 @@ export function ExerciseList({
     undo("Exercise removed", (now) => withBack(now, { group, at, exercise }));
   };
   const setBlock = (id: string, change: Partial<Block>) =>
-    onWorkout((now) => ({
+    onWeek((now) => ({
       ...now,
       blocks: now.blocks.map((b) => (b.id === id ? { ...b, ...change } : b)),
     }));
-  const blockActions = (block: Block, i: number): CardAction[] => [
+  const nameOf = (w: Workout) => w.name || `Workout ${workouts.indexOf(w) + 1}`;
+  const blockActions = (block: Block): CardAction[] => {
+    const at = blocks.indexOf(block);
+    const beside = (i: number) => blocks[i]?.workout === block.workout;
+    const move = (before: number, workout = block.workout) =>
+      onWeek((now) => moveBlock(now, block.id, before, workout));
+    return [
+      ...(beside(at - 1) ? [{ label: "Move up", onSelect: () => move(at - 1) }] : []),
+      ...(beside(at + 1) ? [{ label: "Move down", onSelect: () => move(at + 2) }] : []),
+      ...workouts
+        .filter((w) => w.id !== block.workout)
+        .map((w) => ({
+          label: `Move to ${nameOf(w)}`,
+          onSelect: () => {
+            move(blocks.length, w.id);
+            undo(`Moved to ${nameOf(w)}`, (now) => moveBlock(now, block.id, at, block.workout));
+          },
+        })),
+      {
+        label: "Remove block",
+        onSelect: () => {
+          const its = groups.filter((g) => g.block === block.id);
+          onWeek((now) => withoutBlock(now, block.id));
+          undo("Block removed", (now) => withBlock(now, block, at, its));
+        },
+      },
+    ];
+  };
+  const workoutActions = (workout: Workout, i: number): CardAction[] => [
     ...(i > 0
-      ? [{ label: "Move up", onSelect: () => onWorkout((w) => moveBlock(w, block.id, i - 1)) }]
+      ? [{ label: "Move up", onSelect: () => onWeek((w) => moveWorkout(w, workout.id, i - 1)) }]
       : []),
-    ...(i < blocks.length - 1
-      ? [{ label: "Move down", onSelect: () => onWorkout((w) => moveBlock(w, block.id, i + 2)) }]
+    ...(i < workouts.length - 1
+      ? [{ label: "Move down", onSelect: () => onWeek((w) => moveWorkout(w, workout.id, i + 2)) }]
       : []),
     {
-      label: "Remove block",
+      label: "Duplicate workout",
       onSelect: () => {
-        const its = groups.filter((g) => g.block === block.id);
-        onWorkout((now) => withoutBlock(now, block.id));
-        undo("Block removed", (now) => withBlock(now, block, i, its));
+        const copy = copyOfWorkout(week, workout.id);
+        onWeek((now) => withWorkout(now, copy, i + 1));
+        undo("Workout duplicated", (now) =>
+          copy.workouts.reduce((w, { id }) => withoutWorkout(w, id), now),
+        );
+      },
+    },
+    {
+      label: "Remove workout",
+      onSelect: () => {
+        onWeek((now) => withoutWorkout(now, workout.id));
+        undo("Workout removed", (now) => withWorkout(now, onlyWorkout(week, workout.id), i));
       },
     },
   ];
@@ -142,6 +201,7 @@ export function ExerciseList({
   };
 
   const order = JSON.stringify([
+    workouts.map((w) => w.id),
     blocks.map((b) => [b.id, b.type]),
     groups.map((g) => [g.block, g.exercises.map((x) => x.key)]),
     joining,
@@ -157,8 +217,11 @@ export function ExerciseList({
       : undefined;
 
   // One flat list, so a card stays the same card (open or not) as it moves in and out of a superset.
-  const rows: ReactNode[] = [];
-  const numbers = numbersOf(workout);
+  const rows: ReactElement<{ style?: CSSProperties }>[] = [];
+  const panels: ReactNode[] = [];
+  const numbers = numbersOf(week);
+  const movesWith = (block: string) =>
+    !!drag && [block, blocks.find((b) => b.id === block)?.workout].includes(drag.key);
   const addGroup = (group: Group, g: number, { first, last, round }: Standing) => {
     const shown = group.exercises.flatMap((x) =>
       dragged && x.key === joining ? [{ x }, { x: dragged, ghost: true }] : [{ x, ghost: false }],
@@ -177,7 +240,7 @@ export function ExerciseList({
           className={cn(
             "relative transition-opacity duration-150",
             i > 0 || round ? "-mt-px" : first ? "mt-2" : "mt-6",
-            !ghost && [x.key, group.block].includes(drag?.key ?? "") && "opacity-40",
+            !ghost && (x.key === drag?.key || movesWith(group.block)) && "opacity-40",
           )}
         >
           {tied ? <Tie first={i === 0} faint={!ghost && drag?.held?.over === x.key} /> : null}
@@ -221,7 +284,7 @@ export function ExerciseList({
           data-rest={group.id}
           className={cn(
             "relative -mt-px transition-opacity duration-150",
-            group.block === drag?.key && "opacity-40",
+            movesWith(group.block) && "opacity-40",
           )}
         >
           <Tie first={false} foot />
@@ -235,22 +298,22 @@ export function ExerciseList({
         </div>,
       );
   };
-  blocks.forEach((block, i) => {
-    const faint = block.id === drag?.key && "opacity-40";
+  const addBlock = (block: Block, i: number) => {
+    const faint = movesWith(block.id) && "opacity-40";
     rows.push(
       <div
         key={`block ${block.id}`}
         data-row={`block ${block.id}`}
         data-block={block.id}
         onPointerDown={(e) => onPointerDown(e, block.id)}
-        className={cn("transition-opacity duration-150", i > 0 && "mt-10", faint)}
+        className={cn("transition-opacity duration-150", i > 0 ? "mt-10" : "mt-6", faint)}
       >
         <BlockHeading
           block={block}
           letter={letterOf(i)}
           onChange={(change) => setBlock(block.id, change)}
-          onType={(type) => onWorkout((now) => withType(now, block.id, type))}
-          actions={blockActions(block, i)}
+          onType={(type) => onWeek((now) => withType(now, block.id, type))}
+          actions={blockActions(block)}
         />
       </div>,
     );
@@ -288,35 +351,115 @@ export function ExerciseList({
           variant="ghost"
           size="sm"
           className="font-normal text-muted-foreground"
-          onClick={() => onWorkout((now) => withNew(now, block.id))}
+          onClick={() => onWeek((now) => withNew(now, block.id))}
         >
           <PlusIcon aria-hidden />
           Add exercise
         </Button>
       </div>,
     );
+  };
+  // Behind a workout's rows, so they can stay one flat list.
+  const addPanel = (workout: Workout, start: number, i: number) =>
+    panels.push(
+      <div
+        key={workout.id}
+        data-panel=""
+        aria-hidden
+        className={cn(
+          "col-start-1 -mx-5 rounded-2xl border border-border bg-muted transition-opacity duration-150 phone:-mx-3",
+          i > 0 && WORKOUT_GAP,
+          workout.id === drag?.key && "opacity-40",
+        )}
+        style={{ gridRow: `${start + 1} / ${rows.length + 1}` }}
+      />,
+    );
+  workouts.forEach((workout, i) => {
+    const isOpen = open.includes(workout.id);
+    const start = rows.length;
+    const faint = workout.id === drag?.key && "opacity-40";
+    rows.push(
+      <div
+        key={`workout ${workout.id}`}
+        data-row={`workout ${workout.id}`}
+        data-workout={workout.id}
+        data-closed={isOpen ? undefined : workout.id}
+        onPointerDown={(e) => onPointerDown(e, workout.id)}
+        className={cn("relative transition-opacity duration-150", i > 0 && WORKOUT_GAP, faint)}
+      >
+        <HoldLine
+          hold={drag?.held?.over === workout.id ? drag.held.hold : undefined}
+          corners="rounded-xl"
+        />
+        <WorkoutHeading
+          week={week}
+          workout={workout}
+          open={isOpen}
+          onOpen={(to) => openWorkout(workout.id, to)}
+          onChange={(change) =>
+            onWeek((now) => ({
+              ...now,
+              workouts: now.workouts.map((w) => (w.id === workout.id ? { ...w, ...change } : w)),
+            }))
+          }
+          actions={workoutActions(workout, i)}
+        />
+      </div>,
+    );
+    if (!isOpen) {
+      addPanel(workout, start, i);
+      return;
+    }
+    blocks.filter((b) => b.workout === workout.id).forEach(addBlock);
+    rows.push(
+      <div
+        key={`end ${workout.id}`}
+        data-row={`end ${workout.id}`}
+        data-workout-end={workout.id}
+        className={cn("mt-8 pb-5 transition-opacity duration-150", faint)}
+      >
+        <Button
+          variant="outline"
+          onClick={() =>
+            onWeek((now) => withBlock(now, newBlock(workout.id), now.blocks.length, []))
+          }
+        >
+          <PlusIcon aria-hidden />
+          Add block
+        </Button>
+      </div>,
+    );
+    addPanel(workout, start, i);
   });
 
   const gap = drag?.target?.kind === "join" ? undefined : drag?.target?.gap;
   return (
     <section
       ref={list}
-      aria-label="Exercises"
-      className={cn("relative mx-auto max-w-2xl", drag && "pointer-events-none")}
+      aria-label="Workouts"
+      className={cn(
+        "relative mx-auto grid max-w-2xl grid-cols-[minmax(0,1fr)]",
+        drag && "pointer-events-none",
+      )}
     >
       <DragContext value={{ drag, dragged, onPointerDown }}>
-        {rows}
-        <div data-row="add block" className="mt-10">
+        {panels}
+        {rows.map((row, i) => cloneElement(row, { style: { gridRow: i + 1, gridColumn: 1 } }))}
+        <div
+          data-row="add workout"
+          style={{ gridRow: rows.length + 1 }}
+          className="-ml-5 mt-8 phone:-ml-3"
+        >
           <Button
             variant="outline"
-            onClick={() =>
-              onWorkout((now) =>
-                withBlock(now, { id: crypto.randomUUID(), name: "" }, now.blocks.length, []),
-              )
-            }
+            onClick={() => {
+              const added = newWorkout();
+              onWeek((now) => withWorkout(now, added, now.workouts.length));
+              for (const { id } of added.workouts) openWorkout(id, true);
+            }}
           >
             <PlusIcon aria-hidden />
-            Add block
+            Add workout
           </Button>
         </div>
       </DragContext>
@@ -327,8 +470,17 @@ export function ExerciseList({
         </Carried>
       ) : null}
       {drag && carried ? (
-        <Carried x={drag.x} y={drag.y} picture={letterOf(blocks.indexOf(carried))}>
+        <Carried
+          x={drag.x}
+          y={drag.y}
+          picture={letterOf(blocks.filter((b) => b.workout === carried.workout).indexOf(carried))}
+        >
           {carried.name || "Block"}
+        </Carried>
+      ) : null}
+      {drag && carriedWorkout >= 0 ? (
+        <Carried x={drag.x} y={drag.y} picture={carriedWorkout + 1}>
+          {workouts[carriedWorkout]?.name || "Workout"}
         </Carried>
       ) : null}
     </section>

@@ -5,7 +5,7 @@ import { createRoot } from "react-dom/client";
 import { type Chrome, ChromeShell } from "../../../parts/shell/chrome.tsx";
 import "../../../frames/frames.css";
 import { wearWords } from "../../../src/words.ts";
-import type { Workout } from "./blocks.ts";
+import { inOrder } from "./blocks.ts";
 import {
   type History,
   type LevelRef,
@@ -13,11 +13,11 @@ import {
   PersonContext,
   WeightUnitContext,
 } from "./context.ts";
-import { ExerciseList } from "./exercise-list.tsx";
 import { EXERCISES, type ProgramExercise } from "./model.ts";
-import { SAMPLES } from "./samples.ts";
+import { SAMPLES, WORKOUTS } from "./samples.ts";
 import { Shortcuts } from "./shortcuts.tsx";
 import { single, superset } from "./supersets.ts";
+import { WeekList } from "./week-list.tsx";
 
 document.documentElement.dataset.brand = "Gym";
 document.documentElement.dataset.theme = "Light";
@@ -60,10 +60,11 @@ const [squat, press, row, deadlift, ...skills] = EXERCISES as [
   ProgramExercise,
   ...ProgramExercise[],
 ];
-const START: Workout = {
+const START = inOrder({
+  workouts: WORKOUTS,
   blocks: [
-    { id: "strength", name: "Strength", note: "Take your time between sets." },
-    { id: "skills", name: "Skills" },
+    { id: "strength", workout: "1", name: "Strength", note: "Take your time between sets." },
+    { id: "skills", workout: "1", name: "Skills" },
     ...SAMPLES.map((s) => s.block),
   ],
   groups: [
@@ -73,7 +74,7 @@ const START: Workout = {
     ...skills.map((x) => single(x, "skills")),
     ...SAMPLES.flatMap((s) => s.exercises.map((x) => single(x, s.block.id))),
   ],
-};
+});
 
 type Done = [on: string, amounts: string, weight?: string];
 /** Made-up times, oldest first: ["2026-12-21", "8 8 6", "57.5"]. */
@@ -152,7 +153,7 @@ const SAM: Person = {
 
 function Page() {
   const [size, setSize] = useState({ width: innerWidth, height: innerHeight });
-  const [workout, setWorkout] = useState(START);
+  const [week, setWeek] = useState(START);
   const [person, setPerson] = useState(SAM);
   const onCurrent = (progression: string, level?: LevelRef) =>
     setPerson((all) => {
@@ -174,7 +175,7 @@ function Page() {
           <main className="min-h-0 flex-1 overflow-auto p-8 phone:p-4">
             <h1 className="mx-auto mb-4 max-w-2xl text-xl font-semibold">Program for Sam</h1>
             <PersonContext value={{ person, onCurrent }}>
-              <ExerciseList workout={workout} onWorkout={setWorkout} />
+              <WeekList week={week} onWeek={setWeek} />
             </PersonContext>
           </main>
         </ChromeShell>
