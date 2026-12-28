@@ -24,6 +24,7 @@ import type { CoreDatabase, CrmDb } from "@composable-os/db";
 import { type Kysely, sql } from "kysely";
 import { z } from "zod";
 import { birthDateSchema } from "../ages/dates.ts";
+import { loadAgeSettings } from "../ages/settings.ts";
 import { businessName, sendCopiesNow } from "../agreements/copy.ts";
 import { isMinor, peopleFacts } from "../agreements/due.ts";
 import { dueToSign } from "../agreements/links.ts";
@@ -46,7 +47,15 @@ import {
 } from "../guests/bring.ts";
 import { memberFirstName } from "../guests/door.ts";
 import { cancelVisit } from "../guests/follow.ts";
-import { asksOf, comingTo, confirm, guestUrl, type Link, visitFor } from "../guests/link.ts";
+import {
+  asksOf,
+  comingTo,
+  confirm,
+  guestUrl,
+  type Link,
+  passedOf,
+  visitFor,
+} from "../guests/link.ts";
 import { sendGuestMailNow } from "../guests/mail.ts";
 import { heldAt } from "../guests/plans.ts";
 import { type Cost, freeLeft, GUEST_PAST, type GuestVisit } from "../guests/rule.ts";
@@ -938,6 +947,7 @@ export const guestVisitView = defineOperation({
     memberThere: z.boolean().describe("They get in once who brings them has checked in"),
     asks: z.object({ email: z.boolean(), birthDate: z.boolean(), news: z.boolean() }),
     parentSigns: z.boolean(),
+    signingAge: z.number().describe("Younger than this, a parent or guardian signs at the desk"),
     documents: z.array(versionOut).describe("What to read and agree to, in order"),
     code: z.boolean().describe("There is a door code here, which guest.visit.code gives"),
   }),
@@ -947,7 +957,7 @@ export const guestVisitView = defineOperation({
   auditSummary: (output) => ({ ready: output.ready }),
   async handler(input, ctx) {
     const visit = await openVisit(ctx, input);
-    const [to, asks, settings, facts, door, business, member] = await Promise.all([
+    const [to, asks, settings, facts, door, business, member, ages] = await Promise.all([
       comingTo(ctx, visit),
       asksOf(ctx.db, visit),
       loadGuestSettings(ctx.db),
@@ -955,6 +965,7 @@ export const guestVisitView = defineOperation({
       loadDoor(ctx.db, visit.location_id),
       businessName(ctx.db),
       memberFirstName(ctx.db, visit.member_id),
+      loadAgeSettings(ctx.db),
     ]);
     const known = facts.get(visit.person_id);
     const parentSigns = known ? isMinor(known) : false;
@@ -965,10 +976,12 @@ export const guestVisitView = defineOperation({
       member,
       business: business.name,
       ...to,
-      youngest: settings.youngest,
+      // Staff may have let somebody younger past it.
+      youngest: passedOf(visit).includes("guest_age") ? null : settings.youngest,
       memberThere: settings.memberThere,
       asks,
       parentSigns,
+      signingAge: ages.signingAge,
       documents: parentSigns ? [] : await documentsOn(ctx, visit.person_id, "guests"),
       code: door.way === "code" && door.codeSetAt !== null,
     };

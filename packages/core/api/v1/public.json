@@ -2134,6 +2134,10 @@
           "parentSigns": {
             "type": "boolean"
           },
+          "signingAge": {
+            "type": "number",
+            "description": "Younger than this, a parent or guardian signs at the desk"
+          },
           "documents": {
             "type": "array",
             "items": {
@@ -2243,6 +2247,7 @@
           "memberThere",
           "asks",
           "parentSigns",
+          "signingAge",
           "documents",
           "code"
         ],

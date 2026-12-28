@@ -134,7 +134,7 @@ export function PublicState({
       ) : state === "invalid" ? (
         <Alert data-testid="document-invalid">
           <AlertDescription>
-            This link is not valid or has expired. Ask the business to send it again.
+            {message ?? "This link is not valid or has expired. Ask the business to send it again."}
           </AlertDescription>
         </Alert>
       ) : (

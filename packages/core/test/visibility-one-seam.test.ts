@@ -611,6 +611,7 @@ const REMAINING: Record<string, [reads: number, why: Why]> = {
   "guests/door.ts": [1, WHY.host],
   "guests/link.ts": [3, WHY.write],
   "guests/settle.ts": [2, WHY.host],
+  "guests/shown.ts": [2, WHY.host],
   "guests/target.ts": [1, WHY.host],
   "operations/guests.ts": [1, WHY.host],
   "family/requests.ts": [5, WHY.family],

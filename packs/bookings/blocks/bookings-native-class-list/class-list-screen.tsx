@@ -7,8 +7,10 @@
 // come. Nothing here shows what anyone paid with.
 import type { BookingsHooks, MarkResult } from "@composable-os/pack-bookings/client";
 import {
+  checkIdLabel,
   classTime,
   gearToHandOver,
+  guestOfLabel,
   missingLabel,
   noPhotosLabel,
   toSignLabel,
@@ -143,7 +145,12 @@ function ClassRoster({
                 const name = booking.person?.name ?? "No name";
                 const personId = booking.person?.id ?? null;
                 const told = personId !== null && calling === personId ? care.data : undefined;
-                const marks = [noPhotosLabel(booking.care), toSignLabel(booking.care)];
+                const marks = [
+                  guestOfLabel(booking.care),
+                  noPhotosLabel(booking.care),
+                  toSignLabel(booking.care),
+                  checkIdLabel(booking.care),
+                ];
                 return (
                   <View key={booking.id}>
                     <Row

@@ -5,6 +5,8 @@
 import type { ScreenLinks } from "@composable-os/client";
 import {
   type BookingsHooks,
+  checkIdLabel,
+  guestOfLabel,
   noPhotosLabel,
   toSignLabel,
 } from "@composable-os/pack-bookings/client";
@@ -32,14 +34,21 @@ export interface Asked {
 
 /** Whether there is anything to draw beside the name. */
 export const hasCareBadges = (care: CareMarks | undefined): boolean =>
-  Boolean(noPhotosLabel(care) || toSignLabel(care));
+  Boolean(noPhotosLabel(care) || toSignLabel(care) || guestOfLabel(care) || checkIdLabel(care));
 
-/** Beside a name: a crossed-out camera with what they said no to, and what is still to sign. */
+/** Beside a name: whose guest they are, a crossed-out camera with what they said no to, what is still to sign, and an ID to look at. */
 export function CareBadges({ care }: { care: CareMarks | undefined }) {
   const photos = noPhotosLabel(care);
   const sign = toSignLabel(care);
+  const guest = guestOfLabel(care);
+  const id = checkIdLabel(care);
   return (
     <>
+      {guest ? (
+        <Badge className="phone:self-start" variant="outline">
+          {guest}
+        </Badge>
+      ) : null}
       {photos ? (
         <Badge className="phone:self-start" variant="secondary">
           <CameraOffIcon aria-hidden="true" />
@@ -49,6 +58,11 @@ export function CareBadges({ care }: { care: CareMarks | undefined }) {
       {sign ? (
         <Badge className="phone:self-start" variant="warning">
           {sign}
+        </Badge>
+      ) : null}
+      {id ? (
+        <Badge className="phone:self-start" variant="warning">
+          {id}
         </Badge>
       ) : null}
     </>

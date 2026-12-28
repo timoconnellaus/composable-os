@@ -28674,7 +28674,7 @@
     },
     {
       "name": "care.listMarks",
-      "description": "For a list a pack declares (healthNotes on its object: a class's bookings): marks for each person on that list's own record. Whether photos of them may be used, whether something is still to sign or to witness, and whether there is an emergency contact or a child's care details to open (person.careOnList), never what they say. Pack code inside a tool a person called themselves only; every call is audited. Read-only.",
+      "description": "For a list a pack declares (healthNotes on its object: a class's bookings): marks for each person on that list's own record. Whether photos of them may be used, whether something is still to sign or to witness, and whether there is an emergency contact or a child's care details to open (person.careOnList), never what they say; who brings a guest, and whose ID to check for want of a photo. Pack code inside a tool a person called themselves only; every call is audited. Read-only.",
       "risk": "read",
       "audiences": [
         "staff"
@@ -28767,6 +28767,17 @@
                 "details": {
                   "type": "boolean",
                   "description": "There are care details for this child"
+                },
+                "guestOf": {
+                  "description": "Who brings them, for somebody's guest",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "checkId": {
+                  "type": "boolean",
+                  "description": "No photo is held of a guest, or of who said no to one"
                 }
               },
               "required": [
@@ -28774,7 +28785,9 @@
                 "photos",
                 "sign",
                 "contact",
-                "details"
+                "details",
+                "guestOf",
+                "checkId"
               ],
               "additionalProperties": false
             }
@@ -58170,6 +58183,7 @@
       "invalidates": [
         "guest.check",
         "guest.list",
+        "guest.options",
         "guest.settings",
         "guest.view",
         "guest.visit"
@@ -58212,6 +58226,7 @@
       "invalidates": [
         "guest.check",
         "guest.list",
+        "guest.options",
         "guest.settings",
         "guest.view",
         "guest.visit"
@@ -58706,6 +58721,109 @@
       "invalidates": []
     },
     {
+      "name": "guest.options",
+      "description": "What a member could bring somebody to: the classes and rooms they have booked, whether a visit with nothing booked is allowed, and who they brought before. Read-only.",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "memberId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The person (per_…)"
+          }
+        },
+        "required": [
+          "memberId"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "on": {
+            "type": "boolean"
+          },
+          "visits": {
+            "type": "boolean"
+          },
+          "to": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "to": {
+                  "type": "object",
+                  "properties": {
+                    "object": {
+                      "type": "string"
+                    },
+                    "id": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "object",
+                    "id"
+                  ],
+                  "additionalProperties": false
+                },
+                "title": {
+                  "type": "string"
+                },
+                "startsAt": {
+                  "type": "string"
+                },
+                "timezone": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "to",
+                "title",
+                "startsAt",
+                "timezone"
+              ],
+              "additionalProperties": false
+            },
+            "description": "Classes and rooms booked that somebody could be brought to, soonest first"
+          },
+          "before": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "visitId": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "visitId",
+                "name"
+              ],
+              "additionalProperties": false
+            },
+            "description": "Each person brought before, once, the newest first"
+          }
+        },
+        "required": [
+          "on",
+          "visits",
+          "to",
+          "before"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
       "name": "guest.settings",
       "description": "The rules for bringing a guest: whether members can, how many at a time, how often the same person may come (a month, a year, ever), whether who brings them has to be there, the youngest, what it costs, the free ones each plan gives, and class types and rooms that differ. choices names the plans, passes, class types and rooms there are. Read-only.",
       "risk": "read",
@@ -59110,6 +59228,7 @@
       "invalidates": [
         "guest.check",
         "guest.list",
+        "guest.options",
         "guest.settings",
         "guest.view",
         "guest.visit"
@@ -59270,6 +59389,7 @@
       "invalidates": [
         "guest.check",
         "guest.list",
+        "guest.options",
         "guest.settings",
         "guest.view",
         "guest.visit"
@@ -59829,6 +59949,7 @@
       "invalidates": [
         "guest.check",
         "guest.list",
+        "guest.options",
         "guest.settings",
         "guest.view",
         "guest.visit"
@@ -60132,6 +60253,10 @@
           "parentSigns": {
             "type": "boolean"
           },
+          "signingAge": {
+            "type": "number",
+            "description": "Younger than this, a parent or guardian signs at the desk"
+          },
           "documents": {
             "type": "array",
             "items": {
@@ -60251,6 +60376,7 @@
           "memberThere",
           "asks",
           "parentSigns",
+          "signingAge",
           "documents",
           "code"
         ],
@@ -60321,6 +60447,7 @@
       "invalidates": [
         "guest.check",
         "guest.list",
+        "guest.options",
         "guest.settings",
         "guest.view",
         "guest.visit"
@@ -60539,6 +60666,7 @@
       "invalidates": [
         "guest.check",
         "guest.list",
+        "guest.options",
         "guest.settings",
         "guest.view",
         "guest.visit"
@@ -153760,13 +153888,34 @@
               "string",
               "null"
             ]
+          },
+          "checkId": {
+            "type": "boolean",
+            "description": "Look at a photo ID: no picture is held of a guest, or of who said no to one"
+          },
+          "guestOf": {
+            "description": "Who brings them, for somebody's guest",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "guests": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Who this person brings now, by first name"
           }
         },
         "required": [
           "result",
           "reason",
           "ticked",
-          "at"
+          "at",
+          "checkId",
+          "guestOf",
+          "guests"
         ],
         "additionalProperties": false
       },
@@ -153849,6 +153998,13 @@
                     "null"
                   ]
                 },
+                "guestOf": {
+                  "description": "Who brought them, for somebody's guest",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
                 "by": {
                   "description": "Who on the staff let them in",
                   "type": [
@@ -153878,6 +154034,7 @@
                 "at",
                 "how",
                 "title",
+                "guestOf",
                 "by",
                 "passed",
                 "reason"
@@ -163117,12 +163274,25 @@
                         "care": {
                           "type": "boolean",
                           "description": "There is somebody to call, or a child's care details (careOf)"
+                        },
+                        "guestOf": {
+                          "description": "Who brings them, for a member's guest",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "checkId": {
+                          "type": "boolean",
+                          "description": "No photo is held of a guest, or of who said no to one"
                         }
                       },
                       "required": [
                         "photos",
                         "sign",
-                        "care"
+                        "care",
+                        "guestOf",
+                        "checkId"
                       ],
                       "additionalProperties": false
                     },
@@ -163130,7 +163300,7 @@
                       "type": "null"
                     }
                   ],
-                  "description": "Photos, signing and whether there is somebody to call: marks only. Null when not shown"
+                  "description": "Photos, signing, whether there is somebody to call, and who brings a guest: marks only. Null when not shown"
                 },
                 "onHold": {
                   "description": "They are on hold: a mark only, never why. Null when not shown.",
@@ -179103,12 +179273,25 @@
                         "care": {
                           "type": "boolean",
                           "description": "There is somebody to call, or a child's care details (careOf)"
+                        },
+                        "guestOf": {
+                          "description": "Who brings them, for a member's guest",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "checkId": {
+                          "type": "boolean",
+                          "description": "No photo is held of a guest, or of who said no to one"
                         }
                       },
                       "required": [
                         "photos",
                         "sign",
-                        "care"
+                        "care",
+                        "guestOf",
+                        "checkId"
                       ],
                       "additionalProperties": false
                     },
@@ -179116,7 +179299,7 @@
                       "type": "null"
                     }
                   ],
-                  "description": "Photos, signing and whether there is somebody to call: marks only. Null when not shown"
+                  "description": "Photos, signing, whether there is somebody to call, and who brings a guest: marks only. Null when not shown"
                 },
                 "online": {
                   "type": "boolean",

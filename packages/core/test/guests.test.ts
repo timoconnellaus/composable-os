@@ -792,3 +792,44 @@ describe("their link", () => {
     expect((await visitRow(b.id)).member_id).toBe(null);
   });
 });
+
+describe("what staff and the member are shown", () => {
+  it("says whose guest they are, to look at their ID, and who comes with the member", async () => {
+    const who = await member();
+    const starts = later(NOW, DAY);
+    const k = await klass(starts);
+    const done = await bring(who, toClass(k), friend({ firstName: "Nia" }));
+    const guest = (await visitRow(done.id)).person_id as string;
+    await confirm(done.link.url, { firstName: "Nia" });
+    const early = later(starts, -10);
+    const name = (await staff("person.get", { id: personOf(who) })).givenName;
+    const first = await checkIn(personOf(who), early);
+    expect(first).toMatchObject({ checkId: false, guestOf: null, guests: ["Nia"] });
+    const then = await checkIn(guest, early);
+    expect(then).toMatchObject({ result: "checked_in", checkId: true, guestOf: name, guests: [] });
+    const { items } = await staff("visit.list", {}, early);
+    expect(items.find((v: Any) => v.personId === guest).guestOf).toBe(name);
+    expect(items.find((v: Any) => v.personId === personOf(who)).guestOf).toBeNull();
+  });
+
+  it("offers what the member has booked, to them and to staff, and nothing while it is off", async () => {
+    const who = await member();
+    const starts = later(NOW, DAY);
+    const k = await klass(starts);
+    await create(BOOKING, { person: personOf(who), klass: k, state: "booked" });
+    const other = await member();
+    const mine = await own(who, "me.guests");
+    expect(mine.to).toEqual([
+      { to: toClass(k), title: "Boxing", startsAt: starts, timezone: ZONE },
+    ]);
+    expect((await own(other, "me.guests")).to).toEqual([]);
+    const seen = await staff("guest.options", { memberId: personOf(who) });
+    expect(seen).toMatchObject({ on: true, visits: true, to: mine.to, before: [] });
+    const portal = async () =>
+      (await own(who, "me.portal")).sections.map((s: { key: string }) => s.key);
+    expect(await portal()).toContain("guests");
+    await rules({ on: false });
+    expect(await portal()).not.toContain("guests");
+    expect((await staff("guest.options", { memberId: personOf(who) })).to).toEqual([]);
+  });
+});

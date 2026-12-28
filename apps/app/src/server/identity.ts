@@ -34,7 +34,8 @@ const DEV_PUBLIC_PATHS = new Set(["/blocks"]);
 // customer's page for one quote or invoice, opened by its emailed link's token (stage 35 step 8,
 // ADR 1640), and as empty without it. /sign/: where a parent or guardian signs for a child, opened
 // the same way (stage 163, ADR 2232). /waiver/: where a guest signs before they come, by the link
-// staff emailed (ADR 2381) or the one to a place booked for them (stage 183, ADR 2433).
+// staff emailed (ADR 2381) or the one to a place booked for them (stage 183, ADR 2433). /guest/: the
+// page of somebody a member brings, by the link of that one visit (stage 181, ADR 2412).
 const PUBLIC_PREFIXES = [
   "/api/auth/",
   "/gatekeeper/",
@@ -43,6 +44,7 @@ const PUBLIC_PREFIXES = [
   "/invoice/",
   "/sign/",
   "/waiver/",
+  "/guest/",
 ];
 
 /**

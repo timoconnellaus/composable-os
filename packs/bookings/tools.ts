@@ -4203,10 +4203,13 @@ const careMarks = z
       .describe("Whether photos of them may be used; null: not answered, or not asked here"),
     sign: z.enum(["due", "witness"]).nullable().describe("What a signature still waits for"),
     care: z.boolean().describe("There is somebody to call, or a child's care details (careOf)"),
+    guestOf: z.string().nullable().describe("Who brings them, for a member's guest"),
+    checkId: z.boolean().describe("No photo is held of a guest, or of who said no to one"),
   })
   .nullable()
   .describe(
-    "Photos, signing and whether there is somebody to call: marks only. Null when not shown",
+    "Photos, signing, whether there is somebody to call, and who brings a guest: marks only. Null " +
+      "when not shown",
   );
 
 type CareMarks = NonNullable<z.infer<typeof careMarks>>;
@@ -4223,10 +4226,18 @@ async function careMarksOf(ctx: Ctx, classId: string, names: Map<string, string 
         sign: CareMarks["sign"];
         contact: boolean;
         details: boolean;
+        guestOf: string | null;
+        checkId: boolean;
       }[];
     }>("care.listMarks", { records: BOOKING, value: classId });
     for (const m of marks) {
-      out.set(m.personId, { photos: m.photos, sign: m.sign, care: m.contact || m.details });
+      out.set(m.personId, {
+        photos: m.photos,
+        sign: m.sign,
+        care: m.contact || m.details,
+        guestOf: m.guestOf,
+        checkId: m.checkId,
+      });
     }
   } catch (error) {
     if (!(error instanceof OpsCallError && error.code === "forbidden")) throw error;

@@ -3595,6 +3595,10 @@
           "parentSigns": {
             "type": "boolean"
           },
+          "signingAge": {
+            "type": "number",
+            "description": "Younger than this, a parent or guardian signs at the desk"
+          },
           "documents": {
             "type": "array",
             "items": {
@@ -3714,6 +3718,7 @@
           "memberThere",
           "asks",
           "parentSigns",
+          "signingAge",
           "documents",
           "code"
         ],
@@ -11440,6 +11445,47 @@
               "additionalProperties": false
             }
           },
+          "to": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "to": {
+                  "type": "object",
+                  "properties": {
+                    "object": {
+                      "type": "string"
+                    },
+                    "id": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "object",
+                    "id"
+                  ],
+                  "additionalProperties": false
+                },
+                "title": {
+                  "type": "string"
+                },
+                "startsAt": {
+                  "type": "string"
+                },
+                "timezone": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "to",
+                "title",
+                "startsAt",
+                "timezone"
+              ],
+              "additionalProperties": false
+            },
+            "description": "Classes and rooms booked that somebody could be brought to, soonest first"
+          },
           "coming": {
             "type": "array",
             "items": {
@@ -11535,7 +11581,7 @@
               ],
               "additionalProperties": false
             },
-            "description": "Each person once, the newest first"
+            "description": "Each person brought before, once, the newest first"
           }
         },
         "required": [
@@ -11544,6 +11590,7 @@
           "memberThere",
           "youngest",
           "free",
+          "to",
           "coming",
           "before"
         ],

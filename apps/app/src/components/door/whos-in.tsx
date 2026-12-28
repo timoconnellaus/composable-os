@@ -6,6 +6,7 @@
 // screen door-5.
 import type { CoreInput, CoreOutput } from "@composable-os/core";
 import { formatClock } from "@composable-os/sdk/display";
+import { Alert, AlertDescription } from "@composable-os/ui/components/alert";
 import { Badge } from "@composable-os/ui/components/badge";
 import { Button } from "@composable-os/ui/components/button";
 import {
@@ -21,6 +22,7 @@ import { Skeleton } from "@composable-os/ui/components/skeleton";
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { toast } from "sonner";
+import { GuestsToday } from "#/components/guests/guests-today";
 import { LocationPick, usePickedLocations } from "#/components/locations/location-pick";
 import { useBusinessZone } from "#/components/people/hold-access";
 import { RecordSearch } from "#/components/record-picker";
@@ -46,7 +48,7 @@ export function WhosInScreen() {
   return (
     <div className="flex flex-col gap-4">
       <LocationPick value={location} onChange={setLocation} />
-      <CheckSomeoneIn key={location} at={at} />
+      <CheckSomeoneIn key={location} at={at} zone={zone} />
       <DoorsCard at={at} />
       <InNow at={at} zone={zone} />
       <Stopped at={at} zone={zone} />
@@ -66,15 +68,22 @@ interface Refused {
 }
 
 /** Find someone, press their name, and they are in; or what stops them. */
-function CheckSomeoneIn({ at }: { at: At }) {
-  const checkIn = useOpMutation("visit.checkIn", { invalidates: ["visit.", "door.", "record."] });
+function CheckSomeoneIn({ at, zone: own }: { at: At; zone: string | undefined }) {
+  const usual = useBusinessZone();
+  const stays = useOp("guest.settings", {}).data?.memberThere ?? false;
+  const checkIn = useOpMutation("visit.checkIn", {
+    invalidates: ["visit.", "door.", "record.", "guest."],
+  });
   const [refused, setRefused] = useState<Refused | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
+  // What to do now they are in, kept on the screen until the next person.
+  const [look, setLook] = useState<string[]>([]);
   // Drawn again, empty, for the next person.
   const [turn, setTurn] = useState(0);
 
   async function tryIn(personId: string, name: string, past?: { rules: Rule[]; reason: string }) {
     setProblem(null);
+    setLook([]);
     try {
       const answer = await checkIn.mutateAsync({
         personId,
@@ -97,6 +106,7 @@ function CheckSomeoneIn({ at }: { at: At }) {
             ? `${name} is in, and ticked for ${answer.ticked.title}`
             : `${name} is in`,
       );
+      setLook(lookFor(name, answer, stays));
       setRefused(null);
       setTurn((n) => n + 1);
     } catch (error) {
@@ -104,7 +114,7 @@ function CheckSomeoneIn({ at }: { at: At }) {
     }
   }
 
-  return (
+  const card = (
     <Card>
       <CardHeader>
         <CardTitle>Check someone in</CardTitle>
@@ -152,12 +162,57 @@ function CheckSomeoneIn({ at }: { at: At }) {
             />
             {checkIn.isPending ? <p className="text-sm">Checking them in…</p> : null}
             {problem ? <FieldError>{problem}</FieldError> : null}
+            {look.length ? (
+              <Alert role="status">
+                <AlertDescription>
+                  {look.map((line) => (
+                    <p key={line}>{line}</p>
+                  ))}
+                </AlertDescription>
+              </Alert>
+            ) : null}
           </>
         )}
       </CardContent>
     </Card>
   );
+  return (
+    <>
+      {card}
+      <GuestsToday
+        at={at}
+        zone={own ?? usual}
+        busy={checkIn.isPending}
+        onCheckIn={(personId, name) => void tryIn(personId, name)}
+      />
+    </>
+  );
 }
+
+type CheckedIn = CoreOutput<"visit.checkIn">;
+
+/** What whoever is at the desk does next: look at an ID, and who comes and goes with whom. */
+export function lookFor(
+  name: string,
+  { checkId, guestOf, guests }: Pick<CheckedIn, "checkId" | "guestOf" | "guests">,
+  /** A guest is in only while whoever brought them is. */
+  together: boolean,
+): string[] {
+  return [
+    ...(checkId ? [`There's no photo of ${name}. Check their ID.`] : []),
+    ...(guestOf
+      ? [`${name} is ${guestOf}'s guest${together ? `, and leaves when ${guestOf} does` : ""}.`]
+      : []),
+    ...(guests.length
+      ? [
+          `${name} is bringing ${listWords(guests)}.${together ? ` They can come in now, and leave when ${name} does.` : ""}`,
+        ]
+      : []),
+  ];
+}
+
+const listWords = (names: readonly string[]) =>
+  names.length < 2 ? (names[0] ?? "") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
 
 function InNow({ at, zone: own }: { at: At; zone: string | undefined }) {
   const usual = useBusinessZone();
@@ -188,7 +243,9 @@ function InNow({ at, zone: own }: { at: At; zone: string | undefined }) {
                     {visit.name}
                   </Link>
                   <p className="text-sm text-muted-foreground">
-                    {visit.title ?? HOW_WORDS[visit.how]}
+                    {[visit.title ?? HOW_WORDS[visit.how], guestWords(visit.guestOf)]
+                      .filter(Boolean)
+                      .join(", ")}
                   </p>
                   <LetIn visit={visit} />
                 </div>
@@ -223,6 +280,9 @@ function InNow({ at, zone: own }: { at: At; zone: string | undefined }) {
     </Card>
   );
 }
+
+/** "guest of Priya", for somebody's guest. */
+export const guestWords = (guestOf: string | null) => (guestOf ? `guest of ${guestOf}` : null);
 
 /** Who let them past what, and why; nothing for anyone who came in as usual. */
 export function LetIn({ visit }: { visit: Visit }) {

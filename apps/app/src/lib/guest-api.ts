@@ -207,3 +207,22 @@ export function guestPlace({ data }: { data: { id: string; token: string } }) {
 export function guestSignPlace({ data }: { data: CoreInput<"guest.sign"> }) {
   return op<CoreOutput<"guest.sign">>("guest.sign", data);
 }
+
+// --- A guest somebody brings, by the link of that one visit (stage 181, ADR 2412) ------------------
+
+export type GuestVisit = CoreOutput<"guest.visit">;
+
+/** Who brings them, to what, when and where, and what is still asked of them (guest.visit). */
+export function guestVisit({ data }: { data: { id: string; token: string } }) {
+  return op<GuestVisit>("guest.visit", data);
+}
+
+/** "I'm coming", with who they are and what they signed (guest.visit.confirm). */
+export function guestComing({ data }: { data: CoreInput<"guest.visit.confirm"> }) {
+  return op<CoreOutput<"guest.visit.confirm">>("guest.visit.confirm", data);
+}
+
+/** The door's code, while they may come in, or why not (guest.visit.code). */
+export function guestDoorCode({ data }: { data: { id: string; token: string } }) {
+  return op<CoreOutput<"guest.visit.code">>("guest.visit.code", data);
+}
