@@ -22,7 +22,7 @@ export function TempoGuide({ typed, wrong }: { typed: string; wrong: boolean }) 
         ))}
       </dl>
       {wrong ? (
-        <p role="alert" className="text-sm text-destructive">
+        <p role="alert" className="text-xs text-destructive">
           {FIELDS.tempo.hint}
         </p>
       ) : (
