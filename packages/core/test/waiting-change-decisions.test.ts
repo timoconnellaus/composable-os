@@ -121,13 +121,13 @@ describe("rejecting a waiting change", () => {
 });
 
 describe("a draft from a person's own mailbox (ADR 0678)", () => {
-  async function draft() {
+  async function draft(owner: ActingUser) {
     const now = new Date().toISOString();
     const mailbox = newId("connection");
     await rawSql.run(
       "INSERT INTO core_integration_connection (id, vendor, scope, owner_user_id, title, created_at, updated_at) VALUES (?, 'fake', 'personal', ?, 'Mailbox', ?, ?)",
       mailbox,
-      asker.id,
+      owner.id,
       now,
       now,
     );
@@ -139,7 +139,7 @@ describe("a draft from a person's own mailbox (ADR 0678)", () => {
   }
 
   it("waits for that person, whoever else decides on it, an admin too", async () => {
-    const id = await draft();
+    const id = await draft(asker);
     for (const operation of ["approval.approve", "approval.reject"]) {
       await expect(
         invokeByName(operation, { actionIds: [id] }, context(admin)),
@@ -147,6 +147,12 @@ describe("a draft from a person's own mailbox (ADR 0678)", () => {
       expect(await statusOf(id)).toBe("pending");
     }
     await reject(asker, id);
+    expect(await statusOf(id)).toBe("rejected");
+  });
+  it("is that person's to reject when somebody else asked for it", async () => {
+    const id = await draft(desk);
+    await expect(reject(admin, id)).rejects.toMatchObject({ details: { reason: "mailbox_owner" } });
+    await reject(desk, id);
     expect(await statusOf(id)).toBe("rejected");
   });
 });
