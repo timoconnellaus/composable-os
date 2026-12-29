@@ -720,6 +720,49 @@ describe("what an event needs (stage 175, ADR 2350)", () => {
     expect(await needsOf(event)).toMatchObject({ items: [other] });
   });
 
+  it("a tool leaves who is asked for the rest as the business set it", async () => {
+    const [one, two] = [skill(induction), skill(intro)];
+    const kept = async (needs: Record<string, unknown>, tries: Record<string, unknown>[]) => {
+      const event = await make(EVENT, { name: "Day", needs });
+      const before = await needsOf(event);
+      for (const change of tries) {
+        const refused = await refusal(write(event, { needs: { ...needs, ...change } }));
+        expect(refused.code, JSON.stringify(change)).toMatch(/approval/);
+      }
+      expect(await needsOf(event)).toEqual(before);
+      return event;
+    };
+    const items = [one, invited()];
+    // Asked of everybody, of people under an age, or of people new since a day.
+    await kept({ match: "all", items }, [{ since: "2026-09-01" }, { under: 18 }]);
+    await kept({ match: "all", under: 18, items }, [{ under: undefined }, { under: 12 }]);
+    const since = await kept({ match: "all", since: "2026-09-01", items }, [
+      { since: undefined },
+      { since: "2026-10-01" },
+      { since: "2026-08-01" },
+    ]);
+    // Any one of them, or all.
+    const both = [one, two, invited()];
+    await kept({ match: "any", items: both }, [
+      { match: "all" },
+      { match: "all", items: [one, two] },
+    ]);
+    await kept({ match: "all", items: both }, [
+      { match: "any" },
+      { match: "any", items: [one, two] },
+    ]);
+    await kept({ match: "any", items }, [{ match: "all" }]);
+    // Its own item comes off, with the rest and who is asked as they were.
+    await write(since, { needs: { match: "all", since: "2026-09-01", items: [one] } });
+    expect(await needsOf(since)).toMatchObject({ since: "2026-09-01", items: [one] });
+    // With nothing else needed, its item is asked of nobody fewer.
+    const own = await make(EVENT, { name: "Own", needs: { items: [invited()] } });
+    for (const fewer of [{ under: 18 }, { since: "2026-09-01" }]) {
+      const refused = await refusal(write(own, { needs: { ...fewer, items: [invited()] } }));
+      expect(refused.code).toMatch(/approval/);
+    }
+  });
+
   it("names a mistake in `via`", () => {
     const paths = (via: string, change?: (objects: Record<string, { needs?: object }>) => void) => {
       const broken = events("badvia");
