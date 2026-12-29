@@ -20,6 +20,7 @@ import { z } from "zod";
 import { ADJUDICATOR_PRINCIPAL } from "../adjudicator/review.ts";
 import { loadVerdicts, verdictViewSchema } from "../adjudicator/run.ts";
 import {
+  type Approver,
   assertApproverAfterRoster,
   assertApproverBeforeRoster,
   othersPersonalDraft,
@@ -427,9 +428,9 @@ function outboundView(row: PendingRow): PendingActionView["outbound"] {
 /** Why an approved message to people was not sent (ADR 0678): the same words whatever the cause. */
 const CONTACT_BLOCKED_REASON =
   "a recipient cannot be contacted this way, so nothing was sent (approving cannot override it)";
-/** Why an AI's draft from a person's mailbox was not sent by someone else's approval. */
+/** Why someone else cannot decide on an AI's draft from a person's own mailbox. */
 const PERSONAL_OWNER_REASON =
-  "only the owner of the mailbox it is sent from may approve this email, so nothing was sent";
+  "Only the owner of the mailbox it is sent from may approve this email";
 
 /** Who owns a connection (the mailbox an email goes from). */
 async function connectionOwner(db: Kysely<CoreDatabase>, connectionId: string) {
@@ -1023,6 +1024,63 @@ async function assertSecondStep(
   if (step && confirm !== step.confirmLabel) throw new SecondStepRequiredError(step);
 }
 
+/**
+ * The approver rules (approvals/approvers.ts): who may approve a setup change, a refund, a card
+ * reader, a void in the books, a publish, a journey, a checklist, a kind of note, stock and a
+ * discount, in the order they have always been held; the roster's between (ADRs 0625, 0626); and
+ * an AI's draft from a person's own mailbox, which is that person's to decide on (ADR 0678).
+ */
+async function assertApprover(
+  ctx: HandlerContext,
+  approver: Approver & { readonly user: HandlerContext["user"] },
+  targets: readonly PendingRow[],
+): Promise<void> {
+  assertApproverBeforeRoster(approver, targets);
+  // A roster change (stage 45, ADRs 0625 and 0626): a restricted tool's call is approved only by
+  // someone who holds the tool, and a write of who works a shift only by someone who rosters.
+  await assertRosterApprover(
+    { actor: approver.actor, user: approver.user, now: ctx.now },
+    ctx.db,
+    targets,
+  );
+  assertApproverAfterRoster(approver, targets);
+  for (const target of targets) {
+    if (target.connection_id === null) continue;
+    const input = parse<Partial<OutboundInput>>(target.input, {});
+    if (!input.contact?.personal) continue;
+    const owner = await connectionOwner(ctx.db, target.connection_id);
+    if (othersPersonalDraft(input, owner, approver.user.id)) {
+      throw new ForbiddenError(PERSONAL_OWNER_REASON, {
+        actionId: target.id,
+        reason: "mailbox_owner",
+      });
+    }
+  }
+}
+
+/**
+ * Who may reject: whoever may approve, for each action and each that goes with it (ADR 0345,
+ * 2026-12-29). Whoever asked for one may always take it back, or have what they asked for go with
+ * what it depends on. The decision is the person's, also when the assistant passes it on, and a
+ * setup change can be rejected from a phone (ADR 0872).
+ */
+async function assertRejecter(ctx: HandlerContext, rows: readonly PendingRow[]): Promise<void> {
+  const others = rows.filter((row) => row.user_id !== ctx.user.id);
+  try {
+    await assertApprover(
+      ctx,
+      { actor: "human", user: ctx.user, grants: ctx.permissionGrants, staffDevice: false },
+      others,
+    );
+  } catch (error) {
+    if (!(error instanceof ForbiddenError)) throw error;
+    throw new ForbiddenError(
+      `Only someone who may approve this can reject it. ${error.message}`,
+      error.details,
+    );
+  }
+}
+
 /** Applies approved actions: the body of `approval.approve` and `approval.decide`. */
 async function approveActions(
   ctx: HandlerContext,
@@ -1036,20 +1094,16 @@ async function approveActions(
 ) {
   const targets = await decisionTargets(ctx, input);
   if (!how.proved) await assertSecondStep(ctx, targets, input.confirm);
-  // The approver rules (approvals/approvers.ts): who may approve a setup change, a refund, a card
-  // reader, a void in the books, a publish, a journey, a checklist, a kind of note, stock and a
-  // discount, in the order they have always been held; the roster's between (ADRs 0625, 0626).
-  const approving = {
-    actor: ctx.actor,
-    user: ctx.user,
-    grants: ctx.permissionGrants,
-    staffDevice: ctx.origin.staffDevice === true,
-  };
-  assertApproverBeforeRoster(approving, targets);
-  // A roster change (stage 45, ADRs 0625 and 0626): a restricted tool's call is approved only by
-  // someone who holds the tool, and a write of who works a shift only by someone who rosters.
-  await assertRosterApprover(ctx, ctx.db, targets);
-  assertApproverAfterRoster(approving, targets);
+  await assertApprover(
+    ctx,
+    {
+      actor: ctx.actor,
+      user: ctx.user,
+      grants: ctx.permissionGrants,
+      staffDevice: ctx.origin.staffDevice === true,
+    },
+    targets,
+  );
   const targetIds = new Set(targets.map((t) => t.id));
   // Out-of-order approval is refused: dependencies must be applied or approved together.
   const depIds = [...new Set(targets.flatMap((t) => parse<string[]>(t.depends_on, [])))];
@@ -1226,15 +1280,7 @@ async function approveActions(
               )
             ).has(action.id)
               ? CONTACT_BLOCKED_REASON
-              : // An AI's one-to-one draft from a person's mailbox is theirs alone to send.
-                outboundInput.contact?.personal &&
-                  othersPersonalDraft(
-                    outboundInput,
-                    await connectionOwner(ctx.db, action.connection_id),
-                    approver,
-                  )
-                ? PERSONAL_OWNER_REASON
-                : null))
+              : null))
           : null;
       if (stopped) {
         failed.add(action.id);
@@ -1565,6 +1611,7 @@ async function rejectActions(
       ctx.now,
     )
   ).filter((d) => !targets.some((t) => t.id === d.id));
+  await assertRejecter(ctx, [...targets, ...cascaded]);
   const note = input.note ? `: ${input.note}` : "";
   const results: z.infer<typeof decisionResultSchema>["results"] = [];
   const reject = (row: PendingRow, statusReason: string) => {
@@ -1631,7 +1678,8 @@ export const approvalReject = defineOperation({
   description:
     "Reject pending actions: a whole change set, or chosen actions. Nothing is applied. Every " +
     "pending action that depends on a rejected one (e.g. an activity logged on a person whose " +
-    "creation is rejected) is rejected with it. People only.",
+    "creation is rejected) is rejected with it. Rejecting needs what approving needs, for all of " +
+    "them; whoever asked for a change may always take it back. People only.",
   input: decisionInput,
   output: decisionResultSchema,
   permission: "records:write",

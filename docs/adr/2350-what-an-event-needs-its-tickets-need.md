@@ -25,7 +25,9 @@ their press must not wait for a second person.
    waiting for approval when all of this is so (`onlyOwnNeeds`, `packages/core/src/needs/write.ts`):
    - the write is `record.update` of that one field and nothing else;
    - every item of every other pack is there as it was;
-   - what is left asks for all of its items, not any one, and of nobody fewer than before.
+   - an item of its own is added only where all are asked, not any one;
+   - who is asked for the others (under an age, new since a day), and whether all are asked or any one,
+     stay as the business set them. With no others, its item is asked of nobody fewer (2026-12-29).
 
    An AI's call, a pack's automation and a write of anything else still wait for a person.
 
