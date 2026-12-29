@@ -625,16 +625,24 @@ describe("a grading day", () => {
     expect(words()).toContain("Work on the fall");
   });
 
-  it("says why an event that needs any one of several things can't be invited only", async () => {
+  const items = ["lvl_x", "lvl_y"].map((id) => ({ of: "levels.level", id }));
+  it.each([
+    ["any one of several things", { match: "any", items }, "needs any one of a few things"],
+    ["something of an age only", { match: "all", under: 18, items }, "of people under an age"],
+    [
+      "something of new people only",
+      { match: "all", since: "2027-01-10", items },
+      "of people new since a day",
+    ],
+  ])("says why an event that needs %s can't be invited only", async (_, needs, why) => {
     const host = await gradingGym();
     const event = host.records.get("ticketing.event")?.get(EVENT) as Record<string, unknown>;
-    const items = ["lvl_x", "lvl_y"].map((id) => ({ of: "levels.level", id }));
-    event.needs = { match: "any", items };
+    event.needs = needs;
     await mount(<GradingDay levels={hooksOver(host)} eventId={EVENT} />);
     await press("Grading for");
     await press("Save");
-    expect(words()).toContain("This event already needs any one of a few things.");
-    expect(event.needs).toEqual({ match: "any", items });
+    expect(words()).toContain(why);
+    expect(event.needs).toEqual(needs);
   });
 
   it("invites somebody from their own page, and passes them there after the day", async () => {

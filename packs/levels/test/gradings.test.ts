@@ -130,11 +130,13 @@ describe("grading for", () => {
     expect((await make(g)).gradingId).toBe(gradingId);
   });
 
-  it("leaves a rule of any of several things, or for an age only, to whoever set it", async () => {
+  it("leaves a rule of any of several things, or for some people only, to whoever set it", async () => {
     const items = ["lvl_x", "lvl_y"].map((id) => ({ of: "levels.level", id }));
     const rules = [
       ["any", { match: "any", items }],
       ["age", { match: "all", under: 18, items }],
+      ["new", { match: "all", since: "2027-01-10", items }],
+      ["new", { match: "all", since: "2027-01-10", items: items.slice(0, 1) }],
     ] as const;
     for (const [rule, own] of rules) {
       const g = await gym({ events: [event({ needs: own })] });

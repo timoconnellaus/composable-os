@@ -25,6 +25,13 @@ import { ToggleGroup, ToggleGroupItem } from "../ui-toggle-group/toggle-group.ts
 /** The choice of no levels at all: the event grades nobody. */
 const NOTHING = "nothing";
 
+/** Why the event's own rule can't have an invitation beside it. */
+const OWN_RULE = {
+  any: "levels.ownRuleAny",
+  age: "levels.ownRuleAge",
+  new: "levels.ownRuleNew",
+} as const;
+
 export function ForForm({
   levels,
   eventId,
@@ -70,7 +77,7 @@ export function ForForm({
               .then((answer) => {
                 if (answer.result === "not_found") setFailed(t("levels.failed"));
                 else if (answer.result === "own_rule") {
-                  setFailed(t(answer.rule === "any" ? "levels.ownRuleAny" : "levels.ownRuleAge"));
+                  setFailed(t(OWN_RULE[answer.rule]));
                 } else onSaved(answer.result === "saved" ? answer.invited : 0);
               })
               .catch(() => setFailed(t("levels.failed")));
