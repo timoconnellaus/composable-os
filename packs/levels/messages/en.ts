@@ -100,6 +100,8 @@ export const WORDS: Record<string, string> = {
     "This event already needs any one of a few things. Change that to all of them first, or let anyone book.",
   "levels.ownRuleAge":
     "What this event already needs is only asked of people under an age. Change that first, or let anyone book.",
+  "levels.ownRuleNew":
+    "What this event already needs is only asked of people new since a day. Change that first, or let anyone book.",
   "levels.openToAll": "Anyone can book, not only the invited",
   "levels.onlyInvited": "Only invited people can book",
   "levels.everybody": "Anyone can book",
