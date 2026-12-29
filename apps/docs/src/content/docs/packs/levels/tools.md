@@ -725,7 +725,7 @@ What an event grades people for, and everybody it concerns: who is ready for the
 
 ### setGrading
 
-Say what an event grades people for: a set of levels and which of them, or null for nothing. Only the invited can then book it, unless `everybody` is true. When the set invites people by itself, whoever is ready is invited at once. Turning it off keeps every result. Refused with `own_rule` when the event already needs any one of several things, or asks only people under an age: change that first, or set `everybody`.
+Say what an event grades people for: a set of levels and which of them, or null for nothing. Only the invited can then book it, unless `everybody` is true. When the set invites people by itself, whoever is ready is invited at once. Turning it off keeps every result. Refused with `own_rule` when the event already needs any one of several things, or asks only people under an age or new since a day: change that first, or set `everybody`.
 
 |  |  |
 | --- | --- |
