@@ -42,7 +42,9 @@ import {
   withType,
   withWorkout,
 } from "./blocks.ts";
+import { inPlaceOf } from "./class-plan.ts";
 import { BesideContext, DragContext, type Round, RoundContext } from "./context.ts";
+import { DayNamesContext, usePlaceName } from "./day-names.ts";
 import { useDrag, withFresh } from "./drag.ts";
 import { Carried, GapLine } from "./drag-parts.tsx";
 import { type CardAction, StillCard } from "./exercise-card.tsx";
@@ -95,8 +97,8 @@ export function WeekList({
     onWeek((now) => ({ ...now, groups: change(now.groups) }));
   /** Where the box to add from is: at the end of a block, or under an exercise to go with it. */
   const [adding, setAdding] = useState<{ block: string; beside?: string }>();
-  /** Where the next saved block goes, by its workout, or that the next workout goes at the end. */
-  const [savedPlace, setSavedPlace] = useState<{ workout: string } | "end">();
+  /** Where the next saved block goes, by its workout, or a workout in place of that whole one, or a workout at the end. */
+  const [savedPlace, setSavedPlace] = useState<{ workout: string; whole?: boolean } | "end">();
   const { library: items, onCreate, saved, onSave } = useContext(LibraryContext);
   const [saving, setSaving] = useState<Saving>();
   // Once the menu it is in has gone, so the two don't fight over the keys.
@@ -142,7 +144,11 @@ export function WeekList({
   const browseSaved = (where: NonNullable<typeof savedPlace>) => {
     place?.current.onClose();
     setSavedPlace(where);
-    setLibrary((now) => ({ typed: "", ...now, tab: where === "end" ? "workouts" : "blocks" }));
+    setLibrary((now) => ({
+      typed: "",
+      ...now,
+      tab: where === "end" || where.whole ? "workouts" : "blocks",
+    }));
   };
   /** The marker goes along, to the nearest place that fits. */
   const toTab = (tab: LibraryTab) => {
@@ -151,7 +157,8 @@ export function WeekList({
     const workout =
       workouts.find((w) => w.id === near && open.includes(w.id)) ??
       workouts.findLast((w) => open.includes(w.id));
-    if (tab === "workouts") return browseSaved("end");
+    if (tab === "workouts")
+      return browseSaved(days?.fixed && workout ? { workout: workout.id, whole: true } : "end");
     if (tab === "blocks" && workout) return browseSaved({ workout: workout.id });
     const block = blocks.findLast((b) => b.workout === workout?.id);
     place?.current.onClose();
@@ -161,6 +168,14 @@ export function WeekList({
   };
   const addSaved = (one: Saved) => {
     const its = fromSaved(one, items);
+    if (typeof savedPlace === "object" && savedPlace.whole) {
+      onWeek((now) => inPlaceOf(now, savedPlace.workout, its));
+      for (const { id } of its.workouts) openWorkout(id, true);
+      undo(`${one.name} added`, (now) =>
+        inPlaceOf(now, its.workouts[0]?.id ?? "", onlyWorkout(week, savedPlace.workout)),
+      );
+      return closeLibrary(false);
+    }
     onWeek((now) => {
       if (one.kind === "workout") return withWorkout(now, its, now.workouts.length);
       const [block] = its.blocks;
@@ -209,7 +224,9 @@ export function WeekList({
       ...now,
       blocks: now.blocks.map((b) => (b.id === id ? { ...b, ...change } : b)),
     }));
-  const nameOf = (w: Workout) => w.name || `Workout ${workouts.indexOf(w) + 1}`;
+  const days = useContext(DayNamesContext);
+  const placeName = usePlaceName(workouts.length);
+  const nameOf = (w: Workout) => (!days && w.name) || placeName(workouts.indexOf(w));
   const blockActions = (block: Block): CardAction[] => {
     if (only === "block") return [];
     const at = blocks.indexOf(block);
@@ -246,28 +263,44 @@ export function WeekList({
     ...(i < workouts.length - 1
       ? [{ label: "Move down", onSelect: () => onWeek((w) => moveWorkout(w, workout.id, i + 2)) }]
       : []),
-    {
-      label: "Duplicate workout",
-      onSelect: () => {
-        const copy = copyOfWorkout(week, workout.id);
-        onWeek((now) => withWorkout(now, copy, i + 1));
-        undo("Workout duplicated", (now) =>
-          copy.workouts.reduce((w, { id }) => withoutWorkout(w, id), now),
-        );
-      },
-    },
+    days?.fixed
+      ? {
+          label: "Use a saved workout",
+          onSelect: () => setTimeout(() => browseSaved({ workout: workout.id, whole: true })),
+        }
+      : {
+          label: "Duplicate workout",
+          onSelect: () => {
+            const copy = copyOfWorkout(week, workout.id);
+            onWeek((now) => withWorkout(now, copy, i + 1));
+            undo("Workout duplicated", (now) =>
+              copy.workouts.reduce((w, { id }) => withoutWorkout(w, id), now),
+            );
+          },
+        },
     save({
       what: "workout",
       name: workout.name,
       its: workoutToSave(onlyWorkout(week, workout.id)),
     }),
-    {
-      label: "Remove workout",
-      onSelect: () => {
-        onWeek((now) => withoutWorkout(now, workout.id));
-        undo("Workout removed", (now) => withWorkout(now, onlyWorkout(week, workout.id), i));
-      },
-    },
+    days?.fixed
+      ? {
+          label: "Clear this day",
+          onSelect: () => {
+            const empty = newWorkout();
+            onWeek((now) => inPlaceOf(now, workout.id, empty));
+            undo(`${nameOf(workout)} cleared`, (now) =>
+              inPlaceOf(now, empty.workouts[0]?.id ?? "", onlyWorkout(week, workout.id)),
+            );
+          },
+        }
+      : {
+          label: "Remove workout",
+          onSelect: () => {
+            onWeek((now) => withoutWorkout(now, workout.id));
+            undo("Workout removed", (now) => withWorkout(now, onlyWorkout(week, workout.id), i));
+          },
+        },
   ];
   const actionsFor = (g: number, exercise: ProgramExercise): CardAction[] => {
     const group = groups[g];
@@ -565,7 +598,9 @@ export function WeekList({
         data-workout-end={workout.id}
         className={cn("mt-8 transition-opacity duration-150", !only && "pb-5", faint)}
       >
-        {typeof savedPlace === "object" && savedPlace.workout === workout.id ? (
+        {typeof savedPlace === "object" &&
+        savedPlace.workout === workout.id &&
+        !savedPlace.whole ? (
           <Mark after={blocks.filter((b) => b.workout === workout.id).length} className="mb-4" />
         ) : null}
         <AddMenu
@@ -587,7 +622,7 @@ export function WeekList({
       (w) => typeof savedPlace === "object" && w.id === savedPlace.workout,
     );
     if (only) return "Adding to this workout";
-    return at < 0 ? "Adding after the last workout" : `Adding to Workout ${at + 1}`;
+    return at < 0 ? "Adding after the last workout" : `Adding to ${placeName(at)}`;
   };
   const whereText = (label = "") => {
     if (label !== "Add exercise" || !inBlock || only === "block") return label;
@@ -596,7 +631,7 @@ export function WeekList({
   };
   /** How many times a saved one of this name is where the next one goes. */
   const savedCount = (name: string) =>
-    savedPlace === "end"
+    savedPlace === "end" || savedPlace?.whole
       ? workouts.filter((w) => w.name === name).length
       : blocks.filter((b) => b.workout === savedPlace?.workout && b.name === name).length;
   const beside = document.getElementById(useContext(BesideContext));
@@ -619,7 +654,7 @@ export function WeekList({
         <DragContext value={{ drag, dragged, onPointerDown }}>
           {panels}
           {rows.map((row, i) => cloneElement(row, { style: { gridRow: i + 1, gridColumn: 1 } }))}
-          {only ? null : (
+          {only || days?.fixed ? null : (
             <div
               data-row="add workout"
               style={{ gridRow: rows.length + 1 }}

@@ -6,6 +6,7 @@ import { type CSSProperties, type ReactNode, useState } from "react";
 import { AcrossWeeks } from "./across-weeks.tsx";
 import { typeText } from "./block-types.ts";
 import { type Block, letterOf, type Week, type Workout } from "./blocks.ts";
+import { usePlaceName } from "./day-names.ts";
 import { colourOf, striped } from "./phase-look.ts";
 import type { PhaseLabel, PlacedWeek } from "./phases.ts";
 
@@ -24,6 +25,7 @@ export function WholeProgram({
   // The place of the workout that is shown across the weeks.
   const [across, setAcross] = useState<number>();
   const count = Math.max(...weeks.map((w) => w.week.workouts.length));
+  const placeName = usePlaceName(count);
   // A row is a place in the week, known by the first workout in that place.
   const rows = Array.from({ length: count }, (_, at) => ({
     at,
@@ -80,14 +82,14 @@ export function WholeProgram({
 
   if (across !== undefined && across < count)
     return (
-      <section aria-label={`Workout ${across + 1} across the weeks`}>
+      <section aria-label={`${placeName(across)} across the weeks`}>
         <div className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-1">
           <Button variant="outline" size="sm" onClick={() => setAcross(undefined)}>
             <ArrowLeftIcon aria-hidden />
             All workouts
           </Button>
           <h2 className="text-lg font-bold">
-            Workout {across + 1} <span className="ml-2 font-semibold">{named(across)}</span>
+            {placeName(across)} <span className="ml-2 font-semibold">{named(across)}</span>
           </h2>
         </div>
         {grid(<AcrossWeeks weeks={weeks} at={across} colourOf={colour} />)}
@@ -107,10 +109,10 @@ export function WholeProgram({
               <Button
                 variant="ghost"
                 className="h-auto w-full flex-col items-start gap-0.5 rounded-lg p-2 text-left whitespace-normal phone:px-0 phone:text-xs"
-                aria-label={`Workout ${at + 1}${name && `, ${name}`} across the weeks`}
+                aria-label={`${placeName(at)}${name && `, ${name}`} across the weeks`}
                 onClick={() => setAcross(at)}
               >
-                <span className="font-bold">Workout {at + 1}</span>
+                <span className="font-bold">{placeName(at)}</span>
                 <span className="font-medium">{name}</span>
               </Button>
             </div>,
@@ -137,7 +139,7 @@ export function WholeProgram({
                   onClick={open}
                 >
                   {workout.name === name ? null : (
-                    <span className="font-semibold">{workout.name || `Workout ${at + 1}`}</span>
+                    <span className="font-semibold">{workout.name || placeName(at)}</span>
                   )}
                   <Blocks week={w.week} workout={workout} />
                 </Button>

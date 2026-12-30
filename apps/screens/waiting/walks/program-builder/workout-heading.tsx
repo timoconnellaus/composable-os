@@ -2,6 +2,7 @@
 import { GripVerticalIcon } from "lucide-react";
 import { typeText } from "./block-types.ts";
 import { type Block, letterOf, type Week, type Workout } from "./blocks.ts";
+import { usePlaceName } from "./day-names.ts";
 import { type CardAction, CardMenu, OpenButton } from "./exercise-card.tsx";
 import { NameLine } from "./name-line.tsx";
 import { NoteIcon } from "./notes.tsx";
@@ -21,7 +22,7 @@ export function WorkoutHeading({
   onChange: (change: Partial<Workout>) => void;
   actions: CardAction[];
 }) {
-  const place = `Workout ${week.workouts.indexOf(workout) + 1}`;
+  const place = usePlaceName(week.workouts.length)(week.workouts.indexOf(workout));
   const blocks = week.blocks.filter((b) => b.workout === workout.id);
   return (
     <header data-notes="" className="group/workout relative cursor-grab select-none py-3">

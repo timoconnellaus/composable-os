@@ -1,24 +1,28 @@
-// Made up: the gym's classes and what they have planned.
-import { addDays, type Look, weekdayOf } from "../model.ts";
+// Made up: the gym's classes, and what each has on the calendar.
+import { addDays } from "../model.ts";
 import type { Week } from "./blocks.ts";
-import { type GymClass, THIS_WEEK, withProgram, withWorkout } from "./class-plan.ts";
+import {
+  type ClassProgram,
+  type GymClass,
+  type Stream,
+  THIS_WEEK,
+  together,
+  weekFrom,
+} from "./class-plan.ts";
 import type { Phase } from "./phases.ts";
 import { workoutToSave } from "./saved.ts";
 import { block, workout } from "./saved-samples.ts";
 
-const STRENGTH: Look = { colour: "purple", icon: "weight" };
-const FITNESS: Look = { colour: "orange", icon: "flame" };
-const MOBILITY: Look = { colour: "teal", icon: "waves" };
+export const STREAMS: Stream[] = [
+  { id: "strength", name: "Strength", colour: "purple", icon: "weight" },
+  { id: "fitness", name: "Fitness", colour: "orange", icon: "flame" },
+  { id: "mobility", name: "Mobility", colour: "teal", icon: "waves" },
+];
 
 const one = (name: string, blocks: Week[]) => workoutToSave(workout(name, blocks));
-const together = (weeks: Week[]): Week => ({
-  workouts: weeks.flatMap((w) => w.workouts),
-  blocks: weeks.flatMap((w) => w.blocks),
-  groups: weeks.flatMap((w) => w.groups),
-});
 const phase = (label: string, length: number, workouts: Week[]): Phase => ({
   id: crypto.randomUUID(),
-  label,
+  ...(label ? { label } : {}),
   weeks: Array.from({ length }, (_, i) => ({
     id: crypto.randomUUID(),
     ...(i === 0 ? { own: together(workouts) } : {}),
@@ -114,42 +118,61 @@ const DAILY = [
     ]),
 ];
 
-const days = (list: number[], ...times: string[]) => list.map((day) => ({ day, times }));
-const cls = (name: string, look: Look, on: GymClass["days"]): GymClass => ({
-  id: name,
+const program = (name: string, starts: number, phases: Phase[]): ClassProgram => ({
+  id: crypto.randomUUID(),
   name,
-  look,
-  days: on,
-  weeks: {},
+  from: addDays(THIS_WEEK, 7 * starts),
+  phases,
 });
-const inWeeks = (n: number) => addDays(THIS_WEEK, 7 * n);
+/** The same all week. */
+const lunch = (starts: number, name: string, blocks: Week[]) =>
+  program(name, starts, [phase("", 1, [one(name, blocks)])]);
 
-/** Up to next Wednesday, with one left to write this Friday. */
-const daily = Array.from({ length: 31 }, (_, i) => addDays(THIS_WEEK, i - 21))
-  .filter((date) => weekdayOf(date) < 6 && date !== addDays(THIS_WEEK, 4))
-  .reduce(
-    (c, date) => {
-      const other = Math.round((Date.parse(date) - Date.parse(THIS_WEEK)) / 86_400_000 + 21) % 14;
-      const write = DAILY[weekdayOf(date) + (other > 6 ? 6 : 0)];
-      return write ? withWorkout(c, date, write()) : c;
-    },
-    cls("Daily workout", FITNESS, [
-      ...days([0, 1, 2, 3, 4], "6:00 am", "9:30 am", "5:30 pm"),
-      ...days([5], "8:00 am"),
-    ]),
+const DAILY_DAYS = [0, 1, 2, 3, 4, 5];
+/** The last three weeks, this one with Friday left to write, and the start of the next. */
+const daily = [-3, -2, -1, 0, 1].map((w) => {
+  const monday = addDays(THIS_WEEK, 7 * w);
+  return weekFrom(
+    monday,
+    DAILY_DAYS.map((day) => {
+      const left = (w === 0 && day === 4) || (w === 1 && day > 2);
+      return left ? undefined : DAILY[day + (w % 2 === 0 ? 6 : 0)]?.();
+    }),
   );
+});
+
+const days = (list: number[], ...times: string[]) => list.map((day) => ({ day, times }));
+const cls = (
+  name: string,
+  stream: string,
+  on: GymClass["days"],
+  programs: ClassProgram[] = [],
+): GymClass => ({ id: name, name, stream, days: on, programs });
 
 export const CLASSES: GymClass[] = [
-  withProgram(
-    cls("Barbell basics", STRENGTH, days([0, 2, 4], "6:00 am")),
-    [phase("base", 4, barbell("4 8")), phase("build", 4, barbell("5 5"))],
-    inWeeks(-3),
+  cls("Barbell basics", "strength", days([0, 2, 4], "6:00 am"), [
+    program("Strong start", -2, [
+      phase("base", 4, barbell("4 8")),
+      phase("build", 4, barbell("5 5")),
+    ]),
+    program("Heavier singles", 6, [phase("peak", 6, barbell("6 1"))]),
+  ]),
+  cls("Kettlebells", "strength", days([1, 3], "5:30 pm"), [
+    program("Swing and carry", -2, [phase("base", 5, kettlebells())]),
+  ]),
+  cls(
+    "Daily workout",
+    "fitness",
+    [...days([0, 1, 2, 3, 4], "6:00 am", "9:30 am", "5:30 pm"), ...days([5], "8:00 am")],
+    daily,
   ),
-  withProgram(
-    cls("Kettlebells", STRENGTH, days([1, 3], "5:30 pm")),
-    [phase("base", 3, kettlebells())],
-    inWeeks(-2),
-  ),
-  daily,
-  cls("Deep stretch", MOBILITY, days([1], "9:30 am")),
+  cls("Lunchtime circuits", "fitness", days([1, 3], "12:15 pm"), [
+    lunch(-1, "Rowing", [block("Row", ["Row 5 500"]), block("Core", ["Plank 3 0:40"])]),
+    lunch(0, "Hill run", [block("Run", ["Run 6 200"]), block("Core", ["Sit-up 3 15"])]),
+    lunch(1, "Carries", [
+      block("Carry", ["Farmer's carry 5 40"]),
+      block("Legs", ["Goblet squat 3 12"]),
+    ]),
+  ]),
+  cls("Deep stretch", "mobility", days([1], "9:30 am")),
 ];

@@ -6,6 +6,7 @@ import { alternativesOf, mainOf } from "./alternatives.ts";
 import { roundOfBlock, typeText } from "./block-types.ts";
 import { type Block, letterOf, numbersOf, type Week, type Workout } from "./blocks.ts";
 import { RoundContext } from "./context.ts";
+import { usePlaceName } from "./day-names.ts";
 import { BlockNumber, OpenButton, SetSummary, When } from "./exercise-card.tsx";
 import type { ProgramExercise } from "./model.ts";
 import { usePick } from "./person.tsx";
@@ -16,11 +17,8 @@ import { BlockLine } from "./workout-heading.tsx";
 export function ReadWeek({
   week,
   sought,
-  unnumbered = false,
 }: {
   week: Week;
-  /** One day's workout, which is not one of several. */
-  unnumbered?: boolean;
   /** The workout to start with open. */
   sought?: string | undefined;
 }) {
@@ -32,7 +30,6 @@ export function ReadWeek({
           week={week}
           workout={workout}
           startOpen={workout.id === sought}
-          unnumbered={unnumbered}
         />
       ))}
     </section>
@@ -43,25 +40,24 @@ function ReadWorkout({
   week,
   workout,
   startOpen,
-  unnumbered,
 }: {
   week: Week;
   workout: Workout;
   startOpen: boolean;
-  unnumbered: boolean;
 }) {
   const [open, setOpen] = useState(startOpen);
+  const place = usePlaceName(week.workouts.length)(week.workouts.indexOf(workout));
   const blocks = week.blocks.filter((b) => b.workout === workout.id);
   return (
     <article
-      aria-label={`Workout ${week.workouts.indexOf(workout) + 1}`}
+      aria-label={place}
       data-workout={workout.id}
       className="relative -mx-5 rounded-2xl border border-border bg-muted px-5 py-3 phone:-mx-3 phone:px-3"
     >
       <header className="flex items-start gap-x-2">
         <h2 className="flex min-h-9 min-w-0 flex-1 flex-wrap items-center gap-x-4 text-xl font-bold">
-          {unnumbered ? null : <span>Workout {week.workouts.indexOf(workout) + 1}</span>}
-          <span className="font-semibold">{workout.name || (unnumbered ? "Workout" : "")}</span>
+          <span>{place}</span>
+          <span className="font-semibold">{workout.name}</span>
         </h2>
         <OpenButton open={open} what="workout" onOpen={setOpen} />
       </header>
