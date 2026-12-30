@@ -22,7 +22,7 @@ function ask(text: string): ProgramExercise {
 }
 
 /** Each text is an exercise, or a superset of some with a plus between them. */
-function block(
+export function block(
   name: string,
   texts: string[],
   settings: BlockSettings & { type?: BlockType; note?: string } = {},
@@ -41,7 +41,7 @@ function block(
     }),
   };
 }
-function workout(name: string, blocks: Week[]): Week {
+export function workout(name: string, blocks: Week[]): Week {
   const id = crypto.randomUUID();
   return {
     workouts: [{ id, name }],

@@ -6,7 +6,7 @@ import { Input } from "@composable-os/ui/components/input";
 import { cn } from "@composable-os/ui/lib/utils";
 import { ChevronLeftIcon } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
-import type { ChangeWeek, Workout } from "./blocks.ts";
+import type { ChangeWeek, Week, Workout } from "./blocks.ts";
 import { type CardAction, CardMenu } from "./exercise-card.tsx";
 import { ExerciseForm } from "./exercise-form.tsx";
 import { AddNote, NoteIcon } from "./notes.tsx";
@@ -193,12 +193,27 @@ function Inside({
         !(next.groups.length === 1 && next.groups[0]?.exercises[0]?.levels);
       return apart ? now : { ...now, week: next };
     });
+  if (kind === "workout")
+    return (
+      <div className="mx-auto w-full max-w-2xl">
+        <OneWorkout {...{ week, onWeek }} />
+      </div>
+    );
+  return (
+    <div className="mx-auto w-full max-w-2xl">
+      <WeekList only={kind} week={week} onWeek={onWeek} open={[]} onOpen={() => undefined} />
+    </div>
+  );
+}
+
+/** A workout by itself, with its notes. Its name is above it on the page. */
+export function OneWorkout({ week, onWeek }: { week: Week; onWeek: ChangeWeek }) {
   const [workout] = week.workouts;
   const onWorkout = (change: Partial<Workout>) =>
     onWeek((now) => ({ ...now, workouts: now.workouts.map((w) => ({ ...w, ...change })) }));
   return (
-    <div className="mx-auto w-full max-w-2xl">
-      {kind === "workout" && workout ? (
+    <div>
+      {workout ? (
         <div data-notes="" className="-ml-3 flex flex-wrap items-center">
           {(["note", "coachNote"] as const).map((note) =>
             workout[note] ? (
@@ -209,7 +224,7 @@ function Inside({
           )}
         </div>
       ) : null}
-      <WeekList only={kind} week={week} onWeek={onWeek} open={[]} onOpen={() => undefined} />
+      <WeekList only="workout" week={week} onWeek={onWeek} open={[]} onOpen={() => undefined} />
     </div>
   );
 }

@@ -9,6 +9,7 @@ import "../../../frames/frames.css";
 import "./phone.css";
 import { wearWords } from "../../../src/words.ts";
 import { inOrder } from "./blocks.ts";
+import { ClassPages, useClasses } from "./class-pages.tsx";
 import {
   BesideContext,
   ForAnyoneContext,
@@ -21,7 +22,7 @@ import {
 import { LIBRARY, LibraryContext, type LibraryItem } from "./library.ts";
 import { LibraryPage } from "./library-page.tsx";
 import { EXERCISES, type ProgramExercise } from "./model.ts";
-import type { PhaseLabel } from "./phases.ts";
+import type { Phase, PhaseLabel } from "./phases.ts";
 import { Program } from "./program.tsx";
 import { LABELS, phasesFrom, SAMPLES, WORKOUTS } from "./samples.ts";
 import { SaveDialog } from "./save-dialog.tsx";
@@ -162,9 +163,10 @@ const SAM: Person = {
   },
 };
 
-type View = "programs" | "library";
+type View = "programs" | "classes" | "library";
 const MENU: { view: View; label: string; icon: string }[] = [
   { view: "programs", label: "Programs", icon: "clipboard-list" },
+  { view: "classes", label: "Class plan", icon: "calendar" },
   { view: "library", label: "Library", icon: "library" },
 ];
 const MAIN = "min-h-0 min-w-0 flex-1 overflow-auto p-8 phone:scroll-pt-14 phone:p-4";
@@ -178,7 +180,14 @@ function Page() {
   const [phases, setPhases] = useState(START);
   const [labels, setLabels] = useState(LABELS);
   const onLabel = (label: PhaseLabel) => setLabels((all) => [...all, label]);
-  const [saving, setSaving] = useState(false);
+  /** The program being saved. */
+  const [saving, setSaving] = useState<Phase[]>();
+  const saveAction = (its: Phase[]) => ({
+    label: "Save to library",
+    // Once the menu has gone, so the two don't fight over the keys.
+    onSelect: () => setTimeout(() => setSaving(its)),
+  });
+  const classes = useClasses(innerWidth < 768);
   const [size, setSize] = useState({ width: innerWidth, height: innerHeight });
   const [person, setPerson] = useState(SAM);
   const onCurrent = (progression: string, level?: LevelRef) =>
@@ -197,6 +206,7 @@ function Page() {
     onPick: () => {
       setMenu(false);
       if (to === "library") shelf.onBack();
+      if (to === "classes") classes.setAt(undefined);
       setView(to);
     },
   }));
@@ -224,13 +234,7 @@ function Page() {
                 <LibraryContext value={{ library: forSam, onCreate, saved, onSave }}>
                   <Program
                     title="Program for Sam"
-                    actions={[
-                      // Once the menu has gone, so the two don't fight over the keys.
-                      {
-                        label: "Save to library",
-                        onSelect: () => setTimeout(() => setSaving(true)),
-                      },
-                    ]}
+                    actions={[saveAction(phases)]}
                     {...{ phases, labels, onLabel }}
                     onPhases={setPhases}
                   />
@@ -241,6 +245,21 @@ function Page() {
             <div id="beside" className="contents" />
           </div>
           <LibraryContext value={{ library, onCreate, saved, onSave }}>
+            {view === "classes" ? (
+              <ForAnyoneContext value>
+                <BesideContext value="beside-class">
+                  <div className="flex min-h-0 flex-1">
+                    <main key={JSON.stringify(classes.at ?? "")} className={MAIN}>
+                      <ClassPages
+                        {...{ phone, things, labels, onLabel, saveAction }}
+                        state={classes}
+                      />
+                    </main>
+                    <div id="beside-class" className="contents" />
+                  </div>
+                </BesideContext>
+              </ForAnyoneContext>
+            ) : null}
             {view === "library" && !open ? (
               <main className={MAIN}>
                 <LibraryPage
@@ -300,10 +319,10 @@ function Page() {
           what="program"
           start=""
           taken={things.filter((t) => t.kind === "program").map((t) => contentOf(t).name)}
-          onClose={() => setSaving(false)}
+          onClose={() => setSaving(undefined)}
           onSave={(name) => {
-            shelf.onSaveProgram(name, phases);
-            setSaving(false);
+            shelf.onSaveProgram(name, saving);
+            setSaving(undefined);
             toast("Saved to library");
           }}
         />

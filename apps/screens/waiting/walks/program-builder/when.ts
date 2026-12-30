@@ -1,13 +1,13 @@
 // How long ago something was done, the way it is said. The day itself shows under the pointer.
 const DAY = 86_400_000;
 // The day this drawing is set on, so its made-up history doesn't age.
-const TODAY = Date.parse("2026-12-28");
+export const TODAY = "2026-12-28";
 
 const some = (n: number, unit: string) => `${n} ${unit}${n === 1 ? "" : "s"} ago`;
 
 /** "2 days ago", "1 week ago", "4 months ago". `day` is like 2026-12-21. */
 export function ago(day: string): string {
-  const days = Math.round((TODAY - Date.parse(day)) / DAY);
+  const days = Math.round((Date.parse(TODAY) - Date.parse(day)) / DAY);
   if (days < 1) return "Today";
   if (days === 1) return "Yesterday";
   if (days < 7) return some(days, "day");
