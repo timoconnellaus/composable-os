@@ -42,7 +42,7 @@ import {
   withType,
   withWorkout,
 } from "./blocks.ts";
-import { inPlaceOf } from "./class-plan.ts";
+import { inPlaceOf, withDay } from "./class-days.ts";
 import { BesideContext, DragContext, type Round, RoundContext } from "./context.ts";
 import { DayNamesContext, usePlaceName } from "./day-names.ts";
 import { useDrag, withFresh } from "./drag.ts";
@@ -91,6 +91,8 @@ export function WeekList({
   onOpen: (change: (now: string[]) => string[]) => void;
 }) {
   const { workouts, blocks, groups } = week;
+  const names = useContext(DayNamesContext);
+  const byDay = names?.days !== undefined;
   const openWorkout = (id: string, to: boolean) =>
     onOpen((now) => [...now.filter((o) => o !== id), ...(to ? [id] : [])]);
   const onGroups = (change: (groups: Group[]) => Group[]) =>
@@ -158,7 +160,7 @@ export function WeekList({
       workouts.find((w) => w.id === near && open.includes(w.id)) ??
       workouts.findLast((w) => open.includes(w.id));
     if (tab === "workouts")
-      return browseSaved(days?.fixed && workout ? { workout: workout.id, whole: true } : "end");
+      return browseSaved(byDay && workout ? { workout: workout.id, whole: true } : "end");
     if (tab === "blocks" && workout) return browseSaved({ workout: workout.id });
     const block = blocks.findLast((b) => b.workout === workout?.id);
     place?.current.onClose();
@@ -224,9 +226,8 @@ export function WeekList({
       ...now,
       blocks: now.blocks.map((b) => (b.id === id ? { ...b, ...change } : b)),
     }));
-  const days = useContext(DayNamesContext);
-  const placeName = usePlaceName(workouts.length);
-  const nameOf = (w: Workout) => (!days && w.name) || placeName(workouts.indexOf(w));
+  const placeName = usePlaceName(workouts);
+  const nameOf = (w: Workout) => (!names && w.name) || placeName(workouts.indexOf(w));
   const blockActions = (block: Block): CardAction[] => {
     if (only === "block") return [];
     const at = blocks.indexOf(block);
@@ -263,7 +264,7 @@ export function WeekList({
     ...(i < workouts.length - 1
       ? [{ label: "Move down", onSelect: () => onWeek((w) => moveWorkout(w, workout.id, i + 2)) }]
       : []),
-    days?.fixed
+    byDay
       ? {
           label: "Use a saved workout",
           onSelect: () => setTimeout(() => browseSaved({ workout: workout.id, whole: true })),
@@ -283,9 +284,9 @@ export function WeekList({
       name: workout.name,
       its: workoutToSave(onlyWorkout(week, workout.id)),
     }),
-    days?.fixed
+    byDay
       ? {
-          label: "Clear this day",
+          label: "Clear this workout",
           onSelect: () => {
             const empty = newWorkout();
             onWeek((now) => inPlaceOf(now, workout.id, empty));
@@ -581,6 +582,7 @@ export function WeekList({
                 workouts: now.workouts.map((w) => (w.id === workout.id ? { ...w, ...change } : w)),
               }))
             }
+            onDay={(day, on) => onWeek((now) => withDay(now, workout.id, day, on))}
             actions={workoutActions(workout, i)}
           />
         </div>,
@@ -654,7 +656,7 @@ export function WeekList({
         <DragContext value={{ drag, dragged, onPointerDown }}>
           {panels}
           {rows.map((row, i) => cloneElement(row, { style: { gridRow: i + 1, gridColumn: 1 } }))}
-          {only || days?.fixed ? null : (
+          {only || byDay ? null : (
             <div
               data-row="add workout"
               style={{ gridRow: rows.length + 1 }}

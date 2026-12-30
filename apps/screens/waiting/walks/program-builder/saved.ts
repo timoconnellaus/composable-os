@@ -37,6 +37,7 @@ export const blockToSave = (block: Block, groups: Group[]): Week => ({
 });
 export const workoutToSave = (week: Week): Week => ({
   ...week,
+  workouts: week.workouts.map(({ days: _, ...w }) => w),
   groups: eachOf(week.groups, forAnyone),
 });
 

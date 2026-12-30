@@ -11,6 +11,8 @@ export interface Workout {
   note?: string;
   /** Words only coaches see. */
   coachNote?: string;
+  /** In a class: the days it is on, Monday being 0. */
+  days?: number[];
 }
 
 export interface Block extends BlockSettings {

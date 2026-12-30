@@ -7,25 +7,28 @@ import { type CSSProperties, type PointerEvent as Pointer, useState } from "reac
 import { hexOf, inkOn } from "../looks.ts";
 import { addDays, dateLine, mondayOf, weekdayOf, weeksBetween } from "../model.ts";
 import { ClassIcon } from "../parts.tsx";
+import { DAYS, shortDay } from "./class-days.ts";
 import {
+  barText,
   type ClassProgram,
-  DAYS,
   type DayWorkout,
   daysBetween,
   daysText,
   endOf,
   type GymClass,
+  isWeekly,
   lengthOf,
-  longDate,
   missingIn,
   mostWeeks,
+  nameOf,
   type Stream,
   type Stretch,
   stretchesOf,
   THIS_WEEK,
   timesText,
+  weeksLine,
+  workoutCount,
   workoutsOf,
-  writtenIn,
 } from "./class-plan.ts";
 import {
   aroundToday,
@@ -47,8 +50,6 @@ const RING = "outline-none focus-visible:ring-2 focus-visible:ring-ring";
 const barHeight = (zoom: Zoom) => (zoom === "days" ? 34 : 44);
 const DAY = 84;
 
-const workouts = (n: number) => `${n} ${n === 1 ? "workout" : "workouts"}`;
-const weeksLine = (n: number) => `${n} ${n === 1 ? "week" : "weeks"}`;
 const monthName = (date: string) =>
   new Date(date).toLocaleDateString("en-AU", { month: "long", timeZone: "UTC" });
 
@@ -275,9 +276,10 @@ function ClassRow({
             const style = place(s.from, s.to);
             if (s.kind === "run")
               return (
-                <Weeks
+                <Run
                   key={s.from}
-                  {...{ c, zoom, hex, style }}
+                  name={c.name}
+                  {...{ hex, style }}
                   programs={s.programs}
                   onOpen={() => {
                     const [first] = s.programs;
@@ -298,17 +300,10 @@ function ClassRow({
                   onPlan={() => onPlan(c, mondayOf(s.from), s.after)}
                 />
               );
-            return s.program.weekly ? (
-              <Weeks
-                key={s.program.id}
-                {...{ c, zoom, hex, style }}
-                programs={[s.program]}
-                onOpen={() => onProgram(c, s.program)}
-              />
-            ) : (
+            return (
               <Bar
                 key={s.program.id}
-                {...{ program: s.program, hex, shown, place }}
+                {...{ c, program: s.program, hex, shown, place }}
                 most={mostWeeks(c, s.program)}
                 onOpen={() => onProgram(c, s.program)}
                 onLength={(n) => onLength(c, s.program, n)}
@@ -332,6 +327,7 @@ function ClassRow({
 const barLook = "flex size-full cursor-pointer items-center overflow-hidden rounded-md text-left";
 
 function Bar({
+  c,
   program,
   hex,
   shown: { zoom, from, until, total },
@@ -340,6 +336,7 @@ function Bar({
   onOpen,
   onLength,
 }: {
+  c: GymClass;
   program: ClassProgram;
   hex: string;
   shown: Shown;
@@ -387,26 +384,36 @@ function Bar({
   // Too short for its name, or for more than that.
   const short = daysBetween(program.from, end) / total;
   const tiny = short < 0.08;
+  // From far away it only says how far it goes.
+  const missing = zoom !== "months" && missingIn(c, program) > 0;
+  const text = zoom === "months" ? nameOf(c, program) : barText(c, program, short > 0.3);
+  const label = `${text}, ${dateLine(program.from)} to ${last}`;
   const week = weeksBetween(program.from, mondayOf(from)) + 1;
+  // A week with a workout for each day is followed by another, not made longer.
+  const oneOfEach = had === 1 && workoutCount(program) > 1;
   return (
     <div className={cn("absolute top-0 p-0.5", pulled && "z-10")} style={place(program.from, end)}>
       <button
         type="button"
-        title={`${program.name}, ${dateLine(program.from)} to ${last}`}
-        aria-label={`${program.name}, ${dateLine(program.from)} to ${last}`}
+        title={label}
+        aria-label={label}
         className={cn(
           barLook,
-          "font-semibold hover:brightness-110",
+          "font-semibold",
           short < 0.12 ? "px-1.5 text-xs" : "px-2.5 text-sm",
+          short < 0.3 && "phone:px-1.5 phone:text-xs",
+          missing
+            ? "border border-destructive bg-background text-destructive hover:bg-muted"
+            : "hover:brightness-110",
           RING,
           program.from < from && "rounded-l-none",
           end > until && "rounded-r-none",
         )}
-        style={{ backgroundColor: hex, color: inkOn(hex) }}
+        style={missing ? undefined : { backgroundColor: hex, color: inkOn(hex) }}
         onClick={onOpen}
       >
         <span className="truncate">
-          {tiny ? null : pulled ? `${weeksLine(pulled)}, to ${last}` : program.name}
+          {tiny ? null : pulled ? `${weeksLine(pulled)}, to ${last}` : text}
           {zoom === "days" && had > 1 ? (
             <span className="ml-2 font-normal">
               Week {Math.max(1, week)} of {had}
@@ -414,7 +421,7 @@ function Bar({
           ) : null}
         </span>
       </button>
-      {end <= until && zoom !== "days" && !tiny ? (
+      {end <= until && zoom !== "days" && !tiny && !oneOfEach ? (
         <span
           aria-hidden
           data-pull=""
@@ -423,7 +430,7 @@ function Bar({
         >
           <span
             className="h-4 w-0.5 rounded-full opacity-70"
-            style={{ backgroundColor: inkOn(hex) }}
+            style={{ backgroundColor: missing ? "var(--destructive)" : inkOn(hex) }}
           />
         </span>
       ) : null}
@@ -431,18 +438,16 @@ function Bar({
   );
 }
 
-/** One week with a workout for each day, or several of those seen from further away. */
-function Weeks({
-  c,
+/** Weeks written one by one, from far away: only how far they go. */
+function Run({
+  name,
   programs,
-  zoom,
   hex,
   style,
   onOpen,
 }: {
-  c: GymClass;
+  name: string;
   programs: ClassProgram[];
-  zoom: Zoom;
   hex: string;
   style: CSSProperties;
   onOpen: () => void;
@@ -450,39 +455,18 @@ function Weeks({
   const [first] = programs;
   const last = programs.at(-1);
   if (!first || !last) return null;
-  // From far away it only says how far it is planned.
-  const missing = zoom === "months" ? 0 : missingIn(c, first).length;
-  const full = writtenIn(c, first);
-  const text =
-    zoom === "months"
-      ? programs.length > 3
-        ? "Weekly workouts"
-        : ""
-      : missing > 0
-        ? zoom === "days"
-          ? `${workouts(missing)} missing`
-          : `${missing} missing`
-        : workouts(full);
-  const label = `${c.name}, ${dateLine(first.from)} to ${dateLine(addDays(endOf(last), -1))}: ${text || "weekly workouts"}`;
+  const label = `${name}, weekly workouts, ${dateLine(first.from)} to ${dateLine(addDays(endOf(last), -1))}`;
   return (
     <div className="absolute top-0 p-0.5" style={style}>
       <button
         type="button"
         title={label}
         aria-label={label}
-        className={cn(
-          barLook,
-          "font-semibold",
-          zoom === "weeks" ? "px-1.5 text-xs" : "px-2.5 text-sm",
-          RING,
-          missing > 0
-            ? "border border-destructive bg-background text-destructive hover:bg-muted"
-            : "hover:brightness-110",
-        )}
-        style={missing > 0 ? undefined : { backgroundColor: hex, color: inkOn(hex) }}
+        className={cn(barLook, "px-2.5 text-sm font-semibold hover:brightness-110", RING)}
+        style={{ backgroundColor: hex, color: inkOn(hex) }}
         onClick={onOpen}
       >
-        <span className="truncate">{text}</span>
+        {programs.length > 2 ? <span className="truncate">Weekly workouts</span> : null}
       </button>
     </div>
   );
@@ -502,7 +486,7 @@ function Empty({
   style: CSSProperties;
   onPlan: () => void;
 }) {
-  const label = !after ? "Add a program" : after.weekly ? "Next week" : "Next program";
+  const label = !after ? "Plan this class" : isWeekly(after) ? "Next week" : "Plan more weeks";
   return (
     <div className="absolute top-0 p-0.5" style={style}>
       <button
@@ -545,7 +529,7 @@ function Day({
     <div className="absolute p-0.5" style={style}>
       <button
         type="button"
-        aria-label={`${longDate(date)}: ${text}`}
+        aria-label={`${shortDay(date)}: ${text}`}
         title={names}
         className={cn(
           "flex size-full cursor-pointer flex-col gap-0.5 overflow-hidden rounded-md px-2 py-1.5 text-left text-xs",

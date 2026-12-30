@@ -1,12 +1,13 @@
 // Made up: the gym's classes, and what each has on the calendar.
 import { addDays } from "../model.ts";
 import type { Week } from "./blocks.ts";
+import { onDays, together } from "./class-days.ts";
 import {
   type ClassProgram,
+  eachWeek,
   type GymClass,
   type Stream,
   THIS_WEEK,
-  together,
   weekFrom,
 } from "./class-plan.ts";
 import type { Phase } from "./phases.ts";
@@ -52,6 +53,10 @@ const kettlebells = () => [
     block("Strength", ["Kettlebell high pull 4 8 + Goblet squat 4 8"]),
     block("Carries", ["Farmer's carry 4 40"]),
   ]),
+  one("Swings and legs", [
+    block("Skill", ["Kettlebell swing 8 15"]),
+    block("Accessories", ["Ring row 3 10 + Side plank 3 0:30"]),
+  ]),
 ];
 const DAILY = [
   () =>
@@ -61,7 +66,7 @@ const DAILY = [
     ]),
   () =>
     one("Engine", [
-      block("Bike", ["Bike 1 "], { type: "intervals", work: "0:40", off: "0:20" }),
+      block("Bike", ["Bike 1 500"], { type: "intervals", work: "0:40", off: "0:20" }),
       block("Core", ["Plank 3 0:40", "Hollow hold 3 0:20"]),
     ]),
   () =>
@@ -126,7 +131,7 @@ const program = (name: string, starts: number, phases: Phase[]): ClassProgram =>
 });
 /** The same all week. */
 const lunch = (starts: number, name: string, blocks: Week[]) =>
-  program(name, starts, [phase("", 1, [one(name, blocks)])]);
+  program("", starts, [phase("", 1, [one(name, blocks)])]);
 
 const DAILY_DAYS = [0, 1, 2, 3, 4, 5];
 /** The last three weeks, this one with Friday left to write, and the start of the next. */
@@ -136,7 +141,7 @@ const daily = [-3, -2, -1, 0, 1].map((w) => {
     monday,
     DAILY_DAYS.map((day) => {
       const left = (w === 0 && day === 4) || (w === 1 && day > 2);
-      return left ? undefined : DAILY[day + (w % 2 === 0 ? 6 : 0)]?.();
+      return { day, its: left ? undefined : DAILY[day + (w % 2 === 0 ? 6 : 0)]?.() };
     }),
   );
 });
@@ -147,7 +152,20 @@ const cls = (
   stream: string,
   on: GymClass["days"],
   programs: ClassProgram[] = [],
-): GymClass => ({ id: name, name, stream, days: on, programs });
+): GymClass => ({
+  ...{ id: name, name, stream, days: on },
+  programs: programs.map((p) => ({
+    ...p,
+    phases: p.turns
+      ? p.phases
+      : eachWeek(p.phases, (own) =>
+          onDays(
+            own,
+            on.map((d) => d.day),
+          ),
+        ),
+  })),
+});
 
 export const CLASSES: GymClass[] = [
   cls("Barbell basics", "strength", days([0, 2, 4], "6:00 am"), [
@@ -158,7 +176,8 @@ export const CLASSES: GymClass[] = [
     program("Heavier singles", 6, [phase("peak", 6, barbell("6 1"))]),
   ]),
   cls("Kettlebells", "strength", days([1, 3], "5:30 pm"), [
-    program("Swing and carry", -2, [phase("base", 5, kettlebells())]),
+    // Three over two classes a week, so they take turns.
+    { ...program("Swing and carry", -2, [phase("base", 6, kettlebells())]), turns: true },
   ]),
   cls(
     "Daily workout",
@@ -166,6 +185,22 @@ export const CLASSES: GymClass[] = [
     [...days([0, 1, 2, 3, 4], "6:00 am", "9:30 am", "5:30 pm"), ...days([5], "8:00 am")],
     daily,
   ),
+  cls("Sunrise conditioning", "fitness", days([0, 1, 2, 3, 4, 5], "5:15 am"), [
+    program("Summer engine", -1, [
+      phase("base", 6, [
+        one("Intervals", [
+          block("Bike", ["Bike 1 500"], { type: "intervals", work: "0:40", off: "0:20" }),
+          block("Core", ["Plank 3 0:40"]),
+        ]),
+        one("Strength circuit", [
+          block("Three rounds", ["Goblet squat 1 12", "Push-up 1 12", "Ring row 1 10"], {
+            type: "rounds",
+            rounds: "3",
+          }),
+        ]),
+      ]),
+    ]),
+  ]),
   cls("Lunchtime circuits", "fitness", days([1, 3], "12:15 pm"), [
     lunch(-1, "Rowing", [block("Row", ["Row 5 500"]), block("Core", ["Plank 3 0:40"])]),
     lunch(0, "Hill run", [block("Run", ["Run 6 200"]), block("Core", ["Sit-up 3 15"])]),

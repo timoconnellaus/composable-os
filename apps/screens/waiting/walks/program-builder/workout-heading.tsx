@@ -1,8 +1,10 @@
 // The top of a workout. Closed, it lists the blocks, only to read; a press anywhere on it opens it.
 import { GripVerticalIcon } from "lucide-react";
+import { useContext } from "react";
 import { typeText } from "./block-types.ts";
 import { type Block, letterOf, type Week, type Workout } from "./blocks.ts";
-import { usePlaceName } from "./day-names.ts";
+import { DayNamesContext, usePlaceName } from "./day-names.ts";
+import { DayPicker } from "./day-picker.tsx";
 import { type CardAction, CardMenu, OpenButton } from "./exercise-card.tsx";
 import { NameLine } from "./name-line.tsx";
 import { NoteIcon } from "./notes.tsx";
@@ -13,6 +15,7 @@ export function WorkoutHeading({
   open,
   onOpen,
   onChange,
+  onDay,
   actions,
 }: {
   week: Week;
@@ -20,9 +23,12 @@ export function WorkoutHeading({
   open: boolean;
   onOpen: (open: boolean) => void;
   onChange: (change: Partial<Workout>) => void;
+  onDay: (day: number, on: boolean) => void;
   actions: CardAction[];
 }) {
-  const place = usePlaceName(week.workouts.length)(week.workouts.indexOf(workout));
+  const names = useContext(DayNamesContext);
+  const next = names?.nextOf?.(workout);
+  const place = usePlaceName(week.workouts)(week.workouts.indexOf(workout));
   const blocks = week.blocks.filter((b) => b.workout === workout.id);
   return (
     <header data-notes="" className="group/workout relative cursor-grab select-none py-3">
@@ -33,7 +39,11 @@ export function WorkoutHeading({
       <div className="flex items-start gap-x-2">
         <div className="flex min-h-9 min-w-0 flex-1 flex-wrap items-center gap-x-2">
           <h2 className="flex min-w-0 flex-wrap items-center gap-x-2 text-xl font-bold">
-            <span className="shrink-0">{place}</span>
+            {names?.days ? (
+              <DayPicker {...{ week, workout, onDay }} days={names.days} />
+            ) : (
+              <span className="shrink-0">{place}</span>
+            )}
             {open ? <span className="sr-only">{workout.name}</span> : null}
             {!open && workout.name ? (
               <span className="border border-transparent px-2 font-semibold phone:-ml-2">
@@ -62,6 +72,7 @@ export function WorkoutHeading({
           <OpenButton open={open} what="workout" onOpen={onOpen} />
         </span>
       </div>
+      {next ? <p className="text-sm text-muted-foreground">{next}</p> : null}
       {open ? null : (
         <ul aria-label="Blocks" className="mt-1 flex flex-col gap-1.5 pb-1 text-base">
           {blocks.map((block, i) => (

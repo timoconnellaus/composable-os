@@ -25,7 +25,11 @@ export function WholeProgram({
   // The place of the workout that is shown across the weeks.
   const [across, setAcross] = useState<number>();
   const count = Math.max(...weeks.map((w) => w.week.workouts.length));
-  const placeName = usePlaceName(count);
+  const placeName = usePlaceName(
+    Array.from({ length: count }, (_, at) =>
+      weeks.map((w) => w.week.workouts[at]).find((w) => !!w),
+    ).filter((w) => !!w),
+  );
   // A row is a place in the week, known by the first workout in that place.
   const rows = Array.from({ length: count }, (_, at) => ({
     at,

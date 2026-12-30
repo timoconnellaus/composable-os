@@ -1,12 +1,12 @@
 // A week that repeats another, only to read. Its workouts still open, to show what each exercise asks for.
 import { cn } from "@composable-os/ui/lib/utils";
 import { EyeIcon, PencilIcon } from "lucide-react";
-import { useState } from "react";
+import { useContext, useState } from "react";
 import { alternativesOf, mainOf } from "./alternatives.ts";
 import { roundOfBlock, typeText } from "./block-types.ts";
 import { type Block, letterOf, numbersOf, type Week, type Workout } from "./blocks.ts";
 import { RoundContext } from "./context.ts";
-import { usePlaceName } from "./day-names.ts";
+import { DayNamesContext, usePlaceName } from "./day-names.ts";
 import { BlockNumber, OpenButton, SetSummary, When } from "./exercise-card.tsx";
 import type { ProgramExercise } from "./model.ts";
 import { usePick } from "./person.tsx";
@@ -46,7 +46,8 @@ function ReadWorkout({
   startOpen: boolean;
 }) {
   const [open, setOpen] = useState(startOpen);
-  const place = usePlaceName(week.workouts.length)(week.workouts.indexOf(workout));
+  const place = usePlaceName(week.workouts)(week.workouts.indexOf(workout));
+  const next = useContext(DayNamesContext)?.nextOf?.(workout);
   const blocks = week.blocks.filter((b) => b.workout === workout.id);
   return (
     <article
@@ -61,6 +62,7 @@ function ReadWorkout({
         </h2>
         <OpenButton open={open} what="workout" onOpen={setOpen} />
       </header>
+      {next ? <p className="text-sm text-muted-foreground">{next}</p> : null}
       {open ? (
         <div className="mt-3 flex flex-col gap-8 pb-3">
           <Notes of={workout} />

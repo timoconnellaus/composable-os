@@ -1,15 +1,20 @@
-// What a workout goes by: its place in the week, or in a class the day it is on.
+// What a workout goes by: its place in the week, or in a class the days it is on.
 import { createContext, useContext } from "react";
+import type { Workout } from "./blocks.ts";
 
 export interface DayNames {
-  names: string[];
-  /** Every day has its own workout, so none is added or taken away. */
-  fixed: boolean;
+  nameOf: (workout: Workout, at: number) => string;
+  /** The class's days to choose from. Without them, the workouts take turns. */
+  days?: number[];
+  /** When it is on next. */
+  nextOf?: (workout: Workout) => string;
 }
 export const DayNamesContext = createContext<DayNames | undefined>(undefined);
 
-/** From its place among this many. */
-export function usePlaceName(count: number): (at: number) => string {
-  const days = useContext(DayNamesContext);
-  return (at) => (days?.names.length === count && days.names[at]) || `Workout ${at + 1}`;
+export function usePlaceName(workouts: Workout[]): (at: number) => string {
+  const names = useContext(DayNamesContext);
+  return (at) => {
+    const workout = workouts[at];
+    return names && workout ? names.nameOf(workout, at) : `Workout ${at + 1}`;
+  };
 }
