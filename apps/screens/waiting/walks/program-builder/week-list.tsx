@@ -555,9 +555,10 @@ export function WeekList({
       </div>,
     );
   };
-  // Behind a workout's rows, so they can stay one flat list.
+  // Behind a workout's rows, so they can stay one flat list. One by itself needs nothing to set it apart.
   const addPanel = (workout: Workout, start: number, i: number) =>
     !only &&
+    !byItself &&
     panels.push(
       <div
         key={workout.id}
@@ -582,7 +583,7 @@ export function WeekList({
           data-row={`workout ${workout.id}`}
           data-workout={workout.id}
           data-closed={isOpen ? undefined : workout.id}
-          onPointerDown={(e) => onPointerDown(e, workout.id)}
+          onPointerDown={byItself ? undefined : (e) => onPointerDown(e, workout.id)}
           className={cn("relative transition-opacity duration-150", i > 0 && WORKOUT_GAP, faint)}
         >
           <HoldLine

@@ -57,11 +57,15 @@ function ReadWorkout({
     <article
       aria-label={place}
       data-workout={workout.id}
-      className="relative -mx-5 rounded-2xl border border-border bg-muted px-5 py-3 phone:-mx-3 phone:px-3"
+      className={cn(
+        "relative py-3",
+        names?.one === undefined &&
+          "-mx-5 rounded-2xl border border-border bg-muted px-5 phone:-mx-3 phone:px-3",
+      )}
     >
       <header className="flex items-start gap-x-2">
         <h2 className="flex min-h-9 min-w-0 flex-1 flex-wrap items-center gap-x-4 text-xl font-bold">
-          <span>{place}</span>
+          <span className={cn(names?.one !== undefined && "sr-only")}>{place}</span>
           <span className="font-semibold">{workout.name}</span>
         </h2>
         {names?.one === undefined ? (

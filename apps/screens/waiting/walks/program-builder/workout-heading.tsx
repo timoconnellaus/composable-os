@@ -1,4 +1,5 @@
 // The top of a workout. Closed, it lists the blocks, only to read; a press anywhere on it opens it.
+import { cn } from "@composable-os/ui/lib/utils";
 import { GripVerticalIcon } from "lucide-react";
 import { useContext } from "react";
 import { typeText } from "./block-types.ts";
@@ -30,16 +31,31 @@ export function WorkoutHeading({
   const next = names?.nextOf?.(workout);
   const place = usePlaceName(week.workouts)(week.workouts.indexOf(workout));
   const blocks = week.blocks.filter((b) => b.workout === workout.id);
+  // Its day is at the top of the page.
+  const byItself = names?.one !== undefined;
   return (
-    <header data-notes="" className="group/workout relative cursor-grab select-none py-3">
-      <GripVerticalIcon
-        aria-hidden
-        className="absolute top-5 -left-5 hidden size-5 text-muted-foreground pointer-fine:group-hover/workout:block"
-      />
+    <header
+      data-notes=""
+      className={cn("group/workout relative py-3", !byItself && "cursor-grab select-none")}
+    >
+      {byItself ? null : (
+        <GripVerticalIcon
+          aria-hidden
+          className="absolute top-5 -left-5 hidden size-5 text-muted-foreground pointer-fine:group-hover/workout:block"
+        />
+      )}
       <div className="flex items-start gap-x-2">
         <div className="flex min-h-9 min-w-0 flex-1 flex-wrap items-center gap-x-2">
-          <h2 className="flex min-w-0 flex-wrap items-center gap-x-2 text-xl font-bold">
-            {names?.days ? (
+          <h2
+            className={cn(
+              byItself
+                ? "sr-only"
+                : "flex min-w-0 flex-wrap items-center gap-x-2 text-xl font-bold",
+            )}
+          >
+            {byItself ? (
+              place
+            ) : names?.days ? (
               <DayPicker {...{ week, workout, onDay }} names={names} />
             ) : (
               <span className="shrink-0">{place}</span>
@@ -52,7 +68,7 @@ export function WorkoutHeading({
             ) : null}
           </h2>
           {open ? (
-            <span className="min-w-0 phone:-ml-2">
+            <span className={cn("min-w-0 phone:-ml-2", byItself && "-ml-2")}>
               <NameLine
                 key={workout.name}
                 label={`Name of ${place}`}
@@ -66,12 +82,13 @@ export function WorkoutHeading({
             <NoteIcon kind="note" exercise={workout} onChange={onChange} />
             <NoteIcon kind="coachNote" exercise={workout} onChange={onChange} />
           </span>
+          {byItself && (names.days?.length ?? 0) > 1 ? (
+            <DayPicker {...{ week, workout, onDay, names }} />
+          ) : null}
         </div>
         <span className="flex items-center gap-3">
           <CardMenu actions={actions} />
-          {names?.one === undefined ? (
-            <OpenButton open={open} what="workout" onOpen={onOpen} />
-          ) : null}
+          {byItself ? null : <OpenButton open={open} what="workout" onOpen={onOpen} />}
         </span>
       </div>
       {next ? <p className="text-sm text-muted-foreground">{next}</p> : null}

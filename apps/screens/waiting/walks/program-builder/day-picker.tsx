@@ -1,4 +1,5 @@
-// The days a workout is on, as its heading. A press opens them to change.
+// The days a workout is on, as its heading, or a button where one day is looked at. A press opens them to change.
+import { Button } from "@composable-os/ui/components/button";
 import { Checkbox } from "@composable-os/ui/components/checkbox";
 import { Label } from "@composable-os/ui/components/label";
 import { Popover, PopoverContent, PopoverTrigger } from "@composable-os/ui/components/popover";
@@ -26,20 +27,28 @@ export function DayPicker({
     const its = week.workouts.find((w) => w.id !== workout.id && w.days?.includes(day));
     return its && hasExercises(week, its.id) ? its.name || "Another workout" : names.otherOn?.(day);
   };
+  const also = on.filter((d) => d !== names.one).map((d) => LONG[d]);
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <button
-          type="button"
-          aria-label={`${name}: change its days`}
-          className={cn(
-            "-ml-2 flex cursor-pointer items-center gap-1 rounded-md px-2 py-1 text-left font-bold outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring",
-            on.length === 0 && "text-destructive",
-          )}
-        >
-          {name}
-          <ChevronDownIcon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
-        </button>
+        {names.one === undefined ? (
+          <button
+            type="button"
+            aria-label={`${name}: change its days`}
+            className={cn(
+              "-ml-2 flex cursor-pointer items-center gap-1 rounded-md px-2 py-1 text-left font-bold outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring",
+              on.length === 0 && "text-destructive",
+            )}
+          >
+            {name}
+            <ChevronDownIcon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+          </button>
+        ) : (
+          <Button variant="outline" size="sm" className="font-medium">
+            {also.length > 0 ? `Also on ${also.join(", ")}` : "Use on other days"}
+            <ChevronDownIcon aria-hidden className="size-3.5" />
+          </Button>
+        )}
       </PopoverTrigger>
       <PopoverContent align="start" className="w-72 p-2">
         <ul aria-label="Days">

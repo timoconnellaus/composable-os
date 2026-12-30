@@ -4,6 +4,7 @@ import { toast } from "@composable-os/ui/components/sonner";
 import { ChevronLeftIcon } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { addDays, dateLine, mondayOf, weekdayOf, weeksBetween } from "../model.ts";
+import { ClassIcon } from "../parts.tsx";
 import { copyOfWeek, onlyWorkout, type Week, withoutWorkout } from "./blocks.ts";
 import { ClassDate } from "./class-date.tsx";
 import { daysName, hasExercises, movedTo, shortDay, together, withoutThose } from "./class-days.ts";
@@ -27,6 +28,7 @@ import {
   nameOf,
   nextStart,
   THIS_WEEK,
+  timesText,
   weeksLine,
   withDaysKept,
   withOwn,
@@ -167,6 +169,7 @@ export function ClassPages({
   );
 
   const open = classes.find((c) => c.id === at?.cls);
+  const stream = STREAMS.find((s) => s.id === open?.stream);
   const day = open && at && "date" in at ? dayOn(open, at.date) : undefined;
   if (open && day) {
     const { date, from } = day;
@@ -181,7 +184,19 @@ export function ClassPages({
     return (
       <div className="flex flex-col gap-2">
         {back}
-        <h1 className="mb-2 text-xl font-semibold">{open.name}</h1>
+        <div className="mx-auto mt-2 mb-4 flex w-full max-w-2xl items-center gap-3">
+          {stream ? (
+            <ClassIcon look={stream} className="size-11 rounded-lg [&>svg]:size-6" />
+          ) : null}
+          <div className="min-w-0">
+            <h1 className="text-xl font-semibold">{open.name}</h1>
+            <p className="text-muted-foreground">
+              {[stream?.name, timesText(open.days.find((d) => d.day === weekday)?.times ?? [])]
+                .filter(Boolean)
+                .join(", ")}
+            </p>
+          </div>
+        </div>
         <ClassDate
           {...{ c: open, date, day }}
           onGo={(to) => setAt({ cls: open.id, date: to })}
@@ -236,7 +251,8 @@ export function ClassPages({
     return (
       <div className="flex flex-col gap-2">
         {back}
-        <p className="text-muted-foreground">
+        <p className="flex items-center gap-2 text-muted-foreground">
+          {stream ? <ClassIcon look={stream} /> : null}
           {program.name ? `${open.name}, ` : null}
           {dateLine(program.from)} to {dateLine(addDays(endOf(program), -1))}
         </p>
