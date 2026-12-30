@@ -1,4 +1,4 @@
-// Picking one of the gym's saved programs or workouts by name, or making a new one with the name typed.
+// Picking one of the gym's saved programs or workouts by name.
 import { Button } from "@composable-os/ui/components/button";
 import {
   Dialog,
@@ -8,14 +8,14 @@ import {
   DialogTitle,
 } from "@composable-os/ui/components/dialog";
 import { Input } from "@composable-os/ui/components/input";
-import { ClipboardListIcon, PlusIcon } from "lucide-react";
-import { type ReactNode, useState } from "react";
+import { ClipboardListIcon } from "lucide-react";
+import { useState } from "react";
 import { hasWords } from "./library.ts";
 
 export interface Choice {
   id: string;
   name: string;
-  detail: string;
+  detail?: string;
 }
 
 export function PickDialog({
@@ -24,25 +24,17 @@ export function PickDialog({
   placeholder,
   choices,
   onPick,
-  onNew,
   onClose,
-  children,
 }: {
   title: string;
   description: string;
   placeholder: string;
   choices: Choice[];
   onPick: (id: string) => void;
-  /** Where one can be made here too. */
-  onNew?: (name: string) => void;
   onClose: () => void;
-  children?: ReactNode;
 }) {
   const [typed, setTyped] = useState("");
-  const name = typed.trim();
   const found = choices.filter((c) => hasWords(c.name, typed));
-  const exact = choices.some((c) => c.name.toLowerCase() === name.toLowerCase());
-  const make = name && !exact ? onNew : undefined;
   const line = "h-auto min-h-12 w-full justify-start gap-3 px-3 py-2 text-left whitespace-normal";
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
@@ -56,9 +48,7 @@ export function PickDialog({
           onSubmit={(e) => {
             e.preventDefault();
             const [first] = found;
-            if (!name) return;
-            if (first) onPick(first.id);
-            else make?.(name);
+            if (typed.trim() && first) onPick(first.id);
           }}
         >
           <Input
@@ -73,29 +63,25 @@ export function PickDialog({
             {found.map((c) => (
               <li key={c.id}>
                 <Button type="button" variant="ghost" className={line} onClick={() => onPick(c.id)}>
-                  <ClipboardListIcon aria-hidden className="text-muted-foreground" />
+                  {c.detail ? (
+                    <ClipboardListIcon aria-hidden className="text-muted-foreground" />
+                  ) : null}
                   <span className="min-w-0">
                     <span className="block font-medium">{c.name}</span>
-                    <span className="block text-sm font-normal text-muted-foreground">
-                      {c.detail}
-                    </span>
+                    {c.detail ? (
+                      <span className="block text-sm font-normal text-muted-foreground">
+                        {c.detail}
+                      </span>
+                    ) : null}
                   </span>
                 </Button>
               </li>
             ))}
-            {make ? (
-              <li>
-                <Button type="button" variant="ghost" className={line} onClick={() => make(name)}>
-                  <PlusIcon aria-hidden className="text-muted-foreground" />
-                  New program: {name}
-                </Button>
-              </li>
-            ) : found.length === 0 ? (
+            {found.length === 0 ? (
               <li className="px-3 py-4 text-sm text-muted-foreground">Nothing matches</li>
             ) : null}
           </ul>
         </form>
-        {children}
       </DialogContent>
     </Dialog>
   );

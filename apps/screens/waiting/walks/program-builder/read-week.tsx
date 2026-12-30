@@ -16,19 +16,23 @@ import { BlockLine } from "./workout-heading.tsx";
 export function ReadWeek({
   week,
   sought,
+  unnumbered = false,
 }: {
   week: Week;
+  /** One day's workout, which is not one of several. */
+  unnumbered?: boolean;
   /** The workout to start with open. */
   sought?: string | undefined;
 }) {
   return (
-    <section aria-label="Workouts" className="mx-auto flex max-w-2xl flex-col gap-8">
+    <section aria-label="Workouts" className="mx-auto flex w-full max-w-2xl flex-col gap-8">
       {week.workouts.map((workout) => (
         <ReadWorkout
           key={workout.id}
           week={week}
           workout={workout}
           startOpen={workout.id === sought}
+          unnumbered={unnumbered}
         />
       ))}
     </section>
@@ -39,10 +43,12 @@ function ReadWorkout({
   week,
   workout,
   startOpen,
+  unnumbered,
 }: {
   week: Week;
   workout: Workout;
   startOpen: boolean;
+  unnumbered: boolean;
 }) {
   const [open, setOpen] = useState(startOpen);
   const blocks = week.blocks.filter((b) => b.workout === workout.id);
@@ -54,8 +60,8 @@ function ReadWorkout({
     >
       <header className="flex items-start gap-x-2">
         <h2 className="flex min-h-9 min-w-0 flex-1 flex-wrap items-center gap-x-4 text-xl font-bold">
-          <span>Workout {week.workouts.indexOf(workout) + 1}</span>
-          <span className="font-semibold">{workout.name}</span>
+          {unnumbered ? null : <span>Workout {week.workouts.indexOf(workout) + 1}</span>}
+          <span className="font-semibold">{workout.name || (unnumbered ? "Workout" : "")}</span>
         </h2>
         <OpenButton open={open} what="workout" onOpen={setOpen} />
       </header>

@@ -22,7 +22,7 @@ import {
 import { LIBRARY, LibraryContext, type LibraryItem } from "./library.ts";
 import { LibraryPage } from "./library-page.tsx";
 import { EXERCISES, type ProgramExercise } from "./model.ts";
-import type { Phase, PhaseLabel } from "./phases.ts";
+import type { PhaseLabel } from "./phases.ts";
 import { Program } from "./program.tsx";
 import { LABELS, phasesFrom, SAMPLES, WORKOUTS } from "./samples.ts";
 import { SaveDialog } from "./save-dialog.tsx";
@@ -166,7 +166,7 @@ const SAM: Person = {
 type View = "programs" | "classes" | "library";
 const MENU: { view: View; label: string; icon: string }[] = [
   { view: "programs", label: "Programs", icon: "clipboard-list" },
-  { view: "classes", label: "Class plan", icon: "calendar" },
+  { view: "classes", label: "Classes", icon: "calendar" },
   { view: "library", label: "Library", icon: "library" },
 ];
 const MAIN = "min-h-0 min-w-0 flex-1 overflow-auto p-8 phone:scroll-pt-14 phone:p-4";
@@ -180,14 +180,8 @@ function Page() {
   const [phases, setPhases] = useState(START);
   const [labels, setLabels] = useState(LABELS);
   const onLabel = (label: PhaseLabel) => setLabels((all) => [...all, label]);
-  /** The program being saved. */
-  const [saving, setSaving] = useState<Phase[]>();
-  const saveAction = (its: Phase[]) => ({
-    label: "Save to library",
-    // Once the menu has gone, so the two don't fight over the keys.
-    onSelect: () => setTimeout(() => setSaving(its)),
-  });
-  const classes = useClasses(innerWidth < 768);
+  const [saving, setSaving] = useState(false);
+  const classes = useClasses();
   const [size, setSize] = useState({ width: innerWidth, height: innerHeight });
   const [person, setPerson] = useState(SAM);
   const onCurrent = (progression: string, level?: LevelRef) =>
@@ -234,7 +228,13 @@ function Page() {
                 <LibraryContext value={{ library: forSam, onCreate, saved, onSave }}>
                   <Program
                     title="Program for Sam"
-                    actions={[saveAction(phases)]}
+                    actions={[
+                      // Once the menu has gone, so the two don't fight over the keys.
+                      {
+                        label: "Save to library",
+                        onSelect: () => setTimeout(() => setSaving(true)),
+                      },
+                    ]}
                     {...{ phases, labels, onLabel }}
                     onPhases={setPhases}
                   />
@@ -250,10 +250,7 @@ function Page() {
                 <BesideContext value="beside-class">
                   <div className="flex min-h-0 flex-1">
                     <main key={JSON.stringify(classes.at ?? "")} className={MAIN}>
-                      <ClassPages
-                        {...{ phone, things, labels, onLabel, saveAction }}
-                        state={classes}
-                      />
+                      <ClassPages {...{ things, labels, onLabel }} state={classes} />
                     </main>
                     <div id="beside-class" className="contents" />
                   </div>
@@ -319,10 +316,10 @@ function Page() {
           what="program"
           start=""
           taken={things.filter((t) => t.kind === "program").map((t) => contentOf(t).name)}
-          onClose={() => setSaving(undefined)}
+          onClose={() => setSaving(false)}
           onSave={(name) => {
-            shelf.onSaveProgram(name, saving);
-            setSaving(undefined);
+            shelf.onSaveProgram(name, phases);
+            setSaving(false);
             toast("Saved to library");
           }}
         />

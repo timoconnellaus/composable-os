@@ -3,7 +3,6 @@ import { Button } from "@composable-os/ui/components/button";
 import { toast } from "@composable-os/ui/components/sonner";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@composable-os/ui/components/tabs";
 import { useEffect, useRef, useState } from "react";
-import { addDays } from "../model.ts";
 import { copyOfWeek, type Week } from "./blocks.ts";
 import { type CardAction, CardMenu } from "./exercise-card.tsx";
 import { NewLabel } from "./new-label.tsx";
@@ -28,14 +27,11 @@ import { followKeyboard } from "./phone.ts";
 import { ReadWeek } from "./read-week.tsx";
 import { WeekBar } from "./week-bar.tsx";
 import { WeekList } from "./week-list.tsx";
-import { shortDate } from "./when.ts";
 import { WholeProgram } from "./whole-program.tsx";
 
 export function Program({
   title,
   actions = [],
-  from,
-  week: startAt = 0,
   phases,
   onPhases: change,
   labels,
@@ -44,10 +40,6 @@ export function Program({
   /** None in the library, where the page has its name at the top. */
   title?: string;
   actions?: CardAction[];
-  /** The Monday it starts, where it is on the calendar. */
-  from?: string;
-  /** How many weeks in to open it. */
-  week?: number;
   phases: Phase[];
   onPhases: ChangePhases;
   labels: PhaseLabel[];
@@ -57,11 +49,9 @@ export function Program({
   // The workout pressed in the whole program: its week shows it open and in view.
   const [sought, setSought] = useState<string>();
   const [labelling, setLabelling] = useState<string>();
-  const [picked, setPicked] = useState(() =>
-    startAt > 0 ? weeksOf(phases)[startAt]?.id : undefined,
-  );
+  const [picked, setPicked] = useState<string>();
   const [open, setOpen] = useState(() =>
-    (weeksOf(phases)[Math.max(0, startAt)]?.week.workouts ?? []).slice(0, 1).map((w) => w.id),
+    (phases[0]?.weeks[0]?.own?.workouts ?? []).slice(0, 1).map((w) => w.id),
   );
   useEffect(followKeyboard, []);
   const strip = useRef<HTMLElement>(null);
@@ -184,7 +174,7 @@ export function Program({
   return (
     <Tabs value={view} onValueChange={setView} className="gap-6">
       <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
-        {title ? <h1 className="text-xl font-semibold phone:w-full">{title}</h1> : null}
+        {title ? <h1 className="text-xl font-semibold">{title}</h1> : null}
         <TabsList>
           <TabsTrigger value="week">Week</TabsTrigger>
           <TabsTrigger value="whole">Whole program</TabsTrigger>
@@ -225,19 +215,10 @@ export function Program({
             />
           </div>
           <div className="mt-4 flex min-h-9 flex-wrap items-center gap-x-3 gap-y-2">
-            <div>
-              <h2 aria-live="polite" className="text-lg font-semibold">
-                {repeats ? `Week ${number} repeats week ${repeats.number}` : `Week ${number}`}
-              </h2>
-              {from ? (
-                <p className="text-muted-foreground tabular-nums">
-                  {shortDate(addDays(from, 7 * (number - 1)))} to{" "}
-                  {shortDate(addDays(from, 7 * number - 1))}
-                  {repeatedIn.length > 0 ? `, repeats in ${weeksText(repeatedIn)}` : null}
-                </p>
-              ) : null}
-            </div>
-            {repeatedIn.length > 0 && !from ? (
+            <h2 aria-live="polite" className="text-lg font-semibold">
+              {repeats ? `Week ${number} repeats week ${repeats.number}` : `Week ${number}`}
+            </h2>
+            {repeatedIn.length > 0 ? (
               <p className="text-muted-foreground">Repeats in {weeksText(repeatedIn)}</p>
             ) : null}
             {repeats ? (
