@@ -1,7 +1,7 @@
 // A week that repeats another, only to read. Its workouts still open, to show what each exercise asks for.
 import { cn } from "@composable-os/ui/lib/utils";
 import { EyeIcon, PencilIcon } from "lucide-react";
-import { useContext, useState } from "react";
+import { createContext, type ReactNode, useContext, useState } from "react";
 import { alternativesOf, mainOf } from "./alternatives.ts";
 import { roundOfBlock, typeText } from "./block-types.ts";
 import { type Block, letterOf, numbersOf, type Week, type Workout } from "./blocks.ts";
@@ -13,6 +13,9 @@ import { usePick } from "./person.tsx";
 import type { Group } from "./supersets.ts";
 import { Tie } from "./tie.tsx";
 import { BlockLine } from "./workout-heading.tsx";
+
+/** Where a block that is written on the day is written. */
+export const OnTheDayContext = createContext<((block: Block) => ReactNode) | undefined>(undefined);
 
 export function ReadWeek({
   week,
@@ -47,7 +50,8 @@ function ReadWorkout({
 }) {
   const [open, setOpen] = useState(startOpen);
   const place = usePlaceName(week.workouts)(week.workouts.indexOf(workout));
-  const next = useContext(DayNamesContext)?.nextOf?.(workout);
+  const names = useContext(DayNamesContext);
+  const next = names?.nextOf?.(workout);
   const blocks = week.blocks.filter((b) => b.workout === workout.id);
   return (
     <article
@@ -60,7 +64,9 @@ function ReadWorkout({
           <span>{place}</span>
           <span className="font-semibold">{workout.name}</span>
         </h2>
-        <OpenButton open={open} what="workout" onOpen={setOpen} />
+        {names?.one === undefined ? (
+          <OpenButton open={open} what="workout" onOpen={setOpen} />
+        ) : null}
       </header>
       {next ? <p className="text-sm text-muted-foreground">{next}</p> : null}
       {open ? (
@@ -106,17 +112,26 @@ function Notes({ of }: { of: Pick<ProgramExercise, "note" | "coachNote"> }) {
 function ReadBlock({ week, block, letter }: { week: Week; block: Block; letter: string }) {
   const own = week.groups.filter((g) => g.block === block.id);
   const numbers = numbersOf(week);
+  const write = useContext(OnTheDayContext);
   return (
     <section aria-label={`Block ${letter}`} className="flex flex-col gap-2">
       <h3 className="flex flex-wrap items-baseline gap-x-3">
         <span className="text-xl font-bold">{letter}</span>
         <span className="text-lg font-semibold">{block.name}</span>
-        <span className="text-base text-muted-foreground tabular-nums">{typeText(block)}</span>
+        <span className="text-base text-muted-foreground tabular-nums">
+          {block.onTheDay && write ? null : typeText(block)}
+        </span>
       </h3>
-      <Notes of={block} />
-      {own.length === 0 ? <p className="text-muted-foreground">No exercises</p> : null}
+      {block.onTheDay && write ? null : <Notes of={block} />}
+      {block.onTheDay && write ? (
+        write(block)
+      ) : own.length === 0 ? (
+        <p className="text-muted-foreground">
+          {block.onTheDay ? "Written on the day" : "No exercises"}
+        </p>
+      ) : null}
       <div className="flex flex-col divide-y divide-border overflow-hidden rounded-xl border border-border bg-card empty:hidden">
-        {own.map((group, i) => (
+        {(block.onTheDay && write ? [] : own).map((group, i) => (
           <RoundContext key={group.id} value={roundOfBlock(block, i, own.length)}>
             <ReadGroup group={group} numbers={numbers} />
           </RoundContext>

@@ -194,6 +194,7 @@ function Names({ week, block }: { week: Week; block: Block }) {
   return (
     <span className="flex min-w-0 flex-col gap-0.5">
       {type ? <span className="text-muted-foreground tabular-nums">{type}</span> : null}
+      {block.onTheDay ? <span className="text-muted-foreground">Written on the day</span> : null}
       {week.groups
         .filter((g) => g.block === block.id)
         .map((g) => (

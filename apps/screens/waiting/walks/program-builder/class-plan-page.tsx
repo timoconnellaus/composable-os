@@ -1,5 +1,11 @@
-// Every class's plan: months, weeks or days across, a row for each class and a bar for each program. Among the days, each workout is under its own date.
+// Every class's plan: months, weeks or days across, a row for each class, a bar for each program and a mark for each other date. Among the days, each workout is under its own date.
 import { Button } from "@composable-os/ui/components/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@composable-os/ui/components/dropdown-menu";
 import { Tabs, TabsList, TabsTrigger } from "@composable-os/ui/components/tabs";
 import { cn } from "@composable-os/ui/lib/utils";
 import { ChevronLeftIcon, ChevronRightIcon, PlusIcon } from "lucide-react";
@@ -10,25 +16,24 @@ import { ClassIcon } from "../parts.tsx";
 import { DAYS, shortDay } from "./class-days.ts";
 import {
   barText,
+  type ClassDate,
   type ClassProgram,
-  type DayWorkout,
+  datesOf,
   daysBetween,
   daysText,
+  emptyFrom,
   endOf,
   type GymClass,
-  isWeekly,
   lengthOf,
   missingIn,
   mostWeeks,
   nameOf,
+  programAt,
   type Stream,
-  type Stretch,
   stretchesOf,
   THIS_WEEK,
   timesText,
   weeksLine,
-  workoutCount,
-  workoutsOf,
 } from "./class-plan.ts";
 import {
   aroundToday,
@@ -60,9 +65,10 @@ export interface Look {
 }
 
 interface Actions {
-  onProgram: (c: GymClass, program: ClassProgram, day?: DayWorkout) => void;
-  /** To plan its weeks from this Monday, after this program. */
-  onPlan: (c: GymClass, monday: string, after: ClassProgram | undefined) => void;
+  onProgram: (c: GymClass, program: ClassProgram) => void;
+  onDate: (c: GymClass, date: string) => void;
+  /** To add a program from this Monday. */
+  onPlan: (c: GymClass, monday: string) => void;
   onLength: (c: GymClass, program: ClassProgram, weeks: number) => void;
 }
 
@@ -141,7 +147,7 @@ export function ClassPlanPage({
                 key={c.id}
                 {...{ ...actions, c, phone, shown }}
                 hex={hexOf(s)}
-                onZoomIn={zoomIn}
+                onDays={(date) => onLook({ zoom: "days", from: startOf("days", date, phone) })}
                 actions={actionsFor(c)}
               />
             ))}
@@ -208,14 +214,19 @@ function Dates({
   );
 }
 
+/** How high the days are under a bar, and where there is only days. */
+const UNDER = 12;
+const FREE = 26;
+
 function ClassRow({
   c,
   phone,
   hex,
   shown,
   actions,
-  onZoomIn,
+  onDays,
   onProgram,
+  onDate,
   onPlan,
   onLength,
 }: Actions & {
@@ -224,10 +235,29 @@ function ClassRow({
   hex: string;
   shown: Shown;
   actions: CardAction[];
-  onZoomIn: (date: string) => void;
+  /** To the days from this date. */
+  onDays: (date: string) => void;
 }) {
-  const { from, until, total, zoom } = shown;
-  const bar = barHeight(zoom);
+  const { from, until, total, zoom, columns } = shown;
+  const byDay = zoom === "days";
+  const stretches = stretchesOf(c, from, until).flatMap((s) => {
+    if (s.kind === "program") return [s];
+    const start = emptyFrom(c, s.from, s.to);
+    return start < s.to ? [{ ...s, from: start }] : [];
+  });
+  const dates = datesOf(c, from, until);
+  // A program's dates are its bar. The rest are drawn one by one.
+  const loose = byDay
+    ? []
+    : dates.filter(
+        (d) =>
+          !d.workout?.from &&
+          (d.workout?.written || d.date >= THIS_WEEK) &&
+          !stretches.some((s) => s.kind === "free" && s.from <= d.date && d.date < s.to),
+      );
+  const under = loose.filter((d) => programAt(c, d.date));
+  const row = byDay ? (stretches.length > 0 ? barHeight(zoom) : 0) : barHeight(zoom);
+  const bar = under.length > 0 ? row - UNDER - 2 : row;
   const place = (a: string, b: string): CSSProperties => {
     const start = Math.max(0, daysBetween(from, a));
     const end = Math.min(total, daysBetween(from, b));
@@ -237,17 +267,17 @@ function ClassRow({
       height: bar,
     };
   };
-  const stretches = stretchesOf(c, from, until, zoom === "months");
-  const days =
-    zoom === "days"
-      ? c.programs.flatMap((program) =>
-          program.from < until && endOf(program) > from
-            ? workoutsOf(c, program)
-                .filter((w) => w.date >= from && w.date < until)
-                .map((w) => ({ ...w, program }))
-            : [],
-        )
-      : [];
+  const marks = columns.flatMap((column, i) => {
+    const its = loose.filter((d) => d.date >= column && d.date < (columns[i + 1] ?? until));
+    const [below, free] = [
+      its.filter((d) => under.includes(d)),
+      its.filter((d) => !under.includes(d)),
+    ];
+    return [
+      { its: below, top: row - UNDER, height: UNDER },
+      { its: free, top: (row - FREE) / 2, height: FREE },
+    ].filter((m) => m.its.length > 0);
+  });
   const times = [...new Set(c.days.map((d) => timesText(d.times)))];
   return (
     <div className={cn(ROW, "phone:py-1")} data-class={c.name}>
@@ -271,33 +301,24 @@ function ClassRow({
             <span key={d} className="border-l border-border/60" />
           ))}
         </div>
-        <div className="relative" style={{ height: bar + (days.length > 0 ? DAY : 0) }}>
+        <div className="relative" style={{ height: row + (byDay ? DAY : 0) }}>
           {stretches.map((s) => {
             const style = place(s.from, s.to);
-            if (s.kind === "run")
-              return (
-                <Run
-                  key={s.from}
-                  name={c.name}
-                  {...{ hex, style }}
-                  programs={s.programs}
-                  onOpen={() => {
-                    const [first] = s.programs;
-                    onZoomIn(
-                      s.from < THIS_WEEK && s.to > THIS_WEEK ? THIS_WEEK : (first?.from ?? s.from),
-                    );
-                  }}
-                />
-              );
-            if (s.kind === "empty")
+            if (s.kind === "free")
               return (
                 <Empty
                   key={s.from}
                   name={c.name}
-                  stretch={s}
+                  from={s.from}
+                  label={
+                    c.programs.length > 0 || (dates.length > 0 && Object.keys(c.own).length > 0)
+                      ? "Plan more weeks"
+                      : "Plan this class"
+                  }
                   wide={daysBetween(s.from, s.to) / total > (phone ? 0.35 : 0.15)}
                   style={style}
-                  onPlan={() => onPlan(c, mondayOf(s.from), s.after)}
+                  onPlan={() => onPlan(c, mondayOf(s.from))}
+                  onDays={byDay ? undefined : () => onDays(s.from)}
                 />
               );
             return (
@@ -310,17 +331,86 @@ function ClassRow({
               />
             );
           })}
-          {days.map((d) => (
-            <Day
-              key={d.date}
-              {...{ d, hex }}
-              style={{ ...place(d.date, addDays(d.date, 1)), top: bar, height: DAY }}
-              onOpen={() => onProgram(c, d.program, d)}
+          {marks.map(({ its, top, height }) => (
+            <Marks
+              key={`${its[0]?.date} ${top}`}
+              {...{ its, hex, place }}
+              name={c.name}
+              top={top}
+              height={height}
+              onOpen={() => onDays((its.find((d) => d.missing) ?? its[0])?.date ?? from)}
             />
           ))}
+          {byDay
+            ? dates.map((d) => (
+                <Day
+                  key={d.date}
+                  {...{ d, hex }}
+                  style={{ ...place(d.date, addDays(d.date, 1)), top: row, height: DAY }}
+                  onOpen={() => onDate(c, d.date)}
+                />
+              ))
+            : null}
         </div>
       </div>
     </div>
+  );
+}
+
+/** Dates one by one: filled with a workout, open without, red when it is due. */
+function Marks({
+  its,
+  name,
+  hex,
+  top,
+  height,
+  place,
+  onOpen,
+}: {
+  its: ClassDate[];
+  name: string;
+  hex: string;
+  top: number;
+  height: number;
+  place: (from: string, to: string) => CSSProperties;
+  onOpen: () => void;
+}) {
+  const [first] = its;
+  const last = its.at(-1);
+  if (!first || !last) return null;
+  const missing = its.filter((d) => d.missing).map((d) => shortDay(d.date));
+  const all = daysBetween(first.date, last.date) + 1;
+  const label = [
+    `${name}, ${shortDay(first.date)}${all > 1 ? ` to ${shortDay(last.date)}` : ""}`,
+    `${its.filter((d) => d.workout?.written).length} of ${its.length} written`,
+    ...(missing.length > 0 ? [`${missing.join(", ")} missing`] : []),
+  ].join(", ");
+  return (
+    <button
+      type="button"
+      title={label}
+      aria-label={label}
+      className={cn("absolute cursor-pointer rounded-sm hover:brightness-110", RING)}
+      style={{ ...place(first.date, addDays(last.date, 1)), top, height }}
+      onClick={onOpen}
+    >
+      {its.map((d) => (
+        <span
+          key={d.date}
+          className={cn(
+            "absolute inset-y-0 rounded-[3px] border",
+            d.missing
+              ? "border-destructive bg-destructive/10"
+              : "border-muted-foreground/40 bg-background",
+          )}
+          style={{
+            left: `calc(${(daysBetween(first.date, d.date) / all) * 100}% + 1px)`,
+            width: `calc(${100 / all}% - 2px)`,
+            ...(d.workout?.written ? { backgroundColor: hex, borderColor: hex } : {}),
+          }}
+        />
+      ))}
+    </button>
   );
 }
 
@@ -386,11 +476,9 @@ function Bar({
   const tiny = short < 0.08;
   // From far away it only says how far it goes.
   const missing = zoom !== "months" && missingIn(c, program) > 0;
-  const text = zoom === "months" ? nameOf(c, program) : barText(c, program, short > 0.3);
+  const text = zoom === "months" ? nameOf(program) : barText(c, program, short > 0.3);
   const label = `${text}, ${dateLine(program.from)} to ${last}`;
   const week = weeksBetween(program.from, mondayOf(from)) + 1;
-  // A week with a workout for each day is followed by another, not made longer.
-  const oneOfEach = had === 1 && workoutCount(program) > 1;
   return (
     <div className={cn("absolute top-0 p-0.5", pulled && "z-10")} style={place(program.from, end)}>
       <button
@@ -421,7 +509,7 @@ function Bar({
           ) : null}
         </span>
       </button>
-      {end <= until && zoom !== "days" && !tiny && !oneOfEach ? (
+      {end <= until && zoom !== "days" && !tiny ? (
         <span
           aria-hidden
           data-pull=""
@@ -438,98 +526,87 @@ function Bar({
   );
 }
 
-/** Weeks written one by one, from far away: only how far they go. */
-function Run({
-  name,
-  programs,
-  hex,
-  style,
-  onOpen,
-}: {
-  name: string;
-  programs: ClassProgram[];
-  hex: string;
-  style: CSSProperties;
-  onOpen: () => void;
-}) {
-  const [first] = programs;
-  const last = programs.at(-1);
-  if (!first || !last) return null;
-  const label = `${name}, weekly workouts, ${dateLine(first.from)} to ${dateLine(addDays(endOf(last), -1))}`;
-  return (
-    <div className="absolute top-0 p-0.5" style={style}>
-      <button
-        type="button"
-        title={label}
-        aria-label={label}
-        className={cn(barLook, "px-2.5 text-sm font-semibold hover:brightness-110", RING)}
-        style={{ backgroundColor: hex, color: inkOn(hex) }}
-        onClick={onOpen}
-      >
-        {programs.length > 2 ? <span className="truncate">Weekly workouts</span> : null}
-      </button>
-    </div>
-  );
-}
-
 function Empty({
   name,
-  stretch: { from, after },
+  from,
+  label,
   wide,
   style,
   onPlan,
+  onDays,
 }: {
   name: string;
-  stretch: Extract<Stretch, { kind: "empty" }>;
+  from: string;
+  label: string;
   /** There is room for words. */
   wide: boolean;
   style: CSSProperties;
   onPlan: () => void;
+  /** To write workouts for its dates. Not among the days, where they are in view. */
+  onDays: (() => void) | undefined;
 }) {
-  const label = !after ? "Plan this class" : isWeekly(after) ? "Next week" : "Plan more weeks";
+  const says = onDays ? label : "Add a program";
+  const button = (
+    <button
+      type="button"
+      title={says}
+      aria-label={`${says}: ${name} from ${dateLine(from)}`}
+      className={cn(
+        barLook,
+        "gap-1 border border-dashed border-input bg-background px-2 text-sm font-medium text-muted-foreground hover:bg-muted",
+        RING,
+      )}
+      onClick={onDays ? undefined : onPlan}
+    >
+      <PlusIcon aria-hidden className="size-4 shrink-0" />
+      {wide ? <span className="truncate">{says}</span> : null}
+    </button>
+  );
   return (
     <div className="absolute top-0 p-0.5" style={style}>
-      <button
-        type="button"
-        title={label}
-        aria-label={`${label}: ${name} from ${dateLine(from)}`}
-        className={cn(
-          barLook,
-          "gap-1 border border-dashed border-input bg-background px-2 text-sm font-medium text-muted-foreground hover:bg-muted",
-          RING,
-        )}
-        onClick={onPlan}
-      >
-        <PlusIcon aria-hidden className="size-4 shrink-0" />
-        {wide ? <span className="truncate">{label}</span> : null}
-      </button>
+      {onDays ? (
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>{button}</DropdownMenuTrigger>
+          <DropdownMenuContent align="start">
+            {/* Once the menu has gone, so the two don't fight over the keys. */}
+            <DropdownMenuItem onSelect={() => setTimeout(onPlan)}>Add a program</DropdownMenuItem>
+            <DropdownMenuItem onSelect={onDays}>Write workouts for single days</DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      ) : (
+        button
+      )}
     </div>
   );
 }
 
 function Day({
-  d: { date, week, id, name, written },
+  d: { date, workout, missing },
   hex,
   style,
   onOpen,
 }: {
-  d: DayWorkout;
+  d: ClassDate;
   hex: string;
   style: CSSProperties;
   onOpen: () => void;
 }) {
-  const missing = !written && date >= TODAY;
-  const text = written ? name || "Workout" : "No workout";
-  const names = week.blocks
-    .filter((b) => b.workout === id)
-    .map((b) => exerciseNames(week, b))
+  const written = !!workout?.written;
+  const text = workout && written ? workout.name || "Workout" : "No workout";
+  const names = workout?.week.blocks
+    .filter((b) => b.workout === workout.id)
+    .map((b) => exerciseNames(workout.week, b))
     .filter(Boolean)
     .join(", ");
+  // Not for classes that are over.
+  const toWrite = date >= TODAY ? (workout?.toWrite ?? []) : [];
   return (
     <div className="absolute p-0.5" style={style}>
       <button
         type="button"
-        aria-label={`${shortDay(date)}: ${text}`}
+        aria-label={[`${shortDay(date)}: ${text}`, ...toWrite.map((b) => `${b} to write`)].join(
+          ", ",
+        )}
         title={names}
         className={cn(
           "flex size-full cursor-pointer flex-col gap-0.5 overflow-hidden rounded-md px-2 py-1.5 text-left text-xs",
@@ -546,10 +623,20 @@ function Day({
         }
         onClick={onOpen}
       >
-        <span className={cn("line-clamp-2", written && "text-sm leading-tight font-semibold")}>
+        <span
+          className={cn(
+            toWrite.length > 0 ? "line-clamp-1" : "line-clamp-2",
+            written && "text-sm leading-tight font-semibold",
+          )}
+        >
           {text}
         </span>
-        {written ? <span className="line-clamp-2 text-muted-foreground">{names}</span> : null}
+        {toWrite.length > 0 ? (
+          <span className="font-medium text-destructive">{toWrite.join(", ")} to write</span>
+        ) : null}
+        {written && toWrite.length === 0 ? (
+          <span className="line-clamp-2 text-muted-foreground">{names}</span>
+        ) : null}
       </button>
     </div>
   );

@@ -9,7 +9,9 @@ import "../../../frames/frames.css";
 import "./phone.css";
 import { wearWords } from "../../../src/words.ts";
 import { inOrder } from "./blocks.ts";
+import { daysName, spread, withoutDays } from "./class-days.ts";
 import { ClassPages, useClasses } from "./class-pages.tsx";
+import { eachWeek, withDaysKept } from "./class-plan.ts";
 import {
   BesideContext,
   ForAnyoneContext,
@@ -19,6 +21,7 @@ import {
   PersonContext,
   WeightUnitContext,
 } from "./context.ts";
+import { type DayNames, DayNamesContext } from "./day-names.ts";
 import { LIBRARY, LibraryContext, type LibraryItem } from "./library.ts";
 import { LibraryPage } from "./library-page.tsx";
 import { EXERCISES, type ProgramExercise } from "./model.ts";
@@ -163,6 +166,11 @@ const SAM: Person = {
   },
 };
 
+const ANY_DAY: DayNames = {
+  days: [0, 1, 2, 3, 4, 5, 6],
+  nameOf: ({ days }) => (days?.length ? daysName(days, [0, 1, 2, 3, 4, 5, 6]) : "Choose days"),
+};
+
 type View = "programs" | "classes" | "library";
 const MENU: { view: View; label: string; icon: string }[] = [
   { view: "programs", label: "Programs", icon: "clipboard-list" },
@@ -178,6 +186,8 @@ function Page() {
   const shelf = useLibrary();
   const { things, open, library, saved, onCreate, onSave } = shelf;
   const [phases, setPhases] = useState(START);
+  /** A person does the next workout, until somebody chooses days. */
+  const [turns, setTurns] = useState(true);
   const [labels, setLabels] = useState(LABELS);
   const onLabel = (label: PhaseLabel) => setLabels((all) => [...all, label]);
   /** The program being saved. */
@@ -232,12 +242,22 @@ function Page() {
             <main className={MAIN}>
               <PersonContext value={{ person, onCurrent }}>
                 <LibraryContext value={{ library: forSam, onCreate, saved, onSave }}>
-                  <Program
-                    title="Program for Sam"
-                    actions={[saveAction(phases)]}
-                    {...{ phases, labels, onLabel }}
-                    onPhases={setPhases}
-                  />
+                  <DayNamesContext value={turns ? undefined : ANY_DAY}>
+                    <Program
+                      title="Program for Sam"
+                      actions={[saveAction(phases)]}
+                      {...{ turns, phases, labels, onLabel }}
+                      onTurns={(to) => {
+                        setTurns(to);
+                        setPhases((now) => eachWeek(now, to ? withoutDays : spread));
+                      }}
+                      onPhases={(change) =>
+                        setPhases((now) =>
+                          turns ? change(now) : withDaysKept(now, change(now), []),
+                        )
+                      }
+                    />
+                  </DayNamesContext>
                 </LibraryContext>
               </PersonContext>
             </main>

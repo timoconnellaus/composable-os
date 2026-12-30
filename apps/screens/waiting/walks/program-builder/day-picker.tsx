@@ -1,4 +1,4 @@
-// The days a class's workout is on, as its heading. A press opens them to change.
+// The days a workout is on, as its heading. A press opens them to change.
 import { Checkbox } from "@composable-os/ui/components/checkbox";
 import { Label } from "@composable-os/ui/components/label";
 import { Popover, PopoverContent, PopoverTrigger } from "@composable-os/ui/components/popover";
@@ -6,21 +6,26 @@ import { cn } from "@composable-os/ui/lib/utils";
 import { ChevronDownIcon } from "lucide-react";
 import { LONG } from "../model.ts";
 import type { Week, Workout } from "./blocks.ts";
-import { daysName, hasExercises } from "./class-days.ts";
+import { hasExercises } from "./class-days.ts";
+import type { DayNames } from "./day-names.ts";
 
 export function DayPicker({
   week,
   workout,
-  days,
+  names,
   onDay,
 }: {
   week: Week;
   workout: Workout;
-  days: number[];
+  names: DayNames;
   onDay: (day: number, on: boolean) => void;
 }) {
   const on = workout.days ?? [];
-  const name = daysName(on, days);
+  const name = names.nameOf(workout, week.workouts.indexOf(workout));
+  const other = (day: number) => {
+    const its = week.workouts.find((w) => w.id !== workout.id && w.days?.includes(day));
+    return its && hasExercises(week, its.id) ? its.name || "Another workout" : names.otherOn?.(day);
+  };
   return (
     <Popover>
       <PopoverTrigger asChild>
@@ -38,23 +43,22 @@ export function DayPicker({
       </PopoverTrigger>
       <PopoverContent align="start" className="w-72 p-2">
         <ul aria-label="Days">
-          {days.map((day) => {
+          {names.days?.map((day) => {
             const mine = on.includes(day);
-            const other = week.workouts.find((w) => w.id !== workout.id && w.days?.includes(day));
-            const written = other && hasExercises(week, other.id);
+            const now = mine ? undefined : other(day);
             return (
               <li key={day}>
                 <Label className="flex min-h-10 cursor-pointer items-center gap-3 rounded-md px-2 text-base hover:bg-accent">
                   <Checkbox
                     checked={mine}
                     // It stays on one day at least.
-                    disabled={mine && on.length === 1}
+                    disabled={mine && (on.length === 1 || day === names.one)}
                     onCheckedChange={(to) => onDay(day, to === true)}
                   />
                   <span>{LONG[day]}</span>
-                  {written ? (
+                  {now ? (
                     <span className="ml-auto truncate text-sm font-normal text-muted-foreground">
-                      {other.name || "Has a workout"}
+                      Now: {now}
                     </span>
                   ) : null}
                 </Label>
@@ -62,6 +66,11 @@ export function DayPicker({
             );
           })}
         </ul>
+        {names.classes && names.days ? (
+          <p className="px-2 pt-2 pb-1 text-sm text-muted-foreground">
+            This changes every week of the program.
+          </p>
+        ) : null}
       </PopoverContent>
     </Popover>
   );

@@ -92,7 +92,8 @@ export function WeekList({
 }) {
   const { workouts, blocks, groups } = week;
   const names = useContext(DayNamesContext);
-  const byDay = names?.days !== undefined;
+  /** One date's workout, by itself. */
+  const byItself = names?.one !== undefined;
   const openWorkout = (id: string, to: boolean) =>
     onOpen((now) => [...now.filter((o) => o !== id), ...(to ? [id] : [])]);
   const onGroups = (change: (groups: Group[]) => Group[]) =>
@@ -160,7 +161,7 @@ export function WeekList({
       workouts.find((w) => w.id === near && open.includes(w.id)) ??
       workouts.findLast((w) => open.includes(w.id));
     if (tab === "workouts")
-      return browseSaved(byDay && workout ? { workout: workout.id, whole: true } : "end");
+      return browseSaved(byItself && workout ? { workout: workout.id, whole: true } : "end");
     if (tab === "blocks" && workout) return browseSaved({ workout: workout.id });
     const block = blocks.findLast((b) => b.workout === workout?.id);
     place?.current.onClose();
@@ -228,6 +229,20 @@ export function WeekList({
     }));
   const placeName = usePlaceName(workouts);
   const nameOf = (w: Workout) => (!names && w.name) || placeName(workouts.indexOf(w));
+  /** Left empty in the program, and written for each class. */
+  const onTheDay = (block: Block): CardAction => ({
+    label: block.onTheDay ? "Write it in the program" : "Write on the day",
+    onSelect: () => {
+      const its = groups.filter((g) => g.block === block.id);
+      setBlock(block.id, { onTheDay: !block.onTheDay });
+      if (its.length === 0) return;
+      onGroups((all) => all.filter((g) => g.block !== block.id));
+      undo("Exercises removed from the block", (now) => ({
+        ...withoutBlock(now, block.id),
+        ...withBlock(withoutBlock(now, block.id), block, blocks.indexOf(block), its),
+      }));
+    },
+  });
   const blockActions = (block: Block): CardAction[] => {
     if (only === "block") return [];
     const at = blocks.indexOf(block);
@@ -246,6 +261,7 @@ export function WeekList({
             undo(`Moved to ${nameOf(w)}`, (now) => moveBlock(now, block.id, at, block.workout));
           },
         })),
+      ...(names?.classes ? [onTheDay(block)] : []),
       save({ what: "block", name: block.name, its: blockToSave(block, groups) }),
       {
         label: "Remove block",
@@ -264,7 +280,7 @@ export function WeekList({
     ...(i < workouts.length - 1
       ? [{ label: "Move down", onSelect: () => onWeek((w) => moveWorkout(w, workout.id, i + 2)) }]
       : []),
-    byDay
+    byItself
       ? {
           label: "Use a saved workout",
           onSelect: () => setTimeout(() => browseSaved({ workout: workout.id, whole: true })),
@@ -284,7 +300,7 @@ export function WeekList({
       name: workout.name,
       its: workoutToSave(onlyWorkout(week, workout.id)),
     }),
-    byDay
+    byItself
       ? {
           label: "Clear this workout",
           onSelect: () => {
@@ -520,7 +536,9 @@ export function WeekList({
         data-block-end={block.id}
         className={cn("mt-2 transition-opacity duration-150", faint)}
       >
-        {adding?.block === block.id && !adding.beside ? (
+        {block.onTheDay ? (
+          <p className="text-muted-foreground">Written on the day</p>
+        ) : adding?.block === block.id && !adding.beside ? (
           adder("Add exercise", adding)
         ) : (
           <Button
@@ -656,7 +674,7 @@ export function WeekList({
         <DragContext value={{ drag, dragged, onPointerDown }}>
           {panels}
           {rows.map((row, i) => cloneElement(row, { style: { gridRow: i + 1, gridColumn: 1 } }))}
-          {only || byDay ? null : (
+          {only || byItself ? null : (
             <div
               data-row="add workout"
               style={{ gridRow: rows.length + 1 }}

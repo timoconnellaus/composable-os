@@ -1,7 +1,15 @@
 // The whole of the builder's page: the phases across the top, and the workouts of the week that is shown.
 import { Button } from "@composable-os/ui/components/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuTrigger,
+} from "@composable-os/ui/components/dropdown-menu";
 import { toast } from "@composable-os/ui/components/sonner";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@composable-os/ui/components/tabs";
+import { ChevronDownIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { addDays } from "../model.ts";
 import { copyOfWeek, type Week } from "./blocks.ts";
@@ -37,6 +45,8 @@ export function Program({
   from,
   week: startAt = 0,
   workout: seekAt,
+  turns,
+  onTurns,
   phases,
   onPhases: change,
   labels,
@@ -51,6 +61,9 @@ export function Program({
   week?: number;
   /** The workout to open it at. */
   workout?: string | undefined;
+  /** Whether its workouts are in order. Not in the library, where it isn't planned for anyone. */
+  turns?: boolean;
+  onTurns?: (turns: boolean) => void;
   phases: Phase[];
   onPhases: ChangePhases;
   labels: PhaseLabel[];
@@ -197,6 +210,7 @@ export function Program({
           <TabsTrigger value="week">Week</TabsTrigger>
           <TabsTrigger value="whole">Whole program</TabsTrigger>
         </TabsList>
+        {onTurns ? <OrderMenu turns={!!turns} onTurns={onTurns} /> : null}
         <CardMenu actions={actions} label="Program options" className="ml-auto" />
       </div>
       <TabsContent value="whole">
@@ -291,6 +305,40 @@ export function Program({
         />
       ) : null}
     </Tabs>
+  );
+}
+
+const ORDERS = [
+  { id: "days", name: "On set days", about: "Each workout has its own days" },
+  { id: "order", name: "In order", about: "Do the next workout, whatever the day" },
+];
+
+function OrderMenu({ turns, onTurns }: { turns: boolean; onTurns: (turns: boolean) => void }) {
+  const now = turns ? "order" : "days";
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button variant="outline" size="sm">
+          {ORDERS.find((o) => o.id === now)?.name}
+          <ChevronDownIcon aria-hidden className="size-3.5" />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start">
+        <DropdownMenuRadioGroup
+          value={now}
+          onValueChange={(v) => v !== now && onTurns(v === "order")}
+        >
+          {ORDERS.map(({ id, name, about }) => (
+            <DropdownMenuRadioItem key={id} value={id}>
+              <span>
+                {name}
+                <span className="block text-muted-foreground">{about}</span>
+              </span>
+            </DropdownMenuRadioItem>
+          ))}
+        </DropdownMenuRadioGroup>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
 

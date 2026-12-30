@@ -1,39 +1,47 @@
-// The class plan, and what opens from it: a class's program, or one week written by itself.
+// The class plan, and what opens from it: a class's program, or one of its dates.
 import { Button } from "@composable-os/ui/components/button";
 import { toast } from "@composable-os/ui/components/sonner";
 import { ChevronLeftIcon } from "lucide-react";
 import { type ReactNode, useState } from "react";
-import { addDays, dateLine, mondayOf, weeksBetween } from "../model.ts";
-import { copyOfWeek, letterOf } from "./blocks.ts";
-import { daysName, keptOnDays, movedTo, shortDay } from "./class-days.ts";
+import { addDays, dateLine, mondayOf, weekdayOf, weeksBetween } from "../model.ts";
+import { copyOfWeek, onlyWorkout, type Week, withoutWorkout } from "./blocks.ts";
+import { ClassDate } from "./class-date.tsx";
+import { daysName, hasExercises, movedTo, shortDay, together, withoutThose } from "./class-days.ts";
 import {
   afterEachOther,
+  anyDay,
+  blankOn,
   blankWeek,
   type ClassProgram,
   classDays,
+  copiedFromLast,
+  dayOn,
   eachWeek,
   endOf,
+  forOneDate,
+  freeMondays,
   type GymClass,
-  isWeekly,
+  isWritten,
   lengthOf,
+  mostWorkouts,
   nameOf,
   nextStart,
   THIS_WEEK,
-  weekBefore,
   weeksLine,
+  withDaysKept,
+  withOwn,
+  withoutBlank,
   withTurns,
   withWeeks,
   workoutsOf,
-  writtenIn,
 } from "./class-plan.ts";
 import { ClassPlanPage, type Look } from "./class-plan-page.tsx";
 import { CLASSES, STREAMS } from "./class-samples.ts";
-import { ClassWeek } from "./class-week.tsx";
 import { aroundToday } from "./class-zoom.ts";
 import { type DayNames, DayNamesContext } from "./day-names.ts";
 import type { CardAction } from "./exercise-card.tsx";
 import { leaveToast } from "./notes.tsx";
-import { newPhase, type Phase, type PhaseLabel, weeksOf } from "./phases.ts";
+import { newPhase, type Phase, type PhaseLabel } from "./phases.ts";
 import { PlanDialog, type Source } from "./plan-dialog.tsx";
 import { Program } from "./program.tsx";
 import type { Thing } from "./shelf.ts";
@@ -41,13 +49,16 @@ import { TODAY } from "./when.ts";
 
 const NEW_WEEKS = 8;
 
-interface At {
-  cls: string;
-  program: string;
-  /** How many weeks in, and the workout there. */
-  week?: number;
-  workout?: string;
-}
+/** What is open: a date, or a program. */
+type At = { cls: string } & (
+  | { date: string }
+  | {
+      program: string;
+      /** How many weeks in, and the workout there. */
+      week?: number;
+      workout?: string;
+    }
+);
 
 /** Kept by the page, so it is all still there after a look at something else. */
 export function useClasses(phone: boolean) {
@@ -57,28 +68,29 @@ export function useClasses(phone: boolean) {
     from: aroundToday("weeks", phone),
   }));
   const [at, open] = useState<At>();
-  /** A week nothing was written in is not kept. */
+  /** A date with nothing yet opens with an empty workout, which is not kept if it stays so. */
   const setAt = (next: At | undefined) => {
     setClasses((all) =>
-      all.map((c) => ({
-        ...c,
-        programs: c.programs.filter(
-          (p) => !isWeekly(p) || p.name || p.id === next?.program || writtenIn(c, p) > 0,
-        ),
-      })),
+      all.map((had) => {
+        const c = withoutBlank(had);
+        return next && "date" in next && next.cls === c.id && !dayOn(c, next.date)
+          ? withOwn(c, next.date, (its) => together([its, blankOn([[weekdayOf(next.date)]])]))
+          : c;
+      }),
     );
     open(next);
   };
   return { classes, setClasses, look, setLook, at, setAt };
 }
 
-/** Workouts to do in turn are Workout A, Workout B and so on, and say when they are next on. */
+/** In order they are Workout 1, Workout 2 and so on, and say when they are next on. */
 function namesIn(c: GymClass, p: ClassProgram): DayNames {
   const days = classDays(c);
-  if (!p.turns) return { days, nameOf: (w) => daysName(w.days, days) };
+  if (!p.turns) return { days, classes: true, nameOf: (w) => daysName(w.days, days) };
   const all = workoutsOf(c, p).filter((w) => w.date >= TODAY);
   return {
-    nameOf: (_, at) => `Workout ${letterOf(at)}`,
+    classes: true,
+    nameOf: (_, at) => `Workout ${at + 1}`,
     nextOf: ({ id }) => {
       const dates = all.filter((w) => w.id === id).map((w) => shortDay(w.date));
       return dates.length > 0 ? `Next on ${dates.slice(0, 3).join(", ")}` : "";
@@ -142,119 +154,132 @@ export function ClassPages({
     setAt({ cls: c.id, program: added.id });
     put(c.id, (now) => ({ ...now, programs: afterEachOther([...now.programs, added]) }));
   };
-  const writeWeek = (c: GymClass, monday: string) =>
-    add(c, {
-      id: crypto.randomUUID(),
-      name: "",
-      from: monday,
-      phases: eachWeek([newPhase()], () => blankWeek(c, monday)),
-    });
+  const back = (
+    <Button
+      variant="ghost"
+      size="sm"
+      className="-ml-3 self-start text-muted-foreground"
+      onClick={() => setAt(undefined)}
+    >
+      <ChevronLeftIcon aria-hidden />
+      Class plan
+    </Button>
+  );
 
   const open = classes.find((c) => c.id === at?.cls);
-  const program = open?.programs.find((p) => p.id === at?.program);
-  if (at && open && program) {
+  const day = open && at && "date" in at ? dayOn(open, at.date) : undefined;
+  if (open && day) {
+    const { date, from } = day;
+    const weekday = weekdayOf(date);
+    const own = (its: Week) => ({
+      ...its,
+      workouts: its.workouts.map((w) => ({ ...w, days: [weekday] })),
+    });
+    /** Puts this in place of what the date has. */
+    const write = (its: Week) => (c: GymClass) =>
+      withOwn(c, date, (now) => together([withoutThose(now, [weekday]), own(its)]));
+    return (
+      <div className="flex flex-col gap-2">
+        {back}
+        <h1 className="mb-2 text-xl font-semibold">{open.name}</h1>
+        <ClassDate
+          {...{ c: open, date, day }}
+          onGo={(to) => setAt({ cls: open.id, date: to })}
+          onWeek={(change) => {
+            const next = change(onlyWorkout(day.week, day.id));
+            const days = next.workouts.flatMap((w) => w.days ?? []);
+            const others = withoutWorkout(day.week, day.id);
+            const lost = others.workouts.filter(
+              (w) => hasExercises(others, w.id) && w.days?.some((d) => days.includes(d)),
+            );
+            const to = (c: GymClass) =>
+              withOwn(c, date, () => together([withoutThose(others, days), next]));
+            if (lost.length > 0)
+              say(open, `${lost[0]?.name || "The other workout"} was replaced`, to);
+            else put(open.id, to);
+          }}
+          onOwn={() => put(open.id, write(forOneDate(onlyWorkout(day.week, day.id))))}
+          onProgram={() =>
+            from &&
+            setAt({ cls: open.id, program: from.program.id, week: from.week, workout: day.id })
+          }
+          onProgramAgain={() =>
+            say(open, "The program’s workout is back", (c) =>
+              withOwn(c, date, (now) => withoutThose(now, [weekday])),
+            )
+          }
+          onCopy={(last) =>
+            say(
+              open,
+              `Copied from ${shortDay(last.date)}`,
+              write(forOneDate(onlyWorkout(last.week, last.id))),
+            )
+          }
+          onFill={(key, its) =>
+            put(open.id, (c) => ({ ...c, filled: { ...c.filled, [key]: its } }))
+          }
+        />
+      </div>
+    );
+  }
+  const program =
+    at && "program" in at ? open?.programs.find((p) => p.id === at.program) : undefined;
+  if (at && "program" in at && open && program) {
     const onPhases = (change: (phases: Phase[]) => Phase[]) =>
       putProgram(program.id, (p) => {
         const phases = change(p.phases);
-        if (p.turns) return { ...p, phases };
-        const had = new Map(p.phases.flatMap((x) => x.weeks).map((w) => [w.id, w.own]));
-        const days = classDays(open);
         return {
           ...p,
-          phases: eachWeek(phases, (own, id) => keptOnDays(had.get(id) ?? own, own, days)),
+          phases: p.turns ? phases : withDaysKept(p.phases, phases, classDays(open)),
         };
       });
-    const [only] = weeksOf(program.phases);
     return (
       <div className="flex flex-col gap-2">
-        <Button
-          variant="ghost"
-          size="sm"
-          className="-ml-3 self-start text-muted-foreground"
-          onClick={() => setAt(undefined)}
-        >
-          <ChevronLeftIcon aria-hidden />
-          Class plan
-        </Button>
+        {back}
+        <p className="text-muted-foreground">
+          {program.name ? `${open.name}, ` : null}
+          {dateLine(program.from)} to {dateLine(addDays(endOf(program), -1))}
+        </p>
         <DayNamesContext value={namesIn(open, program)}>
-          {isWeekly(program) && only ? (
-            <>
-              <h1 className="mb-2 text-xl font-semibold">{open.name}</h1>
-              <ClassWeek
-                from={program.from}
-                week={only.week}
-                before={weekBefore(open, program)}
-                workout={at.workout}
-                onWeek={(change, said) => {
-                  const next = onPhases((phases) => eachWeek(phases, change));
-                  if (said) say(open, said, next);
-                  else put(open.id, next);
-                }}
-                onGo={(by) => {
-                  const monday = addDays(program.from, 7 * by);
-                  const beside = open.programs.find((p) => p.from <= monday && endOf(p) > monday);
-                  if (beside)
-                    return isWeekly(beside)
-                      ? () => setAt({ cls: open.id, program: beside.id })
-                      : undefined;
-                  return by > 0 && monday >= THIS_WEEK && writtenIn(open, program) > 0
-                    ? () => writeWeek(open, monday)
-                    : undefined;
-                }}
-              />
-            </>
-          ) : (
-            <>
-              <p className="text-muted-foreground">
-                {program.name ? `${open.name}, ` : null}
-                {dateLine(program.from)} to {dateLine(addDays(endOf(program), -1))}
-              </p>
-              <Program
-                title={program.name || open.name}
-                from={program.from}
-                week={at.week ?? weeksBetween(program.from, THIS_WEEK)}
-                workout={at.workout}
-                phases={program.phases}
-                onPhases={(change) => put(open.id, onPhases(change))}
-                {...{ labels, onLabel }}
-                actions={[
-                  {
-                    label: program.turns ? "Choose days for each workout" : "Take turns",
-                    onSelect: () =>
-                      say(
-                        open,
-                        program.turns
-                          ? "Each workout is on its own days"
-                          : "Each class does the next workout",
-                        putProgram(program.id, (p) => withTurns(open, p, !p.turns)),
-                      ),
-                  },
-                  saveAction(program.phases),
-                  {
-                    label: "Remove from the class plan",
-                    onSelect: () => remove(open, program, `${nameOf(open, program)} removed`),
-                  },
-                ]}
-              />
-            </>
-          )}
+          <Program
+            title={program.name || open.name}
+            from={program.from}
+            week={at.week ?? weeksBetween(program.from, THIS_WEEK)}
+            workout={at.workout}
+            turns={!!program.turns}
+            onTurns={(turns) =>
+              say(
+                open,
+                turns ? "Each class does the next workout" : "Each workout has its own days",
+                putProgram(program.id, (p) => withTurns(open, p, turns)),
+              )
+            }
+            phases={program.phases}
+            onPhases={(change) => put(open.id, onPhases(change))}
+            {...{ labels, onLabel }}
+            actions={[
+              saveAction(program.phases),
+              {
+                label: "Remove from the class plan",
+                onSelect: () => remove(open, program, `${nameOf(program)} removed`),
+              },
+            ]}
+          />
         </DayNamesContext>
       </div>
     );
   }
 
   const planned = classes.find((c) => c.id === planning?.cls);
-  const next = planned?.programs.find((p) => planning && p.from >= planning.from);
-  const last = planned?.programs.findLast((p) => planning && p.from < planning.from);
   const sources: Source[] = planned
     ? [
         ...[planned, ...classes.filter((c) => c !== planned)].flatMap((c) =>
           c.programs
-            .filter((p, i) => writtenIn(c, p) > 0 && (!isWeekly(p) || i === c.programs.length - 1))
+            .filter(isWritten)
             .toReversed()
             .map((p) => ({
               id: p.id,
-              name: isWeekly(p) ? `Week of ${dateLine(p.from)}` : nameOf(c, p),
+              name: nameOf(p),
               detail: `${c.name}, ${weeksLine(lengthOf(p.phases))}`,
               phases: p.phases,
               turns: p.turns,
@@ -280,50 +305,62 @@ export function ClassPages({
         streams={STREAMS}
         {...{ classes, phone, look }}
         onLook={setLook}
-        onProgram={(c, p, day) =>
-          setAt({
-            cls: c.id,
-            program: p.id,
-            ...(day ? { week: weeksBetween(p.from, mondayOf(day.date)), workout: day.id } : {}),
-          })
-        }
-        onPlan={(c, monday, after) =>
-          after && isWeekly(after) ? writeWeek(c, monday) : setPlanning({ cls: c.id, from: monday })
-        }
+        onProgram={(c, p) => setAt({ cls: c.id, program: p.id })}
+        onDate={(c, date) => setAt({ cls: c.id, date })}
+        onPlan={(c, monday) => setPlanning({ cls: c.id, from: monday })}
         onLength={(c, p, weeks) =>
           say(
             c,
-            `${nameOf(c, p)} ends ${dateLine(addDays(p.from, 7 * weeks - 1))}`,
+            `${nameOf(p)} ends ${dateLine(addDays(p.from, 7 * weeks - 1))}`,
             putProgram(p.id, (x) => ({ ...x, phases: withWeeks(x.phases, weeks) })),
           )
         }
-        actionsFor={(c) => [
-          {
-            label: "Plan more weeks",
-            onSelect: () => setTimeout(() => setPlanning({ cls: c.id, from: nextStart(c) })),
-          },
-        ]}
+        actionsFor={(c) => {
+          const copied = look.zoom === "days" && copiedFromLast(c, mondayOf(look.from));
+          return [
+            {
+              label: "Add a program",
+              onSelect: () => setTimeout(() => setPlanning({ cls: c.id, from: nextStart(c) })),
+            },
+            ...(copied
+              ? [
+                  {
+                    label: "Copy missing days from last week",
+                    onSelect: () => say(c, "Copied from last week", () => copied),
+                  },
+                ]
+              : []),
+          ];
+        }}
       />
       {planning && planned ? (
         <PlanDialog
           name={planned.name}
           from={planning.from}
-          usual={last ? lengthOf(last.phases) : NEW_WEEKS}
-          room={next && weeksBetween(planning.from, next.from)}
+          starts={freeMondays(planned)}
+          usualAt={(from) => {
+            const last = planned.programs.findLast((p) => p.from < from);
+            return last ? lengthOf(last.phases) : NEW_WEEKS;
+          }}
+          roomAt={(from) => {
+            const next = planned.programs.find((p) => p.from >= from);
+            return next && weeksBetween(from, next.from);
+          }}
           sources={sources}
           onClose={() => setPlanning(undefined)}
-          onAdd={({ name, weeks, source }) => {
+          onAdd={({ name, from, weeks, source }) => {
             setPlanning(undefined);
             const phases = withWeeks(source ? copyOf(source.phases) : [newPhase()], weeks);
-            const added = { id: crypto.randomUUID(), name, from: planning.from, phases };
+            const added = { id: crypto.randomUUID(), name, from, phases };
             add(
               planned,
-              source?.turns
-                ? { ...added, turns: true }
+              // With more workouts than the class has days, they can't each have one.
+              source && (source.turns || mostWorkouts(phases) > planned.days.length)
+                ? { ...added, turns: true, phases: eachWeek(phases, anyDay) }
                 : {
                     ...added,
                     phases: eachWeek(phases, (own) =>
-                      source ? movedTo(own, classDays(planned)) : blankWeek(planned, planning.from),
+                      source ? movedTo(own, classDays(planned)) : blankWeek(planned, from),
                     ),
                   },
             );

@@ -11,7 +11,7 @@ export interface Workout {
   note?: string;
   /** Words only coaches see. */
   coachNote?: string;
-  /** In a class: the days it is on, Monday being 0. */
+  /** On set days: which ones, Monday being 0. */
   days?: number[];
 }
 
@@ -27,6 +27,8 @@ export interface Block extends BlockSettings {
   coachNote?: string;
   /** How it is run. Without one, its exercises are done in order, each with its own sets. */
   type?: BlockType | undefined;
+  /** In a class's program: left empty, and written for each class. */
+  onTheDay?: boolean | undefined;
 }
 
 /** As many rounds as the block had sets, and the rest its superset had. */

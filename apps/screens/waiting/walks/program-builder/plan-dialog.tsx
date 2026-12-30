@@ -1,4 +1,4 @@
-// Planning a class's next weeks: how many, and what to start from.
+// Adding a program to a class: when it starts, how long it runs and what to start from.
 import { Button } from "@composable-os/ui/components/button";
 import {
   Dialog,
@@ -28,40 +28,47 @@ export interface Source {
 
 export function PlanDialog({
   name: cls,
-  from,
-  usual,
-  room,
+  from: first,
+  starts,
+  usualAt,
+  roomAt,
   sources,
   onClose,
   onAdd,
 }: {
   name: string;
-  /** A Monday. */
+  /** The Monday it starts, unless another is chosen. */
   from: string;
-  /** How long the last one was. */
-  usual: number;
-  /** The weeks until the next thing planned. */
-  room: number | undefined;
+  /** The Mondays to choose from. */
+  starts: string[];
+  /** How long the one before it was. */
+  usualAt: (from: string) => number;
+  /** The weeks until the next program. */
+  roomAt: (from: string) => number | undefined;
   sources: Source[];
   onClose: () => void;
-  onAdd: (plan: { name: string; weeks: number; source: Source | undefined }) => void;
+  onAdd: (plan: { name: string; from: string; weeks: number; source: Source | undefined }) => void;
 }) {
   const id = useId();
   const [name, setName] = useState("");
   const [start, setStart] = useState("blank");
+  const [from, setFrom] = useState(first);
+  /** As long as what it starts from, until somebody says. */
+  const [asked, setAsked] = useState<number>();
   const source = sources.find((s) => s.id === start);
-  const most = Math.min(room ?? 99, Math.max(MOST_WEEKS, source ? lengthOf(source.phases) : 0));
-  const [weeks, setWeeks] = useState(Math.min(usual, most));
+  const its = source && lengthOf(source.phases);
+  const most = Math.min(roomAt(from) ?? 99, Math.max(MOST_WEEKS, its ?? 0));
+  const weeks = Math.min(asked ?? its ?? usualAt(from), most);
+  const at = starts.indexOf(from);
   const pick = (next: string) => {
     setStart(next);
-    const one = sources.find((s) => s.id === next);
-    setWeeks(Math.min(one ? lengthOf(one.phases) : usual, room ?? 99));
+    setAsked(undefined);
   };
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="max-w-lg">
         <DialogHeader>
-          <DialogTitle>Plan {cls}</DialogTitle>
+          <DialogTitle>Add a program to {cls}</DialogTitle>
           <DialogDescription>
             {dateLine(from)} to {dateLine(addDays(from, 7 * weeks - 1))}
           </DialogDescription>
@@ -70,35 +77,25 @@ export function PlanDialog({
           className="flex flex-col gap-5"
           onSubmit={(e) => {
             e.preventDefault();
-            onAdd({ name: name.trim() || source?.name || "", weeks, source });
+            onAdd({ name: name.trim() || source?.name || "", from, weeks, source });
           }}
         >
-          <fieldset className="flex items-center gap-2">
-            <legend className="sr-only">How long</legend>
-            <Button
-              type="button"
-              variant="outline"
-              size="icon"
-              aria-label="One week less"
-              disabled={weeks <= 1}
-              onClick={() => setWeeks(weeks - 1)}
-            >
-              <MinusIcon aria-hidden />
-            </Button>
-            <span aria-live="polite" className="min-w-24 text-center font-semibold tabular-nums">
-              {weeksLine(weeks)}
-            </span>
-            <Button
-              type="button"
-              variant="outline"
-              size="icon"
-              aria-label="One week more"
-              disabled={weeks >= most}
-              onClick={() => setWeeks(weeks + 1)}
-            >
-              <PlusIcon aria-hidden />
-            </Button>
-          </fieldset>
+          <div className="grid grid-cols-2 gap-4">
+            <Stepper
+              label="Starts"
+              text={dateLine(from)}
+              less={at > 0 ? () => setFrom(starts[at - 1] ?? from) : undefined}
+              more={at < starts.length - 1 ? () => setFrom(starts[at + 1] ?? from) : undefined}
+              says={["Start earlier", "Start later"]}
+            />
+            <Stepper
+              label="Runs for"
+              text={weeksLine(weeks)}
+              less={weeks > 1 ? () => setAsked(weeks - 1) : undefined}
+              more={weeks < most ? () => setAsked(weeks + 1) : undefined}
+              says={["One week less", "One week more"]}
+            />
+          </div>
           <div className="flex flex-col gap-2">
             <Label id={`${id}-start`}>Start from</Label>
             <RadioGroup
@@ -136,10 +133,56 @@ export function PlanDialog({
             />
           </div>
           <DialogFooter>
-            <Button type="submit">Add to plan</Button>
+            <Button type="submit">Add program</Button>
           </DialogFooter>
         </form>
       </DialogContent>
     </Dialog>
+  );
+}
+
+function Stepper({
+  label,
+  text,
+  less,
+  more,
+  says,
+}: {
+  label: string;
+  text: string;
+  /** Undefined at the end. */
+  less: (() => void) | undefined;
+  more: (() => void) | undefined;
+  says: [string, string];
+}) {
+  return (
+    <fieldset className="flex flex-col gap-2">
+      <legend className="mb-2 text-sm font-medium">{label}</legend>
+      <div className="flex items-center justify-between rounded-md border border-input">
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          aria-label={says[0]}
+          disabled={!less}
+          onClick={less}
+        >
+          <MinusIcon aria-hidden />
+        </Button>
+        <span aria-live="polite" className="font-semibold tabular-nums">
+          {text}
+        </span>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          aria-label={says[1]}
+          disabled={!more}
+          onClick={more}
+        >
+          <PlusIcon aria-hidden />
+        </Button>
+      </div>
+    </fieldset>
   );
 }

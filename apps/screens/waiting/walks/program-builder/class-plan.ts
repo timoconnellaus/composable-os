@@ -1,7 +1,17 @@
-// What the gym's classes do on the calendar: programs one after the other. Some are only a week long, with a workout for each day.
-import { addDays, type Look, mondayOf, weeksBetween } from "../model.ts";
-import { newWorkout, type Week } from "./blocks.ts";
-import { DAYS, hasExercises, onDays, together } from "./class-days.ts";
+// What the gym's classes do on the calendar. A class is dates: a program fills in some of them, and a workout can be written on any.
+import { addDays, type Look, mondayOf, weekdayOf, weeksBetween } from "../model.ts";
+import { copyOfWeek, newWorkout, type Week, withoutWorkout } from "./blocks.ts";
+import {
+  DAYS,
+  daysFollowed,
+  filledFrom,
+  hasExercises,
+  isBlank,
+  keptOnDays,
+  onDays,
+  together,
+  withoutDays,
+} from "./class-days.ts";
 import { MOST_WEEKS, type Phase, weeksOf } from "./phases.ts";
 import { TODAY } from "./when.ts";
 
@@ -15,7 +25,7 @@ export interface ClassProgram {
   /** A Monday. */
   from: string;
   phases: Phase[];
-  /** Its workouts are a list, and each class does the next one. Otherwise each is on its own days. */
+  /** In order: each class does the next workout. Otherwise each is on its own days. */
   turns?: boolean;
 }
 
@@ -25,8 +35,12 @@ export interface GymClass {
   stream: string;
   /** The days it is on, Monday being 0, each with its times. */
   days: { day: number; times: string[] }[];
-  /** In the order they run, never two at once. */
+  /** In the order they run, never two at once. Each fills the days its workouts are on. */
   programs: ClassProgram[];
+  /** Workouts written for dates, by the Monday of their week. One is done in place of a program's. */
+  own: Record<string, Week>;
+  /** Blocks written on the day, by the date and the program's block. */
+  filled: Record<string, Week>;
 }
 
 export interface Stream extends Look {
@@ -40,6 +54,9 @@ export const lengthOf = (phases: Phase[]) => phases.reduce((n, p) => n + p.weeks
 /** The Monday after its last week. */
 export const endOf = (p: ClassProgram) => addDays(p.from, 7 * lengthOf(p.phases));
 
+export const classDays = (c: GymClass) => c.days.map((d) => d.day);
+
+/** What a class does on a date. */
 export interface DayWorkout {
   date: string;
   week: Week;
@@ -47,98 +64,202 @@ export interface DayWorkout {
   id: string;
   name: string;
   written: boolean;
+  /** Its blocks that are still to be written. */
+  toWrite: string[];
+  /** Where it is from, and how many weeks in. Without one, it was written for the date. */
+  from?: { program: ClassProgram; week: number };
 }
-export const isWeekly = (p: ClassProgram) => lengthOf(p.phases) === 1;
-export const workoutCount = (p: ClassProgram) => weeksOf(p.phases)[0]?.week.workouts.length ?? 0;
-export const classDays = (c: GymClass) => c.days.map((d) => d.day);
+export const fillKey = (date: string, block: string) => `${date} ${block}`;
 
-/** The workout of each class while this program runs. */
-export const workoutsOf = (c: GymClass, p: ClassProgram): DayWorkout[] =>
-  weeksOf(p.phases).flatMap(({ week }, n) =>
-    c.days.flatMap(({ day }, i) => {
-      const workout = p.turns
-        ? week.workouts[(n * c.days.length + i) % week.workouts.length]
+const ownOn = (c: GymClass, date: string): DayWorkout | undefined => {
+  const week = c.own[mondayOf(date)];
+  const workout = week?.workouts.find((w) => w.days?.includes(weekdayOf(date)));
+  return week && workout
+    ? {
+        ...{ date, week, id: workout.id, name: workout.name, toWrite: [] },
+        written: hasExercises(week, workout.id),
+      }
+    : undefined;
+};
+
+/** With the blocks that were written for this date. */
+function onDate(c: GymClass, date: string, week: Week, id: string) {
+  const later = week.blocks.filter((b) => b.workout === id && b.onTheDay);
+  const its = (block: string) => c.filled[fillKey(date, block)];
+  const groups = later.flatMap((b) =>
+    (its(b.id)?.groups ?? []).map((g) => ({ ...g, block: b.id })),
+  );
+  return {
+    toWrite: later
+      .filter((b) => !groups.some((g) => g.block === b.id && g.exercises.length > 0))
+      .map((b) => b.name || "A block"),
+    week:
+      groups.length > 0
+        ? {
+            ...week,
+            blocks: week.blocks.map((b) => {
+              const [mine] = its(b.id)?.blocks ?? [];
+              return mine ? { ...mine, id: b.id, workout: b.workout, onTheDay: true } : b;
+            }),
+            groups: [...week.groups, ...groups],
+          }
+        : week,
+  };
+}
+
+/** What a program gives each class while it runs. Dates with a workout of their own are left out. */
+export function workoutsOf(c: GymClass, program: ClassProgram): DayWorkout[] {
+  let turn = 0;
+  return weeksOf(program.phases).flatMap(({ week }, n) =>
+    classDays(c).flatMap((day) => {
+      const date = addDays(program.from, 7 * n + day);
+      if (ownOn(c, date)) return [];
+      const workout = program.turns
+        ? week.workouts[turn++ % week.workouts.length]
         : week.workouts.find((w) => w.days?.includes(day));
-      return workout
-        ? [
-            {
-              ...{ date: addDays(p.from, 7 * n + day), week, id: workout.id, name: workout.name },
-              written: hasExercises(week, workout.id),
-            },
-          ]
-        : [];
+      if (!workout) return [];
+      const { id, name } = workout;
+      return [
+        {
+          ...{ date, id, name, written: hasExercises(week, id), from: { program, week: n } },
+          ...onDate(c, date, week, id),
+        },
+      ];
     }),
   );
+}
+export const programAt = (c: GymClass, date: string) =>
+  c.programs.find((p) => p.from <= date && endOf(p) > date);
+export function dayOn(c: GymClass, date: string): DayWorkout | undefined {
+  const program = programAt(c, date);
+  return ownOn(c, date) ?? (program && workoutsOf(c, program).find((w) => w.date === date));
+}
+/** The program that has something else for a date with a workout of its own. */
+export function insteadOf(c: GymClass, date: string): ClassProgram | undefined {
+  const program = programAt(c, date);
+  const days = program && weeksOf(program.phases)[weeksBetween(program.from, mondayOf(date))]?.week;
+  return program?.turns || days?.workouts.some((w) => w.days?.includes(weekdayOf(date)))
+    ? program
+    : undefined;
+}
+
+export interface ClassDate {
+  date: string;
+  workout: DayWorkout | undefined;
+  missing: boolean;
+}
+/** Every date of the class in this stretch. */
+export function datesOf(c: GymClass, from: string, until: string): ClassDate[] {
+  const given = new Map(
+    c.programs
+      .filter((p) => p.from < until && endOf(p) > from)
+      .flatMap((p) => workoutsOf(c, p))
+      .map((w) => [w.date, w]),
+  );
+  const out: ClassDate[] = [];
+  for (let monday = mondayOf(from); monday < until; monday = addDays(monday, 7))
+    for (const day of classDays(c)) {
+      const date = addDays(monday, day);
+      if (date < from || date >= until) continue;
+      const workout = ownOn(c, date) ?? given.get(date);
+      out.push({ date, workout, missing: !workout?.written && isDue(c, date) });
+    }
+  return out;
+}
+/** In the next seven days, for a class that had workouts lately. */
+export const isDue = (c: GymClass, date: string) =>
+  date >= TODAY &&
+  date < addDays(TODAY, 7) &&
+  (c.programs.some((p) => p.from <= TODAY && endOf(p) > addDays(TODAY, -14)) ||
+    [0, -7, -14].some((n) => c.own[addDays(THIS_WEEK, n)]));
+
+/** Changes the workouts written for a week's dates. */
+export function withOwn(c: GymClass, date: string, change: (its: Week) => Week): GymClass {
+  const monday = mondayOf(date);
+  const { [monday]: its = together([]), ...others } = c.own;
+  const next = change(its);
+  return { ...c, own: next.workouts.length > 0 ? { ...others, [monday]: next } : others };
+}
+/** To write for one date, from a program or another date. */
+export function forOneDate(week: Week): Week {
+  const copy = copyOfWeek(week);
+  return { ...copy, blocks: copy.blocks.map(({ onTheDay: _, ...b }) => b) };
+}
+/** Without the dates that were opened and left empty. */
+export const withoutBlank = (c: GymClass): GymClass =>
+  Object.keys(c.own).reduce(
+    (now, monday) =>
+      withOwn(now, monday, (its) =>
+        its.workouts
+          .filter((w) => isBlank(its, w))
+          .reduce((left, { id }) => withoutWorkout(left, id), its),
+      ),
+    c,
+  );
+/** The dates of this week that have nothing yet, as they were the week before. */
+export function copiedFromLast(c: GymClass, monday: string): GymClass | undefined {
+  const last = c.own[addDays(monday, -7)];
+  const free = datesOf(c, monday, addDays(monday, 7))
+    .filter((d) => d.date >= TODAY && !d.workout?.written)
+    .map((d) => weekdayOf(d.date))
+    .filter((d) => last?.workouts.some((w) => w.days?.includes(d)));
+  return last && free.length > 0
+    ? withOwn(c, monday, (its) => filledFrom(its, last, free))
+    : undefined;
+}
+
 const countOf = (all: DayWorkout[]) => new Set(all.map((w) => w.id)).size;
-export const writtenIn = (c: GymClass, p: ClassProgram) =>
-  countOf(workoutsOf(c, p).filter((w) => w.written));
 /** How many are still to be written for classes to come. */
 export const missingIn = (c: GymClass, p: ClassProgram) =>
   countOf(workoutsOf(c, p).filter((w) => !w.written && w.date >= TODAY));
+export const isWritten = (p: ClassProgram) =>
+  weeksOf(p.phases).some(({ week }) => week.workouts.some((w) => hasExercises(week, w.id)));
 
-const workoutsText = (n: number) => `${n} ${n === 1 ? "workout" : "workouts"}`;
 export const weeksLine = (n: number) => `${n} ${n === 1 ? "week" : "weeks"}`;
-/** Its name, or what it is without one. */
-export function nameOf(c: GymClass, p: ClassProgram): string {
-  if (p.name) return p.name;
-  if (!isWeekly(p)) return weeksLine(lengthOf(p.phases));
-  const all = weeksOf(p.phases)[0]?.week.workouts ?? [];
-  return (all.length === 1 && all[0]?.name) || workoutsText(writtenIn(c, p));
-}
+/** Its name, or how long it is without one. */
+export const nameOf = (p: ClassProgram) => p.name || weeksLine(lengthOf(p.phases));
 /** What its bar says. */
 export function barText(c: GymClass, p: ClassProgram, full: boolean): string {
   const n = missingIn(c, p);
-  if (n === 0) return nameOf(c, p);
-  const missing = `${full ? workoutsText(n) : n} missing`;
-  return isWeekly(p) && !p.name ? missing : `${nameOf(c, p)}, ${missing}`;
+  const what = full ? ` ${n === 1 ? "workout" : "workouts"}` : "";
+  return n === 0 ? nameOf(p) : `${nameOf(p)}, ${n}${what} missing`;
 }
 
-/** Several weeks written one by one, as one bar. */
-export interface Run {
-  kind: "run";
-  programs: ClassProgram[];
-}
 /** A stretch of the calendar: with a program, or with nothing. */
 export type Stretch = { from: string; to: string } & (
   | { kind: "program"; program: ClassProgram }
-  | Run
-  | { kind: "empty"; after?: ClassProgram | undefined }
+  | { kind: "free" }
 );
 
-export function stretchesOf(c: GymClass, from: string, until: string, runs: boolean): Stretch[] {
+export function stretchesOf(c: GymClass, from: string, until: string): Stretch[] {
   const out: Stretch[] = [];
   let at = from;
-  let after: ClassProgram | undefined;
-  const free = (to: string) => {
-    // Weeks that are over are not offered.
-    const start = laterOf(at, THIS_WEEK);
-    if (start < to) out.push({ kind: "empty", from: start, to, after });
-  };
   for (const program of c.programs) {
     const to = endOf(program);
-    if (program.from >= until) break;
-    if (to > from) {
-      const last = out.at(-1);
-      if (program.from > at) free(program.from);
-      if (runs && isWeekly(program) && last?.kind === "run" && last.to === program.from) {
-        last.programs.push(program);
-        last.to = to;
-      } else if (runs && isWeekly(program))
-        out.push({ kind: "run", programs: [program], from: program.from, to });
-      else out.push({ kind: "program", program, from: program.from, to });
-      at = to;
-    }
-    after = program;
+    if (program.from >= until || to <= from) continue;
+    if (program.from > at) out.push({ kind: "free", from: at, to: program.from });
+    out.push({ kind: "program", program, from: program.from, to });
+    at = to;
   }
-  if (at < until) free(until);
+  if (at < until) out.push({ kind: "free", from: at, to: until });
   return out;
 }
+/** Where nothing is planned any more in a free stretch, from this week on. */
+export function emptyFrom(c: GymClass, from: string, to: string): string {
+  const last = datesOf(c, from, to).findLast((d) => d.missing || d.workout)?.date;
+  return laterOf(laterOf(from, THIS_WEEK), last ? addDays(mondayOf(last), 7) : from);
+}
 
+/** The Mondays a program can start on, for a year. */
+export const freeMondays = (c: GymClass) =>
+  Array.from({ length: 52 }, (_, i) => addDays(THIS_WEEK, 7 * i)).filter((m) => !programAt(c, m));
 /** Where the next program can start: after all that is planned. */
 export function nextStart(c: GymClass): string {
   const last = c.programs.at(-1);
-  const end = last ? endOf(last) : THIS_WEEK;
-  return laterOf(end, THIS_WEEK);
+  const own = Object.keys(c.own).toSorted().at(-1);
+  return [THIS_WEEK, ...(last ? [endOf(last)] : []), ...(own ? [addDays(own, 7)] : [])].reduce(
+    laterOf,
+  );
 }
 
 /** Longer repeats its last phase's first week; shorter loses weeks from its end. */
@@ -185,46 +306,26 @@ export function afterEachOther(programs: ClassProgram[]): ClassProgram[] {
     });
 }
 
-/** One week, with a workout or nothing yet for each of these days. */
-export const weekFrom = (
-  from: string,
-  days: { day: number; its?: Week | undefined }[],
-): ClassProgram => ({
-  id: crypto.randomUUID(),
-  name: "",
-  from,
-  phases: [
-    {
-      id: crypto.randomUUID(),
-      weeks: [
-        {
-          id: crypto.randomUUID(),
-          own: together(
-            days.map(({ day, its = newWorkout() }) => ({
-              ...its,
-              workouts: its.workouts.map((w) => ({ ...w, days: [day] })),
-            })),
-          ),
-        },
-      ],
-    },
-  ],
-});
-/** Nothing written yet, with the same days together as the last week before it. */
-export function blankWeek(c: GymClass, from: string): Week {
-  const last = c.programs.findLast((p) => p.from < from && !p.turns);
-  const days =
-    last &&
-    weeksOf(last.phases)
-      .at(-1)
-      ?.week.workouts.map((w) => w.days ?? []);
-  const groups = days?.filter((d) => d.length > 0) ?? classDays(c).map((d) => [d]);
-  return together(
+/** Nothing written yet, on these days. */
+export const blankOn = (groups: number[][]): Week =>
+  together(
     groups.map((on) => {
       const its = newWorkout();
       return { ...its, workouts: its.workouts.map((w) => ({ ...w, days: on })) };
     }),
   );
+export const mostWorkouts = (phases: Phase[]) =>
+  Math.max(...weeksOf(phases).map(({ week }) => week.workouts.length));
+/** Which days are together, in the last week of this. */
+export const groupsOf = (phases: Phase[]): number[][] =>
+  (weeksOf(phases).at(-1)?.week.workouts ?? [])
+    .map((w) => w.days ?? [])
+    .filter((d) => d.length > 0);
+/** Nothing written yet, with the same days together as the program before it. */
+export function blankWeek(c: GymClass, from: string): Week {
+  const last = c.programs.findLast((p) => p.from < from && !p.turns);
+  const groups = last ? groupsOf(last.phases) : [];
+  return blankOn(groups.length > 0 ? groups : classDays(c).map((d) => [d]));
 }
 /** Every week that was written, changed. */
 export const eachWeek = (phases: Phase[], change: (own: Week, id: string) => Week): Phase[] =>
@@ -232,24 +333,41 @@ export const eachWeek = (phases: Phase[], change: (own: Week, id: string) => Wee
     ...p,
     weeks: p.weeks.map((w) => (w.own ? { ...w, own: change(w.own, w.id) } : w)),
   }));
-/** Taking turns, or each on its days. */
+/** After a change to a program on set days. Moving a workout to other days moves it in every week. */
+export function withDaysKept(before: Phase[], after: Phase[], days: number[]): Phase[] {
+  const had = new Map(before.flatMap((x) => x.weeks).map((w) => [w.id, w.own]));
+  const groups = groupsOf(before);
+  const moved: { id: string; from: Week; to: Week }[] = [];
+  const kept = eachWeek(after, (own, id) => {
+    const was = had.get(id);
+    if (own === was) return own;
+    // A new phase starts with the same days as the rest.
+    if (!was && own.workouts.every((w) => !w.days && isBlank(own, w)))
+      return groups.length > 0 ? blankOn(groups) : own;
+    const next = was ? keptOnDays(was, own, days) : onDays(own, days);
+    const on = (w: Week) => w.workouts.map((x) => `${x.id} ${x.days}`).toSorted();
+    const same = was && was.workouts.length === next.workouts.length;
+    if (same && on(was).join() !== on(next).join()) moved.push({ id, from: was, to: next });
+    return next;
+  });
+  const [change] = moved;
+  return change
+    ? eachWeek(kept, (own, id) =>
+        id === change.id ? own : daysFollowed(own, change.from, change.to),
+      )
+    : kept;
+}
+/** Its workouts one after the other, whatever the day. */
+export const anyDay = (week: Week): Week => {
+  const some = week.workouts.filter((w) => !isBlank(week, w));
+  return withoutDays({ ...week, workouts: some.length > 0 ? some : week.workouts.slice(0, 1) });
+};
+/** In order, or each on its days. */
 export function withTurns(c: GymClass, p: ClassProgram, turns: boolean): ClassProgram {
   const { turns: _, ...rest } = p;
-  if (!turns) return { ...rest, phases: eachWeek(p.phases, (own) => onDays(own, classDays(c))) };
-  return {
-    ...rest,
-    turns,
-    phases: eachWeek(p.phases, (own) => {
-      const some = own.workouts.filter((w) => w.name || hasExercises(own, w.id));
-      const list = some.length > 0 ? some : own.workouts.slice(0, 1);
-      return { ...own, workouts: list.map(({ days: _days, ...w }) => w) };
-    }),
-  };
-}
-/** The week before this program, where the class had one. */
-export function weekBefore(c: GymClass, p: ClassProgram): Week | undefined {
-  const before = c.programs.find((o) => !o.turns && endOf(o) === p.from);
-  return before && weeksOf(before.phases).at(-1)?.week;
+  return turns
+    ? { ...rest, turns, phases: eachWeek(p.phases, anyDay) }
+    : { ...rest, phases: eachWeek(p.phases, (own) => onDays(own, classDays(c))) };
 }
 
 const inWords = (list: string[]) =>

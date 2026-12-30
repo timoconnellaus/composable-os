@@ -1,11 +1,17 @@
-// What a workout goes by: its place in the week, or in a class the days it is on.
+// What a workout goes by: its place in the week, or on set days, its days.
 import { createContext, useContext } from "react";
 import type { Workout } from "./blocks.ts";
 
 export interface DayNames {
   nameOf: (workout: Workout, at: number) => string;
-  /** The class's days to choose from. Without them, the workouts take turns. */
+  /** The days to choose from, on set days. */
   days?: number[];
+  /** What else is on a day that could be chosen. */
+  otherOn?: (day: number) => string | undefined;
+  /** The one day that is looked at, whose workout is here by itself. */
+  one?: number;
+  /** In a class's program, where a block can be left to write for each class. */
+  classes?: boolean;
   /** When it is on next. */
   nextOf?: (workout: Workout) => string;
 }

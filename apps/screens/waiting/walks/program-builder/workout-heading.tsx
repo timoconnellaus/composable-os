@@ -40,7 +40,7 @@ export function WorkoutHeading({
         <div className="flex min-h-9 min-w-0 flex-1 flex-wrap items-center gap-x-2">
           <h2 className="flex min-w-0 flex-wrap items-center gap-x-2 text-xl font-bold">
             {names?.days ? (
-              <DayPicker {...{ week, workout, onDay }} days={names.days} />
+              <DayPicker {...{ week, workout, onDay }} names={names} />
             ) : (
               <span className="shrink-0">{place}</span>
             )}
@@ -69,7 +69,9 @@ export function WorkoutHeading({
         </div>
         <span className="flex items-center gap-3">
           <CardMenu actions={actions} />
-          <OpenButton open={open} what="workout" onOpen={onOpen} />
+          {names?.one === undefined ? (
+            <OpenButton open={open} what="workout" onOpen={onOpen} />
+          ) : null}
         </span>
       </div>
       {next ? <p className="text-sm text-muted-foreground">{next}</p> : null}
@@ -106,7 +108,11 @@ export function BlockLine({ week, block, letter }: { week: Week; block: Block; l
       <span className="truncate font-medium">{block.name}</span>
       <span className="phone:col-start-2">
         {type ? <span className="mr-3 text-muted-foreground tabular-nums">{type}</span> : null}
-        {names || <span className="text-muted-foreground">No exercises</span>}
+        {names || (
+          <span className="text-muted-foreground">
+            {block.onTheDay ? "Written on the day" : "No exercises"}
+          </span>
+        )}
       </span>
     </li>
   );
