@@ -176,7 +176,16 @@ export const MAIN_NAV: NavItem[] = [
     to: "/tell",
     label: "Tell people",
     icon: MegaphoneIcon,
-    keywords: ["announce", "notice", "new hours", "price rise", "raise price", "rules", "message"],
+    // No "new": "new customer" is typed to add one, and would find this page first.
+    keywords: [
+      "announce",
+      "notice",
+      "hours change",
+      "price rise",
+      "raise price",
+      "rules",
+      "message",
+    ],
     permission: "notices:send",
   },
   { to: "/activity", label: "Activity", icon: ActivityIcon, keywords: ["timeline", "notes"] },
@@ -317,7 +326,7 @@ export const SETTINGS_NAV: NavItem[] = [
     to: "/settings/notices",
     label: "Telling people",
     icon: MegaphoneIcon,
-    keywords: ["price rise", "notice", "new price", "leave with no fee", "settings"],
+    keywords: ["price rise", "notice", "price change", "leave with no fee", "settings"],
     adminOnly: true,
   },
   {
