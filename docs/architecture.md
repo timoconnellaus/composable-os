@@ -4266,7 +4266,8 @@ bookings inside a pause once the provider has it, each minute and after each pay
 purpose `service`, which needs no yes to news and offers, and follows each message (`follow.ts`). A new
 price (`rise.ts`) judges each membership by itself: told now, told later or left out. The move is written
 on the subscription (`plan-move.ts`) only once its payer was told, from the same facts their message
-said. A rule with a day (`core_rule_change`) is written to its setting on that day, and a booking made
+said, and until the day it gives them `leave()` asks no notice and no fee (`subscriptions/told-rise.ts`).
+Guests of a class are told by email, or whoever brings them is (`guests/told.ts`). A rule with a day (`core_rule_change`) is written to its setting on that day, and a booking made
 before is read with the setting as it was (`records/rule-changes.ts`). Members read it all with
 `me.notices.list`.
 

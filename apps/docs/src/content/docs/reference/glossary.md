@@ -4970,8 +4970,8 @@ notice to leave (how long before a plan ends)
 
 , **left out** (stage 188)
 
-Of a new price for people who have joined: someone in a contract, on a pause or with another change under
-way is told when that is over; someone leaving or paying a price of their own keeps it (ADR 2481).
+Of a new price for people who have joined: someone in a contract, on a pause, suspended, not started
+yet or with another change under way is told when that is over; someone leaving or paying a price of their own keeps it (ADR 2481).
 _Avoid_: excluded, exempt, grandfathered
 
 ### Free trial

@@ -356,7 +356,9 @@ Community, for `notices:send`) sends new hours, a rule, a class or a price to ev
 a class or picked people, by app, email and text, whatever they said to news and offers. It lists who
 opened it and sends again to the rest. A price goes up for people who have joined only once an admin turns
 that on in Settings → Telling people (off, and it waits for a lawyer): each is told their own first
-payment at it, contracts wait until they end, and nobody is charged a price they weren't told. A booking
+payment at it, contracts wait until they end, and nobody is charged a price they weren't told. Until the day in their message
+they cancel with no notice and no fee, whatever their plan says. Guests hear of a change to a class by
+email, or whoever brings them does. A booking
 rule can change on a day; earlier bookings keep the old one. A pack never sends such a message itself.
 Members find it under "What's changed" in Account. Not run against a real Stripe account.
 

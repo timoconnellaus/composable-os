@@ -55,3 +55,18 @@ badly means charging somebody an amount they weren't told of.
 - Two people on the same plan can move on different days, a payment apart.
 - A second rise of the same price is refused while one is on its way.
 - Not run against a real Stripe account.
+
+**Amended 2026-12-31**, when this met leaving, health answers, suspensions and pauses:
+
+- **Leaving with no fee is real now.** From being told until the day they can leave by, leaving through
+  `leave()` (ADR [2212](2212-leaving-is-a-record-with-one-last-day.md)) asks no notice, no leaving fee and
+  no yes from staff, whatever the plan says. Their contract doesn't hold them either. The Cancel screen and
+  their plan's row say the day. A notice called off takes this back.
+- **A plan's own notice wins when it is longer.** The leave terms kept on a subscription may ask the
+  business to say sooner than the notice in Settings; that person is told that much ahead.
+- **Told later** now includes somebody whose payments are stopped by a suspension, somebody whose plan
+  hasn't started, and somebody who asked to leave and is waiting for staff. **Left out** includes anyone
+  with a last day set.
+- **A price is never written for a notice that was called off**, even when the change was already waiting
+  its turn. The row stops instead. Opening a message counts once, from the state that was read, and
+  somebody who had just opened it is told that their price stays the same.

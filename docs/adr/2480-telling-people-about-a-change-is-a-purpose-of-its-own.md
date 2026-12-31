@@ -37,3 +37,10 @@ hear that their price changes.
 - A business can misuse this to send offers. Who sent what, and to how many, is kept in the audit log.
 - "News and offers" in Account stays as it was, one switch each for app, email and text. It now says that
   a no never stops reminders or news of a change to their plan.
+
+**Amended 2026-12-31**, when this met guests and an adult with a child:
+
+- **A change to a class reaches everyone who is coming**, the adult named with a child included.
+- **A guest is told by email alone**, at the address given for their visit. A guest who is a child, or who gave
+  no address, isn't written to: the person bringing them is, and the row keeps who it was about. A guest
+  isn't a customer with an account, so "What's changed" never holds it for them.

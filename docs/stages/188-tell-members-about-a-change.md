@@ -67,6 +67,8 @@ Each is a test (`packages/core/test/notices.test.ts`, `bookings-platform.test.ts
 7. A message that goes late still gives the full notice, and the charge matches it.
 8. A price can be called off for everybody, whatever else is changing on one person's plan.
 9. A child is never written to. One with no parent or guardian on file is shown as not told.
+10. Somebody told of a new price leaves before the day with no notice and no fee (`leaving.test.ts`).
+11. A guest coming to a class is told by email, or the person bringing them is (`guests.test.ts`).
 
 ## Not here
 
@@ -96,6 +98,10 @@ What the build settled or left:
   they send.
 - A plan a child pays for is left out of a new price.
 - Opened is counted when somebody opens it signed in. Reading the email isn't counted.
-- **Leaving with no fee.** The message says so and leads to the plan in My account. Notice and leaving fees
-  (stage 161) are not on main yet, so there is no fee to waive today; the join is to be done with it.
+- **Leaving with no fee.** The message says so and its button opens Cancel for that plan. Until that day the host
+  asks no notice, no leaving fee and no yes from staff (stage 161's `leave()`).
+- Told later also covers a suspension that stops payments, a plan that hasn't started and somebody waiting
+  for staff to agree to their leaving. A plan whose own terms ask for longer notice gets it.
+- A change to a class reaches guests by email, or whoever brings them, and the adult named with a child.
+- Deleting an account still means cancelling the plan first, which costs nothing before the day.
 - The demo gym has no notices: sending one needs a real way to send, and the demo has none.
