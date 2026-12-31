@@ -67,6 +67,8 @@ export const WORDS: Record<string, string> = {
   "gym.memberships.leaving.fee": "Leaving fee",
   "gym.memberships.leaving.figuresChanged":
     "The amounts have changed since you opened this. Here they are now.",
+  "gym.memberships.leaving.freeBefore":
+    "Your price is going up, so you can cancel before {day} with no fee.",
   "gym.memberships.leaving.fromTo": "{from} to {to}",
   "gym.memberships.leaving.half": "Half of what's left",
   "gym.memberships.leaving.insteadNoFee": "End it on {day} instead, no fee",

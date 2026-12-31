@@ -93,6 +93,8 @@ const REASONS: Record<NonNullable<NoticePerson["reason"]>, string> = {
   contract: "In a contract",
   changing: "Another change to their plan is under way",
   paused: "Their plan is paused",
+  suspended: "Their payments are stopped for now",
+  not_started: "Their plan hasn't started yet",
   leaving: "They're leaving",
   own_price: "They pay a price of their own",
   joined_lately: "They joined lately",

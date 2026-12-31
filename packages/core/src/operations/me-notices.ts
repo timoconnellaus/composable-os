@@ -115,6 +115,7 @@ async function mine(ctx: HandlerContext, only?: string) {
       );
       return {
         row: r.row_id,
+        state: r.state,
         telling: fresh,
         out: {
           id: r.id,
@@ -174,8 +175,8 @@ export const meNoticesOpen = defineOperation({
   async handler(input, ctx) {
     const found = await mine(ctx, input.id);
     if (!found.length) throw new OperationError("not_found", "Not found", { object: "notice" });
-    for (const { row, out, telling } of found) {
-      if (!row || !out.isNew) continue;
+    for (const { row, state, out, telling } of found) {
+      if (!row || !state || !out.isNew) continue;
       ctx.write(
         ctx.db
           .updateTable("core_notice_person")
@@ -193,6 +194,8 @@ export const meNoticesOpen = defineOperation({
           })
           .where("id", "=", row)
           .where("person_id", "=", customerOf(ctx).personId)
+          // As it was read: a price called off meanwhile stays called off.
+          .where("state", "=", state)
           .where("opened_at", "is", null),
       );
     }

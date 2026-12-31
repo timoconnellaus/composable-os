@@ -418,7 +418,7 @@ function offersOf(
   let anyWho = false;
   let anyDoor = false;
   let anyRules = false;
-    ...(anyJoined ? [] : ["notices"]),
+  let anyJoined = false;
   for (const row of rows) {
     let manifest: ExtensionManifest;
     try {

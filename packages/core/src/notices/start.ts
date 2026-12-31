@@ -5,6 +5,7 @@ import { jsonColumn } from "@composable-os/db";
 import type { Insertable, Kysely, Selectable } from "kysely";
 import { paperCopyAddress } from "../agreements/copy.ts";
 import { isMinor, peopleFacts } from "../agreements/due.ts";
+import { visitAddress } from "../guests/told.ts";
 import { newId } from "../ids.ts";
 import type { HandlerContext } from "../operation.ts";
 import { loadTimezone } from "../settings.ts";
@@ -28,14 +29,16 @@ const ROWS_A_WRITE = 200;
 export const sendKey = (row: { id: string; sends: number | string | bigint }) =>
   `notice:${row.id}:${row.sends}`;
 
-/** Queues a person's sends on the channels a notice goes by. */
+/** Queues a person's sends on the channels a notice goes by. A guest's is always the email. */
 export async function queueSends(
   ctx: HandlerContext,
   channels: readonly NoticeChannel[],
-  person: { id: string; personId: string; sends: number },
+  person: { id: string; personId: string; sends: number; visitId?: string | null | undefined },
 ): Promise<void> {
-  if (!channels.includes("email")) return;
-  const address = await paperCopyAddress(ctx.db, person.personId);
+  if (!channels.includes("email") && !person.visitId) return;
+  const address = person.visitId
+    ? await visitAddress(ctx.db, person.visitId)
+    : await paperCopyAddress(ctx.db, person.personId);
   if (!address) return;
   const id = newId("noticeMail");
   ctx.write(
@@ -51,10 +54,14 @@ export async function queueSends(
   );
 }
 
-export const queuedOn = (channels: readonly NoticeChannel[], now: string) =>
+export const queuedOn = (
+  channels: readonly NoticeChannel[],
+  now: string,
+  visitId?: string | null | undefined,
+) =>
   ({
-    app_state: channels.includes("app") ? "queued" : null,
-    text_state: channels.includes("text") ? "queued" : null,
+    app_state: channels.includes("app") && !visitId ? "queued" : null,
+    text_state: channels.includes("text") && !visitId ? "queued" : null,
     next_at: now,
   }) as const;
 
@@ -68,7 +75,8 @@ async function writePeople(
   }
   for (const row of rows) {
     if (row.state === "queued") {
-      await queueSends(ctx, channels, { id: row.id, personId: row.person_id, sends: 1 });
+      const { id, person_id: personId, visit_id: visitId } = row;
+      await queueSends(ctx, channels, { id, personId, sends: 1, visitId });
     }
   }
 }
@@ -139,10 +147,11 @@ export async function startNotice(
       notice_id: notice.id,
       person_id: h.personId,
       about_id: h.aboutId,
+      visit_id: h.visitId ?? null,
       subscription_id: null,
       state: "queued" as const,
       created_at: ctx.now,
-      ...queuedOn(channels, ctx.now),
+      ...queuedOn(channels, ctx.now, h.visitId),
     })),
     // Kept, so staff see who still has to be told another way. Never sent to.
     ...noParent.map((child) => ({

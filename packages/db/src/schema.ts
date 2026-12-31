@@ -5374,6 +5374,8 @@ export interface CoreNoticePersonTable {
   person_id: string;
   about_id: Defaulted<string | null>;
   subscription_id: Defaulted<string | null>;
+  /** A guest, by this visit: told by email alone. */
+  visit_id: Defaulted<string | null>;
   state: "queued" | "waiting" | "told" | "not_told" | "left_out" | "stopped";
   reason: Defaulted<string | null>;
   facts: Defaulted<JsonText | null>;

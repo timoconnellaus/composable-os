@@ -5,8 +5,9 @@
 // charge are made from the same facts (`facts`).
 //
 //   told now      it is paid at the price as it was, and nothing stands in the way
-//   told later    in a contract, on hold, or with another change under way: looked at again when
-//                 that is over, and given the whole notice from then
+//   told later    in a contract, on hold, suspended with payments stopped, waiting to start, or with
+//                 another change under way: looked at again when that is over, and given the whole
+//                 notice from then
 //   left out      leaving; paying a price of their own (kept, or an offer); joined too lately; paid
 //                 for by a child, who is never written to
 //
@@ -21,15 +22,18 @@ import { getObject, listObjects } from "../fields/index.ts";
 import { homesOf, mainLocation } from "../locations/home.ts";
 import { everyValue } from "../locations/values.ts";
 import { loadOrderCurrency, toMinorUnits } from "../orders/settings.ts";
+import { waitingAmong } from "../subscriptions/health-wait.ts";
+import { noticeDay, storedLeaveTerms } from "../subscriptions/leaving-terms.ts";
 import type { PriceInterval } from "../subscriptions/prices.ts";
 import { MAX_PRICES, priceAt, pricesOf } from "../subscriptions/prices.ts";
 import { addPeriods } from "../subscriptions/terms.ts";
 import { addLocalDays, localDateStart, localParts } from "../time/local.ts";
 import { orgReader, visibleSource } from "../visibility/index.ts";
+import { paymentsStopped } from "../warnings/standing.ts";
 import { monthsBefore, ON_PLAN_STATES } from "../who-can/facts.ts";
 
 type Db = Kysely<CoreDatabase>;
-type SubscriptionRow = Selectable<CoreDatabase["core_subscription"]>;
+export type SubscriptionRow = Selectable<CoreDatabase["core_subscription"]>;
 export type RiseRow = Selectable<CoreDatabase["core_price_rise"]>;
 
 const DAY = 86_400_000;
@@ -39,6 +43,8 @@ export const RISE_REASONS = [
   "contract",
   "changing",
   "paused",
+  "suspended",
+  "not_started",
   "leaving",
   "own_price",
   "joined_lately",
@@ -114,6 +120,35 @@ export function firstPayment(
   return null;
 }
 
+/**
+ * The soonest somebody told at `at` can pay a new price: whole days of the business's notice, or the
+ * notice their plan asks of them when that is longer (ADR 2481). Notice in payments is so many more
+ * at the price as it is.
+ */
+export function soonestFor(
+  row: Pick<
+    SubscriptionRow,
+    "leave_terms" | "current_period_start" | "current_period_end" | "interval" | "interval_count"
+  >,
+  noticeDays: number,
+  at: string,
+  zone: string,
+): string {
+  const least = dayStart(soonestStart(at, noticeDays, zone), zone);
+  const notice = storedLeaveTerms(row.leave_terms)?.notice;
+  if (!notice) return least;
+  const { unit, count } = notice;
+  let theirs: string;
+  if (unit === "payments") {
+    const { current_period_start: from, current_period_end: end } = row;
+    // The first payment after they were told: one already taken by now, when it was read since.
+    const next = from && Date.parse(from) > Date.parse(at) ? from : end;
+    if (!next) return least;
+    theirs = addPeriods(next, row.interval, Number(row.interval_count) * count);
+  } else theirs = dayStart(dateText(noticeDay(at, { unit, count }, zone)), zone);
+  return Date.parse(theirs) > Date.parse(least) ? theirs : least;
+}
+
 /** The memberships on the price a rise is of, at the location it is of. */
 export async function ridersOf(
   db: Db,
@@ -169,7 +204,8 @@ export async function judgeRiders(
   if (!rows.length) return out;
   const ids = rows.map((r) => r.id);
   const payerOf = (row: SubscriptionRow) => row.payer_person_id ?? row.holder_person_id;
-  const [people, changes, deals] = await Promise.all([
+  const holders = rows.flatMap((r) => r.holder_person_id ?? []);
+  const [people, changes, deals, leavings, unstarted, stopped] = await Promise.all([
     peopleFacts(db, [...new Set(rows.flatMap((r) => payerOf(r) ?? []))], now),
     db
       .selectFrom("core_subscription_change")
@@ -185,39 +221,55 @@ export async function judgeRiders(
       .where("state", "=", "running")
       .where("payments", "is", null)
       .execute(),
+    db
+      .selectFrom("core_subscription_leaving")
+      .select(["subscription_id", "state"])
+      .where("subscription_id", "in", ids)
+      .where("state", "in", ["asked", "leaving"])
+      .execute(),
+    waitingAmong(db, ids),
+    paymentsStopped(db, holders, now),
   ]);
   const changing = new Set(changes.map((c) => c.subscription_id));
+  const leaving = new Map(leavings.map((l) => [l.subscription_id, l.state]));
   const dealt = new Set(deals.map((d) => d.subscription_id));
   const tomorrow = new Date(Date.parse(now) + DAY).toISOString();
   const lately = rise.joined_months ? monthsBefore(now, Number(rise.joined_months)) : null;
-  // Whole days of notice from when they are told, however long ago the rise was planned.
-  const least = dayStart(soonestStart(now, Number(rise.notice_days), zone), zone);
-  const day = least > rise.starts_at ? least : rise.starts_at;
   for (const row of rows) {
     const payer = payerOf(row);
     const person = payer ? people.get(payer) : undefined;
     const never = (reason: RiseReason) => out.set(row.id, { tell: "never", payer, reason });
+    const later = (reason: RiseReason, again = tomorrow) =>
+      out.set(row.id, { tell: "later", payer: payer as string, reason, again });
+    const left = leaving.get(row.id);
     if (!payer) never("no_one");
     else if (person?.child || person?.marked) never("child");
-    else if (Number(row.cancel_at_period_end) || row.cancel_at) never("leaving");
+    else if (Number(row.cancel_at_period_end) || row.cancel_at || left === "leaving")
+      never("leaving");
     else if (lately && row.created_at > lately) never("joined_lately");
     else if (dealt.has(row.id)) never("own_price");
     else if (row.moves_at !== null) {
       const again = row.moves_at > tomorrow ? row.moves_at : tomorrow;
       // A short price on its way to this one: told once it is what they pay.
       if (row.then_price_id === rise.price_id && row.price_id !== rise.price_id) {
-        out.set(row.id, { tell: "later", payer, reason: "changing", again });
+        later("changing", again);
       } else if (Number(row.then_amount) === Number(rise.from_amount)) {
-        out.set(row.id, { tell: "later", payer, reason: "changing", again });
+        later("changing", again);
       } else never("own_price");
     } else if (Number(row.amount) !== Number(rise.from_amount)) never("own_price");
+    else if (unstarted.has(row.id)) later("not_started");
     else if (rise.skip_contracts && row.committed_until && row.committed_until > now) {
-      out.set(row.id, { tell: "later", payer, reason: "contract", again: row.committed_until });
-    } else if (row.state === "paused") {
-      out.set(row.id, { tell: "later", payer, reason: "paused", again: tomorrow });
-    } else {
+      later("contract", row.committed_until);
+    } else if (row.holder_person_id && stopped.has(row.holder_person_id)) later("suspended");
+    else if (row.state === "paused") later("paused");
+    // Staff have still to answer whether they may go.
+    else if (left) later("changing");
+    else {
+      // The whole notice from when they are told, however long ago the rise was planned.
+      const least = soonestFor(row, Number(rise.notice_days), now, zone);
+      const day = Date.parse(least) > Date.parse(rise.starts_at) ? least : rise.starts_at;
       const on = changing.has(row.id) ? null : firstPayment(row, day);
-      if (!on) out.set(row.id, { tell: "later", payer, reason: "changing", again: tomorrow });
+      if (!on) later("changing");
       else {
         out.set(row.id, {
           tell: "now",

@@ -7,12 +7,12 @@ import type { Kysely } from "kysely";
 import { loadTimezone } from "../settings.ts";
 import {
   dateAfter,
-  dayStart,
   judgeRiders,
   type RiseAnswer,
   type RiseFacts,
   type RiseRow,
-  soonestStart,
+  type SubscriptionRow,
+  soonestFor,
 } from "./rise.ts";
 import { loadNoticeSettings } from "./settings.ts";
 import { loadRise, type NoticePersonRow, rowOf } from "./start.ts";
@@ -28,15 +28,21 @@ const DAY = 86_400_000;
 export const factsOf = (row: Pick<NoticePersonRow, "facts">): RiseFacts | null =>
   row.facts === null ? null : (jsonColumn(row.facts) as RiseFacts);
 
-/** Whether somebody told at `at` still gets every day they are due. */
+const readSub = async (db: Db, id: string | null): Promise<SubscriptionRow | undefined> =>
+  id
+    ? db.selectFrom("core_subscription").selectAll().where("id", "=", id).executeTakeFirst()
+    : undefined;
+
+/** Whether somebody told at `at` still gets every day they are due, their plan's own notice too. */
 export function wholeNotice(
   facts: RiseFacts,
+  sub: SubscriptionRow,
   rise: Pick<RiseRow, "notice_days" | "leave_days">,
   at: string,
   zone: string,
 ): boolean {
   return (
-    dayStart(soonestStart(at, Number(rise.notice_days), zone), zone) <= facts.on &&
+    Date.parse(soonestFor(sub, Number(rise.notice_days), at, zone)) <= Date.parse(facts.on) &&
     dateAfter(at, Number(rise.leave_days) + 1, zone) <= facts.leaveBefore
   );
 }
@@ -44,26 +50,20 @@ export function wholeNotice(
 /** The same a day later: what was sent before midnight is followed after it. */
 export const wasInTime = (
   facts: RiseFacts,
+  sub: SubscriptionRow,
   rise: Pick<RiseRow, "notice_days" | "leave_days">,
   at: string,
   zone: string,
-) => wholeNotice(facts, rise, new Date(Date.parse(at) - DAY).toISOString(), zone);
+) => wholeNotice(facts, sub, rise, new Date(Date.parse(at) - DAY).toISOString(), zone);
 
 /** One membership judged as if told at `now`; null when it is not on the price any more. */
 async function judgeNow(
   db: Db,
   rise: RiseRow,
-  subscriptionId: string | null,
+  sub: SubscriptionRow | undefined,
   now: string,
   zone: string,
 ): Promise<RiseAnswer | null> {
-  const sub = subscriptionId
-    ? await db
-        .selectFrom("core_subscription")
-        .selectAll()
-        .where("id", "=", subscriptionId)
-        .executeTakeFirst()
-    : undefined;
   if (!sub || sub.ended_at) return null;
   // Joined lately was judged when it was sent.
   const answers = await judgeRiders(db, { ...rise, joined_months: 0 }, [sub], now, zone);
@@ -77,9 +77,10 @@ export async function factsNow(db: Db, row: Row, now: string): Promise<RiseFacts
   if (!facts || !rise) return null;
   const [{ timezone }, { riseOn }] = await Promise.all([loadTimezone(db), loadNoticeSettings(db)]);
   if (!riseOn) return null;
-  const answer = await judgeNow(db, rise, row.subscription_id, now, timezone);
-  if (answer?.tell !== "now") return null;
-  return wholeNotice(facts, rise, now, timezone) ? facts : answer.facts;
+  const sub = await readSub(db, row.subscription_id);
+  const answer = await judgeNow(db, rise, sub, now, timezone);
+  if (!sub || answer?.tell !== "now") return null;
+  return wholeNotice(facts, sub, rise, now, timezone) ? facts : answer.facts;
 }
 
 /**
@@ -98,9 +99,10 @@ export async function freshen<R extends Row>(
   const rise = await loadRise(db, row.notice_id);
   if (!rise) return null;
   const { timezone } = await loadTimezone(db);
-  if (wholeNotice(facts, rise, now, timezone) || attempted) return row;
+  const sub = await readSub(db, row.subscription_id);
+  if (attempted || (sub && wholeNotice(facts, sub, rise, now, timezone))) return row;
   const { riseOn } = await loadNoticeSettings(db);
-  const answer = riseOn ? await judgeNow(db, rise, row.subscription_id, now, timezone) : null;
+  const answer = riseOn ? await judgeNow(db, rise, sub, now, timezone) : null;
   const told = answer?.tell === "now" ? { facts: JSON.stringify(answer.facts) } : null;
   const set = told ?? {
     // Told later, with sends of its own, or not at all.

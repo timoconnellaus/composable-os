@@ -224,10 +224,10 @@ export async function portalOf(
           : s.key === "changes"
             ? hasChanges
             : s.key === "warnings"
-            ? hasWarnings
-            : s.key === "guests"
-              ? brings
-              : s.key !== "credit" || hasCredit,
+              ? hasWarnings
+              : s.key === "guests"
+                ? brings
+                : s.key !== "credit" || hasCredit,
   ).map((s) => ({
     ...s,
     label: s.key === "care" && care ? care : inProductWords(s.label),

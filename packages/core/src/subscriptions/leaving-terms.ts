@@ -274,6 +274,23 @@ export function endOfDay(date: { year: number; month: number; day: number }, tim
   return wallClockToIso({ ...date, hour: 23, minute: 59, second: 59 }, timeZone);
 }
 
+/** The business's day that notice given at `given` runs to, counted in days, weeks or months. */
+export function noticeDay(
+  given: string,
+  notice: { unit: Exclude<NoticeUnit, "payments">; count: number },
+  timeZone: string,
+): { year: number; month: number; day: number } {
+  const from = localParts(given, timeZone);
+  if (notice.unit !== "months") {
+    return addLocalDays(from, notice.count * (notice.unit === "weeks" ? 7 : 1));
+  }
+  const index = from.month - 1 + notice.count;
+  const year = from.year + Math.floor(index / 12);
+  const month = (index % 12) + 1;
+  const last = new Date(Date.UTC(year, month, 0)).getUTCDate();
+  return { year, month, day: Math.min(from.day, last) };
+}
+
 /**
  * The last day when notice is given at `given`: the notice counted from that day, and never before
  * what is already paid runs out. `taken`: payments made since then, which notice in payments counts.
@@ -286,19 +303,9 @@ export function lastDayAfterNotice(
   taken = 0,
 ): string {
   if (!notice) return s.end;
-  if (notice.unit === "payments") return afterPayments(s, notice.count - taken);
-  const from = localParts(given, timeZone);
-  let date: { year: number; month: number; day: number };
-  if (notice.unit === "months") {
-    const index = from.month - 1 + notice.count;
-    const year = from.year + Math.floor(index / 12);
-    const month = (index % 12) + 1;
-    const last = new Date(Date.UTC(year, month, 0)).getUTCDate();
-    date = { year, month, day: Math.min(from.day, last) };
-  } else {
-    date = addLocalDays(from, notice.count * (notice.unit === "weeks" ? 7 : 1));
-  }
-  const end = endOfDay(date, timeZone);
+  const { unit, count } = notice;
+  if (unit === "payments") return afterPayments(s, count - taken);
+  const end = endOfDay(noticeDay(given, { unit, count }, timeZone), timeZone);
   return at(end) <= at(s.end) ? s.end : onPaymentDay(s, end, timeZone);
 }
 

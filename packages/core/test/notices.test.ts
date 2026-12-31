@@ -581,6 +581,100 @@ describe("a new price for people who have already joined", () => {
     );
   });
 
+  it("waits for a plan not started, payments stopped and an answer about leaving", async () => {
+    const plan = await newPlan(64);
+    const [waits, suspended, asks, goes] = [
+      await member(),
+      await member(),
+      await member(),
+      await member(),
+    ];
+    const at = (await join(waits, plan)).id;
+    await rawSql.run(
+      "INSERT INTO core_health_wait (subscription_id, terms, state, created_at) VALUES (?, '{}', 'waiting', ?)",
+      at,
+      now,
+    );
+    await join(suspended, plan);
+    const warning = newId("warning");
+    await rawSql.run(
+      "INSERT INTO core_warning (id, person_id, does, about, note, told, given_at, starts_at, stop_id, stops_payments) VALUES (?, ?, 'suspend', 'Fixture', '', 'Fixture', ?, ?, 'pst_fixture', true)",
+      warning,
+      suspended.principal.personId,
+      now,
+      now,
+    );
+    const leaving = async (buyer: Buyer, state: string) =>
+      rawSql.run(
+        `INSERT INTO core_subscription_leaving (id, subscription_id, person_id, state, how, asked_at, asked_by, ends_at, created_at, updated_at)
+         VALUES (?, ?, ?, ?, 'notice', ?, 'host', ?, ?, ?)`,
+        newId("subscriptionLeaving"),
+        (await join(buyer, plan)).id,
+        buyer.principal.personId,
+        state,
+        now,
+        state === "leaving" ? plusDays(now, 60) : null,
+        now,
+        now,
+      );
+    await leaving(asks, "asked");
+    await leaving(goes, "leaving");
+    const answer = await check(riseOf(plan, 6800, "2027-04-01"));
+    expect(answer.count).toBe(0);
+    const why = (rows: { personId: string; reason: string }[]) =>
+      Object.fromEntries(rows.map((p) => [p.personId, p.reason]));
+    expect(why(answer.later)).toEqual({
+      [waits.principal.personId]: "not_started",
+      [suspended.principal.personId]: "suspended",
+      [asks.principal.personId]: "changing",
+    });
+    expect(why(answer.leftOut)).toEqual({ [goes.principal.personId]: "leaving" });
+
+    // Once the suspension is over they are told, with the whole notice from then.
+    const { id } = await send(riseOf(plan, 6800, "2027-04-01"));
+    await rawSql.run("UPDATE core_warning SET ended_at = ? WHERE id = ?", now, warning);
+    now = plusDays(now, 1);
+    await minutes(3);
+    expect(await rowOf(id, suspended)).toMatchObject({ state: "told" });
+    expect(await rowOf(id, waits)).toMatchObject({ state: "waiting", reason: "not_started" });
+  });
+
+  it("gives the notice their plan asks of them when that is longer", async () => {
+    const plan = await newPlan(64);
+    const agreed = async (unit: string, count: number) => {
+      const buyer = await member();
+      const { id } = await join(buyer, plan);
+      await rawSql.run(
+        "UPDATE core_subscription SET leave_terms = ?, version = version + 1 WHERE id = ?",
+        JSON.stringify({
+          notice: { unit, count },
+          early: null,
+          reasons: [],
+          tellDays: 0,
+          payments: null,
+        }),
+        id,
+      );
+      return buyer;
+    };
+    const [week, months, payments] = [
+      await agreed("weeks", 1),
+      await agreed("months", 3),
+      await agreed("payments", 4),
+    ];
+    const { id } = await send(riseOf(plan, 6800, "2027-03-03"));
+    await minutes(3);
+    // Paid every two weeks from 1 February. The business's own 30 days end on 3 March.
+    const on = async (buyer: Buyer) => (await rowOf(id, buyer))?.price?.on.slice(0, 10);
+    expect(await on(week)).toBe("2027-03-15");
+    expect(await on(months)).toBe("2027-05-10");
+    // Four more at the price as it is: 15 February, 1, 15 and 29 March.
+    expect(await on(payments)).toBe("2027-04-12");
+    for (const buyer of [week, months, payments]) {
+      expect(await rowOf(id, buyer)).toMatchObject({ state: "told", reason: null });
+    }
+  });
+
   it("never charges the new price to someone no message reached", async () => {
     const plan = await newPlan(64);
     const priya = await member();
@@ -841,6 +935,57 @@ describe("a notice of a price that doesn't go as planned", () => {
     expect(await rowOf(id, priya)).toMatchObject({ state: "told", reason: null });
     expect((await sub(schedule.id))?.moves_at).toBe(read?.price?.on);
     expect((read?.price?.on ?? "") >= "2027-03-13").toBe(true);
+  });
+
+  /** A price only an alert told them of, so opening it is how they are told. */
+  const alerted = async () => {
+    const plan = await newPlan(64);
+    const priya = await member();
+    const schedule = await join(priya, plan);
+    await bounced(priya);
+    const { id } = await send(riseOf(plan, 6800, "2027-03-10"));
+    await rawSql.run("UPDATE core_notice_person SET app_state = 'sent' WHERE notice_id = ?", id);
+    await minutes(3);
+    return { id, priya, schedule };
+  };
+
+  it("stays called off when they open it just as it is", async () => {
+    const { id, priya, schedule } = await alerted();
+    const buyer = as(priya);
+    // It is called off after their app has read it, and before that is written down.
+    let first = true;
+    const racing = {
+      ...db,
+      batch: async (statements: Parameters<typeof db.batch>[0]) => {
+        if (first) {
+          first = false;
+          await run("notice.stop", { id, reason: "Not this year" }, staff());
+        }
+        return db.batch(statements);
+      },
+    };
+    await run("me.notices.open", { id }, { ...buyer, db: racing });
+    expect(first).toBe(false);
+    expect(await rowOf(id, priya)).toMatchObject({ state: "stopped" });
+    await minutes(3);
+    expect(await rowOf(id, priya)).toMatchObject({ state: "stopped" });
+    expect(await sub(schedule.id)).toMatchObject({ moves_at: null, then_amount: null });
+  });
+
+  it("writes no price for somebody who opened it before it was called off", async () => {
+    const { id, priya, schedule } = await alerted();
+    await run("me.notices.open", { id }, as(priya));
+    expect(await rowOf(id, priya)).toMatchObject({ state: "queued" });
+    await rawSql.run("UPDATE core_notice SET stopped_at = ? WHERE id = ?", now, id);
+    await minutes(2);
+    expect(await rowOf(id, priya)).toMatchObject({ state: "stopped" });
+    expect(await sub(schedule.id)).toMatchObject({ moves_at: null, then_amount: null });
+  });
+
+  it("tells somebody who had just opened it that their price stays", async () => {
+    const { id, priya } = await alerted();
+    await run("me.notices.open", { id }, as(priya));
+    expect(await run("notice.stop", { id, reason: "Not this year" }, staff())).toEqual({ told: 1 });
   });
 
   it("shows an alerted price to nobody it isn't for any more", async () => {

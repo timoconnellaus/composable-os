@@ -37,6 +37,8 @@ CREATE TABLE core_notice_person (
   -- The child it is about, when a parent is told.
   about_id text COLLATE "C" REFERENCES core_person (id) ON DELETE SET NULL,
   subscription_id text COLLATE "C",
+  -- A guest (core_guest_visit), who is told by email alone.
+  visit_id text COLLATE "C",
   -- `queued`: on its way. `waiting`: told later (a contract, another change under way), looked at
   -- again at `next_at`. `told`: at least one channel took it. `not_told`: none did.
   state text COLLATE "C" NOT NULL CHECK (state IN ('queued', 'waiting', 'told', 'not_told', 'left_out', 'stopped')),

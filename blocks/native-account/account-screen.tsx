@@ -79,6 +79,8 @@ import { MyAgreementsScreen } from "../native-my-agreements/my-agreements-screen
 /** What the shell gives a pack's screen: "Manage on the website" opens the website account page. */
 export interface ShellProps {
   onManage: () => void;
+  /** The plan a new price sent them here to cancel, by its subscription. */
+  cancelOf?: { subscription: string } | undefined;
 }
 
 /** A pack's section: its key, label and order, and the screen it opens (the pack's block). */
@@ -248,7 +250,12 @@ export function AccountScreen({
   const [familyAt, setFamilyAt] = useState<FamilyAt>("list");
   const [signingOut, setSigningOut] = useState(false);
   const [stillIn, setStillIn] = useState(false);
-  const toList = () => setOpen(null);
+  // The plan a new price sent them to cancel, until they are back at the list.
+  const [cancelOf, setCancelOf] = useState<{ subscription: string } | undefined>(undefined);
+  const toList = () => {
+    setCancelOf(undefined);
+    setOpen(null);
+  };
   useBack(open === null ? null : toList);
   useWholeScreen(open !== null);
   const packs = new Map(sections.map((s) => [s.key, s]));
@@ -286,7 +293,12 @@ export function AccountScreen({
               at={told}
               onPlan={(notice) => {
                 const key = noticeSection(notice, shown);
-                return key ? () => setOpen(key) : undefined;
+                if (!key || !notice.price) return undefined;
+                const { subscriptionId } = notice.price;
+                return () => {
+                  setCancelOf({ subscription: subscriptionId });
+                  setOpen(key);
+                };
               }}
             />
           ),
@@ -376,7 +388,7 @@ export function AccountScreen({
         {content ? (
           <Screen title={section.label}>{content()}</Screen>
         ) : (
-          packs.get(section.key)?.render({ onManage: manage })
+          packs.get(section.key)?.render({ onManage: manage, cancelOf })
         )}
       </View>
     );

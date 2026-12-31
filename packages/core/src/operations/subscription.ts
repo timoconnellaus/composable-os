@@ -821,6 +821,12 @@ const leavingSchema = z.object({
     })
     .nullable()
     .describe("What they agreed to when they joined, whatever the plan says now"),
+  freeBefore: lastDay
+    .nullable()
+    .describe(
+      "They were told of a new price: before this day they leave with no notice and no fee, " +
+        "whatever the terms say",
+    ),
   committedUntil: when.describe(
     "The contract's last moment; null when it is over or there is none",
   ),

@@ -3,14 +3,17 @@
 // those on one plan, those whose home is one location, those booked in a class, or people picked.
 //
 // A child is never written to: their parents or guardians are, once each, whichever of their
-// children it is about.
+// children it is about. For a class, the adult who comes with a child hears too, and a guest is
+// written to by email alone (guests/told.ts).
 import type { CoreDatabase } from "@composable-os/db";
 import { type Kysely, sql } from "kysely";
 import { z } from "zod";
+import { adultField } from "../ages/adults.ts";
 import { guardiansToAsk } from "../agreements/ask.ts";
 import { peopleFacts } from "../agreements/due.ts";
 import { listObjects } from "../fields/index.ts";
 import type { ObjectDefinition } from "../fields/types.ts";
+import { guestsComing } from "../guests/told.ts";
 import { homesOf, mainLocation } from "../locations/home.ts";
 import { viewColumnOf } from "../records/columns.ts";
 import { jsonList } from "../records/common.ts";
@@ -42,10 +45,12 @@ export const audienceSchema = z.discriminatedUnion("kind", [
 ]);
 export type Audience = z.infer<typeof audienceSchema>;
 
-/** One person to tell, and the child it is about when it is not about them. */
+/** One person to tell, and the child or guest it is about when it is not about them. */
 export interface Hearer {
   personId: string;
   aboutId: string | null;
+  /** They are a guest, coming by this visit: told by email only. */
+  visitId?: string;
 }
 
 /** An object people book places on something with (a booking on a class). */
@@ -53,6 +58,10 @@ interface Booked {
   object: ObjectDefinition;
   on: string;
   person: string;
+  /** The adult who comes with a child, where the object names one. */
+  adult: string | null;
+  /** Holds something for a guest's own place; null for an object nobody is brought to. */
+  guest: string | null;
   state: string;
   live: readonly string[];
   /** Of what was booked. */
@@ -82,10 +91,13 @@ function bookedObjects(): Booked[] {
       title: column(thing, thing?.titleField ?? null),
     };
     if (!thing || Object.values(found).some((c) => c === null)) return [];
+    const { guests } = object;
     return [
       {
         object,
         thing,
+        adult: column(object, adultField(object)?.adult ?? null),
+        guest: guests?.place === "own" ? column(object, guests.mark) : null,
         live: [...claims.held, ...claims.confirmed],
         ...(found as Record<keyof typeof found, string>),
       },
@@ -123,19 +135,54 @@ export async function comingClasses(
   return out.sort((a, b) => a.startsAt.localeCompare(b.startsAt)).slice(0, limit);
 }
 
+/** Who has a place in one class, and the adults named to come with a child. Not a member's guests. */
 async function bookedIn(db: Db, object: string, thing: string): Promise<string[]> {
   const b = bookedObjects().find((o) => o.object.name === object);
   if (!b) return [];
+  const { guest, adult } = b;
   // biome-ignore lint/suspicious/noExplicitAny: extension views are not in the typed schema.
   const rows = (await (db as Kysely<any>)
     .selectFrom(visibleSource(orgReader(db), b.object))
-    .select(sql<string>`${sql.ref(b.person)}`.as("person"))
-    .distinct()
+    .select([
+      sql<string | null>`${sql.ref(b.person)}`.as("person"),
+      (adult ? sql<string | null>`${sql.ref(adult)}` : sql<null>`NULL`).as("adult"),
+    ])
     .where(b.on, "=", thing)
     .where(b.state, "in", [...b.live])
-    .where(b.person, "is not", null)
-    .execute()) as { person: string }[];
-  return rows.map((r) => r.person);
+    .$if(guest !== null, (q) => q.where(guest as string, "is", null))
+    .execute()) as { person: string | null; adult: string | null }[];
+  return [...new Set(rows.flatMap((r) => [r.person, r.adult]).filter((p) => p !== null))];
+}
+
+/** Adds the guests coming to a class: each by email, or in their place who brings them. */
+async function withGuests(
+  db: Db,
+  heard: Heard,
+  audience: Extract<Audience, { kind: "booked" }>,
+  now: string,
+): Promise<Heard> {
+  const b = bookedObjects().find((o) => o.object.name === audience.object);
+  const guests = b?.guest ? await guestsComing(db, { object: b.thing.name, id: audience.id }) : [];
+  if (!guests.length) return heard;
+  const facts = await peopleFacts(
+    db,
+    guests.map((g) => g.personId),
+    now,
+  );
+  const hearers = new Map(heard.hearers.map((h) => [h.personId, h]));
+  for (const { personId, memberId, visitId, email } of guests) {
+    const of = facts.get(personId);
+    if (hearers.has(personId) || !of?.exists || of.inTrash) continue;
+    if ((of.child || of.marked || !email) && memberId) {
+      // Who brings them hears for themselves already, or for their first guest.
+      for (const h of (await tellParents(db, [memberId], now)).hearers) {
+        if (!hearers.has(h.personId)) hearers.set(h.personId, { ...h, aboutId: personId });
+      }
+    } else if (!of.child && !of.marked) {
+      hearers.set(personId, { personId, aboutId: null, visitId });
+    }
+  }
+  return { ...heard, hearers: [...hearers.values()] };
 }
 
 /** The people an audience names, before children become their parents. */
@@ -168,7 +215,8 @@ export interface Heard {
 /** Who is told: each person once, a child's parents in their place, nobody in the Trash. */
 export async function hearersOf(db: Db, audience: Audience, now: string): Promise<Heard> {
   const ids = [...new Set(await membersOf(db, audience, now))].slice(0, NOTICE_MAX_PEOPLE);
-  return tellParents(db, ids, now);
+  const heard = await tellParents(db, ids, now);
+  return audience.kind === "booked" ? withGuests(db, heard, audience, now) : heard;
 }
 
 /** Each person, or a child's parents or guardians in their place, once each. */

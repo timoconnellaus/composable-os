@@ -648,7 +648,16 @@ export const BASE_SECTIONS = [
  * someone who has some, or where there are gift cards; warnings for
  * someone who was given one; the calendar's two are for a business whose packs have things to book.
  */
-const WHEN_LISTED = ["payment", "guests", "credit", "warnings", "calendar", "calendarLink", "care", "changes"];
+const WHEN_LISTED = [
+  "payment",
+  "guests",
+  "credit",
+  "warnings",
+  "calendar",
+  "calendarLink",
+  "care",
+  "changes",
+];
 
 export type BaseSectionKey = (typeof BASE_SECTIONS)[number]["key"];
 

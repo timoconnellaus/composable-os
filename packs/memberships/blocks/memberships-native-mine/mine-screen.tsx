@@ -67,6 +67,7 @@ export function MyMembershipsScreen({
   addProof,
   onBookOneToOne,
   onManage,
+  cancelOf,
 }: {
   memberships: Hooks;
   /** Draws the button that adds a photo of the proof, for leaving free or a pause: the app's camera. */
@@ -75,6 +76,8 @@ export function MyMembershipsScreen({
   onBookOneToOne?: () => void;
   /** Opens the business's website account page (the account shell gives it). */
   onManage?: () => void;
+  /** Opens the Cancel screen of this one: a new one each time they are sent here. */
+  cancelOf?: { subscription: string } | undefined;
 }) {
   const { data, isPending, error } = memberships.useMine();
   const free = data?.holdings.find((h) => bookOneToOneWords(h) !== null);
@@ -89,6 +92,14 @@ export function MyMembershipsScreen({
   const leaving = useLeaving?.(all.filter(isLive).map((sub) => sub.id));
   const leavingOf = (id: string) => leaving?.data?.items.find((i) => i.id === id);
   const [cancelling, setCancelling] = useState<string | null>(null);
+  // Sent here to cancel one of them (a new price, on What's changed): once it is known that they can.
+  const sentFor = useRef<{ subscription: string } | undefined>(undefined);
+  useEffect(() => {
+    if (!cancelOf || sentFor.current === cancelOf || !leaving?.data) return;
+    sentFor.current = cancelOf;
+    const item = leaving.data.items.find((i) => i.id === cancelOf.subscription);
+    if (item?.options.length) setCancelling(item.id);
+  });
   const cancelled = all.find((sub) => sub.id === cancelling);
   // What pausing each takes, and the pause one is in (stage 162).
   const { usePausing, usePauseSubscription, useUnpauseSubscription, usePauseUntil, usePauseAsk } =

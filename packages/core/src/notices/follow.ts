@@ -74,6 +74,16 @@ function outcome(row: NoticePersonRow, mails: readonly string[]) {
   };
 }
 
+/** Whether what a row is about was called off since. */
+async function calledOff(ctx: HandlerContext, row: NoticePersonRow): Promise<boolean> {
+  const notice = await ctx.db
+    .selectFrom("core_notice")
+    .select("stopped_at")
+    .where("id", "=", row.notice_id)
+    .executeTakeFirst();
+  return !notice || notice.stopped_at !== null;
+}
+
 /** Those on their way: told once one channel took it, not told once every one has failed. */
 async function followQueued(ctx: HandlerContext, rows: readonly NoticePersonRow[]) {
   if (!rows.length) return 0;
@@ -86,7 +96,7 @@ async function followQueued(ctx: HandlerContext, rows: readonly NoticePersonRow[
       rows.map((r) => r.id),
     )
     .execute();
-  const rises = new Map<string, RiseRow | null>();
+  const rises = new Map<string, { rise: RiseRow | null; stopped: boolean }>();
   let told = 0;
   let zone: string | null = null;
   for (const row of rows) {
@@ -116,13 +126,23 @@ async function followQueued(ctx: HandlerContext, rows: readonly NoticePersonRow[
       set(open ? { next_at } : { state: "not_told", reason, next_at: null });
       continue;
     }
-    if (!rises.has(row.notice_id)) rises.set(row.notice_id, await loadRise(ctx.db, row.notice_id));
-    const rise = rises.get(row.notice_id);
+    let of = rises.get(row.notice_id);
+    if (!of) {
+      of = { rise: await loadRise(ctx.db, row.notice_id), stopped: await calledOff(ctx, row) };
+      rises.set(row.notice_id, of);
+    }
+    const { rise, stopped } = of;
+    // Called off as they were being told of it (they opened it that minute): no price is written.
+    if (stopped && row.facts !== null) {
+      set({ state: "stopped", next_at: null });
+      continue;
+    }
     // It reached them too late to give the whole notice (an approval that took days): nobody is
     // charged by it, and Send again starts afresh.
     if (rise && row.facts !== null) {
       zone ??= (await loadTimezone(ctx.db)).timezone;
-      if (!wasInTime(jsonColumn(row.facts) as RiseFacts, rise, ctx.now, zone)) {
+      const sub = row.subscription_id ? await readSub(ctx, row.subscription_id) : undefined;
+      if (sub && !wasInTime(jsonColumn(row.facts) as RiseFacts, sub, rise, ctx.now, zone)) {
         set({ state: "not_told", reason: "late", next_at });
         continue;
       }

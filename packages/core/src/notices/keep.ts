@@ -66,6 +66,8 @@ export async function keepPrices(
         { rule: "already_paid" },
       );
     } else if (row.state === "told") continue;
+    // They opened it this minute, before it was written down as told: they read the new price.
+    else if (row.state === "queued" && facts && row.opened_at) tell.push(row.person_id);
     ctx.write(
       // One held for a person's approval is turned down first, so nobody releases it.
       sql`UPDATE core_pending_action SET

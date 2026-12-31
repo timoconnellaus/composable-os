@@ -896,8 +896,12 @@ export const noticeGet = defineOperation({
     const rows = await db
       .selectFrom("core_notice_person as p")
       .leftJoin("core_subscription as s", "s.id", "p.subscription_id")
+      .leftJoin("core_subscription_leaving as l", (join) =>
+        join.onRef("l.subscription_id", "=", "p.subscription_id").on("l.state", "=", "leaving"),
+      )
       .selectAll("p")
       .select(["s.amount", "s.ended_at", "s.cancel_at", "s.cancel_at_period_end", "s.moves_at"])
+      .select("l.id as leaving_id")
       .where("p.notice_id", "=", input.id)
       .orderBy("p.created_at")
       .orderBy("p.id")
@@ -909,7 +913,7 @@ export const noticeGet = defineOperation({
     );
     const people = rows.map((r) => {
       const facts = r.facts === null ? null : (jsonColumn(r.facts) as RiseFacts);
-      const left = r.ended_at || r.cancel_at || Number(r.cancel_at_period_end ?? 0);
+      const left = r.leaving_id || r.ended_at || r.cancel_at || Number(r.cancel_at_period_end ?? 0);
       const now = () => {
         if (facts && Number(r.amount) === facts.to) return "changed" as const;
         if (left) return "leaving" as const;
@@ -1005,13 +1009,14 @@ export const noticeAgain = defineOperation({
               ? { state: "waiting", reason: null, facts: null, next_at: ctx.now, sends }
               : {
                   ...(row.state === "not_told" ? { state: "queued" as const, reason: null } : {}),
-                  ...queuedOn(channels, ctx.now),
+                  ...queuedOn(channels, ctx.now, row.visit_id),
                   sends,
                 },
           )
           .where("id", "=", row.id),
       );
-      if (!afresh) await queueSends(ctx, channels, { id: row.id, personId: row.person_id, sends });
+      const { id, person_id: personId, visit_id: visitId } = row;
+      if (!afresh) await queueSends(ctx, channels, { id, personId, sends, visitId });
     }
     ctx.write(
       ctx.db.updateTable("core_notice").set({ again_at: ctx.now }).where("id", "=", notice.id),

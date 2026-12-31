@@ -38,7 +38,7 @@ import {
   portalSections,
   type WarningsHooks,
 } from "@composable-os/client";
-import { type ComponentType, createElement, type ReactNode, useMemo } from "react";
+import { type ComponentType, createElement, type ReactNode, useMemo, useState } from "react";
 import { NeedsAttention } from "../web-account-attention/attention.tsx";
 import { YourCare } from "../web-account-care/care.tsx";
 import { WhatsChanged } from "../web-account-changes/changes.tsx";
@@ -59,8 +59,11 @@ import type { PayHooks } from "../web-pay/pay.tsx";
 
 /** A pack's section: its key, label and order, and what it draws (the pack's block). */
 export interface PackSection extends AccountSection {
-  render: () => ReactNode;
+  /** `cancelOf`: the plan a new price sent them here to cancel. */
+  render: (cancelOf?: CancelOf) => ReactNode;
 }
+/** Which plan to open at Cancel, by its subscription; a new one each time they are sent. */
+export type CancelOf = { subscription: string };
 
 /** A section `account-sections.gen.ts` lists: a pack's web block's component and its hooks. */
 export type WebSectionEntry = AccountSectionEntry<ComponentType<never>>;
@@ -87,7 +90,8 @@ export function usePackSections(
           key: entry.key,
           label: entry.label,
           order: entry.order,
-          render: () => createElement(component, props),
+          render: (cancelOf?: CancelOf) =>
+            createElement(component, { ...props, ...(cancelOf ? { cancelOf } : {}) }),
         };
       }),
     [entries, react, client, returnUrl],
@@ -167,6 +171,8 @@ export function MyAccount({
   const { useCare, useUpdateCare } = account;
   const portal = account.usePortal();
   const packs = new Map(sections.map((s) => [s.key, s]));
+  // The plan a new price sent them to cancel, and the section it is in.
+  const [leaving, setLeaving] = useState<{ key: string; of: CancelOf } | null>(null);
   const { useNotices, useOpenNotice } = account;
   const goTo = (key: string) =>
     document.getElementById(anchor(key))?.scrollIntoView({ behavior: "smooth" });
@@ -204,7 +210,12 @@ export function MyAccount({
               account={{ useNotices, useOpenNotice }}
               onPlan={(notice) => {
                 const key = noticeSection(notice, shown);
-                return key ? () => goTo(key) : undefined;
+                if (!key || !notice.price) return undefined;
+                const { subscriptionId } = notice.price;
+                return () => {
+                  setLeaving({ key, of: { subscription: subscriptionId } });
+                  goTo(key);
+                };
               }}
             />
           ),
@@ -260,7 +271,8 @@ export function MyAccount({
           <h2 id={`${anchor(section.key)}-title`} className="text-lg font-semibold">
             {section.label}
           </h2>
-          {(base[section.key] ?? packs.get(section.key)?.render)?.()}
+          {base[section.key]?.() ??
+            packs.get(section.key)?.render(leaving?.key === section.key ? leaving.of : undefined)}
         </section>
       ))}
     </main>

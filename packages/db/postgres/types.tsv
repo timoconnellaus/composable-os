@@ -3943,6 +3943,7 @@ core_notice_person	notice_id	-	text	judgment	migration 2680 (stage 188): no SQLi
 core_notice_person	person_id	-	text	judgment	migration 2680 (stage 188): no SQLite column
 core_notice_person	about_id	-	text	judgment	migration 2680 (stage 188): no SQLite column
 core_notice_person	subscription_id	-	text	judgment	migration 2680 (stage 188): no SQLite column
+core_notice_person	visit_id	-	text	judgment	migration 2680 (stage 188): no SQLite column
 core_notice_person	state	-	text	judgment	migration 2680 (stage 188): no SQLite column
 core_notice_person	reason	-	text	judgment	migration 2680 (stage 188): no SQLite column
 core_notice_person	facts	-	jsonb	judgment	migration 2680 (stage 188): no SQLite column

@@ -49,6 +49,8 @@ export type AskedOfProvider = "sent" | "pending" | "unknown" | "refused" | null;
 export interface SubscriptionLeaving {
   id: string;
   terms: LeavingTerms | null;
+  /** Told of a new price: before this day (YYYY-MM-DD) they leave with no notice and no fee. */
+  freeBefore?: string | null | undefined;
   committedUntil: string | null;
   stopsAt: string | null;
   startsAt: string | null;
@@ -170,9 +172,17 @@ export function openPrice<P extends { id: string; unit: string; lengthUnit: stri
   return open ? { id: open.id, once: false } : null;
 }
 
+/** After a new price they were told of: they can leave free until its day. Null: not so. */
+export const freeSays = (item: SubscriptionLeaving | undefined): string | null =>
+  item?.freeBefore && item.options.length
+    ? t("gym.memberships.leaving.freeBefore", { day: lastDayWords(item.freeBefore) })
+    : null;
+
 /** What the member's own page says beside Cancel: "To cancel, you give 2 weeks' notice." */
 export function noticeSays(item: SubscriptionLeaving | undefined): string | null {
   if (!item?.options.length) return null;
+  const free = freeSays(item);
+  if (free) return free;
   const notice = noticeWords(item.terms);
   if (!notice) return null;
   return item.terms?.notice?.unit === "payments"
@@ -330,7 +340,7 @@ export interface CancelChoice {
 
 export interface CancelPicture {
   option: LeavingOption;
-  /** Under the heading: "Your contract runs to Thu 4 Nov 2027", or the notice. */
+  /** Under the heading: that a new price lets them leave free, "Your contract runs to Thu 4 Nov 2027", or the notice. */
   sub: string | null;
   lines: LeavingLine[];
   /** The reasons that make this way out free, when it costs something. */
@@ -390,9 +400,11 @@ export function cancelPicture(
   ];
   return {
     option,
-    sub: item.committedUntil
-      ? t("gym.memberships.leaving.contractTo", { day: lastDayWords(item.committedUntil) })
-      : noticeFromToday(item.terms),
+    sub:
+      freeSays(item) ??
+      (item.committedUntil
+        ? t("gym.memberships.leaving.contractTo", { day: lastDayWords(item.committedUntil) })
+        : noticeFromToday(item.terms)),
     lines,
     reasons,
     otherwise: option.needsStaff ? t("gym.memberships.leaving.askUs") : money(option.fee),
