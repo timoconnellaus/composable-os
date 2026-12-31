@@ -1486,6 +1486,13 @@ describe("promo codes kept folded, looked up by index, and guessed no faster tha
     codeSurge: memoryRateLimit(10_000),
   });
   const wifi = { key: "the-gyms-wifi", shared: false };
+  // Wrong codes are counted in fixed quarter-hours (guesses.ts), so a test's calls all happen at
+  // one moment: on the real clock a count that ran across the quarter started again, and never
+  // locked.
+  let moment = new Date();
+  beforeEach(() => {
+    moment = new Date();
+  });
   const limited = (
     principal: Buyer["principal"] | typeof PUBLIC = PUBLIC,
     address: { key: string; shared: boolean } = wifi,
@@ -1496,6 +1503,7 @@ describe("promo codes kept folded, looked up by index, and guessed no faster tha
       events,
       publicLimits: limits,
       clientAddress: address,
+      clock: () => moment,
     });
   const check = (code: string, ctx: ReturnType<typeof guest> | ReturnType<typeof staff>) =>
     run<{ valid: boolean; message: string | null }>(

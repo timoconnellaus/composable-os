@@ -547,15 +547,17 @@ describe("a sample of each area's rules", () => {
   });
 
   it("shared things: places are counted at each moment, and never beside a claim on the whole", async () => {
-    // Offsets are hours from now, so none of it is history yet.
+    // Offsets are hours from one moment, read once: a statement that took its own now() could start
+    // a second later than the one before, and spans that only touch would overlap. The moment is
+    // the present, so none of it is history yet.
+    const present = Math.floor(Date.now() / 1000);
+    const at = (hours: number) => present + hours * 3600;
     const share = (id: string, from: number, to: number, people: number, thing = "r1") =>
       `INSERT INTO core_thing_share (object_type, record_id, thing_object, thing_record, starts, ends, people, places)
-        VALUES ('b', '${id}', 'room', '${thing}', extract(epoch FROM now())::bigint + ${from * 3600},
-          extract(epoch FROM now())::bigint + ${to * 3600}, ${people}, 4)`;
+        VALUES ('b', '${id}', 'room', '${thing}', ${at(from)}, ${at(to)}, ${people}, 4)`;
     const whole = (id: string, from: number, to: number, thing = "r1") =>
       `INSERT INTO core_thing_time (object_type, record_id, thing_object, thing_record, starts, ends)
-        VALUES ('k', '${id}', 'room', '${thing}', extract(epoch FROM now())::bigint + ${from * 3600},
-          extract(epoch FROM now())::bigint + ${to * 3600})`;
+        VALUES ('k', '${id}', 'room', '${thing}', ${at(from)}, ${at(to)})`;
     await run(share("a", 10, 12, 2), share("b", 11, 13, 1), share("c", 12, 14, 3));
     // Two from 10 and one from 11 to 13: one place is left from 11 to 12, none from 12 to 13.
     await raises("core_thing_full", share("d", 11, 12, 2));
