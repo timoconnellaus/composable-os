@@ -10,6 +10,7 @@ import { DayNamesContext, usePlaceName } from "./day-names.ts";
 import { BlockNumber, OpenButton, SetSummary, When } from "./exercise-card.tsx";
 import type { ProgramExercise } from "./model.ts";
 import { usePick } from "./person.tsx";
+import { ReplacedLines } from "./replaced.tsx";
 import type { Group } from "./supersets.ts";
 import { Tie } from "./tie.tsx";
 import { BlockLine } from "./workout-heading.tsx";
@@ -73,6 +74,7 @@ function ReadWorkout({
         ) : null}
       </header>
       {next ? <p className="text-sm text-muted-foreground">{next}</p> : null}
+      <ReplacedLines week={week.workouts} workout={workout} />
       {open ? (
         <div className="mt-3 flex flex-col gap-8 pb-3">
           <Notes of={workout} />

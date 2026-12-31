@@ -9,6 +9,7 @@ import { DayPicker } from "./day-picker.tsx";
 import { type CardAction, CardMenu, OpenButton } from "./exercise-card.tsx";
 import { NameLine } from "./name-line.tsx";
 import { NoteIcon } from "./notes.tsx";
+import { ReplacedLines } from "./replaced.tsx";
 
 export function WorkoutHeading({
   week,
@@ -92,6 +93,7 @@ export function WorkoutHeading({
         </span>
       </div>
       {next ? <p className="text-sm text-muted-foreground">{next}</p> : null}
+      <ReplacedLines week={week.workouts} workout={workout} />
       {open ? null : (
         <ul aria-label="Blocks" className="mt-1 flex flex-col gap-1.5 pb-1 text-base">
           {blocks.map((block, i) => (

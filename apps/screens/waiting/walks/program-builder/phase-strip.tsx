@@ -30,7 +30,10 @@ export function PhaseStrip({
   onMove,
   actionsFor,
   adding,
+  changed,
 }: {
+  /** The numbers of the weeks that have a date with another workout. */
+  changed: number[];
   strip: RefObject<HTMLElement | null>;
   phases: Phase[];
   weeks: PlacedWeek[];
@@ -95,15 +98,16 @@ export function PhaseStrip({
                   <Button
                     key={w.id}
                     variant="ghost"
-                    aria-label={
-                      w.repeats
-                        ? `Week ${w.number}, repeats week ${w.repeats.number}`
-                        : `Week ${w.number}`
-                    }
+                    aria-label={[
+                      `Week ${w.number}`,
+                      ...(w.repeats ? [`repeats week ${w.repeats.number}`] : []),
+                      ...(changed.includes(w.number) ? ["with a day changed"] : []),
+                    ].join(", ")}
+                    title={changed.includes(w.number) ? "Has a day changed" : undefined}
                     aria-current={w.id === shown}
                     className={cn(
                       "h-10 w-11 rounded-md p-0 text-sm font-semibold text-foreground tabular-nums",
-                      "border-2 border-transparent bg-origin-border hover:brightness-95 pointer-coarse:h-11",
+                      "relative border-2 border-transparent bg-origin-border hover:brightness-95 pointer-coarse:h-11",
                       w.id === shown && "border-foreground",
                     )}
                     style={(w.repeats ? striped : written)(label?.colour)}
@@ -114,6 +118,12 @@ export function PhaseStrip({
                     ) : (
                       w.number
                     )}
+                    {changed.includes(w.number) ? (
+                      <span
+                        aria-hidden
+                        className="absolute top-1 right-1 size-1.5 rounded-full bg-foreground"
+                      />
+                    ) : null}
                   </Button>
                 ))}
             </div>

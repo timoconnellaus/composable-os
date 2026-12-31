@@ -17,7 +17,8 @@ import { TODAY } from "./when.ts";
 
 export const THIS_WEEK = mondayOf(TODAY);
 
-const laterOf = (a: string, b: string) => [a, b].toSorted().at(-1) ?? a;
+/** Whichever date is later. */
+export const laterOf = (a: string, b: string) => [a, b].toSorted().at(-1) ?? a;
 
 export interface ClassProgram {
   id: string;
@@ -142,6 +143,17 @@ export function insteadOf(c: GymClass, date: string): ClassProgram | undefined {
     ? program
     : undefined;
 }
+
+/** The dates of a program that have a workout of their own instead. */
+export const replacedIn = (c: GymClass, program: ClassProgram) =>
+  Object.entries(c.own)
+    .flatMap(([monday, its]) =>
+      its.workouts.flatMap((w) =>
+        (w.days ?? []).map((day) => ({ date: addDays(monday, day), day, name: w.name })),
+      ),
+    )
+    .filter((r) => insteadOf(c, r.date) === program)
+    .map((r) => ({ ...r, week: weeksBetween(program.from, mondayOf(r.date)) }));
 
 export interface ClassDate {
   date: string;

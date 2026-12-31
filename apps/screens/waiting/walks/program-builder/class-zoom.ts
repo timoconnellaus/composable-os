@@ -1,4 +1,4 @@
-// How closely the class plan is looked at: months, weeks or days across. A bar means the same at each, and is only wider.
+// How closely the class plan is looked at: months, weeks or days across, and which of them are drawn while it scrolls.
 import { addDays, mondayOf } from "../model.ts";
 import { daysBetween, THIS_WEEK } from "./class-plan.ts";
 import { TODAY } from "./when.ts";
@@ -26,9 +26,12 @@ function addMonths(month: string, n: number): string {
 export const later = (zoom: Zoom, date: string, n: number) =>
   zoom === "months" ? addMonths(date, n) : addDays(date, zoom === "weeks" ? 7 * n : n);
 
-/** Where a column starts that has this date. */
+/** Where the column starts that has this date. */
+export const columnOf = (zoom: Zoom, date: string) =>
+  zoom === "months" ? monthOf(date) : zoom === "weeks" ? mondayOf(date) : date;
+/** Where to start looking to see this date. Days start on a Monday where a week fits. */
 export const startOf = (zoom: Zoom, date: string, phone: boolean) =>
-  zoom === "months" ? monthOf(date) : zoom === "weeks" || !phone ? mondayOf(date) : date;
+  zoom === "days" && !phone ? mondayOf(date) : columnOf(zoom, date);
 
 /** Around today, with a little of what came before. */
 export const aroundToday = (zoom: Zoom, phone: boolean) =>
@@ -37,6 +40,17 @@ export const aroundToday = (zoom: Zoom, phone: boolean) =>
 export const stepOf = (zoom: Zoom, phone: boolean) =>
   phone ? ACROSS[zoom].phoneStep : ACROSS[zoom].step;
 
+const YEARS = 5;
+/** As far as it scrolls, either way. */
+export const FIRST = addDays(THIS_WEEK, -364 * YEARS);
+export const DAYS_IN_ALL = 2 * 364 * YEARS;
+
+/** How many days fit across the screen. */
+export const daysAcross = (zoom: Zoom, phone: boolean) =>
+  (phone ? ACROSS[zoom].phone : ACROSS[zoom].wide) *
+  { months: 365.25 / 12, weeks: 7, days: 1 }[zoom];
+
+/** What is drawn: the screen, and one more on each side of it. */
 export interface Shown {
   zoom: Zoom;
   from: string;
@@ -45,10 +59,18 @@ export interface Shown {
   total: number;
   /** Where each column starts. */
   columns: string[];
+  /** The first column on the screen, and how many days fit on it. */
+  seen: string;
+  across: number;
 }
-export function shownFrom(zoom: Zoom, from: string, phone: boolean): Shown {
+export function shownAround(zoom: Zoom, seen: string, phone: boolean): Shown {
   const n = phone ? ACROSS[zoom].phone : ACROSS[zoom].wide;
-  const columns = Array.from({ length: n }, (_, i) => later(zoom, from, i));
-  const until = later(zoom, from, n);
-  return { zoom, from, until, total: daysBetween(from, until), columns };
+  const from = later(zoom, seen, -n);
+  const columns = Array.from({ length: 3 * n + 1 }, (_, i) => later(zoom, from, i));
+  const until = later(zoom, from, 3 * n + 1);
+  return {
+    ...{ zoom, from, until, columns, seen },
+    total: daysBetween(from, until),
+    across: daysAcross(zoom, phone),
+  };
 }

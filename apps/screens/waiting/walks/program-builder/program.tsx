@@ -24,6 +24,7 @@ import {
   newPhase,
   type Phase,
   type PhaseLabel,
+  phaseName,
   weeksOf,
   weeksText,
   withLabel,
@@ -34,6 +35,7 @@ import {
 } from "./phases.ts";
 import { followKeyboard } from "./phone.ts";
 import { ReadWeek } from "./read-week.tsx";
+import { type Replaced, ReplacedContext, ReplacedLines } from "./replaced.tsx";
 import { WeekBar } from "./week-bar.tsx";
 import { WeekList } from "./week-list.tsx";
 import { shortDate } from "./when.ts";
@@ -47,6 +49,7 @@ export function Program({
   workout: seekAt,
   turns,
   onTurns,
+  replaced = [],
   phases,
   onPhases: change,
   labels,
@@ -61,6 +64,8 @@ export function Program({
   week?: number;
   /** The workout to open it at. */
   workout?: string | undefined;
+  /** Dates with a workout of their own. */
+  replaced?: Replaced[];
   /** Whether its workouts are in order. Not in the library, where it isn't planned for anyone. */
   turns?: boolean;
   onTurns?: (turns: boolean) => void;
@@ -100,8 +105,7 @@ export function Program({
         },
       },
     });
-  const nameOf = (p: Phase) =>
-    labels.find((l) => l.id === p.label)?.name ?? `Phase ${phases.indexOf(p) + 1}`;
+  const nameOf = (p: Phase) => phaseName(phases, p, labels);
   const setLength = (phase: Phase, length: number) => {
     const gone = phase.weeks.slice(length);
     change((now) => withLength(now, phase.id, length));
@@ -244,6 +248,7 @@ export function Program({
               onMove={(id, before) => change((now) => movePhase(now, id, before))}
               actionsFor={phaseActions}
               adding={adding}
+              changed={replaced.map((r) => r.week + 1)}
             />
           </div>
           <div className="mt-4 flex min-h-9 flex-wrap items-center gap-x-3 gap-y-2">
@@ -277,21 +282,26 @@ export function Program({
             ) : null}
           </div>
         </div>
-        {repeats ? (
-          <ReadWeek key={shown.id} week={week} sought={sought ?? seekAt} />
-        ) : (
-          <WeekList
-            key={shown.id}
-            week={week}
-            open={open}
-            onOpen={setOpen}
-            onWeek={(next) =>
-              change((now) =>
-                withWeek(now, shown.id, (w) => (w.own ? { ...w, own: next(w.own) } : w)),
-              )
-            }
-          />
-        )}
+        <ReplacedContext value={replaced.filter((r) => r.week + 1 === number)}>
+          <div className="mx-auto mb-4 max-w-2xl empty:hidden">
+            <ReplacedLines week={week.workouts} />
+          </div>
+          {repeats ? (
+            <ReadWeek key={shown.id} week={week} sought={sought ?? seekAt} />
+          ) : (
+            <WeekList
+              key={shown.id}
+              week={week}
+              open={open}
+              onOpen={setOpen}
+              onWeek={(next) =>
+                change((now) =>
+                  withWeek(now, shown.id, (w) => (w.own ? { ...w, own: next(w.own) } : w)),
+                )
+              }
+            />
+          )}
+        </ReplacedContext>
       </TabsContent>
       {labelling ? (
         <NewLabel

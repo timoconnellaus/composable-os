@@ -9,7 +9,13 @@ import {
 import { Tabs, TabsList, TabsTrigger } from "@composable-os/ui/components/tabs";
 import { cn } from "@composable-os/ui/lib/utils";
 import { ChevronLeftIcon, ChevronRightIcon, PlusIcon } from "lucide-react";
-import { type CSSProperties, type PointerEvent as Pointer, useState } from "react";
+import {
+  type CSSProperties,
+  type PointerEvent as Pointer,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { hexOf, inkOn } from "../looks.ts";
 import { addDays, dateLine, mondayOf, weekdayOf, weeksBetween } from "../model.ts";
 import { ClassIcon } from "../parts.tsx";
@@ -24,6 +30,8 @@ import {
   emptyFrom,
   endOf,
   type GymClass,
+  insteadOf,
+  laterOf,
   lengthOf,
   missingIn,
   mostWeeks,
@@ -37,26 +45,35 @@ import {
 } from "./class-plan.ts";
 import {
   aroundToday,
+  columnOf,
+  DAYS_IN_ALL,
+  daysAcross,
+  FIRST,
   later,
   type Shown,
-  shownFrom,
+  shownAround,
   startOf,
   stepOf,
   ZOOMS,
   type Zoom,
 } from "./class-zoom.ts";
 import { type CardAction, CardMenu } from "./exercise-card.tsx";
+import { type PhaseLabel, phaseName } from "./phases.ts";
 import { TODAY } from "./when.ts";
 import { exerciseNames } from "./workout-heading.tsx";
 
-const ROW = "grid grid-cols-[14rem_minmax(0,1fr)] phone:grid-cols-[minmax(0,1fr)]";
+/** The names stay on the left while the calendar goes under them. On a phone they are above their line. */
+const NAMES = 224;
+const NAME = "sticky left-0 z-20 w-56 shrink-0 bg-background phone:w-(--screen)";
+/** What a bar says stays in view as long as any of the bar does. */
+const STAYS = "sticky left-[calc(14rem+10px)] phone:left-2";
 const RING = "outline-none focus-visible:ring-2 focus-visible:ring-ring";
 /** How high a bar is, and the workouts under it among the days. */
 const barHeight = (zoom: Zoom) => (zoom === "days" ? 34 : 44);
 const DAY = 84;
 
 const monthName = (date: string) =>
-  new Date(date).toLocaleDateString("en-AU", { month: "long", timeZone: "UTC" });
+  new Date(date).toLocaleDateString("en-AU", { month: "short", year: "numeric", timeZone: "UTC" });
 
 export interface Look {
   zoom: Zoom;
@@ -75,6 +92,7 @@ interface Actions {
 export function ClassPlanPage({
   streams,
   classes,
+  labels,
   phone,
   look: { zoom, from },
   onLook,
@@ -83,26 +101,61 @@ export function ClassPlanPage({
 }: Actions & {
   streams: Stream[];
   classes: GymClass[];
+  labels: PhaseLabel[];
   phone: boolean;
   look: Look;
   onLook: (look: Look) => void;
   actionsFor: (c: GymClass) => CardAction[];
 }) {
-  const shown = shownFrom(zoom, from, phone);
+  const scroller = useRef<HTMLDivElement>(null);
+  /** How wide the calendar is on the screen, next to the names. */
+  const [width, setWidth] = useState(0);
+  const perDay = width / daysAcross(zoom, phone);
+  const leftOf = (date: string) => daysBetween(FIRST, date) * perDay;
+  useLayoutEffect(() => {
+    const box = scroller.current;
+    if (!box) return;
+    const measure = () => setWidth(box.clientWidth - (phone ? 0 : NAMES));
+    const watch = new ResizeObserver(measure);
+    watch.observe(box);
+    measure();
+    return () => watch.disconnect();
+  }, [phone]);
+  // Only when the scale changes: after that, it is where it was scrolled to.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: scrolling changes the date itself
+  useLayoutEffect(() => {
+    scroller.current?.scrollTo({ left: leftOf(from) });
+  }, [zoom, perDay]);
+
+  const shown = shownAround(zoom, from, phone);
   const step = stepOf(zoom, phone);
-  const go = (n: number) => onLook({ zoom, from: later(zoom, from, n) });
+  const scrollTo = (date: string) => {
+    const box = scroller.current;
+    if (!box) return;
+    // A long way is not worth watching.
+    const far = Math.abs(leftOf(date) - box.scrollLeft) > 2 * width;
+    const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    box.scrollTo({ left: leftOf(date), behavior: far || still ? "instant" : "smooth" });
+  };
+  const onScroll = () => {
+    const at = scroller.current?.scrollLeft ?? 0;
+    const seen = columnOf(zoom, addDays(FIRST, Math.floor((at + 2) / perDay)));
+    if (perDay > 0 && seen !== from) onLook({ zoom, from: seen });
+  };
   /** What is around today stays so; anywhere else starts at the same date. */
   const zoomTo = (next: Zoom) => {
-    const near = TODAY >= shown.from && TODAY < shown.until;
+    const near = TODAY >= from && TODAY < addDays(from, Math.floor(shown.across));
     onLook({ zoom: next, from: near ? aroundToday(next, phone) : startOf(next, from, phone) });
   };
   const zoomIn = (date: string) => {
     const next = zoom === "months" ? "weeks" : "days";
     onLook({ zoom: next, from: startOf(next, date, phone) });
   };
+  /** The part that is drawn, where it belongs on the whole line. */
+  const drawn: CSSProperties = { left: leftOf(shown.from), width: shown.total * perDay };
   return (
-    <div className="flex min-w-0 flex-col">
-      <header className="mb-4 flex flex-wrap items-center gap-x-6 gap-y-3">
+    <div className="flex h-full min-w-0 flex-col">
+      <header className="mb-4 flex flex-wrap items-center gap-x-6 gap-y-3 phone:gap-x-2">
         <h1 className="text-xl font-semibold phone:w-full">Class plan</h1>
         <Tabs value={zoom} onValueChange={(v) => zoomTo(v as Zoom)}>
           <TabsList aria-label="Zoom">
@@ -114,45 +167,77 @@ export function ClassPlanPage({
           </TabsList>
         </Tabs>
         <div className="ml-auto flex items-center gap-1">
-          <Button variant="ghost" size="icon" aria-label="Earlier" onClick={() => go(-step)}>
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label="Earlier"
+            className="phone:hidden"
+            onClick={() => scrollTo(later(zoom, from, -step))}
+          >
             <ChevronLeftIcon aria-hidden />
           </Button>
-          <Button
-            variant="outline"
-            onClick={() => onLook({ zoom, from: aroundToday(zoom, phone) })}
-          >
+          <Button variant="outline" onClick={() => scrollTo(aroundToday(zoom, phone))}>
             Today
           </Button>
-          <Button variant="ghost" size="icon" aria-label="Later" onClick={() => go(step)}>
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label="Later"
+            className="phone:hidden"
+            onClick={() => scrollTo(later(zoom, from, step))}
+          >
             <ChevronRightIcon aria-hidden />
           </Button>
         </div>
       </header>
-      <div className={cn(ROW, "sticky top-0 z-20 border-b border-border bg-background")}>
-        <span className="self-center text-sm text-muted-foreground phone:hidden">
-          {zoom === "weeks" ? "Week starting" : null}
-        </span>
-        <Dates shown={shown} onZoomIn={zoom === "days" ? undefined : zoomIn} />
-      </div>
-      {streams.map((s) => (
-        <section key={s.id} aria-label={s.name} className="border-b border-border pt-4 pb-2">
-          <h2 className="mb-1 flex items-center gap-2 font-semibold">
-            <ClassIcon look={s} />
-            {s.name}
-          </h2>
-          {classes
-            .filter((c) => c.stream === s.id)
-            .map((c) => (
-              <ClassRow
-                key={c.id}
-                {...{ ...actions, c, phone, shown }}
-                hex={hexOf(s)}
-                onDays={(date) => onLook({ zoom: "days", from: startOf("days", date, phone) })}
-                actions={actionsFor(c)}
-              />
+      <div
+        ref={scroller}
+        data-calendar=""
+        className="-mb-8 min-h-0 flex-1 overflow-auto overscroll-x-contain pb-8 phone:-mb-4"
+        style={{ "--screen": `${width}px` } as CSSProperties}
+        onScroll={onScroll}
+      >
+        {width > 0 ? (
+          <div style={{ width: DAYS_IN_ALL * perDay + (phone ? 0 : NAMES) }}>
+            <div className="sticky top-0 z-30 flex border-b border-border bg-background">
+              <span
+                className={cn(
+                  NAME,
+                  "flex items-center text-sm text-muted-foreground tabular-nums phone:hidden",
+                )}
+              >
+                {zoom === "weeks" ? `Week starting, ${from.slice(0, 4)}` : null}
+              </span>
+              <div className="relative h-13 flex-1">
+                <div className="absolute" style={drawn}>
+                  <Dates shown={shown} onZoomIn={zoom === "days" ? undefined : zoomIn} />
+                </div>
+              </div>
+            </div>
+            {streams.map((s) => (
+              <section key={s.id} aria-label={s.name} className="border-b border-border pt-4 pb-2">
+                <h2 className={cn(NAME, "mb-1 flex items-center gap-2 font-semibold")}>
+                  <ClassIcon look={s} />
+                  {s.name}
+                </h2>
+                {classes
+                  .filter((c) => c.stream === s.id)
+                  .map((c) => (
+                    <ClassRow
+                      key={c.id}
+                      {...{ ...actions, c, labels, phone, shown, drawn }}
+                      hex={hexOf(s)}
+                      onDays={(date) =>
+                        onLook({ zoom: "days", from: startOf("days", date, phone) })
+                      }
+                      actions={actionsFor(c)}
+                    />
+                  ))}
+              </section>
             ))}
-        </section>
-      ))}
+          </div>
+        ) : null}
+      </div>
     </div>
   );
 }
@@ -179,10 +264,7 @@ function Dates({
         const now = date <= TODAY && TODAY < nextOf(i);
         const text =
           zoom === "months" ? (
-            <>
-              {monthName(date)}
-              {i === 0 || date.slice(5, 7) === "01" ? ` ${date.slice(0, 4)}` : null}
-            </>
+            monthName(date)
           ) : zoom === "weeks" ? (
             dateLine(date)
           ) : (
@@ -215,14 +297,16 @@ function Dates({
 }
 
 /** How high the days are under a bar, and where there is only days. */
-const UNDER = 12;
+const UNDER = 16;
 const FREE = 26;
 
 function ClassRow({
   c,
+  labels,
   phone,
   hex,
   shown,
+  drawn,
   actions,
   onDays,
   onProgram,
@@ -231,14 +315,16 @@ function ClassRow({
   onLength,
 }: Actions & {
   c: GymClass;
+  labels: PhaseLabel[];
   phone: boolean;
   hex: string;
   shown: Shown;
+  drawn: CSSProperties;
   actions: CardAction[];
   /** To the days from this date. */
   onDays: (date: string) => void;
 }) {
-  const { from, until, total, zoom, columns } = shown;
+  const { from, until, total, zoom, columns, seen, across } = shown;
   const byDay = zoom === "days";
   const stretches = stretchesOf(c, from, until).flatMap((s) => {
     if (s.kind === "program") return [s];
@@ -256,6 +342,8 @@ function ClassRow({
           !stretches.some((s) => s.kind === "free" && s.from <= d.date && d.date < s.to),
       );
   const under = loose.filter((d) => programAt(c, d.date));
+  // Among the weeks there is room to say what is done instead of the program's.
+  const instead = zoom === "weeks" ? under.filter((d) => insteadOf(c, d.date)) : [];
   const row = byDay ? (stretches.length > 0 ? barHeight(zoom) : 0) : barHeight(zoom);
   const bar = under.length > 0 ? row - UNDER - 2 : row;
   const place = (a: string, b: string): CSSProperties => {
@@ -270,7 +358,7 @@ function ClassRow({
   const marks = columns.flatMap((column, i) => {
     const its = loose.filter((d) => d.date >= column && d.date < (columns[i + 1] ?? until));
     const [below, free] = [
-      its.filter((d) => under.includes(d)),
+      its.filter((d) => under.includes(d) && !instead.includes(d)),
       its.filter((d) => !under.includes(d)),
     ];
     return [
@@ -280,8 +368,13 @@ function ClassRow({
   });
   const times = [...new Set(c.days.map((d) => timesText(d.times)))];
   return (
-    <div className={cn(ROW, "phone:py-1")} data-class={c.name}>
-      <div className="flex min-w-0 items-start gap-2 py-1.5 pl-8 phone:items-center phone:py-0 phone:pl-0">
+    <div className="flex phone:block phone:py-1" data-class={c.name}>
+      <div
+        className={cn(
+          NAME,
+          "flex min-w-0 items-start gap-2 py-1.5 pl-8 phone:items-center phone:py-0 phone:pl-0",
+        )}
+      >
         <div className="min-w-0 flex-1">
           <h3 className="truncate text-sm font-medium">{c.name}</h3>
           <p className="truncate text-xs text-muted-foreground">
@@ -295,65 +388,121 @@ function ClassRow({
           className="mr-1 size-8 phone:mr-0"
         />
       </div>
-      <div className="relative py-1" data-line="">
-        <div className="absolute inset-0 grid" style={widthsOf(shown)} aria-hidden>
-          {shown.columns.map((d) => (
-            <span key={d} className="border-l border-border/60" />
-          ))}
-        </div>
-        <div className="relative" style={{ height: row + (byDay ? DAY : 0) }}>
-          {stretches.map((s) => {
-            const style = place(s.from, s.to);
-            if (s.kind === "free")
+      <div className="relative" style={{ height: row + (byDay ? DAY : 0) + 8 }}>
+        <div className="absolute py-1" data-line="" style={drawn}>
+          <div className="absolute inset-0 grid" style={widthsOf(shown)} aria-hidden>
+            {shown.columns.map((d) => (
+              <span key={d} className="border-l border-border/60" />
+            ))}
+          </div>
+          <div className="relative" style={{ height: row + (byDay ? DAY : 0) }}>
+            {stretches.map((s) => {
+              const style = place(s.from, s.to);
+              if (s.kind === "free")
+                return (
+                  <Empty
+                    key={s.from}
+                    name={c.name}
+                    from={laterOf(s.from, mondayOf(seen))}
+                    label={
+                      c.programs.length > 0 || (dates.length > 0 && Object.keys(c.own).length > 0)
+                        ? "Plan more weeks"
+                        : "Plan this class"
+                    }
+                    wide={daysBetween(laterOf(s.from, seen), s.to) / across > (phone ? 0.35 : 0.15)}
+                    style={style}
+                    onPlan={() => onPlan(c, laterOf(mondayOf(s.from), mondayOf(seen)))}
+                    onDays={byDay ? undefined : () => onDays(laterOf(s.from, mondayOf(seen)))}
+                  />
+                );
               return (
-                <Empty
-                  key={s.from}
-                  name={c.name}
-                  from={s.from}
-                  label={
-                    c.programs.length > 0 || (dates.length > 0 && Object.keys(c.own).length > 0)
-                      ? "Plan more weeks"
-                      : "Plan this class"
-                  }
-                  wide={daysBetween(s.from, s.to) / total > (phone ? 0.35 : 0.15)}
-                  style={style}
-                  onPlan={() => onPlan(c, mondayOf(s.from))}
-                  onDays={byDay ? undefined : () => onDays(s.from)}
+                <Bar
+                  key={s.program.id}
+                  {...{ c, program: s.program, labels, hex, shown, place }}
+                  most={mostWeeks(c, s.program)}
+                  onOpen={() => onProgram(c, s.program)}
+                  onLength={(n) => onLength(c, s.program, n)}
                 />
               );
-            return (
-              <Bar
-                key={s.program.id}
-                {...{ c, program: s.program, hex, shown, place }}
-                most={mostWeeks(c, s.program)}
-                onOpen={() => onProgram(c, s.program)}
-                onLength={(n) => onLength(c, s.program, n)}
-              />
-            );
-          })}
-          {marks.map(({ its, top, height }) => (
-            <Marks
-              key={`${its[0]?.date} ${top}`}
-              {...{ its, hex, place }}
-              name={c.name}
-              top={top}
-              height={height}
-              onOpen={() => onDays((its.find((d) => d.missing) ?? its[0])?.date ?? from)}
-            />
-          ))}
-          {byDay
-            ? dates.map((d) => (
-                <Day
+            })}
+            {instead.map((d) => {
+              const next = under.find((x) => x.date > d.date)?.date;
+              return (
+                <Instead
                   key={d.date}
                   {...{ d, hex }}
-                  style={{ ...place(d.date, addDays(d.date, 1)), top: row, height: DAY }}
+                  program={programAt(c, d.date)?.name ?? ""}
+                  named={!next || daysBetween(d.date, next) > (phone ? 9 : 12)}
+                  style={{ left: place(d.date, until).left, top: row - UNDER, height: UNDER }}
+                  width={`calc(var(--screen) / ${across} - 2px)`}
                   onOpen={() => onDate(c, d.date)}
                 />
-              ))
-            : null}
+              );
+            })}
+            {marks.map(({ its, top, height }) => (
+              <Marks
+                key={`${its[0]?.date} ${top}`}
+                {...{ its, hex, place }}
+                name={c.name}
+                top={top}
+                height={height}
+                onOpen={() => onDays((its.find((d) => d.missing) ?? its[0])?.date ?? from)}
+              />
+            ))}
+            {byDay
+              ? dates.map((d) => (
+                  <Day
+                    key={d.date}
+                    {...{ d, hex }}
+                    style={{ ...place(d.date, addDays(d.date, 1)), top: row, height: DAY }}
+                    onOpen={() => onDate(c, d.date)}
+                  />
+                ))
+              : null}
+          </div>
         </div>
       </div>
     </div>
+  );
+}
+
+/** A date with a workout of its own in place of the program's. */
+function Instead({
+  d: { date, workout },
+  program,
+  named,
+  hex,
+  style,
+  width,
+  onOpen,
+}: {
+  d: ClassDate;
+  program: string;
+  /** There is room for its name. */
+  named: boolean;
+  hex: string;
+  style: CSSProperties;
+  /** Of one day. */
+  width: string;
+  onOpen: () => void;
+}) {
+  const name = workout?.name || "Another workout";
+  const label = `${shortDay(date)}: ${name} instead of ${program || "the program"}`;
+  return (
+    <button
+      type="button"
+      title={label}
+      aria-label={label}
+      className={cn(
+        "absolute flex cursor-pointer items-center gap-1 rounded-sm text-xs whitespace-nowrap hover:underline",
+        RING,
+      )}
+      style={style}
+      onClick={onOpen}
+    >
+      <span className="h-3 rounded-[3px]" style={{ width, backgroundColor: hex }} />
+      {named ? name : null}
+    </button>
   );
 }
 
@@ -414,13 +563,14 @@ function Marks({
   );
 }
 
-const barLook = "flex size-full cursor-pointer items-center overflow-hidden rounded-md text-left";
+const barLook = "flex size-full cursor-pointer items-center overflow-clip rounded-md text-left";
 
 function Bar({
   c,
   program,
+  labels,
   hex,
-  shown: { zoom, from, until, total },
+  shown: { zoom, from, until, total, seen, across },
   most,
   place,
   onOpen,
@@ -428,6 +578,7 @@ function Bar({
 }: {
   c: GymClass;
   program: ClassProgram;
+  labels: PhaseLabel[];
   hex: string;
   shown: Shown;
   /** The longest it can be pulled. */
@@ -472,13 +623,28 @@ function Bar({
   };
   const last = dateLine(addDays(end, -1));
   // Too short for its name, or for more than that.
-  const short = daysBetween(program.from, end) / total;
+  const short = daysBetween(program.from, end) / across;
   const tiny = short < 0.08;
   // From far away it only says how far it goes.
   const missing = zoom !== "months" && missingIn(c, program) > 0;
   const text = zoom === "months" ? nameOf(program) : barText(c, program, short > 0.3);
-  const label = `${text}, ${dateLine(program.from)} to ${last}`;
-  const week = weeksBetween(program.from, mondayOf(from)) + 1;
+  const week = weeksBetween(program.from, mondayOf(seen)) + 1;
+  // Where each phase starts and ends. One phase is the whole bar, so its name says nothing more.
+  let next = program.from;
+  const phases = (program.phases.length > 1 ? program.phases : []).map((p) => {
+    const start = next;
+    next = addDays(next, 7 * p.weeks.length);
+    return { id: p.id, name: phaseName(program.phases, p, labels), start, end: next };
+  });
+  const label = [
+    `${text}, ${dateLine(program.from)} to ${last}`,
+    ...phases.map((p) => `${p.name} from ${dateLine(p.start)}`),
+  ].join(", ");
+  const inPhase = phases.findLast((p) => p.start <= laterOf(seen, program.from))?.name;
+  const inView =
+    zoom === "weeks" && !pulled ? phases.filter((p) => p.end > from && p.start < until) : [];
+  const barFrom = laterOf(program.from, from);
+  const barDays = daysBetween(barFrom, end > until ? until : end);
   return (
     <div className={cn("absolute top-0 p-0.5", pulled && "z-10")} style={place(program.from, end)}>
       <button
@@ -490,6 +656,7 @@ function Bar({
           "font-semibold",
           short < 0.12 ? "px-1.5 text-xs" : "px-2.5 text-sm",
           short < 0.3 && "phone:px-1.5 phone:text-xs",
+          inView.length > 0 && "px-0 phone:px-0",
           missing
             ? "border border-destructive bg-background text-destructive hover:bg-muted"
             : "hover:brightness-110",
@@ -500,14 +667,38 @@ function Bar({
         style={missing ? undefined : { backgroundColor: hex, color: inkOn(hex) }}
         onClick={onOpen}
       >
-        <span className="truncate">
-          {tiny ? null : pulled ? `${weeksLine(pulled)}, to ${last}` : text}
-          {zoom === "days" && had > 1 ? (
-            <span className="ml-2 font-normal">
-              Week {Math.max(1, week)} of {had}
-            </span>
-          ) : null}
-        </span>
+        {inView.length > 0 ? (
+          inView.map((p, i) => {
+            const days = daysBetween(laterOf(p.start, barFrom), p.end > until ? until : p.end);
+            // The program's name goes along with the first phase in view.
+            const first = p === (inView.find((x) => x.end > seen) ?? inView.at(-1));
+            return (
+              <span
+                key={p.id}
+                className={cn(
+                  "h-full shrink-0 content-center overflow-clip pl-2.5 font-normal whitespace-nowrap",
+                  i > 0 && "border-l-2 border-background",
+                )}
+                style={{ width: `${(days / barDays) * 100}%` }}
+              >
+                <span className={STAYS}>
+                  {first ? <span className="mr-2 font-semibold">{text}</span> : null}
+                  {p.name}
+                </span>
+              </span>
+            );
+          })
+        ) : (
+          <span className={cn(STAYS, "truncate")}>
+            {tiny ? null : pulled ? `${weeksLine(pulled)}, to ${last}` : text}
+            {zoom === "days" && had > 1 ? (
+              <span className="ml-2 font-normal">
+                Week {Math.min(had, Math.max(1, week))} of {had}
+                {inPhase ? `, ${inPhase}` : null}
+              </span>
+            ) : null}
+          </span>
+        )}
       </button>
       {end <= until && zoom !== "days" && !tiny ? (
         <span
@@ -558,8 +749,10 @@ function Empty({
       )}
       onClick={onDays ? undefined : onPlan}
     >
-      <PlusIcon aria-hidden className="size-4 shrink-0" />
-      {wide ? <span className="truncate">{says}</span> : null}
+      <span className={cn(STAYS, "flex items-center gap-1")}>
+        <PlusIcon aria-hidden className="size-4 shrink-0" />
+        {wide ? says : null}
+      </span>
     </button>
   );
   return (

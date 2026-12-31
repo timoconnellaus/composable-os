@@ -125,3 +125,7 @@ export const withoutWeek = (phases: Phase[], id: string) =>
         : { ...p, weeks: p.weeks.filter((w) => w.id !== id) };
     })
     .filter((p) => p.weeks.length > 0);
+
+/** Its label, or its place without one. */
+export const phaseName = (phases: Phase[], phase: Phase, labels: PhaseLabel[]) =>
+  labels.find((l) => l.id === phase.label)?.name ?? `Phase ${phases.indexOf(phase) + 1}`;

@@ -27,6 +27,7 @@ import {
   mostWorkouts,
   nameOf,
   nextStart,
+  replacedIn,
   THIS_WEEK,
   timesText,
   weeksLine,
@@ -263,6 +264,11 @@ export function ClassPages({
             week={at.week ?? weeksBetween(program.from, THIS_WEEK)}
             workout={at.workout}
             turns={!!program.turns}
+            replaced={replacedIn(open, program).map((r) => ({
+              ...r,
+              on: shortDay(r.date),
+              onOpen: () => setAt({ cls: open.id, date: r.date }),
+            }))}
             onTurns={(turns) =>
               say(
                 open,
@@ -319,7 +325,7 @@ export function ClassPages({
     <>
       <ClassPlanPage
         streams={STREAMS}
-        {...{ classes, phone, look }}
+        {...{ classes, labels, phone, look }}
         onLook={setLook}
         onProgram={(c, p) => setAt({ cls: c.id, program: p.id })}
         onDate={(c, date) => setAt({ cls: c.id, date })}
