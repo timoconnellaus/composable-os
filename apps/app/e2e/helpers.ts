@@ -70,14 +70,47 @@ export async function expectNoHorizontalScroll(page: Page): Promise<void> {
 /**
  * Chooses `option` in a dropdown: the shared select (packages/ui's, the same in blocks as
  * ui-select), which is drawn by the app, so a browser's `selectOption` does not drive it.
+ * A number is always the whole option: "1" is not 10 to 19, 21 or 31.
  */
 export async function choose(
   trigger: Locator,
   option: string | RegExp,
   options: { exact?: boolean } = {},
 ): Promise<void> {
+  const exact = options.exact ?? (typeof option === "string" && /^\d+$/.test(option));
   await trigger.click();
-  await trigger.page().getByRole("option", { name: option, exact: options.exact }).click();
+  await trigger.page().getByRole("option", { name: option, exact }).click();
+}
+
+const MONTHS =
+  "January February March April May June July August September October November December".split(
+    " ",
+  );
+
+/**
+ * A birthday that makes someone `age` today: their last one was two months ago, never after the
+ * 28th, so it is a day of that month in any year.
+ */
+export function bornYearsAgo(
+  age: number,
+  now = Date.now(),
+): { day: number; month: number; year: number; iso: string } {
+  const last = new Date(now - 60 * 24 * 3_600_000);
+  const day = Math.min(last.getUTCDate(), 28);
+  const month = last.getUTCMonth() + 1;
+  const year = last.getUTCFullYear() - age;
+  const two = (n: number) => String(n).padStart(2, "0");
+  return { day, month, year, iso: `${year}-${two(month)}-${two(day)}` };
+}
+
+/** Chooses a birthday in the shared Day, Month and Year (packages/ui's birth-date). */
+export async function chooseBirthDate(
+  scope: Page | Locator,
+  born: { day: number; month: number; year: number },
+): Promise<void> {
+  await choose(scope.getByLabel("Day", { exact: true }), String(born.day));
+  await choose(scope.getByLabel("Month", { exact: true }), MONTHS[born.month - 1] ?? "");
+  await choose(scope.getByLabel("Year", { exact: true }), String(born.year));
 }
 
 /**
