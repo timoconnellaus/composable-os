@@ -164,7 +164,9 @@ document checks, plus lint and the docs site's check, tests and build when it to
 Namespace, see below); the e2e shards wait for Lint, so a change that fails it does not hold four
 fast-lane runners:
 
-- **Lint** and **Typecheck** (the typecheck job also builds the landing page).
+- **Lint** and **Typecheck** (the typecheck job also builds the landing page). Typecheck runs three
+  packages at once with one checker each (`TURBO_CONCURRENCY` and `COS_TSGO_CHECKERS` in the job),
+  so the largest packages fit in the runner's memory together.
 - **Unit tests**, in shards, each against a throwaway Postgres (`node scripts/postgres.mjs
   --throwaway`, each test file in its own copy of the run's template database, ADR 1190): core in
   four (vitest `--shard`, three files at once; one more when a shard passes

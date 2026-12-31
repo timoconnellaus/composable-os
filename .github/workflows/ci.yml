@@ -288,6 +288,13 @@ jobs:
           ALL: ${{ needs.changes.outputs.typecheck_all }}
           TURBO_SCM_BASE: ${{ needs.changes.outputs.base }}
           TURBO_SCM_HEAD: ${{ needs.changes.outputs.head }}
+          # What fits in the runner's memory (16 GB on GitHub's): three packages at once, each with
+          # one checker. By default turbo runs up to ten and each compiler uses four checkers, 5 to
+          # 8 GB for each of the largest packages, and those all come last: together they took the
+          # whole machine, and the job hung or lost its runner (28 Dec 2026). One checker needs half
+          # that and half the processor time.
+          TURBO_CONCURRENCY: "3"
+          COS_TSGO_CHECKERS: "1"
         run: |
           if [ "$ALL" = true ] || [ -z "$TURBO_SCM_BASE" ]; then
             pnpm typecheck
