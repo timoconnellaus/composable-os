@@ -1826,6 +1826,15 @@ Posts on Home, once, as the business, the first names of whoever made the challe
 | Trigger | schedule, 30 3 * * * |
 | Steps | `clear` Delete what is past its time |
 
+### shoutOut
+
+**Post a shout-out for a milestone.** Each hour in the day, where Rewards has milestones with a shout-out, posts one on Home for each person who reached one, said yes to shout-outs and is 18 or over.
+
+|  |  |
+| --- | --- |
+| Trigger | schedule, 5 6-22 * * * |
+| Steps | `post` Post them |
+
 ### challengeEntered
 
 **Keep a challenge's group to who is in it.** When someone joins a challenge that has a group, puts them in the group; when they leave the challenge or are taken out, takes them out of the group. For a child it is their parents, never the child. Someone who left only the group is not put back.
@@ -1939,6 +1948,7 @@ The operations its code may call through `ctx.ops`, as its manifest asks for the
 - [`order.startHeld`](/reference/operations/order/#orderstartheld)
 - [`person.find`](/reference/operations/person/#personfind)
 - [`public.list`](/reference/operations/public/#publiclist)
+- [`reward.shoutOut`](/reference/operations/reward/#rewardshoutout)
 - [`settings.get`](/reference/operations/settings/#settingsget)
 - [`settings.timezone`](/reference/operations/settings/#settingstimezone)
 - [`tally.board`](/reference/operations/tally/#tallyboard)

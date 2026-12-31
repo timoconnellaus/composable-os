@@ -19,6 +19,7 @@ The decisions this pack rests on, as recorded in the repository's ADRs.
 | [ADR 2440](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2440-counting-what-people-did.md) | Counting what people did towards something |
 | [ADR 2441](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2441-who-is-on-a-challenges-board.md) | Who is on a challenge's board |
 | [ADR 2442](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2442-joining-a-challenge.md) | Joining a challenge, free or paid |
+| [ADR 2493](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/2493-a-perks-code-shows-when-it-is-asked-for.md) | A perk's code shows when it is asked for |
 | [ADR 0402](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/0402-staff-and-customers.md) | Staff and customers are different principals |
 | [ADR 0404](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/0404-behaviours-are-the-vocabulary.md) | Behaviours are the vocabulary products are composed from |
 | [ADR 0414](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/0414-pack-tools-run-as-the-customer.md) | A pack's tool called by a customer runs as that customer |

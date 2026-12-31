@@ -99,7 +99,7 @@ async function aboutLink(db: Db, id: string, what: "link" | "second"): Promise<S
       text: lines(
         `Hi ${member === "A friend" ? "there" : member},`,
         "",
-        `${who} opened your link to join ${business.name}, and had already used another member's. The first one counts, so this one brings no reward. Thanks for sending it.`,
+        `${who} opened your link to join ${business.name}, and had already used somebody else's. The first one counts, so this one brings no reward. Thanks for sending it.`,
       ),
     };
   }
@@ -110,7 +110,7 @@ async function aboutLink(db: Db, id: string, what: "link" | "second"): Promise<S
       text: lines(
         `Hi ${friend},`,
         "",
-        `You opened ${member}'s link to join ${business.name}, and you had already used another member's. The first one counts, and it still does. You don't need to do anything.`,
+        `You opened ${member}'s link to join ${business.name}, and you had already used somebody else's. The first one counts, and it still does. You don't need to do anything.`,
       ),
     };
   }
@@ -120,7 +120,7 @@ async function aboutLink(db: Db, id: string, what: "link" | "second"): Promise<S
       text: lines(
         `Hi ${friend},`,
         "",
-        `You opened ${member}'s link to join ${business.name}. It is for people who are new, and you are a member already or were one in the last two years, so there is no reward this time.`,
+        `You opened ${member}'s link to join ${business.name}. It is for people who are new, and you have a plan already or had one in the last two years, so there is no reward this time.`,
         "",
         "If that's wrong, tell us at the desk.",
       ),
@@ -133,7 +133,7 @@ async function aboutLink(db: Db, id: string, what: "link" | "second"): Promise<S
   });
   const stay =
     terms.stay.unit === "days"
-      ? `once you've been a member for ${terms.stay.count} days`
+      ? `once you've stayed ${terms.stay.count} ${terms.stay.count === 1 ? "day" : "days"}`
       : `once you've made ${terms.stay.count === 1 ? "your first payment" : `${terms.stay.count} payments`}`;
   return {
     subject: oneLine(`${member} invited you to ${business.name}`, 150),

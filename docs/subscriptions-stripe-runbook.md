@@ -366,6 +366,23 @@ plan is $64 every 2 weeks, with pauses of 1 to 8 weeks at $5 a week and a 12 mon
 8. **The contract.** After check 74, **check 81:** the host's contract end is 14 days later, and a price that
    was going to move does so 14 days later too.
 
+## 13. Rewards on a payment (stage 189, ADR 2491)
+
+In Settings, Rewards, turn on Bring a friend with one day to stay. On a test clock, one member on a monthly plan and
+one on a 4-week plan each bring a friend who joins and pays.
+
+1. **Money off.** Give $30.00 off, with a monthly payment of $80.00. **Check 82:** Stripe accepts the pending
+   invoice item with an amount below zero; the renewal is $50.00; the order says $80.00 and $30.00 off; nothing says
+   that it was paid less.
+2. **More off than the payment.** Give $100.00 off the same plan. **Check 83:** one renewal is nothing, or $1.00 where
+   what would be left is too small to charge, and the rest comes off the one after. No credit is left on
+   Stripe's customer balance.
+3. **Four free weeks.** Give the member on the 4-week plan 4 free weeks. **Check 84:** the next payment is exactly 28 days
+   later, at the same price; nothing is charged on the old day; the membership works on every day between.
+   Record whether Stripe makes a $0 invoice for the day it moved.
+4. **Asked twice.** Stop the host between the call and its answer (or send the call again with its key).
+   **Check 85:** the amount is on once, and the day has moved once.
+
 ## Afterwards
 Cancel the test subscriptions, delete the test clock if you made one, set customer sign-up back to
 what it was, and record the date, who ran it and every check's result in this file's status line.

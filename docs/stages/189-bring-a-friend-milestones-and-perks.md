@@ -24,7 +24,7 @@ A reward when a friend joins and stays, a shout-out at 50 and 100 visits, and lo
   visits!" on Home. Open Perks, and press one to see its code.
 - **The friend**: open the link, leave a name and an email, and join within the days given. They get an email
   saying what is true: whose link counts, or that it can't.
-- **The desk**: see "Ava's 100th today" on the class list, what somebody was given, and take a reward back.
+- **The desk**: see "100th visit" beside a name on the class list, what somebody was given, and take a reward back.
 - **The gym**: Settings, Rewards.
 
 ## Settings
@@ -73,8 +73,18 @@ Small choices, each one the owner can change:
 - A milestone is given for the visit that reaches it, from the day milestones are turned on. Visits brought in
   from an old system count, and give nothing by themselves.
 - A shout-out waits two days for somebody to be asked to post it, then is let go.
+- Community posts a shout-out in the hour, between 6 in the morning and 11 at night.
+- The member never reads that a friend was a member before: a link could be used to ask who is one.
+- A plan at a special price that is about to end waits for that before it gets free time.
+- Free weeks don't make a contract longer, and move somebody off a shared payment day.
+- For years, somebody brought in from an old system counts from the day their membership says it began.
 - Nobody is texted. Emails go to the member, and for somebody under 18 to their parents.
 
 ## Status
 
-- Not built.
+- **Step 1** — built — commit 7819c680 —
+  Settings, Rewards; the friend's page at `/friend/<code>`; Bring a friend, Perks and
+  the milestone's card for the phone app and the website; Friends and rewards on a person's page; "100th visit" on
+  the class list; Community's shout-out; the demo gym. Migration 2690 only adds and can be rolled back.
+- Not checked: money off and free weeks against Stripe's test mode (the subscriptions runbook, part 13), and the app's
+  screens and sharing the link on a real phone.

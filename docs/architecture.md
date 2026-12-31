@@ -2502,6 +2502,16 @@ row, with who brings them, what it costs and what they gave, hashed. An object i
 host itself took away and settles a visit two hours after it ends, when a price goes to the member's next
 payment (`owing/`). Who is the same Person is `customers/same-person.ts`, shared with once-each offers.
 
+**Rewards** ([ADRs 2490](adr/2490-a-friend-is-tied-to-the-first-link-they-use.md) to 2493,
+`packages/core/src/rewards/`; stage 189). The choices are one setting, `rewards`. A friend uses a member's link
+(`/friend/<code>`, `friend.*`, open to anybody, the same answer for all) and is tied to them in `core_referral`,
+under a lock and a unique index, so one friend has one live or given referral. The app's minute step (`runRewardsDue`)
+moves one thing on at a time through `reward.step`: a referral that joined, stayed or left; a reward
+(`core_reward`) to carry out; a milestone reached (`core_milestone`), found by counting visits. Money off is an
+amount below zero through `addCharge` (`owing/`); free time moves the next payment by `changeSubscription` and is
+done when the provider's event says so. Community's `shoutOut` automation asks `reward.shoutOut` for a name it
+may post: the visibility seam says who. `perksFor` judges a perk each time it is listed or its code is asked for.
+
 **`keepsHours` and opening hours** ([ADR 2050](adr/2050-opening-hours-and-special-days.md),
 [ADR 2051](adr/2051-a-thing-that-keeps-hours.md), `packages/core/src/opening/`; stage 145). A
 location has weekly opening hours, weekly staffed hours and special days in core tables, and an

@@ -133,7 +133,7 @@ describe.each([
   it("says what both get, and how far each friend has got", () => {
     draw(screen(fake()));
     expect(host.textContent).toContain("You both get $30.00 credit.");
-    expect(host.textContent).toContain("It comes once they've been a member for 14 days.");
+    expect(host.textContent).toContain("It comes once they've stayed 14 days.");
     expect(host.textContent).toContain("Send it before they join.");
     expect(host.textContent).toContain("1 of 6 had in the last 12 months.");
     expect(host.textContent).toContain("Joined, 12 days to go");

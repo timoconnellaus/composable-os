@@ -3,7 +3,7 @@ title: Community
 summary: People and the business post, like and comment, to everyone or to one group, and a group can chat. Anything reported is hidden until someone on the team looks. People's posts and chats are switched off until the business turns them on. It runs challenges too, such as 20 classes in 8 weeks.
 stage: 184
 spec: docs/stages/184-challenges.md
-adrs: [2090, 2160, 2161, 2190, 2191, 2192, 2440, 2441, 2442, 0402, 0404, 0414]
+adrs: [2090, 2160, 2161, 2190, 2191, 2192, 2440, 2441, 2442, 2493, 0402, 0404, 0414]
 ---
 
 ## What it is for
@@ -102,6 +102,9 @@ Bookings, a group can fill with whoever books a class type, and a class shows wh
   each person. Credit goes on their account; a product or an entry in a draw is written down as given.
   The shout-out names only those who said yes, and someone posts it. One that is over can't be called
   off.
+- **A milestone's shout-out.** Where Rewards in Settings has milestones with a shout-out, Home says
+  "100 visits. Well done, Aroha N!" within the hour, in the day (ADR 2493). Only for someone who
+  said yes to shout-outs in What others see and is 18 or over; everybody else is told privately.
 - **Leave.** Access ends the day a plan or pass ends. Posts stay until their author deletes them;
   erasing a person removes theirs.
 

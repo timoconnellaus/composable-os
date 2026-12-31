@@ -55,5 +55,6 @@ type Friend = PersonRewards["friends"][number];
 /** How far a friend has got, for staff, who may know they were here before. */
 export const staffStage = (friend: Friend, zone: string): string => {
   if (friend.state === "not_new") return "Doesn't count: they were here before";
+  if (friend.capped) return "Joined. No reward: the most for 12 months was given";
   return friendStage(friend, zone);
 };

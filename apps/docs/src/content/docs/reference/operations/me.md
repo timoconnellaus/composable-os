@@ -1410,6 +1410,124 @@ No fields.
 | `self.parents[].kept` | boolean | yes |   |   |
 | `self.mayChoose` | boolean | yes |   | You are 18 or nearly: you say who keeps their access |
 
+## me.friends
+
+Bringing a friend, as a signed-in customer: what each of you gets and when, your link, how far each friend has got (a first name only), and a visit you can give away. Read-only.
+
+|  |  |
+| --- | --- |
+| Permission | `records:read` |
+| Risk | `read` |
+| Audiences | `customer` |
+| Also | host-internal (`hostInternal`); not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+No fields.
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `on` | boolean | yes |   |   |
+| `terms` | object or null | yes |   |   |
+| `terms.words` | string | yes |   | You both get $30.00 off your next payment. |
+| `terms.stay` | object | yes |   |   |
+| `terms.stay.unit` | `"days"`, `"payments"` | yes |   |   |
+| `terms.stay.count` | number | yes |   |   |
+| `terms.joinWithin` | number | yes |   | Days to join after using the link |
+| `url` | string or null | yes |   | Null until me.friends.link makes it |
+| `most` | number or null | yes |   | The most rewards in 12 months |
+| `had` | number | yes |   | Those you had in the last 12 months |
+| `invites` | array of object | yes |   |   |
+| `invites[].id` | string | yes |   |   |
+| `invites[].name` | string | yes |   | The friend's first name |
+| `invites[].state` | `"invited"`, `"joined"`, `"given"`, `"left"`, `"late"`, `"second"`, `"not_new"` | yes |   | invited: used the link; joined: staying long enough; given; left first; late: did not join in time; second: used another customer's link first; not_new: was a customer before |
+| `invites[].usedAt` | string | yes |   |   |
+| `invites[].joinBy` | string | yes |   |   |
+| `invites[].joinedAt` | string or null | yes |   |   |
+| `invites[].readyAt` | string or null | yes |   | When their days are up |
+| `invites[].payments` | number or null | yes |   | The payments they make first, where that is asked |
+| `invites[].capped` | boolean | yes |   | They joined, but the most in 12 months was given already |
+| `invites[].reward` | string or null | yes |   |   |
+| `invites[].given` | object or null | yes |   |   |
+| `invites[].given.state` | `"waiting"`, `"done"`, `"taken_back"`, `"let_go"` | yes |   | waiting: not used yet; let_go: there was no plan to add it to |
+| `invites[].given.at` | string or null | yes |   |   |
+| `invites[].given.what` | `"credit"`, `"off"`, `"free"`, `"words"`, `"visit"` | yes |   |   |
+| `visit` | object or null | yes |   | Null when there is none to give |
+| `visit.title` | string | yes |   | The pass a friend gets |
+| `visit.left` | number | yes |   |   |
+| `visit.url` | string or null | yes |   | The link made and not used yet |
+| `visit.until` | string or null | yes |   |   |
+| `visit.every` | `"month"`, `"once"` | yes |   |   |
+| `timezone` | string | yes |   |   |
+
+## me.friends.link
+
+Your own link to send a friend, as a signed-in customer: made the first time, the same one after that.
+
+|  |  |
+| --- | --- |
+| Permission | `records:write` |
+| Risk | `write` |
+| Audiences | `customer` |
+| Also | host-internal (`hostInternal`); not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+No fields.
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `url` | string | yes |   |   |
+
+## me.friends.use
+
+Say whose link you came through, as a signed-in customer who has not joined yet. Refused with the reason when you are a customer already, were one in the last two years, or used another friend's link first.
+
+|  |  |
+| --- | --- |
+| Permission | `records:write` |
+| Risk | `write` |
+| Audiences | `customer` |
+| Also | host-internal (`hostInternal`); not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `code` | string | yes | min length 1, max length 40 | The code in the link |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `used` | `true` | yes |   |   |
+
+## me.friends.visit
+
+A link that gives a friend their own free visit, as a signed-in customer: the one not used yet, or a new one when you have one to give. It is for somebody new, and runs out.
+
+|  |  |
+| --- | --- |
+| Permission | `records:write` |
+| Risk | `write` |
+| Audiences | `customer` |
+| Also | host-internal (`hostInternal`); not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+No fields.
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `url` | string | yes |   |   |
+| `until` | string | yes |   |   |
+
 ## me.get
 
 Your own Person, as a signed-in customer: your name, primary email and primary phone, and your account's sign-in address (signInEmail, the one the emailed code verified, with signInEmailVerified). Link records kept elsewhere to a customer by signInEmail only: primaryEmail is a contact address staff can change. Read-only.
@@ -1917,6 +2035,55 @@ Whether you may book and come in right now, as a signed-in customer, or a child 
 | `limitMessage` | string or null | yes |   | Said of what a limit keeps from them |
 | `someMessage` | string or null | yes |   | Said of what a health answer keeps from them, when it is only some things |
 
+## me.perks
+
+The offers from other businesses you may use, as a signed-in customer: by your plan, your location and how long you have been one. A code is not here: me.perks.code gives it. Read-only.
+
+|  |  |
+| --- | --- |
+| Permission | `records:read` |
+| Risk | `read` |
+| Audiences | `customer` |
+| Also | host-internal (`hostInternal`); not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+No fields.
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `items` | array of object | yes |   |   |
+| `items[].id` | string | yes |   |   |
+| `items[].name` | string | yes |   | The business that gives it |
+| `items[].words` | string | yes |   |   |
+| `items[].picture` | string or null | yes |   | A picture (med_…) |
+| `items[].code` | boolean | yes |   | There is a code; else they show the screen |
+
+## me.perks.code
+
+The code of one offer you may use, as a signed-in customer; null for one that is used by showing the screen. Judged afresh, and each showing is recorded.
+
+|  |  |
+| --- | --- |
+| Permission | `records:read` |
+| Risk | `write` |
+| Audiences | `customer` |
+| Also | host-internal (`hostInternal`); not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `id` | string | yes | min length 1, max length 40 |   |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `code` | string or null | yes |   |   |
+
 ## me.phone.alerts
 
 Whether the business sends alerts to its app, and whether they can reach the phone this call was made from, as a signed-in customer. Read-only.
@@ -2215,6 +2382,67 @@ Ask for a price that needs proof, for yourself or someone you act for, as a sign
 | Field | Type | Required | Limits | Description |
 | --- | --- | --- | --- | --- |
 | `id` | string | yes |   |   |
+
+## me.rewards
+
+What you were given for a friend or a milestone, as a signed-in customer, newest first, and the milestone you just reached, until you close it. Read-only.
+
+|  |  |
+| --- | --- |
+| Permission | `records:read` |
+| Risk | `read` |
+| Audiences | `customer` |
+| Also | host-internal (`hostInternal`); not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+No fields.
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `rewards` | array of object | yes |   |   |
+| `rewards[].id` | string | yes |   |   |
+| `rewards[].why` | `"friend"`, `"joined"`, `"milestone"` | yes |   |   |
+| `rewards[].what` | `"credit"`, `"off"`, `"free"`, `"words"`, `"visit"` | yes |   |   |
+| `rewards[].words` | string | yes |   | What it is: $30.00 off your next payment, 4 free weeks |
+| `rewards[].state` | `"waiting"`, `"done"`, `"taken_back"`, `"let_go"` | yes |   | waiting: not used yet; let_go: there was no plan to add it to |
+| `rewards[].at` | string | yes |   |   |
+| `rewards[].doneAt` | string or null | yes |   |   |
+| `rewards[].friend` | string or null | yes |   | The first name of the friend it is for |
+| `rewards[].milestone` | object or null | yes |   |   |
+| `rewards[].milestone.unit` | `"visits"`, `"years"` | yes |   |   |
+| `rewards[].milestone.reached` | number | yes |   |   |
+| `reached` | object or null | yes |   |   |
+| `reached.id` | string | yes |   |   |
+| `reached.unit` | `"visits"`, `"years"` | yes |   |   |
+| `reached.reached` | number | yes |   |   |
+| `reached.gives` | string or null | yes |   | What came with it |
+| `reached.what` | `"credit"`, `"off"`, `"free"`, `"words"`, `"visit"` or null | yes |   |   |
+
+## me.rewards.seen
+
+Close the card about a milestone you reached, as a signed-in customer.
+
+|  |  |
+| --- | --- |
+| Permission | `records:write` |
+| Risk | `write` |
+| Audiences | `customer` |
+| Also | host-internal (`hostInternal`); not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `id` | string | yes | min length 1, max length 64 | The milestone (mst_…) |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `seen` | `true` | yes |   |   |
 
 ## me.sessions.list
 

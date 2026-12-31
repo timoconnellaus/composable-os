@@ -24,7 +24,8 @@ export interface GivenShown {
   takenWhy: string | null;
 }
 
-export async function rewardsOf(db: Db, personId: string, limit = 50): Promise<GivenShown[]> {
+/** One person's rewards, newest first; `whose` is "their" where staff read it. */
+export async function rewardsOf(db: Db, personId: string, whose = "your"): Promise<GivenShown[]> {
   const rows = await db
     .selectFrom("core_reward as r")
     .leftJoin("core_referral as f", "f.id", "r.referral_id")
@@ -34,13 +35,13 @@ export async function rewardsOf(db: Db, personId: string, limit = 50): Promise<G
     .where("r.person_id", "=", personId)
     .orderBy("r.created_at", "desc")
     .orderBy("r.id", "desc")
-    .limit(limit)
+    .limit(50)
     .execute();
   return rows.map((row) => ({
     id: row.id,
     why: row.why,
     what: row.what,
-    words: giveWords(giveOf(row), row.currency) ?? "",
+    words: giveWords(giveOf(row), row.currency, whose) ?? "",
     state: row.state,
     at: row.created_at,
     doneAt: row.done_at,
@@ -69,7 +70,7 @@ export interface InviteShown {
   given: { state: GivenShown["state"]; at: string | null; what: GivenShown["what"] } | null;
 }
 
-export async function invitesOf(db: Db, memberId: string, limit = 50): Promise<InviteShown[]> {
+export async function invitesOf(db: Db, memberId: string, whose = "your"): Promise<InviteShown[]> {
   const rows = await db
     .selectFrom("core_referral as f")
     .leftJoin("core_reward as r", (join) =>
@@ -81,7 +82,7 @@ export async function invitesOf(db: Db, memberId: string, limit = 50): Promise<I
     .where("f.member_id", "=", memberId)
     .orderBy("f.used_at", "desc")
     .orderBy("f.id", "desc")
-    .limit(limit)
+    .limit(50)
     .execute();
   const currency = rows.some((row) => !row.currency) ? await loadOrderCurrency(db) : null;
   return rows.map((row) => {
@@ -96,7 +97,7 @@ export async function invitesOf(db: Db, memberId: string, limit = 50): Promise<I
       readyAt: row.state === "joined" ? row.ready_at : null,
       payments: terms.stay.unit === "payments" ? terms.stay.count : null,
       capped: row.capped,
-      reward: giveWords(terms.member, row.currency ?? currency),
+      reward: giveWords(terms.member, row.currency ?? currency, whose),
       given:
         row.given && row.what
           ? { state: row.given, at: row.done_at ?? row.given_at, what: row.what }

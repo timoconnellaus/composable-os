@@ -37,6 +37,7 @@ import { needSteps } from "./needs.ts";
 import { offerSteps } from "./offers.ts";
 import { passSteps } from "./passes.ts";
 import { paymentSteps } from "./payments.ts";
+import { rewardSteps } from "./rewards.ts";
 import { roomSteps } from "./rooms.ts";
 import { calledOff, plannedClasses, thisWeekSteps, timetableSteps } from "./timetable.ts";
 import { courseSteps, trainingSteps } from "./training.ts";
@@ -87,6 +88,7 @@ function steps(o: DemoOptions): DemoStep[] {
     ...offerSteps(o),
     ...passSteps(o),
     ...firstWeeksSteps(o),
+    ...rewardSteps(),
   ];
 }
 
@@ -99,11 +101,12 @@ export const gym: DemoDataset = {
     "working through their belts with a grading day coming up, what members said about photos and whom to call, a class that needs Barbell Basics first and one that is asked " +
     "for, programs and test results, courses, an event, a shop, gear and lockers to hire, " +
     "the team's roster, equipment, procedures, a form and tasks, offers with a price for " +
-    "students, day passes, a challenge half way through; and memberships, orders and " +
+    "students, day passes, a challenge half way through, a reward for bringing a friend, perks nearby; and memberships, orders and " +
     "tickets paid through a pretend payment provider when no real one is connected.",
   gaps: [
     "There is no waiver: the words are yours to write, in Settings, Waivers and photos.",
     "Nobody has brought a guest yet: bring one from Who's in now to see it.",
+    "Nobody has joined through a member's link yet, and nobody has reached a milestone: only visits from now on count towards one.",
     "The Inbox is empty: it fills from email the business receives.",
     "Community shows the gym's own posts: members' posts are off until you turn them on, and only a member can write one.",
     "Nobody has a body scan or a goal: scans are off until you turn them on, and both are private to a member and their own coach, who are the only ones who can add one.",

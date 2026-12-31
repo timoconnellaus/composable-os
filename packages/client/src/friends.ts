@@ -127,14 +127,15 @@ export function daysToGo(readyAt: string, now: number = Date.now()): string | nu
   return left > 0 ? `${left} ${left === 1 ? "day" : "days"} to go` : null;
 }
 
-/** When a friend has stayed long enough, under what both get. */
-export function friendStays({ stay }: Pick<FriendTerms, "stay">): string {
+/** When a friend has stayed long enough, under what both get; `who` is "you" where the friend reads it. */
+export function friendStays({ stay }: Pick<FriendTerms, "stay">, who = "they"): string {
+  const have = `It comes once ${who}'ve`;
   if (stay.unit === "days") {
-    return `It comes once they've been a member for ${stay.count} ${stay.count === 1 ? "day" : "days"}.`;
+    return `${have} stayed ${stay.count} ${stay.count === 1 ? "day" : "days"}.`;
   }
   return stay.count === 1
-    ? "It comes once they've made their first payment."
-    : `It comes once they've made ${stay.count} payments.`;
+    ? `${have} made a first payment.`
+    : `${have} made ${stay.count} payments.`;
 }
 
 /** Said beside the link: too late once they have joined. */
@@ -145,7 +146,7 @@ export const friendBefore = ({ joinWithin }: Pick<FriendTerms, "joinWithin">): s
 export function friendStage(invite: FriendInvite, zone: string, now?: number): string {
   switch (invite.state) {
     case "invited":
-      return "Used your link";
+      return "Used the link";
     case "joined": {
       const left = invite.readyAt ? daysToGo(invite.readyAt, now) : null;
       if (left) return `Joined, ${left}`;
@@ -183,7 +184,7 @@ export function rewardStands(
   if (one.state === "taken_back") return "No reward for this one";
   if (one.state === "waiting") {
     if (one.what === "words") return `${one.words}. Ask at the counter`;
-    if (one.what === "free") return `${one.words}, being added to your plan`;
+    if (one.what === "free") return `${one.words}, being added to the plan`;
     return one.words;
   }
   const at = one.doneAt ? day(one.doneAt, zone) : null;

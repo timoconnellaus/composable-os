@@ -65,7 +65,7 @@ function ToJoin({
         submit="Send it to me"
         problem={problem}
         sending={sending}
-        note={`You have ${join.joinWithin} days to join. ${friendStays(join)}`}
+        note={`You have ${join.joinWithin} days to join. ${friendStays(join, "you")}`}
         onSubmit={() =>
           void send(async () => {
             const done = await friendJoin({

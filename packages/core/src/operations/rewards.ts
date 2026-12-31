@@ -155,7 +155,7 @@ async function assertSettings(
   };
   const { friends, milestones, perks } = after;
   if (friends.on && friends.member.what === "nothing" && friends.friend.what === "nothing") {
-    refuse("reward_nothing", "Say what the member or the friend gets.", "friends");
+    refuse("reward_nothing", "Say what at least one of them gets.", "friends");
   }
   const money =
     (friends.on &&
@@ -303,8 +303,8 @@ export const rewardList = defineOperation({
     await requirePerson(ctx, input.personId);
     const { db } = ctx;
     const [friends, rewards, milestones, by] = await Promise.all([
-      invitesOf(db, input.personId),
-      rewardsOf(db, input.personId),
+      invitesOf(db, input.personId, "their"),
+      rewardsOf(db, input.personId, "their"),
       db
         .selectFrom("core_milestone")
         .select(["unit", "reached", "at", "shout"])

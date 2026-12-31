@@ -198,10 +198,10 @@ export async function useSignedIn(ctx: HandlerContext, code: string, me: string)
   }
   const before = await memberBefore(ctx, [me], ctx.now);
   if (before === "now") {
-    throw refused("before", "It has to be before they join. You're a member already.");
+    throw refused("before", "It has to be before they join. You've joined already.");
   }
   if (before) {
-    throw refused("not_new", "This is for people who are new. You were a member not long ago.");
+    throw refused("not_new", "This is for people who are new. You've been with us not long ago.");
   }
   const first = await ctx.db
     .selectFrom("core_referral")
