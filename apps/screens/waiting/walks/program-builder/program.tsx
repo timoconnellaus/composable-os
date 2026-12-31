@@ -14,6 +14,7 @@ import { useEffect, useRef, useState } from "react";
 import { addDays } from "../model.ts";
 import { copyOfWeek, type Week } from "./blocks.ts";
 import { type CardAction, CardMenu } from "./exercise-card.tsx";
+import { NameLine } from "./name-line.tsx";
 import { NewLabel } from "./new-label.tsx";
 import { leaveToast } from "./notes.tsx";
 import { PhaseStrip } from "./phase-strip.tsx";
@@ -43,6 +44,7 @@ import { WholeProgram } from "./whole-program.tsx";
 
 export function Program({
   title,
+  onTitle,
   actions = [],
   from,
   week: startAt = 0,
@@ -57,6 +59,8 @@ export function Program({
 }: {
   /** None in the library, where the page has its name at the top. */
   title?: string;
+  /** To rename it where it says its name. */
+  onTitle?: (name: string) => void;
   actions?: CardAction[];
   /** The Monday it starts, where it is on the calendar. */
   from?: string;
@@ -208,9 +212,21 @@ export function Program({
   ];
   return (
     <Tabs value={view} onValueChange={setView} className="gap-6">
-      <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
-        {title ? <h1 className="text-xl font-semibold phone:w-full">{title}</h1> : null}
-        <TabsList>
+      <div className="flex flex-wrap items-center gap-x-6 gap-y-2 phone:gap-x-3">
+        {onTitle ? (
+          <h1 className="-ml-2 phone:w-4/5">
+            <NameLine
+              key={title}
+              label="Program name"
+              placeholder="Name this program"
+              name={title ?? ""}
+              onName={onTitle}
+            />
+          </h1>
+        ) : title ? (
+          <h1 className="text-xl font-semibold phone:w-4/5">{title}</h1>
+        ) : null}
+        <TabsList className="phone:order-1">
           <TabsTrigger value="week">Week</TabsTrigger>
           <TabsTrigger value="whole">Whole program</TabsTrigger>
         </TabsList>
@@ -328,7 +344,7 @@ function OrderMenu({ turns, onTurns }: { turns: boolean; onTurns: (turns: boolea
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="outline" size="sm">
+        <Button variant="outline" size="sm" className="phone:order-1">
           {ORDERS.find((o) => o.id === now)?.name}
           <ChevronDownIcon aria-hidden className="size-3.5" />
         </Button>

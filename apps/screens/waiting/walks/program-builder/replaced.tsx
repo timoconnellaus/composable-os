@@ -27,7 +27,8 @@ export function ReplacedLines({ week, workout }: { week: Workout[]; workout?: Wo
       <span className="font-medium">
         {on} has {name || "another workout"} instead
       </span>
-      <Button variant="outline" size="sm" onClick={onOpen}>
+      {/* Over the heading, which opens the workout wherever it is pressed. */}
+      <Button variant="outline" size="sm" className="relative z-10" onClick={onOpen}>
         Open {on}
       </Button>
     </p>

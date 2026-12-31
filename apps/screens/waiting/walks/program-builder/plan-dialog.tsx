@@ -141,7 +141,8 @@ export function PlanDialog({
   );
 }
 
-function Stepper({
+/** A choice made a step at a time. */
+export function Stepper({
   label,
   text,
   less,

@@ -97,6 +97,9 @@ export function ClassPlanPage({
   look: { zoom, from },
   onLook,
   actionsFor,
+  onStream,
+  onAddClass,
+  onAddStream,
   ...actions
 }: Actions & {
   streams: Stream[];
@@ -106,6 +109,9 @@ export function ClassPlanPage({
   look: Look;
   onLook: (look: Look) => void;
   actionsFor: (c: GymClass) => CardAction[];
+  onStream: (stream: Stream) => void;
+  onAddClass: (stream: Stream) => void;
+  onAddStream: () => void;
 }) {
   const scroller = useRef<HTMLDivElement>(null);
   /** How wide the calendar is on the screen, next to the names. */
@@ -216,10 +222,32 @@ export function ClassPlanPage({
             </div>
             {streams.map((s) => (
               <section key={s.id} aria-label={s.name} className="border-b border-border pt-4 pb-2">
-                <h2 className={cn(NAME, "mb-1 flex items-center gap-2 font-semibold")}>
-                  <ClassIcon look={s} />
-                  {s.name}
-                </h2>
+                <div className={cn(NAME, "mb-1 flex items-center justify-between gap-1")}>
+                  <h2 className="min-w-0 font-semibold">
+                    <button
+                      type="button"
+                      aria-label={`Edit ${s.name}`}
+                      className={cn(
+                        "flex max-w-full cursor-pointer items-center gap-2 rounded-sm hover:underline phone:min-h-11",
+                        RING,
+                      )}
+                      onClick={() => onStream(s)}
+                    >
+                      <ClassIcon look={s} />
+                      <span className="truncate">{s.name}</span>
+                    </button>
+                  </h2>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    aria-label={`Add a class to ${s.name}`}
+                    className="px-2 text-muted-foreground phone:min-h-11"
+                    onClick={() => onAddClass(s)}
+                  >
+                    <PlusIcon aria-hidden />
+                    Add class
+                  </Button>
+                </div>
                 {classes
                   .filter((c) => c.stream === s.id)
                   .map((c) => (
@@ -235,6 +263,12 @@ export function ClassPlanPage({
                   ))}
               </section>
             ))}
+            <div className={cn(NAME, "py-4")}>
+              <Button variant="outline" onClick={onAddStream}>
+                <PlusIcon aria-hidden />
+                Add stream
+              </Button>
+            </div>
           </div>
         ) : null}
       </div>

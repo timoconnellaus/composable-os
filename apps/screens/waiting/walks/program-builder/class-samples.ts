@@ -203,7 +203,7 @@ export const CLASSES: GymClass[] = [
   cls(
     "Barbell basics",
     "strength",
-    days([0, 2, 4], "6:00 am"),
+    days([0, 2, 4], "06:00"),
     [
       program("Strong start", -2, [
         phase("base", 4, barbell("4 8")),
@@ -221,14 +221,14 @@ export const CLASSES: GymClass[] = [
       ]),
     ],
   ),
-  cls("Kettlebells", "strength", days([1, 3], "5:30 pm"), [
+  cls("Kettlebells", "strength", days([1, 3], "17:30"), [
     // Three over two classes a week, so they take turns.
     { ...program("Swing and carry", -2, [phase("base", 6, kettlebells())]), turns: true },
   ]),
   cls(
     "Daily workout",
     "fitness",
-    [...days([0, 1, 2, 3, 4], "6:00 am", "9:30 am", "5:30 pm"), ...days([5], "8:00 am")],
+    [...days([0, 1, 2, 3, 4], "06:00", "09:30", "17:30"), ...days([5], "08:00")],
     [],
     daily,
   ),
@@ -236,7 +236,7 @@ export const CLASSES: GymClass[] = [
     cls(
       "Sunrise conditioning",
       "fitness",
-      days([0, 1, 2, 3, 4, 5], "5:15 am"),
+      days([0, 1, 2, 3, 4, 5], "05:15"),
       [
         program("Summer engine", -1, [
           phase(
@@ -269,7 +269,7 @@ export const CLASSES: GymClass[] = [
   cls(
     "Lunchtime circuits",
     "fitness",
-    days([1, 3], "12:15 pm"),
+    days([1, 3], "12:15"),
     [],
     [
       lunch(-1, "Rowing", [block("Row", ["Row 5 500"]), block("Core", ["Plank 3 0:40"])]),
@@ -280,5 +280,5 @@ export const CLASSES: GymClass[] = [
       ]),
     ],
   ),
-  cls("Deep stretch", "mobility", days([1], "9:30 am")),
+  cls("Deep stretch", "mobility", days([1], "09:30")),
 ];

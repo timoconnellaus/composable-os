@@ -1,5 +1,13 @@
 // What the gym's classes do on the calendar. A class is dates: a program fills in some of them, and a workout can be written on any.
-import { addDays, type Look, mondayOf, weekdayOf, weeksBetween } from "../model.ts";
+import {
+  addDays,
+  clock,
+  type Look,
+  mondayOf,
+  type Row,
+  weekdayOf,
+  weeksBetween,
+} from "../model.ts";
 import { copyOfWeek, newWorkout, type Week, withoutWorkout } from "./blocks.ts";
 import {
   DAYS,
@@ -34,8 +42,10 @@ export interface GymClass {
   id: string;
   name: string;
   stream: string;
-  /** The days it is on, Monday being 0, each with its times. */
+  /** The days it is on, Monday being 0, each with its times ("17:30"). */
   days: { day: number; times: string[] }[];
+  /** As they were last typed, with how long each is. */
+  rows?: Row[];
   /** In the order they run, never two at once. Each fills the days its workouts are on. */
   programs: ClassProgram[];
   /** Workouts written for dates, by the Monday of their week. One is done in place of a program's. */
@@ -265,6 +275,39 @@ export function emptyFrom(c: GymClass, from: string, to: string): string {
 /** The Mondays a program can start on, for a year. */
 export const freeMondays = (c: GymClass) =>
   Array.from({ length: 52 }, (_, i) => addDays(THIS_WEEK, 7 * i)).filter((m) => !programAt(c, m));
+/** The Mondays a program fits on if it is moved, for a year. */
+export function mondaysFor(c: GymClass, program: ClassProgram): string[] {
+  const others = { ...c, programs: c.programs.filter((p) => p !== program) };
+  return freeMondays(others).filter((m) => {
+    const end = addDays(m, 7 * lengthOf(program.phases));
+    return !others.programs.some((p) => p.from < end && endOf(p) > m);
+  });
+}
+/** On other days. What was on a day it no longer has goes to the day that took its place, from this week on. */
+export function withNewDays(c: GymClass, days: GymClass["days"]): GymClass {
+  const next = days.map((d) => d.day);
+  const gone = classDays(c).filter((d) => !next.includes(d));
+  const added = next.filter((d) => !classDays(c).includes(d));
+  if (gone.length === 0) return { ...c, days };
+  const to = new Map(gone.map((d, i) => [d, added[i]]));
+  const moved = (its: Week): Week => ({
+    ...its,
+    workouts: its.workouts.map(({ days: had, ...w }) => {
+      const now = had?.map((d) => (to.has(d) ? to.get(d) : d)).filter((d) => d !== undefined);
+      return now && now.length > 0 ? { ...w, days: now.toSorted((a, b) => a - b) } : w;
+    }),
+  });
+  return {
+    ...c,
+    days,
+    programs: c.programs.map((p) =>
+      p.turns || endOf(p) <= THIS_WEEK ? p : { ...p, phases: eachWeek(p.phases, moved) },
+    ),
+    own: Object.fromEntries(
+      Object.entries(c.own).map(([monday, its]) => [monday, monday < THIS_WEEK ? its : moved(its)]),
+    ),
+  };
+}
 /** Where the next program can start: after all that is planned. */
 export function nextStart(c: GymClass): string {
   const last = c.programs.at(-1);
@@ -384,7 +427,7 @@ export function withTurns(c: GymClass, p: ClassProgram, turns: boolean): ClassPr
 
 const inWords = (list: string[]) =>
   list.length < 2 ? list.join("") : `${list.slice(0, -1).join(", ")} and ${list.at(-1)}`;
-export const timesText = (times: string[]) => inWords(times);
+export const timesText = (times: string[]) => inWords(times.map(clock));
 /** "Mon, Wed, Fri", "Mon to Sat". */
 export function daysText(c: GymClass): string {
   const days = c.days.map((d) => d.day);

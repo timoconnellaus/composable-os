@@ -3,11 +3,13 @@ import { Button } from "@composable-os/ui/components/button";
 import { toast } from "@composable-os/ui/components/sonner";
 import { ChevronLeftIcon } from "lucide-react";
 import { type ReactNode, useState } from "react";
+import { firstLook } from "../looks.ts";
 import { addDays, dateLine, mondayOf, weekdayOf, weeksBetween } from "../model.ts";
 import { ClassIcon } from "../parts.tsx";
 import { copyOfWeek, onlyWorkout, type Week, withoutWorkout } from "./blocks.ts";
 import { ClassDate } from "./class-date.tsx";
 import { daysName, hasExercises, movedTo, shortDay, together, withoutThose } from "./class-days.ts";
+import { ClassDialog, StartDialog, StreamDialog } from "./class-dialogs.tsx";
 import {
   afterEachOther,
   anyDay,
@@ -24,14 +26,17 @@ import {
   type GymClass,
   isWritten,
   lengthOf,
+  mondaysFor,
   mostWorkouts,
   nameOf,
   nextStart,
   replacedIn,
+  type Stream,
   THIS_WEEK,
   timesText,
   weeksLine,
   withDaysKept,
+  withNewDays,
   withOwn,
   withoutBlank,
   withTurns,
@@ -66,6 +71,7 @@ type At = { cls: string } & (
 /** Kept by the page, so it is all still there after a look at something else. */
 export function useClasses(phone: boolean) {
   const [classes, setClasses] = useState(CLASSES);
+  const [streams, setStreams] = useState(STREAMS);
   const [look, setLook] = useState<Look>(() => ({
     zoom: "weeks",
     from: aroundToday("weeks", phone),
@@ -83,7 +89,7 @@ export function useClasses(phone: boolean) {
     );
     open(next);
   };
-  return { classes, setClasses, look, setLook, at, setAt };
+  return { classes, setClasses, streams, setStreams, look, setLook, at, setAt };
 }
 
 /** In order they are Workout 1, Workout 2 and so on, and say when they are next on. */
@@ -116,7 +122,7 @@ export function ClassPages({
   things,
   labels,
   onLabel,
-  state: { classes, setClasses, look, setLook, at, setAt },
+  state: { classes, setClasses, streams, setStreams, look, setLook, at, setAt },
   saveAction,
 }: {
   phone: boolean;
@@ -127,6 +133,9 @@ export function ClassPages({
   saveAction: (phases: Phase[]) => CardAction;
 }): ReactNode {
   const [planning, setPlanning] = useState<{ cls: string; from: string }>();
+  /** The class or stream being added or changed. */
+  const [editing, setEditing] = useState<{ stream: string; cls?: GymClass } | { look: Stream }>();
+  const [starting, setStarting] = useState(false);
   const put = (id: string, change: (c: GymClass) => GymClass) =>
     setClasses((all) => all.map((c) => (c.id === id ? change(c) : c)));
   /** Changes a class, saying so with a way back. */
@@ -138,6 +147,21 @@ export function ClassPages({
         onClick: () => {
           leaveToast();
           put(c.id, () => c);
+        },
+      },
+    });
+  };
+  /** Changes which classes and streams there are, with a way back. */
+  const sayAll = (said: string, next: { classes?: GymClass[]; streams?: Stream[] }) => {
+    if (next.classes) setClasses(next.classes);
+    if (next.streams) setStreams(next.streams);
+    toast(said, {
+      action: {
+        label: "Undo",
+        onClick: () => {
+          leaveToast();
+          if (next.classes) setClasses(classes);
+          if (next.streams) setStreams(streams);
         },
       },
     });
@@ -170,7 +194,7 @@ export function ClassPages({
   );
 
   const open = classes.find((c) => c.id === at?.cls);
-  const stream = STREAMS.find((s) => s.id === open?.stream);
+  const stream = streams.find((s) => s.id === open?.stream);
   const day = open && at && "date" in at ? dayOn(open, at.date) : undefined;
   if (open && day) {
     const { date, from } = day;
@@ -254,12 +278,17 @@ export function ClassPages({
         {back}
         <p className="flex items-center gap-2 text-muted-foreground">
           {stream ? <ClassIcon look={stream} /> : null}
-          {program.name ? `${open.name}, ` : null}
-          {dateLine(program.from)} to {dateLine(addDays(endOf(program), -1))}
+          {open.name}, {dateLine(program.from)} to {dateLine(addDays(endOf(program), -1))}
         </p>
         <DayNamesContext value={namesIn(open, program)}>
           <Program
-            title={program.name || open.name}
+            title={program.name}
+            onTitle={(name) =>
+              put(
+                open.id,
+                putProgram(program.id, (p) => ({ ...p, name })),
+              )
+            }
             from={program.from}
             week={at.week ?? weeksBetween(program.from, THIS_WEEK)}
             workout={at.workout}
@@ -281,6 +310,15 @@ export function ClassPages({
             {...{ labels, onLabel }}
             actions={[
               saveAction(program.phases),
+              // One that has started stays where it is.
+              ...(program.from > TODAY
+                ? [
+                    {
+                      label: "Change when it starts",
+                      onSelect: () => setTimeout(() => setStarting(true)),
+                    },
+                  ]
+                : []),
               {
                 label: "Remove from the class plan",
                 onSelect: () => remove(open, program, `${nameOf(program)} removed`),
@@ -288,6 +326,24 @@ export function ClassPages({
             ]}
           />
         </DayNamesContext>
+        {starting ? (
+          <StartDialog
+            name={program.name || "the program"}
+            from={program.from}
+            weeks={lengthOf(program.phases)}
+            starts={mondaysFor(open, program)}
+            onClose={() => setStarting(false)}
+            onSave={(from) => {
+              setStarting(false);
+              if (from !== program.from)
+                say(
+                  open,
+                  `${nameOf(program)} starts ${dateLine(from)}`,
+                  putProgram(program.id, (p) => ({ ...p, from })),
+                );
+            }}
+          />
+        ) : null}
       </div>
     );
   }
@@ -324,8 +380,7 @@ export function ClassPages({
   return (
     <>
       <ClassPlanPage
-        streams={STREAMS}
-        {...{ classes, labels, phone, look }}
+        {...{ streams, classes, labels, phone, look }}
         onLook={setLook}
         onProgram={(c, p) => setAt({ cls: c.id, program: p.id })}
         onDate={(c, date) => setAt({ cls: c.id, date })}
@@ -352,9 +407,69 @@ export function ClassPages({
                   },
                 ]
               : []),
+            {
+              label: "Edit class",
+              onSelect: () => setTimeout(() => setEditing({ stream: c.stream, cls: c })),
+            },
           ];
         }}
+        onStream={(s) => setEditing({ look: s })}
+        onAddStream={() =>
+          setEditing({ look: { ...firstLook(streams), id: crypto.randomUUID(), name: "" } })
+        }
+        onAddClass={(s) => setEditing({ stream: s.id })}
       />
+      {editing && "stream" in editing ? (
+        <ClassDialog
+          {...{ streams, cls: editing.cls, stream: editing.stream }}
+          taken={classes.filter((c) => c !== editing.cls).map((c) => c.name)}
+          onClose={() => setEditing(undefined)}
+          onSave={({ days, ...details }) => {
+            const { cls } = editing;
+            setEditing(undefined);
+            if (cls)
+              say(cls, `${details.name} saved`, (c) => ({ ...withNewDays(c, days), ...details }));
+            else
+              sayAll(`${details.name} added`, {
+                classes: [
+                  ...classes,
+                  { ...details, days, id: crypto.randomUUID(), programs: [], own: {}, filled: {} },
+                ],
+              });
+          }}
+          onEnd={() => {
+            setEditing(undefined);
+            sayAll(`${editing.cls?.name} ended`, {
+              classes: classes.filter((c) => c !== editing.cls),
+            });
+          }}
+        />
+      ) : null}
+      {editing && "look" in editing ? (
+        <StreamDialog
+          stream={editing.look}
+          isNew={!streams.includes(editing.look)}
+          taken={streams.filter((s) => s !== editing.look).map((s) => s.name)}
+          onClose={() => setEditing(undefined)}
+          onSave={(next) => {
+            const had = streams.includes(editing.look);
+            setEditing(undefined);
+            sayAll(`${next.name} ${had ? "saved" : "added"}`, {
+              streams: had ? streams.map((s) => (s.id === next.id ? next : s)) : [...streams, next],
+            });
+          }}
+          onRemove={
+            streams.includes(editing.look) && !classes.some((c) => c.stream === editing.look.id)
+              ? () => {
+                  setEditing(undefined);
+                  sayAll(`${editing.look.name} removed`, {
+                    streams: streams.filter((s) => s !== editing.look),
+                  });
+                }
+              : undefined
+          }
+        />
+      ) : null}
       {planning && planned ? (
         <PlanDialog
           name={planned.name}
