@@ -469,8 +469,17 @@ words are the gym's to write.
 lists the last three hours. A coach's account does not have it. A check-in tablet is a device enrolled
 for Check-in in Settings → Devices; it says "Welcome" and a first name, or "Please see the desk".
 Whatever counts how often a member comes reads visits, never class ticks. Members are never told how
-busy it is. The demo gym has a code, an off-peak plan and members checked in (`demo/door.ts`). Guests are a
-later piece.
+busy it is. The demo gym has a code, an off-peak plan and members checked in (`demo/door.ts`).
+**Guests** (stage 181, ADRs 2410 to 2413). Settings → Guests, off until a gym turns it on: how many at a time
+(1), how often the same person can come (3 times in 12 months, whoever brings them, and a room or class type
+can have its own, such as once ever), the youngest (16), whether the member has to be there (yes), free ones
+for each plan (none), then a visit from chosen passes or a price. Members press "Bring someone" on a class, on
+a room they booked, or in Account, "Bring a friend". The friend has a page of the gym's to fill in, sign and get the
+door code from. Nobody is texted. Who's in now has Guests today and "Bring a guest"; the class list says
+"Guest of Priya" and when to check an ID. A price is asked for two hours after the class, only if they came. The
+demo gym has guests on. A place given away for being late goes for a guest too, and "Let in" puts the visit on
+again. The friend's page asks whom to call in an emergency as the gym asks its members. Not built: a late fee
+for a guest.
 **Linked doors** (stage 190, ADRs 2500 to 2504) are the third way in on Getting in, once a lock company is
 connected. Only a made-up company exists: no real lock has been tried. Settings → Getting in → Doors turns
 each door on, after someone ticks that people can always get out, and says who it is for. Members press "Open

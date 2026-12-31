@@ -3850,6 +3850,15 @@ only to someone who may come in now, and to an admin who asks. Never in a messag
 answer. The button that shows it is **Get in**.
 _Avoid_: PIN (a Person's own), access code, tonight's code
 
+### Guest
+
+(stage 181, ADRs 2410 to 2413)
+
+A Person a member brings: to a class, to a room the member booked, or for a visit. Each time is one
+**guest visit** (`core_guest_visit`). They have a link of their own for it, come in while the member is there,
+and count as the same Person whoever brings them. Settings → Guests holds the rules.
+_Avoid_: plus one, buddy, visitor (somebody not signed in); a guest at an event has a ticket (stage 183)
+
 ### Linked door
 
 (stage 190, ADRs 2500 and 2503)

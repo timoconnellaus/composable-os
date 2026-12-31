@@ -97,6 +97,7 @@ export function memberTabs({
   door,
   where,
   pay,
+  guests,
   sections = [],
   rows = [],
   ...account
@@ -144,6 +145,11 @@ export function memberTabs({
   where?: ComponentProps<typeof GetInButton>["where"];
   /** Paying by card in the app for a class nothing they hold covers (stage 171). */
   pay?: PayInApp;
+  /**
+   * `createGuestsHooks`. With it, a member whose plan lets them can bring somebody to a class or a
+   * visit, and Account has Bring a friend (stage 181).
+   */
+  guests?: AccountProps["guests"];
 } & Omit<AccountProps, "title" | "onBook" | "onSignOut" | "childAgreed">): readonly [
   AppTab<MemberTab>,
   ...AppTab<MemberTab>[],
@@ -245,6 +251,7 @@ export function memberTabs({
                     coaches={coaches}
                     pay={pay}
                     photos={photos}
+                    guests={guests}
                     onOneToOne={
                       book.some((part) => part?.key === ONE_TO_ONES)
                         ? () => toPart("book", ONE_TO_ONES)
@@ -273,6 +280,7 @@ export function memberTabs({
             openAt={context.at}
             pay={pay}
             photos={photos}
+            guests={guests}
             seeClasses={{ label: bookLabel, onPress: () => context.open("book") }}
           />
         ),
@@ -294,6 +302,7 @@ export function memberTabs({
         const screen = (own: AccountRow[]) => (
           <Account
             {...account}
+            guests={guests}
             onBook={{ label: bookLabel, onPress: () => open("book") }}
             bookings={bookings}
             title={t("gym.app.titleAccount")}

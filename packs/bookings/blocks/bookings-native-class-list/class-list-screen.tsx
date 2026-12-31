@@ -14,8 +14,10 @@ import type {
   RollDevice,
 } from "@composable-os/pack-bookings/client";
 import {
+  checkIdLabel,
   classTime,
   gearToHandOver,
+  guestOfLabel,
   missingLabel,
   noPhotosLabel,
   toSignLabel,
@@ -197,8 +199,10 @@ function ClassRoster({
                 const told = personId !== null && calling === personId ? care.data : undefined;
                 const marks = [
                   ...marksOf(booking),
+                  guestOfLabel(booking.care),
                   noPhotosLabel(booking.care),
                   toSignLabel(booking.care),
+                  checkIdLabel(booking.care),
                 ].filter(Boolean);
                 return (
                   <View key={booking.id}>

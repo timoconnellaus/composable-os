@@ -98,6 +98,7 @@ import {
   cancelChildren,
   childrenThere,
   goesToo,
+  guestsGoToo,
   namesList,
   pairRefusal,
   withInput,
@@ -1863,6 +1864,8 @@ export const cancel = defineTool({
     // A drop-in (ADR 0560) gets its money back, not a use: read which this booking is.
     let dropIn = false;
     let adultToo: AdultToo | null = null;
+    // Whom they bring to it, by first name: their places go too.
+    let guests: string[] = [];
     // A parent cancelling a child's reads the child's name.
     let child: string | null = null;
     // What they get for each booking it cancels, where the business gives make-ups (stage 182): said
@@ -1890,6 +1893,7 @@ export const cancel = defineTool({
           : inTime(done),
         gives.also,
         adultToo && goesToo(adultToo, done, late !== null),
+        !done && guests.length && guestsGoToo(guests),
       ];
       return {
         result: done ? state : ("preview" as const),
@@ -1924,11 +1928,13 @@ export const cancel = defineTool({
       // The host's dry run: the state "cancel" would enter now (ADR 0503), whose place goes too (ADR
       // 2271), and what a late one costs (ADR 2240), with the children's there with them.
       const asked = async () => {
-        const resolved = await ctx.ops.call<{ state: string; adultToo: typeof adultToo }>(
-          "state.resolve",
-          { object: BOOKING, id: input.bookingId, request: "cancel" },
-        );
+        const resolved = await ctx.ops.call<{
+          state: string;
+          adultToo: typeof adultToo;
+          guests?: string[];
+        }>("state.resolve", { object: BOOKING, id: input.bookingId, request: "cancel" });
         adultToo = resolved.adultToo;
+        guests = resolved.guests ?? [];
         if (resolved.state !== "late_cancelled") return null;
         return costOfAll(
           await Promise.all([own, ...children].map((one) => costOfCancel(ctx, one.id))),
@@ -4258,10 +4264,13 @@ const careMarks = z
       .describe("Whether photos of them may be used; null: not answered, or not asked here"),
     sign: z.enum(["due", "witness"]).nullable().describe("What a signature still waits for"),
     care: z.boolean().describe("There is somebody to call, or a child's care details (careOf)"),
+    guestOf: z.string().nullable().describe("Who brings them, for a customer's guest"),
+    checkId: z.boolean().describe("No photo is held of a guest, or of who said no to one"),
   })
   .nullable()
   .describe(
-    "Photos, signing and whether there is somebody to call: marks only. Null when not shown",
+    "Photos, signing, whether there is somebody to call, and who brings a guest: marks only. Null " +
+      "when not shown",
   );
 
 type CareMarks = NonNullable<z.infer<typeof careMarks>>;
@@ -4278,10 +4287,18 @@ async function careMarksOf(ctx: Ctx, classId: string, names: Map<string, string 
         sign: CareMarks["sign"];
         contact: boolean;
         details: boolean;
+        guestOf: string | null;
+        checkId: boolean;
       }[];
     }>("care.listMarks", { records: BOOKING, value: classId });
     for (const m of marks) {
-      out.set(m.personId, { photos: m.photos, sign: m.sign, care: m.contact || m.details });
+      out.set(m.personId, {
+        photos: m.photos,
+        sign: m.sign,
+        care: m.contact || m.details,
+        guestOf: m.guestOf,
+        checkId: m.checkId,
+      });
     }
   } catch (error) {
     if (!(error instanceof OpsCallError && error.code === "forbidden")) throw error;
@@ -4970,9 +4987,10 @@ export const careOf = defineTool({
 // --- Moving people and cancelling a class (step 7) ------------------------------------------------
 
 const moveRefusal = z
-  .enum(["not_booked", "same_class", "started"])
+  .enum(["not_booked", "same_class", "started", "guest"])
   .describe(
-    "not_booked: only a booked booking moves. same_class: it is already on that class. started: " +
+    "guest: it is the place of a guest, which goes with the booking of whoever brings them. " +
+      "not_booked: only a booked booking moves. same_class: it is already on that class. started: " +
       "its class has started; giving its use back is returnUse's.",
   );
 
@@ -5023,6 +5041,10 @@ export const move = defineTool({
     const state = text(old.values.state);
     if (state !== "booked") {
       return no("not_booked", `This booking is ${words(state)}: only a booked one moves.`);
+    }
+    // A guest is there with whoever brings them (stage 181): a place somewhere else is not theirs.
+    if (text(old.values.guestOf)) {
+      return no("guest", "This is a guest's place, so it can't be moved. Cancel it instead.");
     }
     if (text(old.values.class) === input.toClassId) {
       return no("same_class", "It is already booked on that class.");

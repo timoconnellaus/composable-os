@@ -2395,6 +2395,78 @@ export interface CoreAgreementLinkTable {
   created_at: string;
 }
 
+/** `core_guest_visit` (migration 2610, ADR 2410): one time a member brings one person. */
+export interface CoreGuestVisitTable {
+  id: string;
+  /** Who brings them; null once erased. */
+  member_id: Defaulted<string | null>;
+  person_id: string;
+  first_name: string;
+  last_name: Defaulted<string | null>;
+  email: Defaulted<string | null>;
+  mobile: Defaulted<string | null>;
+  location_id: string;
+  /** The location's own day, YYYY-MM-DD. */
+  day: string;
+  starts_at: Timestamp;
+  ends_at: Timestamp;
+  /** What they come to (a class); null for a plain visit. */
+  object_type: Defaulted<string | null>;
+  record_id: Defaulted<string | null>;
+  /** What it is of: its class type, or a room. */
+  thing_type: Defaulted<string | null>;
+  thing_id: Defaulted<string | null>;
+  /** The booking of who brings them. */
+  host_type: Defaulted<string | null>;
+  host_id: Defaulted<string | null>;
+  /** The guest's own booking. */
+  booking_type: Defaulted<string | null>;
+  booking_id: Defaulted<string | null>;
+  state: "coming" | "came" | "missed" | "cancelled";
+  pay: "free" | "pass" | "price" | "none" | "room";
+  amount: Defaulted<number | null>;
+  currency: Defaulted<string | null>;
+  /** The plan whose free one it is. */
+  plan_id: Defaulted<string | null>;
+  pass_type: Defaulted<string | null>;
+  pass_id: Defaulted<string | null>;
+  /** What they gave, as codes; JSON text. */
+  codes: Defaulted<string>;
+  token_hash: Defaulted<string | null>;
+  token_until: Defaulted<Timestamp | null>;
+  links_sent: Defaulted<number>;
+  /** Merged with somebody else: the link the member was given ended. */
+  link_ended: Defaulted<boolean>;
+  ready_at: Defaulted<Timestamp | null>;
+  by_user: Defaulted<string | null>;
+  /** JSON text: the rules staff let past. */
+  passed: Defaulted<string>;
+  reason: Defaulted<string | null>;
+  cancelled_at: Defaulted<Timestamp | null>;
+  cancelled_why: Defaulted<"member" | "staff" | "booking" | "class" | "late" | null>;
+  settled_at: Defaulted<Timestamp | null>;
+  created_at: Timestamp;
+  updated_at: Timestamp;
+}
+
+/** Migration 2610 (ADR 2412): the host's own emails about guests. */
+export interface CoreGuestMailTable {
+  id: string;
+  what: "link" | "off" | "off_member";
+  visit_id: string;
+  to_address: string;
+  token: Defaulted<string | null>;
+  state: "queued" | "sending" | "sent" | "waiting" | "failed" | "cancelled";
+  send_key: string;
+  attempts: Defaulted<number>;
+  next_at: Defaulted<Timestamp | null>;
+  claimed_at: Defaulted<Timestamp | null>;
+  sent_at: Defaulted<Timestamp | null>;
+  pending_action_id: Defaulted<string | null>;
+  error: Defaulted<string | null>;
+  created_at: Timestamp;
+}
+
 /** Migration 2580 (stage 178): the host's own emails about waivers. */
 export interface CoreWaiverMailTable {
   id: string;
@@ -7069,6 +7141,8 @@ export interface CoreDatabase {
   core_agreement_witness: CoreAgreementWitnessTable;
   core_agreement_link: CoreAgreementLinkTable;
   core_waiver_mail: CoreWaiverMailTable;
+  core_guest_visit: CoreGuestVisitTable;
+  core_guest_mail: CoreGuestMailTable;
   core_photo_consent: CorePhotoConsentTable;
   core_emergency_contact: CoreEmergencyContactTable;
   core_care_detail: CoreCareDetailTable;

@@ -27,6 +27,7 @@ import { Sheet } from "../native-base/sheet.tsx";
 import { Text } from "../native-base/text.tsx";
 import { theme } from "../native-base/theme.ts";
 import { BirthDateStep } from "../native-birth-date/birth-date-step.tsx";
+import { type BringHooks, useBringSomeone } from "../native-guests/bring-someone.tsx";
 import { Foot, WhenPart } from "./book-room.tsx";
 
 export function MyRoomPage({
@@ -41,6 +42,7 @@ export function MyRoomPage({
   state,
   toPhone,
   said,
+  guests,
 }: {
   bookings: Pick<
     BookingsHooks,
@@ -67,6 +69,8 @@ export function MyRoomPage({
   toPhone?: { label: string; onPress: () => void } | null;
   /** What was just done here, said for a few seconds. */
   said?: string | null;
+  /** Bringing somebody to it, for the member's own (stage 181). */
+  guests?: BringHooks | undefined;
 }) {
   const run = useRoomChange({ useState }, bookings, one, { changed: onChanged, stale: onStale });
   const bring = useBring(
@@ -76,6 +80,15 @@ export function MyRoomPage({
     { locked: Date.parse(one.startsAt) <= Date.now(), who: forName ?? null },
   );
   const title = whereLabel(one) || t("gym.room.room");
+  const guest = useBringSomeone(
+    guests,
+    !forName && one.state === "booked" && Date.parse(one.startsAt) > Date.now()
+      ? { object: "bookings.roombooking", id: one.id }
+      : null,
+    title,
+    onStale,
+  );
+  if (guest.page) return guest.page;
   if (run.birth) {
     return (
       <BirthDateStep
@@ -119,6 +132,7 @@ export function MyRoomPage({
           ) : null
         }
       >
+        {run.guests ? <Text tone="muted">{run.guests}</Text> : null}
         <WhenPart run={run} prices={one.owes !== null && !one.included && pricesDiffer(run.days)} />
       </Page>
     );
@@ -152,6 +166,9 @@ export function MyRoomPage({
         {booked && !one.freeUntil && !over ? <Text tone="muted">{roomTooLate(one)}</Text> : null}
         <WhatToBring bring={bring} />
         {bring.line ? <Text tone="muted">{bring.line}</Text> : null}
+        {guest.rows.map((row) => (
+          <Button key={row.label} quiet size="large" label={row.label} onPress={row.onPress} />
+        ))}
         {toPhone ? (
           <Button quiet size="large" label={toPhone.label} onPress={toPhone.onPress} />
         ) : null}
@@ -188,7 +205,7 @@ export function MyRoomPage({
       >
         {run.asking ? (
           <View style={styles.sheet}>
-            <Text>{t("gym.room.cancelLine")}</Text>
+            <Text>{[t("gym.room.cancelLine"), run.guests].filter(Boolean).join(" ")}</Text>
             {one.open ? (
               <Button
                 size="large"

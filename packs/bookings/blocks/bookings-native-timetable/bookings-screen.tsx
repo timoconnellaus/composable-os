@@ -34,6 +34,7 @@ import { PageSkeleton } from "../native-base/page-skeleton.tsx";
 import { Screen } from "../native-base/screen.tsx";
 import { Text } from "../native-base/text.tsx";
 import { useWholeScreen } from "../native-base/whole-screen.ts";
+import { type BringHooks, useBringSomeone } from "../native-guests/bring-someone.tsx";
 import { PayStep, usePayOffer } from "../native-pay/pay-step.tsx";
 import { useAnswerPlace } from "./answer-place.ts";
 import { useBookingCancel } from "./cancel-booking.ts";
@@ -127,6 +128,20 @@ export function bookingFacts(booking: MyBooking, now = Date.now()): ClassViewFac
   return facts;
 }
 
+/** Their own place in a class still to come, there in person: they can bring somebody (stage 181). */
+export function canBringTo(
+  booking: MyBooking,
+  now: number,
+): booking is MyBooking & { classId: string } {
+  return (
+    Boolean(booking.classId) &&
+    booking.state === "booked" &&
+    booking.classState !== "cancelled" &&
+    !booking.online?.joining &&
+    Date.parse(booking.startsAt ?? "") > now
+  );
+}
+
 export function BookingsScreen({
   title = t("gym.app.titleBookings"),
   bookings,
@@ -134,6 +149,7 @@ export function BookingsScreen({
   seeClasses,
   pay,
   photos,
+  guests,
 }: {
   /** The screen's title, which an opened booking's way back names. */
   title?: string;
@@ -146,6 +162,8 @@ export function BookingsScreen({
   pay?: PayInApp | undefined;
   /** Opens the pictures of who is going. Their initials without it. */
   photos?: FaceHooks | undefined;
+  /** `createGuestsHooks`. With it, a member whose plan lets them can bring somebody (stage 181). */
+  guests?: BringHooks | undefined;
 }) {
   const mine = bookings.useMyBookings({});
   const [openId, setOpenId] = useState<string | null>(openAt ?? null);
@@ -190,6 +208,13 @@ export function BookingsScreen({
     { locked: Date.parse(opened?.startsAt ?? "") <= now },
   );
 
+  const guest = useBringSomeone(
+    guests,
+    opened && canBringTo(opened, now) ? { object: "bookings.class", id: opened.classId } : null,
+    opened?.title ?? "Class",
+    () => void mine.refetch?.(),
+  );
+
   if (!mine.data)
     return (
       <Screen title={title}>
@@ -202,6 +227,7 @@ export function BookingsScreen({
         )}
       </Screen>
     );
+  if (guest.page) return guest.page;
   if (opened && unpaid && pay && offer?.on) {
     const over = (message: string) => {
       setOpenId(null);
@@ -235,6 +261,7 @@ export function BookingsScreen({
           className={opened.title ?? "Class"}
           when={classTime(opened)}
           facts={bookingFacts(opened, now)}
+          rows={guest.rows}
           going={
             <WhosGoing
               bookings={bookings}

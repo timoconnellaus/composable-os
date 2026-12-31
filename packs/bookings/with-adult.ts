@@ -161,6 +161,33 @@ export const goesToo = (adult: AdultToo, done: boolean, late = false): string =>
   return `${goes}${late ? ", with no fee of its own" : ""}${gets}.`;
 };
 
+/** Whose places go when a booking is cancelled or changed: said before they say yes to it. */
+export const guestsIn = z
+  .array(z.string())
+  .describe("The first names of the guests they bring to it, whose places go when it is changed");
+
+/** The guests whose places go with a booking when it is given up; nobody once it cannot be. */
+export async function guestsLosing(ctx: Ctx, object: string, id: string): Promise<string[]> {
+  try {
+    const found = await ctx.ops.call<{ guests?: string[] }>("state.resolve", {
+      object,
+      id,
+      request: "cancel",
+    });
+    return found.guests ?? [];
+  } catch (error) {
+    // Too late, or no longer booked, since the list was read.
+    if (error instanceof OpsCallError) return [];
+    throw error;
+  }
+}
+
+/** "Tom's place goes too." */
+export const guestsGoToo = (names: readonly string[]): string =>
+  names.length === 1
+    ? `${names[0]}'s place goes too.`
+    : `The places of ${namesList(names)} go too.`;
+
 /** Cancels the children's bookings before the adult's; one that cannot be stops there. */
 export async function cancelChildren(
   ctx: Ctx,

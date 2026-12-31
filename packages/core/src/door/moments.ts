@@ -6,6 +6,7 @@
 import { adultsOf } from "../ages/adults.ts";
 import { acceptancesOf, attachedDocuments, monthsBefore } from "../agreements/due.ts";
 import { addDaysToDate } from "../automations/cron.ts";
+import { openVisits } from "../guests/door.ts";
 import { openOn, staffedOn, stateAt, type Weekly } from "../opening/hours.ts";
 import type { HandlerContext } from "../operation.ts";
 import { loadOwingHold } from "../owing/hold-settings.ts";
@@ -86,7 +87,7 @@ export async function personMoments(
   span: Span,
 ): Promise<string[]> {
   const { db } = ctx;
-  const [held, stops, health, links, late, documents, adults] = await Promise.all([
+  const [held, stops, health, links, late, documents, adults, guest] = await Promise.all([
     db
       .selectFrom("core_allowance")
       .select(["object_type", "record_id", "valid_from", "valid_until", "zone"])
@@ -115,6 +116,7 @@ export async function personMoments(
     lateMoments(ctx, personId, places, span),
     askedAgain(ctx, personId, span),
     adultsGone(ctx, personId, booked, span),
+    guestMoments(ctx, personId, opensMost(places), span),
   ]);
   const pauses = await pausesPlanned(db, held);
   const opens = places.map((p) => p.door.opensBefore);
@@ -142,6 +144,7 @@ export async function personMoments(
     ...late,
     ...documents,
     ...adults,
+    ...guest,
     ...weeks,
   ].filter((at) => inside(span, at));
 }
@@ -189,6 +192,50 @@ async function adultsGone(
     .where("at", ">", iso(Date.parse(span.from) - long))
     .execute();
   return visits.map((v) => iso(Date.parse(v.at) + long));
+}
+
+const opensMost = (places: readonly PlaceFacts[]) => [
+  ...new Set(places.map((p) => p.door.opensBefore)),
+];
+
+/** When a visit a member brings them to opens a door, when it ends, when that member has left, and any hold of theirs. */
+async function guestMoments(
+  ctx: HandlerContext,
+  personId: string,
+  opens: readonly number[],
+  span: Span,
+): Promise<string[]> {
+  const until = Date.parse(span.until) + DAY_MS;
+  const visits = (await openVisits(ctx, personId)).filter(
+    (v) => Date.parse(v.ends_at) > Date.parse(span.from) && Date.parse(v.starts_at) < until,
+  );
+  if (!visits.length) return [];
+  const members = [...new Set(visits.flatMap((v) => v.member_id ?? []))];
+  const long = VISIT_HOURS * 3_600_000;
+  const [came, stops] = members.length
+    ? await Promise.all([
+        ctx.db
+          .selectFrom("core_visit")
+          .select("at")
+          .where("person_id", "in", members)
+          .where("at", ">", iso(Date.parse(span.from) - long))
+          .execute(),
+        ctx.db
+          .selectFrom("core_person_stop")
+          .select(["starts_at", "ends_at"])
+          .where("person_id", "in", members)
+          .where("ended_at", "is", null)
+          .execute(),
+      ])
+    : [[], []];
+  return [
+    ...visits.flatMap((v) => [
+      ...opens.map((minutes) => iso(Date.parse(v.starts_at) - minutes * 60_000)),
+      iso(Date.parse(v.ends_at)),
+    ]),
+    ...came.map((v) => iso(Date.parse(v.at) + long)),
+    ...stops.flatMap((s) => [s.starts_at, s.ends_at]).flatMap((at) => at ?? []),
+  ];
 }
 
 /** When something signed is to be signed again, within the span. */

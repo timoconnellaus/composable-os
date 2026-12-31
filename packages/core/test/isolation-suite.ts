@@ -255,6 +255,10 @@ export function isolationSuite(how: string, call: CallFn): void {
     return b.values[object]?.[field] ?? b.records[object]?.[0] ?? b.principal.personId;
   }
 
+  /** Whether what a call is "to" is a booking or a day (ADR 2410), not somebody a chat is with. */
+  const namesThing = (property: Property | undefined) =>
+    property?.anyOf?.some((p) => p.type === "object") ?? false;
+
   /** A harmless value for a property: what A would send about A's own record. */
   function benign(name: string, property: Property, object: string, required: boolean): unknown {
     if (name === "object") return object;
@@ -265,6 +269,9 @@ export function isolationSuite(how: string, call: CallFn): void {
     }
     if (!required) return undefined;
     if (isId(name)) return a.principal.personId;
+    // Bringing a guest (ADR 2410): somebody typed in, to a visit on a day.
+    if (name === "guest") return { firstName: "Tom" };
+    if (name === "to" && namesThing(property)) return { day: "2099-01-01" };
     if (name === "to") return "business";
     if (property.enum?.length) return property.enum[0];
     // A nullable value (a birthday, stage 53): null is the harmless one.
@@ -316,6 +323,10 @@ export function isolationSuite(how: string, call: CallFn): void {
     // Who a chat's message is to (stage 159): B's coach, B and B's child.
     if (name === "to") {
       return [theirCoach, b.principal.personId, ...b.dependants, GUESS_PERSON, "business"];
+    }
+    // Somebody "brought before": by B's records, B themselves, and a guess.
+    if (name === "guest") {
+      return [...theirs, b.principal.personId, GUESS].map((visitId) => ({ visitId }));
     }
     if (name === "ids") {
       const files = b.records.memberFile ?? [];
@@ -426,7 +437,11 @@ export function isolationSuite(how: string, call: CallFn): void {
     add(base);
     for (const name of Object.keys(properties)) {
       for (const value of [
-        ...hostile(name, object, definition),
+        ...(name === "to" && namesThing(properties[name])
+          ? Object.entries(b.records).flatMap(([kind, ids]) =>
+              ids.map((id) => ({ object: kind, id })),
+            )
+          : hostile(name, object, definition)),
         ...(properties[name]?.enum ?? []),
       ]) {
         add({ ...base, [name]: value });

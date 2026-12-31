@@ -18,6 +18,7 @@ import {
   createAccountHooks,
   createAgreementsHooks,
   createCreditHooks,
+  createGuestsHooks,
   createWarningsHooks,
 } from "@composable-os/client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -67,6 +68,7 @@ export function useAccount({
   | "agreements"
   | "alerts"
   | "credit"
+  | "guests"
   | "warnings"
   | "sections"
   | "websiteUrl"
@@ -94,6 +96,8 @@ export function useAccount({
       account: createAccountHooks({ useQuery, useMutation, useQueryClient }, session.api),
       agreements: createAgreementsHooks({ useQuery, useMutation }, session.api),
       credit: createCreditHooks({ useQuery, useMutation }, session.api),
+      // Bring a friend: Account's section, and the row on a class or a room they have booked.
+      guests: createGuestsHooks({ useQuery, useMutation }, session.api),
       warnings: createWarningsHooks({ useQuery, useMutation }, session.api),
       // The link a calendar app follows; its hooks are the Calendar tab's too.
       calendarLink: { calendar: calendarHooks(session), hostUrl },

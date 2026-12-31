@@ -11,7 +11,6 @@
 // The count is held by the write. Free ones are taken one at a time (an advisory lock for the
 // object), and the batch counts again once it has the lock, by the database's own
 // `core_same_people`, so two forms sent at once never give one person two.
-import { sha256Hex } from "@composable-os/db/digest";
 import {
   ageWords,
   FREE_FIRST_RULE,
@@ -25,15 +24,9 @@ import { ageOn } from "../ages/dates.ts";
 import { agesInForce, agesOfRecord } from "../ages/enforce.ts";
 import { loadAgeSettings } from "../ages/settings.ts";
 import { birthDateOf, businessDayAt, queueSetBirthDate } from "../ages/store.ts";
-import {
-  creatorFor,
-  foldAddress,
-  inviteCustomerStatement,
-  samePeople,
-} from "../customers/accounts.ts";
+import { creatorFor, inviteCustomerStatement, samePeople } from "../customers/accounts.ts";
 import { personForAddress, usableAddress } from "../customers/address-person.ts";
-import { peopleTyped, type Typed } from "../customers/same-person.ts";
-import { personNameKey } from "../duplicates/normalise.ts";
+import { codesOf, codesOfPerson, peopleTyped, type Typed } from "../customers/same-person.ts";
 import { NotFoundError, OperationError, ValidationError } from "../errors.ts";
 import { getObject } from "../fields/index.ts";
 import type { ObjectDefinition } from "../fields/types.ts";
@@ -58,6 +51,9 @@ type Db = HandlerContext["db"];
 const ADULT = 18;
 /** The most places one answer looks at. */
 export const FREE_FIRST_IDS = 100;
+
+/** What the codes of what they typed are kept for. */
+const FREE_FIRST_CODES = "free_first";
 
 export interface FreeFirst {
   object: ObjectDefinition;
@@ -162,65 +158,6 @@ export async function freeOnes(
   return new Set(open.filter((id) => !full.has(id)));
 }
 
-/** The last nine digits: as `peopleHoldingMobile` compares one the business's countries can't read. */
-const mobileTail = (number: string) => number.replace(/\D/g, "").slice(-9);
-
-/**
- * What somebody gives, as codes that find the same details again: the address folded, and each
- * mobile and the name with the date of birth (a mobile alone may be a family's).
- */
-async function codesOf(given: {
-  emails: readonly string[];
-  mobiles: readonly string[];
-  name: string | null;
-  birthDate: string | null;
-}): Promise<string[]> {
-  const { birthDate } = given;
-  const name = given.name ? personNameKey(given.name) : null;
-  const parts = [
-    ...given.emails.map((email) => `email:${foldAddress(email) ?? email}`),
-    ...(birthDate
-      ? [
-          ...given.mobiles
-            .map(mobileTail)
-            .filter((tail) => tail.length >= 8)
-            .map((tail) => `mobile:${tail}:${birthDate}`),
-          ...(name ? [`name:${name}:${birthDate}`] : []),
-        ]
-      : []),
-  ];
-  return Promise.all([...new Set(parts)].map((part) => sha256Hex(`free_first:${part}`)));
-}
-
-/** A signed-in customer's own details, as codes: they may have typed them before they signed in. */
-async function codesOfPerson(db: Db, personId: string, birthDate: string | null) {
-  const [emails, phones, person] = await Promise.all([
-    db
-      .selectFrom("core_person_emails")
-      .select("email")
-      .where("person_id", "=", personId)
-      .limit(20)
-      .execute(),
-    db
-      .selectFrom("core_person_phones")
-      .select("number")
-      .where("person_id", "=", personId)
-      .limit(20)
-      .execute(),
-    db
-      .selectFrom("core_person")
-      .select("display_name")
-      .where("id", "=", personId)
-      .executeTakeFirst(),
-  ]);
-  return codesOf({
-    emails: emails.map((row) => row.email),
-    mobiles: phones.map((row) => row.number),
-    name: person?.display_name ?? null,
-    birthDate,
-  });
-}
-
 /** As SQL, on `f`: one of these people's, or one got with any of these details. */
 function theirs(free: FreeFirst, people: RawBuilder<unknown>, codes: readonly string[]) {
   const { object, spec } = free;
@@ -254,7 +191,7 @@ export async function mayHaveFree(ctx: HandlerContext, free: FreeFirst): Promise
     ctx.db,
     free,
     [caller.personId, ...people.map((row) => row.person_id)],
-    await codesOfPerson(ctx.db, caller.personId, held?.birthDate ?? null),
+    await codesOfPerson(ctx.db, FREE_FIRST_CODES, caller.personId, held?.birthDate ?? null),
     ctx.now,
   ));
 }
@@ -399,8 +336,8 @@ export async function takeFree(ctx: HandlerContext, input: TakeFree): Promise<{ 
     ? [known, ...(await samePeople(ctx.db, known).execute()).map((row) => row.person_id)]
     : await peopleTyped(ctx.db, typed as Typed);
   const codes = typed
-    ? await codesOf({ ...typed, emails: [typed.email], mobiles: [typed.mobile] })
-    : await codesOfPerson(ctx.db, known as string, birthDate);
+    ? await codesOf(FREE_FIRST_CODES, { ...typed, emails: [typed.email], mobiles: [typed.mobile] })
+    : await codesOfPerson(ctx.db, FREE_FIRST_CODES, known as string, birthDate);
   if (await notNew(ctx.db, free, matched, codes, ctx.now)) throw firstVisitOnly(known !== null);
   if (typed && (await anyStopped(ctx, matched))) throw firstVisitOnly(false);
 

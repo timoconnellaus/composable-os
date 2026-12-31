@@ -93,7 +93,12 @@ const member = (answers: Answers = {}) =>
         "x.bookings.mine": { ...myWeek, bookings: [booking] },
         "x.bookings.repeats": { repeats: [] },
         "x.bookings.repeatFor": offer,
-        "x.bookings.changeOptions": { result: "options", until: null, classes: [klass] },
+        "x.bookings.changeOptions": {
+          result: "options",
+          until: null,
+          guests: [],
+          classes: [klass],
+        },
         ...answers,
       })}
     />,
@@ -144,6 +149,19 @@ describe("the member's bookings on the website", () => {
     expect(change).toHaveBeenCalledWith({ bookingId: "bk_1", toClassId: klass.id });
     await says("It filled up just now.");
     expect(document.querySelector("[role=dialog]")).toBeTruthy();
+  });
+
+  it("says that a guest's place goes too, before it is changed", async () => {
+    await member({
+      "x.bookings.changeOptions": {
+        result: "options",
+        until: null,
+        guests: ["Tom"],
+        classes: [klass],
+      },
+    });
+    await press("Change booking for Strength");
+    await says("Tom's place goes too.");
   });
 
   it("offers no other time once changing is no longer free", async () => {

@@ -232,6 +232,43 @@ describe("bookingConfirmed", () => {
     expect(h.gatekeeperCalls).toEqual([]);
   });
 
+  it("leaves telling a guest they are coming, or that it is off, to the host's own emails", async () => {
+    const theirs = booking({ id: "bkg_g", person: "per_tom", guestOf: "per_ann" });
+    const h = host({ "bookings.class": [CLASS], "bookings.booking": [theirs] });
+    await h.runAutomation("bookingConfirmed", {
+      record: { object: "bookings.booking", id: "bkg_g" },
+      change: { action: "created", diff: {} },
+    });
+    expect(asked(h)).toEqual([]);
+    const off = host({
+      "bookings.class": [{ ...CLASS, state: "cancelled" }],
+      "bookings.booking": [
+        booking({ state: "cancelled_by_us" }),
+        { ...theirs, state: "cancelled_by_us" },
+      ],
+    });
+    await off.runAutomation("classCancelled", {
+      record: { object: "bookings.class", id: "cls_1" },
+      change: { action: "updated", diff: { state: { before: "scheduled", after: "cancelled" } } },
+    });
+    expect(asked(off).map((send) => send.record)).toEqual(["bkg_1"]);
+  });
+
+  it("reminds a guest in words that ask for no account", async () => {
+    const h = host({
+      "bookings.class": [CLASS],
+      "bookings.booking": [booking({ id: "bkg_g", person: "per_tom", guestOf: "per_ann" })],
+    });
+    await h.runAutomation("classReminder", { record: { object: "bookings.class", id: "cls_1" } });
+    expect(asked(h)).toEqual([{ kind: "reminder", record: "bkg_g", message: "guest" }]);
+    for (const kind of ["change", "coachChange", "reminder"] as const) {
+      const { guest } = bookingsRoutineMail[kind].messages;
+      const all = JSON.stringify(guest);
+      expect(all).not.toContain("sign in");
+      expect(all).not.toContain("{link}");
+    }
+  });
+
   it("says a drop-in was paid, or a waiter moved in, and asks nothing for a correction", async () => {
     const records = {
       "bookings.class": [CLASS],

@@ -576,6 +576,8 @@ export interface AccountSectionEntry<Component = unknown> {
 export const BASE_SECTIONS = [
   { key: "calendar", label: "Calendar", order: 0 },
   { key: "orders", label: "Orders", order: 60 },
+  // Only for somebody whose plan lets them bring a guest.
+  { key: "guests", label: "Bring a friend", order: 62 },
   // In the product's words from the host ("Gym credit"); shown only once the host lists it.
   { key: "credit", label: "Credit", order: 65 },
   // Only for someone who was given one, or whose child was.
@@ -594,10 +596,11 @@ export const BASE_SECTIONS = [
 
 /**
  * The base sections not every customer has: nothing shows one before the host lists it
- * (`me.portal`). Credit is for someone who has some, or where there are gift cards; warnings for
+ * (`me.portal`). Guests are for somebody whose plan lets them bring one; credit is for
+ * someone who has some, or where there are gift cards; warnings for
  * someone who was given one; the calendar's two are for a business whose packs have things to book.
  */
-const WHEN_LISTED = ["payment", "credit", "warnings", "calendar", "calendarLink", "care"];
+const WHEN_LISTED = ["payment", "guests", "credit", "warnings", "calendar", "calendarLink", "care"];
 
 export type BaseSectionKey = (typeof BASE_SECTIONS)[number]["key"];
 

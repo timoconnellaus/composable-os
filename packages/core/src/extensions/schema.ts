@@ -31,6 +31,7 @@ import {
   formulaTypeOf,
   type GearManifest,
   type GivesManifest,
+  type GuestsManifest,
   type IntakeManifest,
   isDocumentType,
   isRestrictedField,
@@ -150,6 +151,8 @@ export interface ObjectDefinitionJson {
   gear?: GearManifest;
   bring?: BringManifest;
   bringOf?: BringOfManifest;
+  /** Members may bring somebody to it (stage 181, ADR 2410), as declared. */
+  guests?: GuestsManifest;
   lends?: LendsManifest;
   /** Who can have it, and records that mean someone has been here (stage 170, ADR 2300). */
   whoCan?: WhoCanManifest;
@@ -2014,6 +2017,7 @@ export function buildRegistry(state: SchemaState): Map<string, ObjectDefinition>
       ...(object.definition.gear ? { gear: object.definition.gear } : {}),
       ...(object.definition.bring ? { bring: object.definition.bring } : {}),
       ...(object.definition.bringOf ? { bringOf: object.definition.bringOf } : {}),
+      ...(object.definition.guests ? { guests: object.definition.guests } : {}),
       ...(object.definition.lends ? { lends: object.definition.lends } : {}),
       ...(object.definition.whoCan ? { whoCan: object.definition.whoCan } : {}),
       ...(object.definition.joined ? { joined: object.definition.joined } : {}),

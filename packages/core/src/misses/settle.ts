@@ -227,7 +227,7 @@ export async function settleMiss(
     }
     await save({ missOutcome: outcome, missFee: null }, false);
   }
-  if (personId && !(kind === "late" && booked.withChild))
+  if (personId && !booked.guest && !(kind === "late" && booked.withChild))
     await stopIfTooMany(ctx, object, id, booked, personId);
   return { id, outcome };
 }

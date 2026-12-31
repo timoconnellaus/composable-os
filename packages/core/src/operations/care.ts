@@ -44,6 +44,7 @@ import {
 } from "../care/store.ts";
 import { ForbiddenError, NotFoundError, OperationError, ValidationError } from "../errors.ts";
 import type { ObjectDefinition } from "../fields/types.ts";
+import { guestsOfRecord, whoseIdToCheck } from "../guests/shown.ts";
 import { locationOfRecord } from "../locations/index.ts";
 import { notifyStatements } from "../notifications/send.ts";
 import { defineOperation, type HandlerContext } from "../operation.ts";
@@ -521,7 +522,8 @@ export const careListMarks = defineOperation({
     "For a list a pack declares (healthNotes on its object: a class's bookings): marks for each " +
     "person on that list's own record. Whether photos of them may be used, whether something is " +
     "still to sign or to witness, and whether there is an emergency contact or a child's care " +
-    "details to open (person.careOnList), never what they say. Pack code inside a tool a person " +
+    "details to open (person.careOnList), never what they say; who brings a guest, and whose ID " +
+    "to check for want of a photo. Pack code inside a tool a person " +
     "called themselves only; every call is audited. Read-only.",
   input: z.object(onList),
   output: z.object({
@@ -532,6 +534,8 @@ export const careListMarks = defineOperation({
         sign: z.enum(["due", "witness"]).nullable().describe("What a signature still waits for"),
         contact: z.boolean().describe("There is someone to call"),
         details: z.boolean().describe("There are care details for this child"),
+        guestOf: z.string().nullable().describe("Who brings them, for somebody's guest"),
+        checkId: z.boolean().describe("No photo is held of a guest, or of who said no to one"),
       }),
     ),
   }),
@@ -541,7 +545,8 @@ export const careListMarks = defineOperation({
     const { ids, location } = await peopleOnList(ctx, input);
     if (!ids.length) return { marks: [] };
     const wanted = jsonList(ids);
-    const [settings, facts, photos, contacts, details] = await Promise.all([
+    const [guests, settings, facts, photos, contacts, details] = await Promise.all([
+      guestsOfRecord(ctx.db, input.value),
       loadCareSettings(ctx.db),
       peopleFacts(ctx.db, ids, ctx.now),
       photosOf(ctx.db, ids, ctx.now),
@@ -556,7 +561,10 @@ export const careListMarks = defineOperation({
         .where("person_id", "in", wanted)
         .execute(),
     ]);
-    const stands = await standings(ctx, facts, { location, takingPart: true });
+    const [stands, unseen] = await Promise.all([
+      standings(ctx, facts, { location, takingPart: true }),
+      whoseIdToCheck(ctx.db, ids, new Set(guests.keys()), ctx.now),
+    ]);
     return {
       marks: ids.map((personId) => {
         const documents = stands.get(personId)?.documents ?? [];
@@ -572,6 +580,8 @@ export const careListMarks = defineOperation({
           details:
             isMinor(facts.get(personId) ?? NO_PERSON) &&
             details.some((c) => c.person_id === personId),
+          guestOf: guests.get(personId) ?? null,
+          checkId: unseen.has(personId),
         };
       }),
     };

@@ -10,7 +10,7 @@ import {
   signingRefusal,
 } from "@composable-os/client";
 import { t } from "../messages/en.ts";
-import { type AdultAnswer, type AdultRefused, adultAsk } from "./adults.ts";
+import { type AdultAnswer, type AdultRefused, adultAsk, guestsGoLine } from "./adults.ts";
 import type { Bring } from "./bring.ts";
 import type { BookingsHooks, BookingsOperations } from "./index.ts";
 import { nearDay } from "./index.ts";
@@ -314,6 +314,8 @@ export function useBookingChange(
     failed: Boolean(options.error),
     again: () => void options.refetch?.(),
     classes: found?.result === "options" ? found.classes : [],
+    /** Whose place goes when it is changed: "Tom's place goes too.", or nothing. */
+    guests: found?.result === "options" ? guestsGoLine(found.guests) : "",
     to: change.isPending ? to : null,
     async changeTo(classId: string) {
       if (!bookingId || change.isPending) return;

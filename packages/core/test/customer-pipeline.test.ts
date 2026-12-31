@@ -130,6 +130,10 @@ describe("default closed (criterion 1)", () => {
       // Stage 183 (ADR 2433): a guest reads and signs by the link they were given.
       "guest.sign",
       "guest.view",
+      // Stage 181 (ADR 2412): a guest's own page, by the link they were sent.
+      "guest.visit",
+      "guest.visit.code",
+      "guest.visit.confirm",
       // Stage 35 step 8 (ADR 1640): an invoice read and paid by its link (or its quote's).
       "invoice.checkout",
       "invoice.view",
@@ -196,6 +200,12 @@ describe("default closed (criterion 1)", () => {
       // Getting in (stage 169, ADRs 2291 and 2292): may they come in now, and the door code.
       "me.getIn",
       "me.getIn.code",
+      // Stage 181 (ADR 2410): who they bring, and bringing somebody.
+      "me.guests",
+      "me.guests.bring",
+      "me.guests.cancel",
+      "me.guests.check",
+      "me.guests.link",
       // Stage 177 (ADR 2372): what a health form asks of the caller, or of a child they answer for,
       // and the letter they send. It never reads back what was answered.
       "me.health",
@@ -377,6 +387,10 @@ describe("default closed (criterion 1)", () => {
       // Stage 183 (ADR 2433): a guest reads and signs by the link they were given.
       "guest.sign",
       "guest.view",
+      // Stage 181 (ADR 2412): a guest's own page, by the link they were sent.
+      "guest.visit",
+      "guest.visit.code",
+      "guest.visit.confirm",
       // Stage 35 step 8 (ADR 1640): an invoice read and paid by its link (or its quote's).
       "invoice.checkout",
       "invoice.view",
@@ -765,6 +779,10 @@ describe("the closed handler context (ADR 0413)", () => {
       // Stage 183 (ADR 2433): a guest reads and signs by the link they were given.
       "guest.sign",
       "guest.view",
+      // Stage 181 (ADR 2412): a guest's own page, by the link they were sent.
+      "guest.visit",
+      "guest.visit.code",
+      "guest.visit.confirm",
       // Stage 39 step 4 (ADR 0753): the hand-over page's calls keep the database: a hand-over and
       // a record's acceptance are core tables, read for the request's own cookie only, and the
       // record's facts are the host's own change.
@@ -847,6 +865,12 @@ describe("the closed handler context (ADR 0413)", () => {
       // core tables, and the door's code, which only this operation opens.
       "me.getIn",
       "me.getIn.code",
+      // Stage 181 (ADR 2410): who they bring, and bringing somebody.
+      "me.guests",
+      "me.guests.bring",
+      "me.guests.cancel",
+      "me.guests.check",
+      "me.guests.link",
       // Stage 177 (ADR 2372): the checks have no records behind them for the seam to filter, so each
       // reads by whom the caller acts for (health/checks.ts).
       "me.health",

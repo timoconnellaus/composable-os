@@ -73,6 +73,7 @@ export interface NavItem {
     | "/settings/opening-hours"
     | "/settings/getting-in"
     | "/settings/warnings"
+    | "/settings/guests"
     | "/settings/health"
     | "/settings/orders"
     | "/settings/inbox"
@@ -287,6 +288,13 @@ export const SETTINGS_NAV: NavItem[] = [
     label: "Warnings and fees",
     icon: TriangleAlertIcon,
     keywords: ["suspend", "suspension", "house rules", "fines", "set fees", "ban", "settings"],
+    adminOnly: true,
+  },
+  {
+    to: "/settings/guests",
+    label: "Guests",
+    icon: UserPlusIcon,
+    keywords: ["bring a friend", "bring someone", "visitors", "guest pass", "settings"],
     adminOnly: true,
   },
   {

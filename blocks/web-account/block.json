@@ -45,11 +45,15 @@
     "giftCard.add",
     "order.toPay",
     "order.applyGiftCard",
-    "order.removeGiftCard"
+    "order.removeGiftCard",
+    "me.guests",
+    "me.guests.check",
+    "me.guests.bring",
+    "me.guests.cancel",
+    "me.guests.link"
   ],
   "files": ["account.tsx", "LICENSE"],
   "dependsOn": [
-    "web-calendar",
     "web-account-attention",
     "web-account-care",
     "web-account-contact",
@@ -61,6 +65,8 @@
     "web-account-orders",
     "web-account-payment",
     "web-account-warnings",
+    "web-calendar",
+    "web-guests",
     "web-my-agreements",
     "web-pay"
   ],

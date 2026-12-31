@@ -28,3 +28,6 @@ A link proves only that whoever signed could read that address. The person's pag
 
 **Amended 2026-12-27** (stage 183): a guest a friend booked a place for has a link of their own (ADR 2433).
 It opens this page too, and `operations/link-signing.ts` asks for and saves what is signed from either.
+
+**Amended 2026-12-28** (stage 181): a friend a member brings signs on the page for their visit
+([ADR 2412](2412-a-guest-has-a-page-of-their-own-for-one-visit.md)), through the same code.

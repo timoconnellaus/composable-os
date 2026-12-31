@@ -29,6 +29,7 @@ import { queueEraseFamily, queueMergeFamily } from "../family/people.ts";
 import { isTimeZoneName } from "../fields/field-types.ts";
 import { getObject } from "../fields/index.ts";
 import { personObject } from "../fields/person.ts";
+import { queueEraseGuests, queueMergeGuests } from "../guests/people.ts";
 import { newId } from "../ids.ts";
 import { mergeLinkStatement } from "../intake/links.ts";
 import {
@@ -1277,6 +1278,7 @@ export const personMerge = defineOperation({
     queueMergeOwing(ctx, survivor.id, merged.id);
     queueMergeWarnings(ctx, survivor.id, merged.id);
     queueMergeVisits(ctx, survivor.id, merged.id);
+    queueMergeGuests(ctx, survivor.id, merged.id);
     const familyLinks = {
       moved: plan.moved,
       ended: plan.ended,
@@ -1616,6 +1618,7 @@ export const personErase = defineOperation({
     queueEraseOwing(ctx, ids);
     queueEraseWarnings(ctx, ids);
     queueEraseVisits(ctx, ids);
+    queueEraseGuests(ctx, ids, subject.addresses);
     const counts = await queueErase(ctx, {
       object: "person",
       recordId: input.id,

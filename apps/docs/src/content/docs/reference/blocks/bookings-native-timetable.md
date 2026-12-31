@@ -16,7 +16,7 @@ Drawn with dummy data.
 | Pack | [bookings](/packs/bookings/screens/) |
 | Add it | `cos add bookings-native-timetable` |
 | Files | `answer-place.ts`, `timetable-screen.tsx`, `timetable-view.tsx`, `filter-sheet.tsx`, `class-link.tsx`, `bookings-screen.tsx`, `cancel-booking.ts`, `late-cancel-sheet.tsx`, `classes-view.tsx`, `class-view.tsx`, `whos-going.tsx`, `repeat-parts.tsx`, `pay-with.tsx`, `time-row.tsx`, `LICENSE` |
-| Depends on | [bookings-native-parts](/reference/blocks/bookings-native-parts/), [native-agree](/reference/blocks/native-agree/), [native-base](/reference/blocks/native-base/), [native-birth-date](/reference/blocks/native-birth-date/), [native-family](/reference/blocks/native-family/), [native-pay](/reference/blocks/native-pay/) |
+| Depends on | [bookings-native-parts](/reference/blocks/bookings-native-parts/), [native-agree](/reference/blocks/native-agree/), [native-base](/reference/blocks/native-base/), [native-birth-date](/reference/blocks/native-birth-date/), [native-family](/reference/blocks/native-family/), [native-guests](/reference/blocks/native-guests/), [native-pay](/reference/blocks/native-pay/) |
 | Packages | `@composable-os/client`, `@composable-os/pack-bookings`, `lucide-react-native` |
 
 ## Operations it calls
@@ -60,5 +60,8 @@ Through its hooks; the host decides what each caller may do.
 - [`order.payInApp`](/reference/operations/order/#orderpayinapp)
 - [`order.chargeSavedCard`](/reference/operations/order/#orderchargesavedcard)
 - [`order.letGo`](/reference/operations/order/#orderletgo)
+- [`me.guests`](/reference/operations/me/#meguests)
+- [`me.guests.check`](/reference/operations/me/#meguestscheck)
+- [`me.guests.bring`](/reference/operations/me/#meguestsbring)
 
 Source: [packs/bookings/blocks/bookings-native-timetable](https://github.com/timoconnellaus/composable-os/tree/main/packs/bookings/blocks/bookings-native-timetable).

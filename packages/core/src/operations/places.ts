@@ -15,6 +15,7 @@ import { z } from "zod";
 import { aiOff } from "../ai/switch.ts";
 import { extensionLabel } from "../extensions/label.ts";
 import { filterSchema } from "../filter.ts";
+import { guestObjects } from "../guests/target.ts";
 import { type AnyOperation, defineOperation } from "../operation.ts";
 import { loadStaffRights, personMayCall, type StaffRights } from "../pack-roles.ts";
 import {
@@ -39,6 +40,7 @@ import { dashboardList } from "./dashboard.ts";
 import { doorSettingsGet, doorSettingsUpdate } from "./door.ts";
 import { duplicateList, duplicateSettings, duplicateUpdateSettings } from "./duplicate.ts";
 import { extensionSettingsUpdate } from "./extension-ui.ts";
+import { guestSettingsGet, guestSettingsUpdate } from "./guests.ts";
 import { healthSettingsGet, healthSettingsSet } from "./health.ts";
 import { inboxList } from "./inbox.ts";
 import { inboxSettingsGet, inboxSettingsUpdate } from "./inbox-settings.ts";
@@ -308,6 +310,10 @@ const CORE_SETTINGS_GATES: Readonly<Record<string, { reads: AnyOperation; writes
       reads: warningSettingsGet as AnyOperation,
       writes: warningSettingsUpdate as AnyOperation,
     },
+    guests: {
+      reads: guestSettingsGet as AnyOperation,
+      writes: guestSettingsUpdate as AnyOperation,
+    },
     notes: { reads: noteKindsList as AnyOperation, writes: noteKindsSave as AnyOperation },
     duplicates: {
       reads: duplicateSettings as AnyOperation,
@@ -497,12 +503,13 @@ function offersOf(
   }
   // Ages, and proof for a price, are for a business with something to set them on (ADRs 2041 and
   // 2301), and getting in is for one people come to (ADR 2290), as health holds are (stage 177).
-  // Warnings are for one with house rules (ADR 2400). A trades business has none of them.
+  // Warnings are for one with house rules (ADR 2400), guests for one with something to bring them to (ADR 2410). A trades business has none of them.
   if (!anyWho) offers.delete("proofs");
   const none = new Set([
     ...(anyAges ? [] : ["ages"]),
     ...(anyRules ? [] : ["warnings"]),
     ...(anyWho ? [] : ["proof"]),
+    ...(guestObjects().length ? [] : ["guests"]),
     ...(anyDoor ? [] : ["gettingIn", "health"]),
   ]);
   return {

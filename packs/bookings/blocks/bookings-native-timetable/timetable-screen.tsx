@@ -119,6 +119,7 @@ import { useWholeScreen } from "../native-base/whole-screen.ts";
 import { BirthDateStep } from "../native-birth-date/birth-date-step.tsx";
 import { SignStep } from "../native-family/sign-step.tsx";
 import { WhoFor } from "../native-family/who-for.tsx";
+import { type BringHooks, useBringSomeone } from "../native-guests/bring-someone.tsx";
 import { PayStep, usePayOffer } from "../native-pay/pay-step.tsx";
 import { useAnswerPlace } from "./answer-place.ts";
 import { useClassLink, useClock, withLink } from "./class-link.tsx";
@@ -341,6 +342,7 @@ export function TimetableScreen({
   coaches,
   onOneToOne,
   photos,
+  guests,
   openAt,
 }: {
   /** The screen's title, which an opened class's way back names. */
@@ -360,6 +362,8 @@ export function TimetableScreen({
   onOneToOne?: ((serviceId: string) => void) | undefined;
   /** Opens the pictures of who is going. Their initials without it. */
   photos?: FaceHooks | undefined;
+  /** `createGuestsHooks`. With it, a member whose plan lets them can bring somebody (stage 181). */
+  guests?: BringHooks | undefined;
   /** The class to open on, by the bell a member has on it: what an alert about a place names. */
   openAt?: string | undefined;
 }) {
@@ -1002,6 +1006,19 @@ export function TimetableScreen({
   const openedWaiting = opened && waitingFor(opened.id, mine.data?.bookings);
   const place = openedBooking ?? openedWaiting;
   // What it needs, for whoever it is booked for: before it is booked, and on the booking.
+  // Somebody with them (stage 181), booked or not: the host books both. Not to a class joined online.
+  const mayBring =
+    opened &&
+    !forPerson &&
+    !isPast(opened) &&
+    !opened.online?.only &&
+    (openedBooking || !opensLabel(opened));
+  const guest = useBringSomeone(
+    guests,
+    mayBring ? { object: CLASS, id: opened.id } : null,
+    opened?.title ?? "Class",
+    () => void reload().catch(() => undefined),
+  );
   const bring = useBring(
     { useState },
     bookings,
@@ -1443,6 +1460,8 @@ export function TimetableScreen({
       />
     );
 
+  if (guest.page) return guest.page;
+
   if (opened && datesOpen && offered.data)
     return (
       <DatesPage
@@ -1535,7 +1554,7 @@ export function TimetableScreen({
             weekly.problem
           }
           repeat={repeatOf(opened)}
-          rows={[...paysWith.rows, ...datesOf(opened)]}
+          rows={[...paysWith.rows, ...datesOf(opened), ...guest.rows]}
           {...footOf(opened)}
         >
           <WhatToBring bring={bring} />

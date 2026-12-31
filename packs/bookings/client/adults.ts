@@ -350,3 +350,14 @@ export function withAdultLine(
     adult: me && adult.personId === me ? t("gym.adult.you") : adult.name,
   });
 }
+
+/**
+ * "Tom's place goes too.": said before a booking a guest is coming to is cancelled or changed.
+ * Nothing from a host older than guests, which an app can be newer than.
+ */
+export const guestsGoLine = (names: readonly string[] = []): string =>
+  names.length < 2
+    ? names.map((name) => t("gym.guest.goesToo", { name })).join("")
+    : t("gym.guest.goToo", {
+        names: `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`,
+      });

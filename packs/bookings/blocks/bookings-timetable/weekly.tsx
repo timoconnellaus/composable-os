@@ -261,6 +261,9 @@ export function ChangeDialog({
           <section className="grid gap-2" aria-label={t("gym.repeat.changeTime")}>
             <h3 className="text-sm font-medium">{t("gym.repeat.changeTime")}</h3>
             {change.problem ? <FieldError>{change.problem}</FieldError> : null}
+            {change.guests && change.classes.length ? (
+              <p className="text-sm text-muted-foreground">{change.guests}</p>
+            ) : null}
             {change.failed ? (
               <FieldError>{t("gym.repeat.noAnswer")}</FieldError>
             ) : change.loading ? (

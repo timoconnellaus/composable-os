@@ -8,7 +8,7 @@ editUrl: false
 
 ## care.listMarks
 
-For a list a pack declares (healthNotes on its object: a class's bookings): marks for each person on that list's own record. Whether photos of them may be used, whether something is still to sign or to witness, and whether there is an emergency contact or a child's care details to open (person.careOnList), never what they say. Pack code inside a tool a person called themselves only; every call is audited. Read-only.
+For a list a pack declares (healthNotes on its object: a class's bookings): marks for each person on that list's own record. Whether photos of them may be used, whether something is still to sign or to witness, and whether there is an emergency contact or a child's care details to open (person.careOnList), never what they say; who brings a guest, and whose ID to check for want of a photo. Pack code inside a tool a person called themselves only; every call is audited. Read-only.
 
 |  |  |
 | --- | --- |
@@ -37,6 +37,8 @@ For a list a pack declares (healthNotes on its object: a class's bookings): mark
 | `marks[].sign` | `"due"`, `"witness"` or null | yes |   | What a signature still waits for |
 | `marks[].contact` | boolean | yes |   | There is someone to call |
 | `marks[].details` | boolean | yes |   | There are care details for this child |
+| `marks[].guestOf` | string or null | yes |   | Who brings them, for somebody's guest |
+| `marks[].checkId` | boolean | yes |   | No photo is held of a guest, or of who said no to one |
 
 ## care.settings
 

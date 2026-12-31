@@ -630,7 +630,7 @@ A room one person has for a time: who for, how many, and what paid for it.
 | Title field | `title` |
 | Listed in | the menu, in its suggested place |
 | Suggested place | `bookings`, position 34 |
-| Behaviours | [`located`](/reference/behaviours/#located), [`states`](/reference/behaviours/#states), [`occupies`](/reference/behaviours/#occupies), [`allowance`](/reference/behaviours/#allowance), [`sellable`](/reference/behaviours/#sellable), [`agesOf`](/reference/behaviours/#agesof), [`bringOf`](/reference/behaviours/#bringof), [`personRules`](/reference/behaviours/#personrules), [`customer`](/reference/behaviours/#customer), [`calendarEntry`](/reference/behaviours/#calendarentry) |
+| Behaviours | [`located`](/reference/behaviours/#located), [`states`](/reference/behaviours/#states), [`occupies`](/reference/behaviours/#occupies), [`allowance`](/reference/behaviours/#allowance), [`sellable`](/reference/behaviours/#sellable), [`agesOf`](/reference/behaviours/#agesof), [`bringOf`](/reference/behaviours/#bringof), [`guests`](/reference/behaviours/#guests), [`personRules`](/reference/behaviours/#personrules), [`customer`](/reference/behaviours/#customer), [`calendarEntry`](/reference/behaviours/#calendarentry) |
 | Indexes | `room, startsAt`; `person, startsAt`; `state, startsAt`; `startsAt`; `endsAt` |
 
 ### Fields
@@ -698,6 +698,14 @@ A room one person has for a time: who for, how many, and what paid for it.
       },
       "requires": [
         "person"
+      ]
+    },
+    "requests": {
+      "cancel": [
+        "cancelled"
+      ],
+      "change": [
+        "moved"
       ]
     },
     "moves": [
@@ -966,6 +974,10 @@ A room one person has for a time: who for, how many, and what paid for it.
       "moved",
       "expired"
     ]
+  },
+  "guests": {
+    "place": "inside",
+    "people": "people"
   },
   "personRules": {
     "person": "person",
@@ -1880,7 +1892,7 @@ One person's place in one class.
 | Title field | `title` |
 | Listed in | the menu, in its suggested place |
 | Suggested place | `bookings`, position 32 |
-| Behaviours | [`located`](/reference/behaviours/#located), [`states`](/reference/behaviours/#states), [`healthNotes`](/reference/behaviours/#healthnotes), [`joined`](/reference/behaviours/#joined), [`freeFirst`](/reference/behaviours/#freefirst), [`agesOf`](/reference/behaviours/#agesof), [`agreements`](/reference/behaviours/#agreements), [`personRules`](/reference/behaviours/#personrules), [`claims`](/reference/behaviours/#claims), [`unique`](/reference/behaviours/#unique), [`gives`](/reference/behaviours/#gives), [`limits`](/reference/behaviours/#limits), [`sellable`](/reference/behaviours/#sellable), [`allowance`](/reference/behaviours/#allowance), [`counted`](/reference/behaviours/#counted), [`customer`](/reference/behaviours/#customer), [`calendarEntry`](/reference/behaviours/#calendarentry), [`cancelRule`](/reference/behaviours/#cancelrule), [`bringOf`](/reference/behaviours/#bringof) |
+| Behaviours | [`located`](/reference/behaviours/#located), [`states`](/reference/behaviours/#states), [`healthNotes`](/reference/behaviours/#healthnotes), [`joined`](/reference/behaviours/#joined), [`freeFirst`](/reference/behaviours/#freefirst), [`agesOf`](/reference/behaviours/#agesof), [`agreements`](/reference/behaviours/#agreements), [`personRules`](/reference/behaviours/#personrules), [`guests`](/reference/behaviours/#guests), [`claims`](/reference/behaviours/#claims), [`unique`](/reference/behaviours/#unique), [`gives`](/reference/behaviours/#gives), [`limits`](/reference/behaviours/#limits), [`sellable`](/reference/behaviours/#sellable), [`allowance`](/reference/behaviours/#allowance), [`counted`](/reference/behaviours/#counted), [`customer`](/reference/behaviours/#customer), [`calendarEntry`](/reference/behaviours/#calendarentry), [`cancelRule`](/reference/behaviours/#cancelrule), [`bringOf`](/reference/behaviours/#bringof) |
 | Indexes | `class, state`; `person, state`; `state` |
 
 ### Fields
@@ -1916,6 +1928,7 @@ One person's place in one class.
 | `ticked` | `text` | Ticked when booking |   |   | The words that were ticked, as they were then. |
 | `adultGear` | `document` | Gear for the adult |   |   | What was said about the gear of the adult with them, for the adult's own booking made with this one. Changed on the adult's booking after. |
 | `withChild` | `boolean` | There with a child |   | read-only | The place of an adult who comes with a child, made with the child's by the host. |
+| `guestOf` | `relation` | Guest of |   | to `person`; read-only | The customer who brings them, set by the host. Empty for everybody else. |
 | `anywayRules` | `multiSelect` | Let past |   | one of `ages`, `birth_date_needed`, `adult_needed`, `adult_full`, `adult_place`, `tick_needed`, `needs`, `person_on_hold`, `person_limited`, `who_can`, `not_open`, `closed`, `overlap`, `in_row`, …; read-only | What staff let them past when they were booked. |
 | `anywayReason` | `text` | Why they were let past |   | read-only | The reason given, if any. |
 | `markedAt` | `datetime` | Attendance marked |   | read-only | When a staff member ticked them as come, or marked them as not come. |
@@ -1953,6 +1966,7 @@ One person's place in one class.
 - `movedFrom` → `bookings.booking`
 - `repeat` → `bookings.repeat`
 - `adult` → `person`
+- `guestOf` → `person`
 
 ### Behaviour declarations
 
@@ -2553,6 +2567,10 @@ One person's place in one class.
         }
       ]
     }
+  },
+  "guests": {
+    "place": "own",
+    "mark": "guestOf"
   },
   "claims": {
     "on": "class",

@@ -35,6 +35,7 @@ import { Route as AppTrashRouteImport } from './routes/_app/trash'
 import { Route as ApiHealthRouteImport } from './routes/api/health'
 import { Route as ConnectHandoffRouteImport } from './routes/connect.handoff'
 import { Route as GatekeeperSplatRouteImport } from './routes/gatekeeper/$'
+import { Route as GuestIdRouteImport } from './routes/guest.$id'
 import { Route as InvoiceIdRouteImport } from './routes/invoice.$id'
 import { Route as OrderIdRouteImport } from './routes/order.$id'
 import { Route as QuoteIdRouteImport } from './routes/quote.$id'
@@ -77,6 +78,7 @@ import { Route as AppSettingsDuplicatesRouteImport } from './routes/_app/setting
 import { Route as AppSettingsExtensionsRouteImport } from './routes/_app/settings/extensions'
 import { Route as AppSettingsGeneralRouteImport } from './routes/_app/settings/general'
 import { Route as AppSettingsGettingInRouteImport } from './routes/_app/settings/getting-in'
+import { Route as AppSettingsGuestsRouteImport } from './routes/_app/settings/guests'
 import { Route as AppSettingsHealthRouteImport } from './routes/_app/settings/health'
 import { Route as AppSettingsInboxRouteImport } from './routes/_app/settings/inbox'
 import { Route as AppSettingsIntegrationsRouteImport } from './routes/_app/settings/integrations'
@@ -255,6 +257,11 @@ const ConnectHandoffRoute = ConnectHandoffRouteImport.update({
 const GatekeeperSplatRoute = GatekeeperSplatRouteImport.update({
   id: '/gatekeeper/$',
   path: '/gatekeeper/$',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const GuestIdRoute = GuestIdRouteImport.update({
+  id: '/guest/$id',
+  path: '/guest/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
 const InvoiceIdRoute = InvoiceIdRouteImport.update({
@@ -470,6 +477,11 @@ const AppSettingsGeneralRoute = AppSettingsGeneralRouteImport.update({
 const AppSettingsGettingInRoute = AppSettingsGettingInRouteImport.update({
   id: '/settings/getting-in',
   path: '/settings/getting-in',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppSettingsGuestsRoute = AppSettingsGuestsRouteImport.update({
+  id: '/settings/guests',
+  path: '/settings/guests',
   getParentRoute: () => AppRoute,
 } as any)
 const AppSettingsHealthRoute = AppSettingsHealthRouteImport.update({
@@ -764,6 +776,7 @@ export interface FileRoutesByFullPath {
   '/api/health': typeof ApiHealthRoute
   '/connect/handoff': typeof ConnectHandoffRoute
   '/gatekeeper/$': typeof GatekeeperSplatRoute
+  '/guest/$id': typeof GuestIdRoute
   '/invoice/$id': typeof InvoiceIdRoute
   '/order/$id': typeof OrderIdRoute
   '/quote/$id': typeof QuoteIdRoute
@@ -799,6 +812,7 @@ export interface FileRoutesByFullPath {
   '/settings/extensions': typeof AppSettingsExtensionsRoute
   '/settings/general': typeof AppSettingsGeneralRoute
   '/settings/getting-in': typeof AppSettingsGettingInRoute
+  '/settings/guests': typeof AppSettingsGuestsRoute
   '/settings/health': typeof AppSettingsHealthRoute
   '/settings/inbox': typeof AppSettingsInboxRoute
   '/settings/integrations': typeof AppSettingsIntegrationsRoute
@@ -882,6 +896,7 @@ export interface FileRoutesByTo {
   '/api/health': typeof ApiHealthRoute
   '/connect/handoff': typeof ConnectHandoffRoute
   '/gatekeeper/$': typeof GatekeeperSplatRoute
+  '/guest/$id': typeof GuestIdRoute
   '/invoice/$id': typeof InvoiceIdRoute
   '/order/$id': typeof OrderIdRoute
   '/quote/$id': typeof QuoteIdRoute
@@ -918,6 +933,7 @@ export interface FileRoutesByTo {
   '/settings/extensions': typeof AppSettingsExtensionsRoute
   '/settings/general': typeof AppSettingsGeneralRoute
   '/settings/getting-in': typeof AppSettingsGettingInRoute
+  '/settings/guests': typeof AppSettingsGuestsRoute
   '/settings/health': typeof AppSettingsHealthRoute
   '/settings/inbox': typeof AppSettingsInboxRoute
   '/settings/integrations': typeof AppSettingsIntegrationsRoute
@@ -1003,6 +1019,7 @@ export interface FileRoutesById {
   '/api/health': typeof ApiHealthRoute
   '/connect/handoff': typeof ConnectHandoffRoute
   '/gatekeeper/$': typeof GatekeeperSplatRoute
+  '/guest/$id': typeof GuestIdRoute
   '/invoice/$id': typeof InvoiceIdRoute
   '/order/$id': typeof OrderIdRoute
   '/quote/$id': typeof QuoteIdRoute
@@ -1039,6 +1056,7 @@ export interface FileRoutesById {
   '/_app/settings/extensions': typeof AppSettingsExtensionsRoute
   '/_app/settings/general': typeof AppSettingsGeneralRoute
   '/_app/settings/getting-in': typeof AppSettingsGettingInRoute
+  '/_app/settings/guests': typeof AppSettingsGuestsRoute
   '/_app/settings/health': typeof AppSettingsHealthRoute
   '/_app/settings/inbox': typeof AppSettingsInboxRoute
   '/_app/settings/integrations': typeof AppSettingsIntegrationsRoute
@@ -1125,6 +1143,7 @@ export interface FileRouteTypes {
     | '/api/health'
     | '/connect/handoff'
     | '/gatekeeper/$'
+    | '/guest/$id'
     | '/invoice/$id'
     | '/order/$id'
     | '/quote/$id'
@@ -1160,6 +1179,7 @@ export interface FileRouteTypes {
     | '/settings/extensions'
     | '/settings/general'
     | '/settings/getting-in'
+    | '/settings/guests'
     | '/settings/health'
     | '/settings/inbox'
     | '/settings/integrations'
@@ -1243,6 +1263,7 @@ export interface FileRouteTypes {
     | '/api/health'
     | '/connect/handoff'
     | '/gatekeeper/$'
+    | '/guest/$id'
     | '/invoice/$id'
     | '/order/$id'
     | '/quote/$id'
@@ -1279,6 +1300,7 @@ export interface FileRouteTypes {
     | '/settings/extensions'
     | '/settings/general'
     | '/settings/getting-in'
+    | '/settings/guests'
     | '/settings/health'
     | '/settings/inbox'
     | '/settings/integrations'
@@ -1363,6 +1385,7 @@ export interface FileRouteTypes {
     | '/api/health'
     | '/connect/handoff'
     | '/gatekeeper/$'
+    | '/guest/$id'
     | '/invoice/$id'
     | '/order/$id'
     | '/quote/$id'
@@ -1399,6 +1422,7 @@ export interface FileRouteTypes {
     | '/_app/settings/extensions'
     | '/_app/settings/general'
     | '/_app/settings/getting-in'
+    | '/_app/settings/guests'
     | '/_app/settings/health'
     | '/_app/settings/inbox'
     | '/_app/settings/integrations'
@@ -1471,6 +1495,7 @@ export interface RootRouteChildren {
   ApiHealthRoute: typeof ApiHealthRoute
   ConnectHandoffRoute: typeof ConnectHandoffRoute
   GatekeeperSplatRoute: typeof GatekeeperSplatRoute
+  GuestIdRoute: typeof GuestIdRoute
   InvoiceIdRoute: typeof InvoiceIdRoute
   OrderIdRoute: typeof OrderIdRoute
   QuoteIdRoute: typeof QuoteIdRoute
@@ -1665,6 +1690,13 @@ declare module '@tanstack/react-router' {
       path: '/gatekeeper/$'
       fullPath: '/gatekeeper/$'
       preLoaderRoute: typeof GatekeeperSplatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/guest/$id': {
+      id: '/guest/$id'
+      path: '/guest/$id'
+      fullPath: '/guest/$id'
+      preLoaderRoute: typeof GuestIdRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/invoice/$id': {
@@ -1959,6 +1991,13 @@ declare module '@tanstack/react-router' {
       path: '/settings/getting-in'
       fullPath: '/settings/getting-in'
       preLoaderRoute: typeof AppSettingsGettingInRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/settings/guests': {
+      id: '/_app/settings/guests'
+      path: '/settings/guests'
+      fullPath: '/settings/guests'
+      preLoaderRoute: typeof AppSettingsGuestsRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/settings/health': {
@@ -2359,6 +2398,7 @@ interface AppRouteChildren {
   AppSettingsExtensionsRoute: typeof AppSettingsExtensionsRoute
   AppSettingsGeneralRoute: typeof AppSettingsGeneralRoute
   AppSettingsGettingInRoute: typeof AppSettingsGettingInRoute
+  AppSettingsGuestsRoute: typeof AppSettingsGuestsRoute
   AppSettingsHealthRoute: typeof AppSettingsHealthRoute
   AppSettingsInboxRoute: typeof AppSettingsInboxRoute
   AppSettingsIntegrationsRoute: typeof AppSettingsIntegrationsRoute
@@ -2454,6 +2494,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppSettingsExtensionsRoute: AppSettingsExtensionsRoute,
   AppSettingsGeneralRoute: AppSettingsGeneralRoute,
   AppSettingsGettingInRoute: AppSettingsGettingInRoute,
+  AppSettingsGuestsRoute: AppSettingsGuestsRoute,
   AppSettingsHealthRoute: AppSettingsHealthRoute,
   AppSettingsInboxRoute: AppSettingsInboxRoute,
   AppSettingsIntegrationsRoute: AppSettingsIntegrationsRoute,
@@ -2546,6 +2587,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiHealthRoute: ApiHealthRoute,
   ConnectHandoffRoute: ConnectHandoffRoute,
   GatekeeperSplatRoute: GatekeeperSplatRoute,
+  GuestIdRoute: GuestIdRoute,
   InvoiceIdRoute: InvoiceIdRoute,
   OrderIdRoute: OrderIdRoute,
   QuoteIdRoute: QuoteIdRoute,

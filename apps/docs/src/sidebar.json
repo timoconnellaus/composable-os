@@ -908,6 +908,30 @@
         ]
       },
       {
+        "label": "Guests",
+        "collapsed": true,
+        "items": [
+          {
+            "slug": "capabilities/guests"
+          },
+          {
+            "slug": "capabilities/guests/operations"
+          },
+          {
+            "slug": "capabilities/guests/permissions"
+          },
+          {
+            "slug": "capabilities/guests/behaviours"
+          },
+          {
+            "slug": "capabilities/guests/screens"
+          },
+          {
+            "slug": "capabilities/guests/decisions"
+          }
+        ]
+      },
+      {
         "label": "Health answers that hold",
         "collapsed": true,
         "items": [

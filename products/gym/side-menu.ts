@@ -619,6 +619,11 @@ export const sideMenu: SideMenu = {
             words: ["photo consent", "emergency contact", "witness", "accident"],
           },
           {
+            setting: "guests",
+            label: "Guests",
+            words: ["bring a friend", "bring someone", "visitor"],
+          },
+          {
             setting: "health",
             label: "Health and waivers",
             words: ["health questions", "doctor's letter", "injury"],

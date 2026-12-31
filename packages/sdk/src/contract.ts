@@ -22,6 +22,7 @@ import type { DocumentRuleSpec } from "./document-rules.ts";
 import type { FieldTypeName } from "./field-types.ts";
 import type { FreeFirstSpec } from "./free-first.ts";
 import type { GivesSpec } from "./gives.ts";
+import type { GuestsSpec } from "./guests.ts";
 import type { IntakeSpec } from "./intake.ts";
 import type { JourneySignalSpec } from "./journey-signals.ts";
 import type { KeepsHoursSpec } from "./keeps-hours.ts";
@@ -479,6 +480,8 @@ export interface ObjectSpec {
    * asks before a customer books, works out every price and writes them.
    */
   bringOf?: BringOfSpec;
+  /** Members may bring somebody to it (see GuestsSpec, ADR 2410). Shipped extensions only. */
+  guests?: GuestsSpec;
   /**
    * Who can have it (see WhoCanSpec, ADR 2300): new people, people coming back, locals, people with
    * proof, families, people on a plan. Asked by the host when someone buys it.

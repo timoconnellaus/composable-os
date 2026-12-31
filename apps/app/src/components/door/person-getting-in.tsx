@@ -6,11 +6,12 @@ import { formatDayTime } from "@composable-os/sdk/display";
 import { Badge } from "@composable-os/ui/components/badge";
 import { FieldError } from "@composable-os/ui/components/field";
 import { Skeleton } from "@composable-os/ui/components/skeleton";
+import { PersonGuests } from "#/components/guests/person-guests";
 import { usePickedLocations } from "#/components/locations/location-pick";
 import { useBusinessZone } from "#/components/people/hold-access";
 import { errorMessage, useOp } from "#/lib/query";
 import { PersonKeys } from "./linked-doors.tsx";
-import { HOW_WORDS, LetIn } from "./whos-in.tsx";
+import { guestWords, HOW_WORDS, LetIn } from "./whos-in.tsx";
 
 const MONTH_HOURS = 24 * 30;
 const LINES = 8;
@@ -53,7 +54,9 @@ export function PersonGettingIn({ personId, name }: { personId: string; name: st
                 <p className="text-sm font-medium">{at(line.at)}</p>
                 <p className="text-sm text-muted-foreground">
                   {line.visit
-                    ? [HOW_WORDS[line.visit.how], line.visit.title].filter(Boolean).join(", ")
+                    ? [HOW_WORDS[line.visit.how], line.visit.title, guestWords(line.visit.guestOf)]
+                        .filter(Boolean)
+                        .join(", ")
                     : line.reason}
                 </p>
                 {line.visit ? <LetIn visit={line.visit} /> : null}
@@ -65,6 +68,7 @@ export function PersonGettingIn({ personId, name }: { personId: string; name: st
       ) : (
         <p className="text-sm text-muted-foreground">Not seen in the last 30 days.</p>
       )}
+      <PersonGuests personId={personId} name={name} zone={zone} />
       <PersonKeys personId={personId} name={name} />
     </div>
   );

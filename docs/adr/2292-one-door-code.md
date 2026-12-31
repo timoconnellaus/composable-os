@@ -39,3 +39,8 @@ kept in old emails and shared with people who have left.
 
 A location has one way in: staff, the one code, or linked doors. Where it is linked doors the one code
 isn't shown, and a person may have a code of their own ([ADR 2502](2502-cards-fobs-and-codes-of-ones-own.md)).
+
+## Note (2026-12-28): a guest's own page (stage 181)
+
+A friend a member brings has no account. Their link shows them the code with a press, while they may come in
+([ADR 2412](2412-a-guest-has-a-page-of-their-own-for-one-visit.md)).

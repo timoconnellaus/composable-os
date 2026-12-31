@@ -632,6 +632,7 @@ describe("state.resolve", () => {
       state: "cancelled",
       label: "cancelled",
       adultToo: null,
+      guests: [],
       from: "booked",
       until: new Date(T + 3 * 60 * MINUTE).toISOString(),
     });

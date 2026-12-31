@@ -1,0 +1,17 @@
+{
+  "name": "web-guests",
+  "pack": null,
+  "skin": "web",
+  "operations": [
+    "me.guests",
+    "me.guests.check",
+    "me.guests.bring",
+    "me.guests.cancel",
+    "me.guests.link"
+  ],
+  "files": ["guests.tsx", "LICENSE"],
+  "dependsOn": ["ui-button", "ui-field", "ui-input", "ui-page-skeleton", "ui-radio-group"],
+  "packages": {
+    "@composable-os/client": "*"
+  }
+}

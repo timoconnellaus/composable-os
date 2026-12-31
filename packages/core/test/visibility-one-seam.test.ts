@@ -443,11 +443,13 @@ const REMAINING: Record<string, [reads: number, why: Why]> = {
   // Whether a Person already had something sold once each, moved out of orders/once.ts (stage 187).
   "orders/had-once.ts": [1, WHY.host],
   // The free class (ADR 2470): how many places of a class went free, and whether this Person, or
-  // somebody who is the same, had theirs, by record and by what they gave: a signed-in customer's own
-  // addresses, numbers and name are read for that. The answer to a visitor never says which.
-  "free-first/index.ts": [4, WHY.host],
-  // Who on file could be whoever typed these details, for the host's own checks (ADR 2470).
-  "customers/same-person.ts": [3, WHY.host],
+  // somebody who is the same, had theirs, by record and by what they gave. The answer to a visitor
+  // never says which.
+  "free-first/index.ts": [1, WHY.host],
+  // Who on file could be whoever typed these details, and a Person's own addresses, numbers and name
+  // as codes: for the host's own limits (a free class, ADR 2470; a guest's visits, ADR 2411). Only the
+  // codes are kept, and no caller is told whose they are.
+  "customers/same-person.ts": [6, WHY.host],
   // Whether a booked place is a young child's or an adult's (stage 183, ADR 2433): counted as the
   // host, and only a refusal's own words come of it.
   "orders/adults.ts": [1, WHY.host],
@@ -631,6 +633,18 @@ const REMAINING: Record<string, [reads: number, why: Why]> = {
   // live Person, and the staff report's names (subscriptions:manage); the customer's own offers
   // read only rows of their own account and Person.
   "subscriptions/offers.ts": [3, WHY.write],
+  // Guests (stage 181, ADRs 2410 to 2413): the guest a member names or a link opens, matched against
+  // the People held; the first name of who brings them; the guests a member brought before; and the
+  // visits the minute step settles, whose bookings and charges it writes.
+  "guests/bring.ts": [1, WHY.write],
+  "guests/door.ts": [1, WHY.host],
+  "guests/known.ts": [3, WHY.host],
+  "guests/link.ts": [3, WHY.write],
+  "guests/moved.ts": [4, WHY.host],
+  "guests/settle.ts": [2, WHY.host],
+  "guests/shown.ts": [2, WHY.host],
+  "guests/target.ts": [1, WHY.host],
+  "operations/guests.ts": [1, WHY.host],
   "family/requests.ts": [5, WHY.family],
   "family/signing.ts": [2, WHY.family],
   "family/too-old.ts": [1, WHY.family],

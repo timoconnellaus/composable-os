@@ -22,6 +22,7 @@ import { STAGE_TYPES } from "../contract.ts";
 import { discountManifestSchema } from "../discount.ts";
 import { freeFirstManifestSchema } from "../free-first.ts";
 import { givesManifestSchema } from "../gives.ts";
+import { guestsManifestSchema } from "../guests.ts";
 import { intakeManifestSchema } from "../intake.ts";
 import { keepsHoursManifestSchema } from "../keeps-hours.ts";
 import { lendsManifestSchema } from "../lends.ts";
@@ -204,6 +205,7 @@ export const objectManifestSchema = z.object({
   gear: gearManifestSchema.optional(),
   bring: bringManifestSchema.optional(),
   bringOf: bringOfManifestSchema.optional(),
+  guests: guestsManifestSchema.optional(),
   whoCan: whoCanManifestSchema.optional(),
   joined: joinedManifestSchema.optional(),
   certificate: certificateManifestSchema.optional(),

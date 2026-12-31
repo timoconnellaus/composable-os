@@ -10,6 +10,7 @@ import { attachedDocuments } from "../agreements/due.ts";
 import { objectTableOf } from "../extensions/schema.ts";
 import { getObject, listObjects } from "../fields/index.ts";
 import type { ObjectDefinition } from "../fields/types.ts";
+import { GUESTS_SETTING } from "../guests/settings.ts";
 import { HEALTH_SETTING } from "../health/settings.ts";
 import { mainLocation } from "../locations/home.ts";
 import type { HandlerContext } from "../operation.ts";
@@ -184,6 +185,12 @@ async function ownChanges(db: Kysely<CoreDatabase>, from: string): Promise<strin
     UNION SELECT person_id FROM core_health_check
       WHERE opened_at >= ${at} OR waiting_since >= ${at} OR decided_at >= ${at}
     UNION SELECT person_id FROM core_visit WHERE created_at >= ${at}
+    UNION SELECT person_id FROM core_guest_visit WHERE updated_at >= ${at}
+    UNION SELECT g.person_id FROM core_person_stop s JOIN core_guest_visit g ON g.member_id = s.person_id
+      WHERE (s.set_at >= ${at} OR s.ended_at >= ${at})
+        AND g.state IN ('coming', 'came') AND g.ends_at > ${at}
+    UNION SELECT g.person_id FROM core_visit v JOIN core_guest_visit g ON g.member_id = v.person_id
+      WHERE v.created_at >= ${at} AND g.state IN ('coming', 'came') AND g.ends_at > ${at}
     UNION SELECT unnest(ARRAY[holder_person_id, payer_person_id]) FROM core_subscription
       WHERE updated_at >= ${at}
     UNION SELECT s.holder_person_id FROM core_subscription_change c JOIN core_subscription s
@@ -248,6 +255,7 @@ export async function settingMark(
         eb("key", "like", "adult_%"),
         eb("key", "like", "home_location%"),
         eb("key", "=", HEALTH_SETTING),
+        eb("key", "=", GUESTS_SETTING),
       ]),
     )
     .orderBy("key")

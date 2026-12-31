@@ -28841,7 +28841,7 @@
     },
     {
       "name": "care.listMarks",
-      "description": "For a list a pack declares (healthNotes on its object: a class's bookings): marks for each person on that list's own record. Whether photos of them may be used, whether something is still to sign or to witness, and whether there is an emergency contact or a child's care details to open (person.careOnList), never what they say. Pack code inside a tool a person called themselves only; every call is audited. Read-only.",
+      "description": "For a list a pack declares (healthNotes on its object: a class's bookings): marks for each person on that list's own record. Whether photos of them may be used, whether something is still to sign or to witness, and whether there is an emergency contact or a child's care details to open (person.careOnList), never what they say; who brings a guest, and whose ID to check for want of a photo. Pack code inside a tool a person called themselves only; every call is audited. Read-only.",
       "risk": "read",
       "audiences": [
         "staff"
@@ -28934,6 +28934,17 @@
                 "details": {
                   "type": "boolean",
                   "description": "There are care details for this child"
+                },
+                "guestOf": {
+                  "description": "Who brings them, for somebody's guest",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "checkId": {
+                  "type": "boolean",
+                  "description": "No photo is held of a guest, or of who said no to one"
                 }
               },
               "required": [
@@ -28941,7 +28952,9 @@
                 "photos",
                 "sign",
                 "contact",
-                "details"
+                "details",
+                "guestOf",
+                "checkId"
               ],
               "additionalProperties": false
             }
@@ -48693,6 +48706,9 @@
                       "checkin_closed",
                       "staffed_only",
                       "needs",
+                      "guest_limit",
+                      "guest_age",
+                      "guest_member",
                       "birth_date_needed",
                       "too_young",
                       "with_adult",
@@ -58177,6 +58193,1387 @@
       ]
     },
     {
+      "name": "guest.bring",
+      "description": "Book somebody as a customer's guest: to a class or a room the customer has booked, or for a visit on a day. Their link is emailed, or given back to pass on. Refused with the rule that stops it; a person on the staff may book them anyway, with a reason that is kept. Only a person can do this.",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "memberId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The person (per_…)"
+          },
+          "to": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "object": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 81,
+                    "description": "A class, or the customer's own room booking"
+                  },
+                  "id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64
+                  }
+                },
+                "required": [
+                  "object",
+                  "id"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "day": {
+                    "type": "string",
+                    "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                    "description": "A visit with nothing booked, on this day"
+                  },
+                  "location": {
+                    "description": "Left out, the main one",
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64
+                  }
+                },
+                "required": [
+                  "day"
+                ],
+                "additionalProperties": false
+              }
+            ],
+            "description": "What to bring them to"
+          },
+          "guest": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "visitId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64,
+                    "description": "Somebody brought before, by that visit"
+                  }
+                },
+                "required": [
+                  "visitId"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "firstName": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 60
+                  },
+                  "lastName": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 60
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "mobile": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 40,
+                        "pattern": "^\\+?[\\d\\s().-]{6,}$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "email": {
+                    "description": "Their link is emailed to it",
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 200
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "firstName"
+                ],
+                "additionalProperties": false
+              }
+            ],
+            "description": "Who to bring"
+          },
+          "anyway": {
+            "type": "object",
+            "properties": {
+              "rules": {
+                "minItems": 1,
+                "maxItems": 7,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "guest_plan",
+                    "guest_thing",
+                    "guest_age",
+                    "guest_needs",
+                    "guest_times",
+                    "guest_at_once",
+                    "guest_cost"
+                  ]
+                },
+                "description": "What you were shown"
+              },
+              "reason": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 300,
+                "description": "Why, in your words"
+              }
+            },
+            "required": [
+              "rules",
+              "reason"
+            ],
+            "additionalProperties": false,
+            "description": "Book them although a rule stops it. Kept with the visit"
+          }
+        },
+        "required": [
+          "memberId",
+          "to",
+          "guest"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string",
+            "description": "Their first name"
+          },
+          "title": {
+            "type": "string"
+          },
+          "startsAt": {
+            "type": "string"
+          },
+          "bookedBoth": {
+            "type": "boolean",
+            "description": "The customer's own place was booked with it"
+          },
+          "cost": {
+            "type": "object",
+            "properties": {
+              "pay": {
+                "type": "string",
+                "enum": [
+                  "free",
+                  "pass",
+                  "price",
+                  "none",
+                  "room"
+                ],
+                "description": "free: one of a plan's free guest visits; pass: a visit from one of their passes; price: an amount; none: nothing; room: the room's own price is for everybody it is booked for"
+              },
+              "amount": {
+                "description": "Minor units, for price",
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "currency": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "free": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "left": {
+                        "type": "number"
+                      },
+                      "of": {
+                        "type": "number"
+                      },
+                      "per": {
+                        "type": "string",
+                        "enum": [
+                          "month",
+                          "year"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "left",
+                      "of",
+                      "per"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "With this one used"
+              },
+              "pass": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "title": {
+                        "type": "string"
+                      },
+                      "left": {
+                        "type": [
+                          "number",
+                          "null"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "title",
+                      "left"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "pay",
+              "amount",
+              "currency",
+              "free",
+              "pass"
+            ],
+            "additionalProperties": false
+          },
+          "link": {
+            "type": "object",
+            "properties": {
+              "sent": {
+                "type": "string",
+                "enum": [
+                  "email",
+                  "member",
+                  "none"
+                ],
+                "description": "email: it was emailed to them; none: they give their details at the desk; else pass url on to them yourself"
+              },
+              "url": {
+                "description": "Their page, when it is yours to pass on. Shown once",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "sent",
+              "url"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "title",
+          "startsAt",
+          "bookedBoth",
+          "cost",
+          "link"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "guest.check",
+        "guest.list",
+        "guest.options",
+        "guest.settings",
+        "guest.view",
+        "guest.visit"
+      ]
+    },
+    {
+      "name": "guest.cancel",
+      "description": "Take back a guest's visit that is still to come. Their place is free again, a free guest visit or a pass's visit comes back, and both are told by email. The customer keeps their own place.",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The guest's visit (gvi_…)"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "guest.check",
+        "guest.list",
+        "guest.options",
+        "guest.settings",
+        "guest.view",
+        "guest.visit"
+      ]
+    },
+    {
+      "name": "guest.check",
+      "description": "What it would cost a customer to bring somebody to a class, a room they have booked, or for a visit on a day; refused with the rule that stops it. guest by an earlier visit also checks that person. Read-only: nothing is booked.",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "memberId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The person (per_…)"
+          },
+          "to": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "object": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 81,
+                    "description": "A class, or the customer's own room booking"
+                  },
+                  "id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64
+                  }
+                },
+                "required": [
+                  "object",
+                  "id"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "day": {
+                    "type": "string",
+                    "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                    "description": "A visit with nothing booked, on this day"
+                  },
+                  "location": {
+                    "description": "Left out, the main one",
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64
+                  }
+                },
+                "required": [
+                  "day"
+                ],
+                "additionalProperties": false
+              }
+            ],
+            "description": "What to bring them to"
+          },
+          "guest": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "visitId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64,
+                    "description": "Somebody brought before, by that visit"
+                  }
+                },
+                "required": [
+                  "visitId"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "firstName": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 60
+                  },
+                  "lastName": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 60
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "mobile": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 40,
+                        "pattern": "^\\+?[\\d\\s().-]{6,}$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "email": {
+                    "description": "Their link is emailed to it",
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 200
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "firstName"
+                ],
+                "additionalProperties": false
+              }
+            ],
+            "description": "Who to bring"
+          }
+        },
+        "required": [
+          "memberId",
+          "to"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "startsAt": {
+            "type": "string"
+          },
+          "cost": {
+            "type": "object",
+            "properties": {
+              "pay": {
+                "type": "string",
+                "enum": [
+                  "free",
+                  "pass",
+                  "price",
+                  "none",
+                  "room"
+                ],
+                "description": "free: one of a plan's free guest visits; pass: a visit from one of their passes; price: an amount; none: nothing; room: the room's own price is for everybody it is booked for"
+              },
+              "amount": {
+                "description": "Minor units, for price",
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "currency": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "free": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "left": {
+                        "type": "number"
+                      },
+                      "of": {
+                        "type": "number"
+                      },
+                      "per": {
+                        "type": "string",
+                        "enum": [
+                          "month",
+                          "year"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "left",
+                      "of",
+                      "per"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "With this one used"
+              },
+              "pass": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "title": {
+                        "type": "string"
+                      },
+                      "left": {
+                        "type": [
+                          "number",
+                          "null"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "title",
+                      "left"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "pay",
+              "amount",
+              "currency",
+              "free",
+              "pass"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "title",
+          "startsAt",
+          "cost"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
+      "name": "guest.list",
+      "description": "Guests customers bring, soonest first: each with who brings them, whether they have signed and whether there is a photo of them. By day at a location (left out, today at the main one), by what they come to (record), or everyone one person brought or who came as that person (personId, the newest first). Read-only.",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "day": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          },
+          "location": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "record": {
+            "type": "object",
+            "properties": {
+              "object": {
+                "type": "string",
+                "maxLength": 81
+              },
+              "id": {
+                "type": "string",
+                "maxLength": 64
+              }
+            },
+            "required": [
+              "object",
+              "id"
+            ]
+          },
+          "personId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The person (per_…)"
+          },
+          "limit": {
+            "default": 100,
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          }
+        }
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "personId": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "member": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "name"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Who brings them"
+                },
+                "state": {
+                  "type": "string",
+                  "enum": [
+                    "coming",
+                    "came",
+                    "missed",
+                    "cancelled"
+                  ]
+                },
+                "title": {
+                  "description": "The class type or the room; null: a visit",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "startsAt": {
+                  "type": "string"
+                },
+                "endsAt": {
+                  "type": "string"
+                },
+                "allDay": {
+                  "type": "boolean",
+                  "description": "A visit, with a day and no time"
+                },
+                "record": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "object": {
+                          "type": "string"
+                        },
+                        "id": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "object",
+                        "id"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "What they come to: the class, or the customer's room booking"
+                },
+                "booking": {
+                  "description": "Their own booking",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "ready": {
+                  "type": "boolean",
+                  "description": "They said on their link that they are coming"
+                },
+                "signed": {
+                  "type": "boolean",
+                  "description": "Nothing is left for them to sign"
+                },
+                "parentSigns": {
+                  "type": "boolean",
+                  "description": "A parent or guardian signs for them"
+                },
+                "photo": {
+                  "type": "boolean",
+                  "description": "There is a photo of them; without one, check their ID"
+                },
+                "pay": {
+                  "type": "string",
+                  "enum": [
+                    "free",
+                    "pass",
+                    "price",
+                    "none",
+                    "room"
+                  ],
+                  "description": "free: one of a plan's free guest visits; pass: a visit from one of their passes; price: an amount; none: nothing; room: the room's own price is for everybody it is booked for"
+                },
+                "amount": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "currency": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "passed": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "The rules staff let past"
+                },
+                "reason": {
+                  "description": "Why; null for an AI",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "personId",
+                "name",
+                "member",
+                "state",
+                "title",
+                "startsAt",
+                "endsAt",
+                "allDay",
+                "record",
+                "booking",
+                "ready",
+                "signed",
+                "parentSigns",
+                "photo",
+                "pay",
+                "amount",
+                "currency",
+                "passed",
+                "reason"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
+      "name": "guest.options",
+      "description": "What a customer could bring somebody to: the classes and rooms they have booked, whether a visit with nothing booked is allowed, and who they brought before. Read-only.",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "memberId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The person (per_…)"
+          }
+        },
+        "required": [
+          "memberId"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "on": {
+            "type": "boolean"
+          },
+          "visits": {
+            "type": "boolean"
+          },
+          "to": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "to": {
+                  "type": "object",
+                  "properties": {
+                    "object": {
+                      "type": "string"
+                    },
+                    "id": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "object",
+                    "id"
+                  ],
+                  "additionalProperties": false
+                },
+                "title": {
+                  "type": "string"
+                },
+                "startsAt": {
+                  "type": "string"
+                },
+                "timezone": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "to",
+                "title",
+                "startsAt",
+                "timezone"
+              ],
+              "additionalProperties": false
+            },
+            "description": "Classes and rooms booked that somebody could be brought to, soonest first"
+          },
+          "before": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "visitId": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "visitId",
+                "name"
+              ],
+              "additionalProperties": false
+            },
+            "description": "Each person brought before, once, the newest first"
+          }
+        },
+        "required": [
+          "on",
+          "visits",
+          "to",
+          "before"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
+      "name": "guest.settings",
+      "description": "The rules for bringing a guest: whether customers can, how many at a time, how often the same person may come (a month, a year, ever), whether who brings them has to be there, the youngest, what it costs, the free ones each plan gives, and class types and rooms that differ. choices names the plans, passes, class types and rooms there are. Read-only.",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "on": {
+            "type": "boolean",
+            "description": "Customers can bring a guest"
+          },
+          "atOnce": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 20,
+            "description": "How many one customer may bring at a time"
+          },
+          "same": {
+            "type": "object",
+            "properties": {
+              "month": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 100
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Times in one calendar month; null: no limit"
+              },
+              "year": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 100
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Times in any 12 months; null: no limit"
+              },
+              "ever": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 100
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Times ever; null: no limit"
+              }
+            },
+            "required": [
+              "month",
+              "year",
+              "ever"
+            ],
+            "additionalProperties": false,
+            "description": "How often the same person can be brought, whoever brings them"
+          },
+          "memberThere": {
+            "type": "boolean",
+            "description": "A guest gets in only while who brought them is there"
+          },
+          "price": {
+            "type": "string",
+            "enum": [
+              "casual",
+              "amount",
+              "none",
+              "no"
+            ],
+            "description": "What a guest costs once the free ones are used: casual, what anyone pays for one; amount; none, nothing; no, a guest can't come"
+          },
+          "amount": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 100000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "For amount, and for a visit with no class, which has no casual price: minor units"
+          },
+          "passes": {
+            "maxItems": 200,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 3,
+              "maxLength": 200
+            },
+            "description": "The passes a visit can be taken from to pay for a guest (object:id)"
+          },
+          "youngest": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 99
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The youngest guest; null: any"
+          },
+          "visits": {
+            "type": "boolean",
+            "description": "A guest may come for a visit, with no class or room booked"
+          },
+          "plans": {
+            "maxItems": 500,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "plan": {
+                  "type": "string",
+                  "minLength": 3,
+                  "maxLength": 200,
+                  "description": "The plan or pass (object:id)"
+                },
+                "may": {
+                  "type": "boolean",
+                  "description": "Whoever has it may bring somebody"
+                },
+                "free": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 100,
+                  "description": "Free ones it gives; 0: none"
+                },
+                "per": {
+                  "type": "string",
+                  "enum": [
+                    "month",
+                    "year"
+                  ],
+                  "description": "A calendar month or year; they don't add up"
+                },
+                "atOnce": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 20
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "At a time, for this plan; null: as for everyone"
+                }
+              },
+              "required": [
+                "plan",
+                "may",
+                "free",
+                "per",
+                "atOnce"
+              ],
+              "additionalProperties": false
+            },
+            "description": "Plans and passes that differ; any other may bring somebody, with no free ones"
+          },
+          "things": {
+            "maxItems": 500,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "object": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 80
+                },
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64
+                },
+                "may": {
+                  "type": "boolean",
+                  "description": "Guests may come to it"
+                },
+                "same": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "month": {
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 100
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Times in one calendar month; null: no limit"
+                        },
+                        "year": {
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 100
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Times in any 12 months; null: no limit"
+                        },
+                        "ever": {
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 100
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Times ever; null: no limit"
+                        }
+                      },
+                      "required": [
+                        "month",
+                        "year",
+                        "ever"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "How often the same person may come to this one, as well as `same`"
+                }
+              },
+              "required": [
+                "object",
+                "id",
+                "may",
+                "same"
+              ],
+              "additionalProperties": false
+            },
+            "description": "Class types and rooms that differ; guests may come to any other"
+          },
+          "currency": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "choices": {
+            "type": "object",
+            "properties": {
+              "plans": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string"
+                    },
+                    "kind": {
+                      "type": "string",
+                      "description": "Its kind's word"
+                    },
+                    "plan": {
+                      "type": "string",
+                      "description": "object:id"
+                    },
+                    "pass": {
+                      "type": "boolean",
+                      "description": "A pass, which has visits a guest can take"
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "kind",
+                    "plan",
+                    "pass"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "things": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string"
+                    },
+                    "kind": {
+                      "type": "string",
+                      "description": "Its kind's word"
+                    },
+                    "object": {
+                      "type": "string"
+                    },
+                    "id": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "kind",
+                    "object",
+                    "id"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": [
+              "plans",
+              "things"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "on",
+          "atOnce",
+          "same",
+          "memberThere",
+          "price",
+          "amount",
+          "passes",
+          "youngest",
+          "visits",
+          "plans",
+          "things",
+          "currency",
+          "choices"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
+      "name": "guest.settle",
+      "description": "Platform use only (the minute cron, as the host): settle one guest's visit that is over, or cancel one whose class or booking is gone. Each is settled once.",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The guest's visit (gvi_…)"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "guest.check",
+        "guest.list",
+        "guest.options",
+        "guest.settings",
+        "guest.view",
+        "guest.visit"
+      ]
+    },
+    {
       "name": "guest.sign",
       "description": "Sign what the business asks of you, from the link to the place somebody booked for you: say you are 18 or over, and agree to each document the page showed (agreements, one for each). Nobody under 18 signs for themselves: their parent or guardian books them.",
       "risk": "write",
@@ -58329,7 +59726,572 @@
         "additionalProperties": false
       },
       "invalidates": [
-        "guest.view"
+        "guest.check",
+        "guest.list",
+        "guest.options",
+        "guest.settings",
+        "guest.view",
+        "guest.visit"
+      ]
+    },
+    {
+      "name": "guest.updateSettings",
+      "description": "Change the rules for bringing a guest (guest.settings), those named only; plans and things are each given whole. It applies to the next guest: a visit booked already stands, but is judged by the limits again at the door. Admins, and only a person: never the assistant, an MCP client or code.",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "on": {
+            "type": "boolean",
+            "description": "Customers can bring a guest"
+          },
+          "atOnce": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 20,
+            "description": "How many one customer may bring at a time"
+          },
+          "same": {
+            "type": "object",
+            "properties": {
+              "month": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 100
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Times in one calendar month; null: no limit"
+              },
+              "year": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 100
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Times in any 12 months; null: no limit"
+              },
+              "ever": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 100
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Times ever; null: no limit"
+              }
+            },
+            "required": [
+              "month",
+              "year",
+              "ever"
+            ],
+            "additionalProperties": false,
+            "description": "How often the same person can be brought, whoever brings them"
+          },
+          "memberThere": {
+            "type": "boolean",
+            "description": "A guest gets in only while who brought them is there"
+          },
+          "price": {
+            "type": "string",
+            "enum": [
+              "casual",
+              "amount",
+              "none",
+              "no"
+            ],
+            "description": "What a guest costs once the free ones are used: casual, what anyone pays for one; amount; none, nothing; no, a guest can't come"
+          },
+          "amount": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 100000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "For amount, and for a visit with no class, which has no casual price: minor units"
+          },
+          "passes": {
+            "maxItems": 200,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 3,
+              "maxLength": 200
+            },
+            "description": "The passes a visit can be taken from to pay for a guest (object:id)"
+          },
+          "youngest": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 99
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The youngest guest; null: any"
+          },
+          "visits": {
+            "type": "boolean",
+            "description": "A guest may come for a visit, with no class or room booked"
+          },
+          "plans": {
+            "maxItems": 500,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "plan": {
+                  "type": "string",
+                  "minLength": 3,
+                  "maxLength": 200,
+                  "description": "The plan or pass (object:id)"
+                },
+                "may": {
+                  "type": "boolean",
+                  "description": "Whoever has it may bring somebody"
+                },
+                "free": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 100,
+                  "description": "Free ones it gives; 0: none"
+                },
+                "per": {
+                  "type": "string",
+                  "enum": [
+                    "month",
+                    "year"
+                  ],
+                  "description": "A calendar month or year; they don't add up"
+                },
+                "atOnce": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 20
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "At a time, for this plan; null: as for everyone"
+                }
+              },
+              "required": [
+                "plan",
+                "may",
+                "free",
+                "per",
+                "atOnce"
+              ],
+              "additionalProperties": false
+            },
+            "description": "Plans and passes that differ; any other may bring somebody, with no free ones"
+          },
+          "things": {
+            "maxItems": 500,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "object": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 80
+                },
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64
+                },
+                "may": {
+                  "type": "boolean",
+                  "description": "Guests may come to it"
+                },
+                "same": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "month": {
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 100
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Times in one calendar month; null: no limit"
+                        },
+                        "year": {
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 100
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Times in any 12 months; null: no limit"
+                        },
+                        "ever": {
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 100
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Times ever; null: no limit"
+                        }
+                      },
+                      "required": [
+                        "month",
+                        "year",
+                        "ever"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "How often the same person may come to this one, as well as `same`"
+                }
+              },
+              "required": [
+                "object",
+                "id",
+                "may",
+                "same"
+              ],
+              "additionalProperties": false
+            },
+            "description": "Class types and rooms that differ; guests may come to any other"
+          }
+        },
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "on": {
+            "type": "boolean",
+            "description": "Customers can bring a guest"
+          },
+          "atOnce": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 20,
+            "description": "How many one customer may bring at a time"
+          },
+          "same": {
+            "type": "object",
+            "properties": {
+              "month": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 100
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Times in one calendar month; null: no limit"
+              },
+              "year": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 100
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Times in any 12 months; null: no limit"
+              },
+              "ever": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 100
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Times ever; null: no limit"
+              }
+            },
+            "required": [
+              "month",
+              "year",
+              "ever"
+            ],
+            "additionalProperties": false,
+            "description": "How often the same person can be brought, whoever brings them"
+          },
+          "memberThere": {
+            "type": "boolean",
+            "description": "A guest gets in only while who brought them is there"
+          },
+          "price": {
+            "type": "string",
+            "enum": [
+              "casual",
+              "amount",
+              "none",
+              "no"
+            ],
+            "description": "What a guest costs once the free ones are used: casual, what anyone pays for one; amount; none, nothing; no, a guest can't come"
+          },
+          "amount": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 100000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "For amount, and for a visit with no class, which has no casual price: minor units"
+          },
+          "passes": {
+            "maxItems": 200,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 3,
+              "maxLength": 200
+            },
+            "description": "The passes a visit can be taken from to pay for a guest (object:id)"
+          },
+          "youngest": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 99
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The youngest guest; null: any"
+          },
+          "visits": {
+            "type": "boolean",
+            "description": "A guest may come for a visit, with no class or room booked"
+          },
+          "plans": {
+            "maxItems": 500,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "plan": {
+                  "type": "string",
+                  "minLength": 3,
+                  "maxLength": 200,
+                  "description": "The plan or pass (object:id)"
+                },
+                "may": {
+                  "type": "boolean",
+                  "description": "Whoever has it may bring somebody"
+                },
+                "free": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 100,
+                  "description": "Free ones it gives; 0: none"
+                },
+                "per": {
+                  "type": "string",
+                  "enum": [
+                    "month",
+                    "year"
+                  ],
+                  "description": "A calendar month or year; they don't add up"
+                },
+                "atOnce": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 20
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "At a time, for this plan; null: as for everyone"
+                }
+              },
+              "required": [
+                "plan",
+                "may",
+                "free",
+                "per",
+                "atOnce"
+              ],
+              "additionalProperties": false
+            },
+            "description": "Plans and passes that differ; any other may bring somebody, with no free ones"
+          },
+          "things": {
+            "maxItems": 500,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "object": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 80
+                },
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64
+                },
+                "may": {
+                  "type": "boolean",
+                  "description": "Guests may come to it"
+                },
+                "same": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "month": {
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 100
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Times in one calendar month; null: no limit"
+                        },
+                        "year": {
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 100
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Times in any 12 months; null: no limit"
+                        },
+                        "ever": {
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 100
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Times ever; null: no limit"
+                        }
+                      },
+                      "required": [
+                        "month",
+                        "year",
+                        "ever"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "How often the same person may come to this one, as well as `same`"
+                }
+              },
+              "required": [
+                "object",
+                "id",
+                "may",
+                "same"
+              ],
+              "additionalProperties": false
+            },
+            "description": "Class types and rooms that differ; guests may come to any other"
+          }
+        },
+        "required": [
+          "on",
+          "atOnce",
+          "same",
+          "memberThere",
+          "price",
+          "amount",
+          "passes",
+          "youngest",
+          "visits",
+          "plans",
+          "things"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "guest.check",
+        "guest.list",
+        "guest.options",
+        "guest.settings",
+        "guest.view",
+        "guest.visit"
       ]
     },
     {
@@ -58498,6 +60460,613 @@
         "additionalProperties": false
       },
       "invalidates": []
+    },
+    {
+      "name": "guest.visit",
+      "description": "A guest's own page, from the link they were sent: who is bringing them, to what, when and where, what to bring, and what is still asked of them before they come. The link is for that one visit and ends with it. A wrong id, a wrong token and an old link are all not found. Read-only.",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The visit's id (gvi_…)"
+          },
+          "token": {
+            "type": "string",
+            "maxLength": 128,
+            "description": "The token in the link"
+          }
+        },
+        "required": [
+          "id",
+          "token"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "ready": {
+            "type": "boolean",
+            "description": "They have said they are coming"
+          },
+          "firstName": {
+            "type": "string"
+          },
+          "lastName": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "member": {
+            "description": "The first name of who brings them",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "business": {
+            "type": "string"
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "startsAt": {
+            "type": "string"
+          },
+          "endsAt": {
+            "type": "string"
+          },
+          "allDay": {
+            "type": "boolean"
+          },
+          "timezone": {
+            "type": "string"
+          },
+          "location": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "address": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "name",
+              "address"
+            ],
+            "additionalProperties": false
+          },
+          "bring": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "youngest": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "memberThere": {
+            "type": "boolean",
+            "description": "They get in once who brings them has checked in"
+          },
+          "asks": {
+            "type": "object",
+            "properties": {
+              "email": {
+                "type": "boolean"
+              },
+              "birthDate": {
+                "type": "boolean"
+              },
+              "news": {
+                "type": "boolean"
+              },
+              "contact": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "asked",
+                      "needed"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Whom to call in an emergency; null when it is not asked for, or is known"
+              }
+            },
+            "required": [
+              "email",
+              "birthDate",
+              "news",
+              "contact"
+            ],
+            "additionalProperties": false
+          },
+          "parentSigns": {
+            "type": "boolean"
+          },
+          "signingAge": {
+            "type": "number",
+            "description": "Younger than this, a parent or guardian signs at the desk"
+          },
+          "documents": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "documentId": {
+                  "type": "string"
+                },
+                "number": {
+                  "type": "number"
+                },
+                "kind": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "body": {},
+                "tickLabel": {
+                  "type": "string"
+                },
+                "childTickLabel": {
+                  "description": "The tick label for a parent or guardian agreeing for a child, {name} for the child",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "questions": {
+                  "anyOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "key": {
+                            "type": "string"
+                          },
+                          "text": {
+                            "type": "string"
+                          },
+                          "childText": {
+                            "description": "As a parent or guardian is asked it, {name} where the child's first name goes",
+                            "type": "string"
+                          },
+                          "noteOnYes": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "key",
+                          "text",
+                          "noteOnYes"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "how": {
+                  "type": "string",
+                  "enum": [
+                    "typed",
+                    "drawn"
+                  ]
+                },
+                "effectiveFrom": {
+                  "type": "string"
+                },
+                "hash": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "documentId",
+                "number",
+                "kind",
+                "title",
+                "body",
+                "tickLabel",
+                "childTickLabel",
+                "questions",
+                "how",
+                "effectiveFrom",
+                "hash"
+              ],
+              "additionalProperties": false
+            },
+            "description": "What to read and agree to, in order"
+          },
+          "code": {
+            "type": "boolean",
+            "description": "There is a door code here, which guest.visit.code gives"
+          }
+        },
+        "required": [
+          "ready",
+          "firstName",
+          "lastName",
+          "member",
+          "business",
+          "title",
+          "startsAt",
+          "endsAt",
+          "allDay",
+          "timezone",
+          "location",
+          "bring",
+          "youngest",
+          "memberThere",
+          "asks",
+          "parentSigns",
+          "signingAge",
+          "documents",
+          "code"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
+      "name": "guest.visit.code",
+      "description": "The door code, for a guest who may come in right now, from their own link; otherwise why not. Judged afresh on every call: show the code only for showFor seconds, and ask again. Each showing is recorded, and counts as coming in.",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The visit's id (gvi_…)"
+          },
+          "token": {
+            "type": "string",
+            "maxLength": 128,
+            "description": "The token in the link"
+          }
+        },
+        "required": [
+          "id",
+          "token"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "showFor": {
+            "description": "Seconds",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "reason": {
+            "description": "Why not, in words",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "code",
+          "showFor",
+          "reason"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "guest.check",
+        "guest.list",
+        "guest.options",
+        "guest.settings",
+        "guest.view",
+        "guest.visit"
+      ]
+    },
+    {
+      "name": "guest.visit.confirm",
+      "description": "Say you are coming, from a guest's own link: your name, your email, date of birth and whom to call in an emergency when they are asked for, whether you want news and offers by text, and each document the page showed (typedName and agreements). Refused when you are too young, or have come as a guest as often as the business lets you. A parent or guardian signs for a child, at the desk.",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The visit's id (gvi_…)"
+          },
+          "token": {
+            "type": "string",
+            "maxLength": 128,
+            "description": "The token in the link"
+          },
+          "firstName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60
+          },
+          "lastName": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 60
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "email": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "birthDate": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "A date of birth, YYYY-MM-DD"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "contact": {
+            "description": "Whom to call for you in an emergency",
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "firstName": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  "lastName": {
+                    "default": "",
+                    "description": "Empty when they gave none",
+                    "type": "string",
+                    "maxLength": 100
+                  },
+                  "relation": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 80,
+                    "description": "What they are to the person: Mother, Partner, Friend"
+                  },
+                  "phone": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 40
+                  }
+                },
+                "required": [
+                  "firstName",
+                  "relation",
+                  "phone"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "news": {
+            "description": "News and offers by text, with the words you were asked in",
+            "type": "object",
+            "properties": {
+              "yes": {
+                "type": "boolean"
+              },
+              "wording": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 300
+              }
+            },
+            "required": [
+              "yes",
+              "wording"
+            ],
+            "additionalProperties": false
+          },
+          "typedName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "The name the person typed beside the box: personal data, never shown to an AI"
+          },
+          "agreements": {
+            "minItems": 1,
+            "maxItems": 20,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "versionId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64,
+                  "description": "The version read (agv_…)"
+                },
+                "signature": {
+                  "type": "object",
+                  "properties": {
+                    "width": {
+                      "type": "number",
+                      "const": 1000
+                    },
+                    "height": {
+                      "type": "number",
+                      "const": 400
+                    },
+                    "strokes": {
+                      "minItems": 1,
+                      "maxItems": 30,
+                      "type": "array",
+                      "items": {
+                        "minItems": 1,
+                        "maxItems": 5000,
+                        "type": "array",
+                        "items": {
+                          "type": "array",
+                          "prefixItems": [
+                            {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 1000
+                            },
+                            {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 400
+                            }
+                          ],
+                          "items": false,
+                          "minItems": 2,
+                          "maxItems": 2
+                        }
+                      }
+                    }
+                  },
+                  "required": [
+                    "width",
+                    "height",
+                    "strokes"
+                  ],
+                  "additionalProperties": false,
+                  "description": "A drawn signature as strokes in a 1000 by 400 box: personal data"
+                },
+                "answers": {
+                  "minItems": 1,
+                  "maxItems": 40,
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "key": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 40
+                      },
+                      "yes": {
+                        "type": "boolean"
+                      },
+                      "note": {
+                        "type": "string",
+                        "maxLength": 1000
+                      }
+                    },
+                    "required": [
+                      "key",
+                      "yes"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "description": "A health form's answers: health information, never shown to an AI or logged"
+                }
+              },
+              "required": [
+                "versionId"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "id",
+          "token",
+          "firstName"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "ready": {
+            "type": "boolean",
+            "const": true
+          },
+          "firstName": {
+            "type": "string"
+          },
+          "parentSigns": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "ready",
+          "firstName",
+          "parentSigns"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "guest.check",
+        "guest.list",
+        "guest.options",
+        "guest.settings",
+        "guest.view",
+        "guest.visit"
+      ]
     },
     {
       "name": "health.check.get",
@@ -152265,7 +154834,7 @@
             "properties": {
               "rules": {
                 "minItems": 1,
-                "maxItems": 16,
+                "maxItems": 19,
                 "type": "array",
                 "items": {
                   "type": "string",
@@ -152280,6 +154849,9 @@
                     "checkin_closed",
                     "staffed_only",
                     "needs",
+                    "guest_limit",
+                    "guest_age",
+                    "guest_member",
                     "birth_date_needed",
                     "too_young",
                     "with_adult",
@@ -152338,6 +154910,9 @@
                       "checkin_closed",
                       "staffed_only",
                       "needs",
+                      "guest_limit",
+                      "guest_age",
+                      "guest_member",
                       "birth_date_needed",
                       "too_young",
                       "with_adult",
@@ -152441,13 +155016,34 @@
               "string",
               "null"
             ]
+          },
+          "checkId": {
+            "type": "boolean",
+            "description": "Look at a photo ID: no picture is held of a guest, or of who said no to one"
+          },
+          "guestOf": {
+            "description": "Who brings them, for somebody's guest",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "guests": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Who this person brings now, by first name"
           }
         },
         "required": [
           "result",
           "reason",
           "ticked",
-          "at"
+          "at",
+          "checkId",
+          "guestOf",
+          "guests"
         ],
         "additionalProperties": false
       },
@@ -152531,6 +155127,13 @@
                     "null"
                   ]
                 },
+                "guestOf": {
+                  "description": "Who brought them, for somebody's guest",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
                 "by": {
                   "description": "Who on the staff let them in",
                   "type": [
@@ -152560,6 +155163,7 @@
                 "at",
                 "how",
                 "title",
+                "guestOf",
                 "by",
                 "passed",
                 "reason"
@@ -163064,12 +165668,25 @@
                         "care": {
                           "type": "boolean",
                           "description": "There is somebody to call, or a child's care details (careOf)"
+                        },
+                        "guestOf": {
+                          "description": "Who brings them, for a customer's guest",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "checkId": {
+                          "type": "boolean",
+                          "description": "No photo is held of a guest, or of who said no to one"
                         }
                       },
                       "required": [
                         "photos",
                         "sign",
-                        "care"
+                        "care",
+                        "guestOf",
+                        "checkId"
                       ],
                       "additionalProperties": false
                     },
@@ -163077,7 +165694,7 @@
                       "type": "null"
                     }
                   ],
-                  "description": "Photos, signing and whether there is somebody to call: marks only. Null when not shown"
+                  "description": "Photos, signing, whether there is somebody to call, and who brings a guest: marks only. Null when not shown"
                 },
                 "onHold": {
                   "description": "They are on hold: a mark only, never why. Null when not shown.",
@@ -171134,9 +173751,10 @@
                 "enum": [
                   "not_booked",
                   "same_class",
-                  "started"
+                  "started",
+                  "guest"
                 ],
-                "description": "not_booked: only a booked booking moves. same_class: it is already on that class. started: its class has started; giving its use back is returnUse's."
+                "description": "guest: it is the place of a guest, which goes with the booking of whoever brings them. not_booked: only a booked booking moves. same_class: it is already on that class. started: its class has started; giving its use back is returnUse's."
               },
               "message": {
                 "type": "string"
@@ -182083,12 +184701,25 @@
                         "care": {
                           "type": "boolean",
                           "description": "There is somebody to call, or a child's care details (careOf)"
+                        },
+                        "guestOf": {
+                          "description": "Who brings them, for a customer's guest",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "checkId": {
+                          "type": "boolean",
+                          "description": "No photo is held of a guest, or of who said no to one"
                         }
                       },
                       "required": [
                         "photos",
                         "sign",
-                        "care"
+                        "care",
+                        "guestOf",
+                        "checkId"
                       ],
                       "additionalProperties": false
                     },
@@ -182096,7 +184727,7 @@
                       "type": "null"
                     }
                   ],
-                  "description": "Photos, signing and whether there is somebody to call: marks only. Null when not shown"
+                  "description": "Photos, signing, whether there is somebody to call, and who brings a guest: marks only. Null when not shown"
                 },
                 "online": {
                   "type": "boolean",

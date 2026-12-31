@@ -54,6 +54,7 @@ export * from "./field-types.ts";
 export * from "./file-fields.ts";
 export * from "./free-first.ts";
 export * from "./gives.ts";
+export * from "./guests.ts";
 export * from "./held-order.ts";
 export * from "./intake.ts";
 export * from "./journey-signals.ts";

@@ -261,7 +261,7 @@ async function booking(who: Member, startsAt?: string, forPersonId?: string) {
 
 const AUTOMATIONS = {
   confirmation: ["bookingConfirmed", { message: "booked" }],
-  reminder: ["classReminder", {}],
+  reminder: ["classReminder", { message: "reminder" }],
   cancellation: ["classCancelled", { values: { money: "membership" } }],
   change: [
     "classChanged",

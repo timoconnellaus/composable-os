@@ -44,7 +44,7 @@ import { useEffect, useState } from "react";
 import { AdultStep } from "../bookings-native-parts/adult-step.tsx";
 import { WhatToBring } from "../bookings-native-parts/what-to-bring.tsx";
 import { useAnswerPlace } from "../bookings-native-timetable/answer-place.ts";
-import { toPayFor } from "../bookings-native-timetable/bookings-screen.tsx";
+import { canBringTo, toPayFor } from "../bookings-native-timetable/bookings-screen.tsx";
 import { useBookingCancel } from "../bookings-native-timetable/cancel-booking.ts";
 import { useClassLink, useClock, withLink } from "../bookings-native-timetable/class-link.tsx";
 import type { ClassViewAction } from "../bookings-native-timetable/class-view.tsx";
@@ -53,6 +53,7 @@ import { StopSheet } from "../bookings-native-timetable/repeat-parts.tsx";
 import { type FaceHooks, WhosGoing } from "../bookings-native-timetable/whos-going.tsx";
 import { type OpenedEntry, useAddToPhone } from "../native-calendar/calendar-screen.tsx";
 import { type EntryFact, EntryPage } from "../native-calendar/entry-page.tsx";
+import { type BringHooks, useBringSomeone } from "../native-guests/bring-someone.tsx";
 import { PayStep, usePayOffer } from "../native-pay/pay-step.tsx";
 import { ChangePage } from "./change-page.tsx";
 import type { RepeatHooks } from "./week-page.tsx";
@@ -126,10 +127,12 @@ export function BookingPage({
   refresh,
   addToPhone,
   photos,
+  guests,
 }: OpenedEntry & {
   bookings: BookingPageHooks;
   pay?: PayInApp | undefined;
   photos?: FaceHooks | undefined;
+  guests?: BringHooks | undefined;
 }) {
   const child = entry && !entry.person.self ? entry.person.id : null;
   const me = bookings.useFamily().data?.people.find((p) => p.self)?.personId;
@@ -271,6 +274,15 @@ export function BookingPage({
     refresh();
   }
 
+  const guest = useBringSomeone(
+    guests,
+    booking && !child && canBringTo(booking, now)
+      ? { object: "bookings.class", id: booking.classId }
+      : null,
+    booking?.title ?? "Class",
+    refresh,
+  );
+
   // A link to a booking that is over, or not theirs: the calendar, which has what there is.
   const missing = !entry && !booking && Boolean(mine.data ?? mine.error);
   useEffect(() => {
@@ -297,6 +309,8 @@ export function BookingPage({
       />
     );
   }
+
+  if (guest.page) return guest.page;
 
   if (changing && booking) {
     return (
@@ -347,6 +361,7 @@ export function BookingPage({
                 },
               ]
             : []),
+          ...guest.rows,
           ...phone.rows,
         ]}
         toast={phone.said}

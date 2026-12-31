@@ -21,7 +21,7 @@ import {
   withAgreements,
 } from "@composable-os/client";
 import { t } from "../messages/en.ts";
-import { type AdultAnswer, type AdultRefused, adultAsk } from "./adults.ts";
+import { type AdultAnswer, type AdultRefused, adultAsk, guestsGoLine } from "./adults.ts";
 import { useBring } from "./bring.ts";
 import type { BookingsHooks, BookingsOperations } from "./index.ts";
 import { agesLine, cancelByLabel, nearDay } from "./index.ts";
@@ -577,6 +577,8 @@ export function useRoomChange(
     asking,
     moving,
     problem,
+    /** Whose place goes when it is cancelled or moved: "Tom's place goes too.", or nothing. */
+    guests: guestsGoLine(one.guests),
     times,
     ...shown,
     today: others,

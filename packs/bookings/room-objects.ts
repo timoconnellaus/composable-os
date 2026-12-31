@@ -389,6 +389,7 @@ export const roomObjects = {
       initial: "booked",
       // Held while it is paid for in the app: the host's alone to make (ADR 0560).
       create: { in: { pending: ["host"] }, requires: ["person"] },
+      requests: { cancel: ["cancelled"], change: ["moved"] },
       moves: [
         { from: "pending", to: "booked", by: ["host"] },
         { from: "pending", to: "expired", by: ["host"], final: true },
@@ -528,6 +529,8 @@ export const roomObjects = {
       enter: ["pending", "booked"],
       leave: ["cancelled", "cancelled_by_us", "moved", "expired"],
     },
+    // Who they bring is one of the people it is for (stage 181, ADR 2410).
+    guests: { place: "inside", people: "people" },
     // On hold, or limited in what they can book, rooms included (stage 146, ADR 2060).
     personRules: {
       person: "person",

@@ -10,6 +10,7 @@ import { makeUpAnswer } from "../allowance/make-ups.ts";
 import { NotFoundError } from "../errors.ts";
 import { getObject } from "../fields/index.ts";
 import type { ObjectDefinition } from "../fields/types.ts";
+import { guestsGoing } from "../guests/shown.ts";
 import { defineOperation, type HandlerContext } from "../operation.ts";
 import { callerMover } from "../records/lifecycle.ts";
 import { resolveStateRequest } from "../records/states.ts";
@@ -54,6 +55,9 @@ export const stateResolve = defineOperation({
       })
       .nullable()
       .describe("The adult whose own place, made for this child, is given back with it"),
+    guests: z
+      .array(z.string())
+      .describe("The first names of the guests they bring, whose places are given back with it"),
   }),
   permission: "records:read",
   risk: "read",
@@ -87,6 +91,7 @@ export const stateResolve = defineOperation({
       return {
         ...describe(object, field, state, record.values[field]),
         adultToo: await adultToo(ctx, object, input.id, record.values, state, null),
+        guests: await guestsGoing(ctx.db, object, input.id, state),
         until: await windowEnd(ctx, object, field, record.values, state),
       };
     }
@@ -119,6 +124,7 @@ export const stateResolve = defineOperation({
     return {
       ...describe(object, field, state, record.values[field]),
       adultToo: await adultToo(host, object, input.id, record.values, state, me),
+      guests: await guestsGoing(host.db, object, input.id, state),
       until: await windowEnd(host, object, field, record.values, state, true),
     };
   },

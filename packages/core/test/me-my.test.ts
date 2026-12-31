@@ -101,6 +101,12 @@ const OPENED = [
   // Getting in (stage 169, ADRs 2291 and 2292): may the caller come in now, and the door code.
   "me.getIn",
   "me.getIn.code",
+  // Stage 181 (ADR 2410): who they bring, and bringing somebody.
+  "me.guests",
+  "me.guests.bring",
+  "me.guests.cancel",
+  "me.guests.check",
+  "me.guests.link",
   // Your health (stage 177, ADRs 2370 to 2373): what is waited for, a letter sent, the doctor's form.
   "me.health",
   "me.health.letterForm",
@@ -197,6 +203,12 @@ describe("what this step opens", () => {
           "me.family.view",
           "me.getIn",
           "me.getIn.code",
+          // Stage 181 (ADR 2410): who they bring, and bringing somebody.
+          "me.guests",
+          "me.guests.bring",
+          "me.guests.cancel",
+          "me.guests.check",
+          "me.guests.link",
           "me.health",
           "me.health.letterForm",
           "me.health.send",

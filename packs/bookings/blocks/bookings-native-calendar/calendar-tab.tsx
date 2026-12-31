@@ -15,6 +15,7 @@ import {
   CalendarScreen,
   type EntryOpeners,
 } from "../native-calendar/calendar-screen.tsx";
+import type { BringHooks } from "../native-guests/bring-someone.tsx";
 import { BookingPage, type BookingPageHooks } from "./booking-page.tsx";
 import { MovedAsk, WEEK, WeekPage, weekAt, weekEntries } from "./week-page.tsx";
 
@@ -36,6 +37,7 @@ export function calendarTab({
   addToPhone,
   pay,
   photos,
+  guests,
 }: {
   calendar: Pick<CalendarHooks, "useCalendar">;
   bookings: BookingPageHooks;
@@ -47,6 +49,8 @@ export function calendarTab({
   pay?: PayInApp;
   /** Opens the pictures of who is going to a class. Their initials without it. */
   photos?: FaceHooks | undefined;
+  /** `createGuestsHooks`. With it, a member whose plan lets them can bring somebody (stage 181). */
+  guests?: BringHooks | undefined;
 }): (context: {
   at?: string | undefined;
   open: (tab: "book") => void;
@@ -55,7 +59,7 @@ export function calendarTab({
 }) => ReactNode {
   const pages: EntryOpeners = {
     [BOOKING]: (opened) => (
-      <BookingPage bookings={bookings} pay={pay} photos={photos} {...opened} />
+      <BookingPage bookings={bookings} pay={pay} photos={photos} guests={guests} {...opened} />
     ),
     [WEEK]: (opened) => <WeekPage bookings={bookings} {...opened} />,
     ...openers,

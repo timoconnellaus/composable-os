@@ -180,9 +180,10 @@ async function subscription(payer: Buyer, state: string): Promise<string> {
   return id;
 }
 
-/** The base sections every customer has: Payment method, credit, warnings, the calendar's and photos wait for a reason. */
+/** The base sections every customer has: Payment method, credit, warnings, the calendar's, guests and photos wait for a reason. */
 const BASE = BASE_PORTAL_SECTIONS.map((s) => s.key as string).filter(
-  (key) => !["payment", "credit", "warnings", "calendar", "calendarLink", "care"].includes(key),
+  (key) =>
+    !["payment", "credit", "warnings", "calendar", "calendarLink", "care", "guests"].includes(key),
 );
 
 beforeAll(async () => {
@@ -326,8 +327,8 @@ describe("me.portal is bounded (stage 48 criterion 4)", () => {
     const buyer = await createBuyer(admin, "bounded");
     await create(`${gym.id}.booking`, { name: "Class", person: buyer.principal.personId });
     const before = await measure(buyer);
-    // Its own three, beside the pipeline's (the registry's freshness, the read count).
-    expect(before.length).toBe(5);
+    // Its own four (one says guests are off), beside the pipeline's (the registry's freshness, the read count).
+    expect(before.length).toBe(6);
     expect(Math.max(...before)).toBeLessThan(100);
     // Three more packs with sections, one of them held: nothing more is read.
     for (const prefix of ["prq", "prs", "prt"]) {

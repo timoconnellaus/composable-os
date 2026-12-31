@@ -324,6 +324,16 @@ describe.each([
     says("That time has just gone.");
   });
 
+  it("says whose place goes too before it is cancelled, and before it is moved", async () => {
+    const guests = ["Tom", "Nia"];
+    const rooms = myRooms.map((m) => (m.id === "rbk_1" ? { ...m, people: 3, guests } : m));
+    await openOne("rbk_1", { "x.bookings.myRooms": { currency: "AUD", rooms } });
+    await press("Cancel booking");
+    says("The time is free for someone else straight away. The places of Tom and Nia go too.");
+    await press("Move it instead");
+    says("The places of Tom and Nia go too.");
+  });
+
   it("with no room open, says so", async () => {
     await open({ "x.bookings.rooms": { currency: "AUD", timeZone: "UTC", rooms: [] } });
     says("No rooms to book");

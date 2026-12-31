@@ -1,6 +1,7 @@
 // Which sections of My account a signed-in customer has (stage 48 step 5, ADR 0710). The base
 // sections always (Payment method only for someone who pays a subscription, credit only for someone
-// who has some or where there are gift cards, warnings only for someone who was given one); a shipped pack's
+// who has some or where there are gift cards, warnings only for someone who was given one, guests only for someone whose plan lets them bring one);
+// a shipped pack's
 // section when the pack is installed and active and the caller, or a child linked to them where
 // the object opens to guardians, holds a record of one of the objects its `portal` declaration
 // names in `has`, read through the seam (`ownReadSource`: their own records, never what is shared
@@ -10,8 +11,8 @@
 // A pack may also name a form object that lists its forms in Account (ADR 2476): that section shows
 // while there is a form the customer may answer, at two reads for each such object.
 //
-// Cost: four statements whatever is installed: what the business asks about photos and
-// emergencies, the installed shipped packs' `portal` declarations,
+// Cost: five statements whatever is installed: what the business asks about photos and
+// emergencies, whether members bring guests (what they hold is read only then), the installed shipped packs' `portal` declarations,
 // which of them have things for a customer's calendar, and one statement of EXISTS checks (one row, a column each) over every named object and the
 // subscriptions the caller pays. The checks are split over more statements only past
 // `CHECKS_PER_STATEMENT`, which the packs in the repository (seven objects) do not reach.
@@ -22,6 +23,7 @@ import { type RawBuilder, sql } from "kysely";
 import { type CareSettings, loadCareSettings } from "../care/settings.ts";
 import { OperationError } from "../errors.ts";
 import { getObject } from "../fields/index.ts";
+import { mayBring } from "../guests/plans.ts";
 import { accountForms } from "../intake/forms.ts";
 import type { HandlerContext } from "../operation.ts";
 import { inProductWords } from "../product.ts";
@@ -39,6 +41,8 @@ export const BASE_PORTAL_SECTIONS = [
   // pack has something to put on it (`calendarEntry`).
   { key: "calendar", label: "Calendar", order: 0 },
   { key: "orders", label: "Orders", order: 60 },
+  // Only for somebody whose plan lets them bring a guest (stage 181).
+  { key: "guests", label: "Bring a friend", order: 62 },
   // Someone with credit, or a business with gift cards whose code could be added (stage 155).
   { key: "credit", label: "{Term:business} credit", order: 65 },
   // Someone who was given one, or whose child was (stage 180).
@@ -188,7 +192,11 @@ export async function portalOf(
     });
   }
 
-  const [entries, asked] = await Promise.all([entryObjects(ctx.db), loadCareSettings(ctx.db)]);
+  const [entries, asked, brings] = await Promise.all([
+    entryObjects(ctx.db),
+    loadCareSettings(ctx.db),
+    mayBring(ctx, me),
+  ]);
   const books = entries.length > 0;
   const care = careLabel(asked);
   const sections: PortalSection[] = BASE_PORTAL_SECTIONS.filter((s) =>
@@ -200,7 +208,9 @@ export async function portalOf(
           ? care !== null
           : s.key === "warnings"
             ? hasWarnings
-            : s.key !== "credit" || hasCredit,
+            : s.key === "guests"
+              ? brings
+              : s.key !== "credit" || hasCredit,
   ).map((s) => ({
     ...s,
     label: s.key === "care" && care ? care : inProductWords(s.label),
