@@ -12,6 +12,7 @@ import { loadTimezone } from "../settings.ts";
 import { moveUnderWay, writeMove } from "../subscriptions/plan-move.ts";
 import { priceAt, pricesOf } from "../subscriptions/prices.ts";
 import { wasInTime } from "./again.ts";
+import { noticesAsRead, peopleAsRead } from "./as-read.ts";
 import { judgeRiders, type RiseFacts, type RiseRow } from "./rise.ts";
 import { NOTICE_MINUTE } from "./send.ts";
 import { loadNoticeSettings } from "./settings.ts";
@@ -74,18 +75,12 @@ function outcome(row: NoticePersonRow, mails: readonly string[]) {
   };
 }
 
-/** Whether what a row is about was called off since. */
-async function calledOff(ctx: HandlerContext, row: NoticePersonRow): Promise<boolean> {
-  const notice = await ctx.db
-    .selectFrom("core_notice")
-    .select("stopped_at")
-    .where("id", "=", row.notice_id)
-    .executeTakeFirst();
-  return !notice || notice.stopped_at !== null;
-}
-
 /** Those on their way: told once one channel took it, not told once every one has failed. */
-async function followQueued(ctx: HandlerContext, rows: readonly NoticePersonRow[]) {
+async function followQueued(
+  ctx: HandlerContext,
+  rows: readonly NoticePersonRow[],
+  calledOff: ReadonlySet<string>,
+) {
   if (!rows.length) return 0;
   const mails = await ctx.db
     .selectFrom("core_notice_mail")
@@ -96,7 +91,7 @@ async function followQueued(ctx: HandlerContext, rows: readonly NoticePersonRow[
       rows.map((r) => r.id),
     )
     .execute();
-  const rises = new Map<string, { rise: RiseRow | null; stopped: boolean }>();
+  const rises = new Map<string, RiseRow | null>();
   let told = 0;
   let zone: string | null = null;
   for (const row of rows) {
@@ -126,14 +121,13 @@ async function followQueued(ctx: HandlerContext, rows: readonly NoticePersonRow[
       set(open ? { next_at } : { state: "not_told", reason, next_at: null });
       continue;
     }
-    let of = rises.get(row.notice_id);
-    if (!of) {
-      of = { rise: await loadRise(ctx.db, row.notice_id), stopped: await calledOff(ctx, row) };
-      rises.set(row.notice_id, of);
+    let rise = rises.get(row.notice_id);
+    if (rise === undefined) {
+      rise = await loadRise(ctx.db, row.notice_id);
+      rises.set(row.notice_id, rise);
     }
-    const { rise, stopped } = of;
     // Called off as they were being told of it (they opened it that minute): no price is written.
-    if (stopped && row.facts !== null) {
+    if (calledOff.has(row.notice_id) && row.facts !== null) {
       set({ state: "stopped", next_at: null });
       continue;
     }
@@ -155,7 +149,11 @@ async function followQueued(ctx: HandlerContext, rows: readonly NoticePersonRow[
 }
 
 /** Those told later, looked at again: told now with the whole notice, or still waiting. */
-async function followWaiting(ctx: HandlerContext, rows: readonly NoticePersonRow[]) {
+async function followWaiting(
+  ctx: HandlerContext,
+  rows: readonly NoticePersonRow[],
+  calledOff: ReadonlySet<string>,
+) {
   if (!rows.length) return;
   const [{ timezone }, { riseOn }] = await Promise.all([
     loadTimezone(ctx.db),
@@ -171,6 +169,10 @@ async function followWaiting(ctx: HandlerContext, rows: readonly NoticePersonRow
           .where("id", "=", row.id)
           .where("state", "=", "waiting"),
       );
+    if (calledOff.has(row.notice_id)) {
+      save({ state: "stopped", next_at: null });
+      continue;
+    }
     const rise = await loadRise(ctx.db, row.notice_id);
     const sub = row.subscription_id ? await readSub(ctx, row.subscription_id) : undefined;
     if (!rise || !sub || sub.ended_at) {
@@ -256,13 +258,28 @@ export async function followNotices(ctx: HandlerContext): Promise<{ told: number
     .orderBy("next_at")
     .limit(NOTICE_MINUTE)
     .execute();
+  // Nobody is told of a price, and none is written, once it is called off or theirs is kept: those
+  // rows are held as they are read here until what this writes has landed.
+  const priced = rows.filter((r) => r.subscription_id !== null);
+  const notices = priced.length
+    ? await ctx.db
+        .selectFrom("core_notice")
+        .select(["id", "state", "stopped_at"])
+        .where("id", "in", [...new Set(priced.map((r) => r.notice_id))])
+        .execute()
+    : [];
+  noticesAsRead(ctx, notices);
+  peopleAsRead(ctx, priced);
+  const calledOff = new Set(notices.flatMap((n) => (n.stopped_at === null ? [] : [n.id])));
   await followWaiting(
     ctx,
     rows.filter((r) => r.state === "waiting"),
+    calledOff,
   );
   const told = await followQueued(
     ctx,
     rows.filter((r) => r.state !== "waiting"),
+    calledOff,
   );
   await applyRises(ctx);
   return { told };

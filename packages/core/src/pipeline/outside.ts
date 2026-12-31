@@ -513,7 +513,7 @@ function refusedCounter(
 }
 
 /** How many more times an operation that reads again (`readAgain`) runs after losing a race. */
-const READ_AGAIN_TRIES = 3;
+export const READ_AGAIN_TRIES = 3;
 
 /**
  * Runs one operation for a customer or the public:

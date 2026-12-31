@@ -21,6 +21,7 @@ import {
   type ProviderSubscription,
   runNoticesDue,
   runPlanPriceSweep,
+  SYSTEM_USER,
   suppress,
 } from "../src/index.ts";
 import { noticeSaid, noticeText } from "../src/notices/words.ts";
@@ -949,27 +950,107 @@ describe("a notice of a price that doesn't go as planned", () => {
     return { id, priya, schedule };
   };
 
-  it("stays called off when they open it just as it is", async () => {
-    const { id, priya, schedule } = await alerted();
-    const buyer = as(priya);
-    // It is called off after their app has read it, and before that is written down.
+  /** `db`, with `meanwhile` committed just before the first thing it writes. */
+  const racing = (meanwhile: () => Promise<unknown>) => {
     let first = true;
-    const racing = {
+    return {
       ...db,
       batch: async (statements: Parameters<typeof db.batch>[0]) => {
         if (first) {
           first = false;
-          await run("notice.stop", { id, reason: "Not this year" }, staff());
+          await meanwhile();
         }
         return db.batch(statements);
       },
     };
-    await run("me.notices.open", { id }, { ...buyer, db: racing });
-    expect(first).toBe(false);
+  };
+  it("stays called off when they open it just as it is", async () => {
+    const { id, priya, schedule } = await alerted();
+    const buyer = as(priya);
+    // It is called off after their app has read it, and before that is written down.
+    const stop = () => run("notice.stop", { id, reason: "Not this year" }, staff());
+    await run("me.notices.open", { id }, { ...buyer, db: racing(stop) });
     expect(await rowOf(id, priya)).toMatchObject({ state: "stopped" });
     await minutes(3);
     expect(await rowOf(id, priya)).toMatchObject({ state: "stopped" });
     expect(await sub(schedule.id)).toMatchObject({ moves_at: null, then_amount: null });
+  });
+
+  /** Somebody told by opening it, whose price the next minute writes; and the two ways to stop it. */
+  const about = async (how: "stop" | "keepPrice") => {
+    const { id, priya, schedule } = await alerted();
+    await run("me.notices.open", { id }, as(priya));
+    const row = (await rowOf(id, priya))?.id;
+    const reason = "The wrong amount";
+    return {
+      callOff: (by = db) =>
+        how === "stop"
+          ? run("notice.stop", { id, reason }, { ...staff(), db: by })
+          : run("notice.keepPrice", { id: row, reason }, { ...staff(), db: by }),
+      // The step that writes prices, alone: what is raced is its own write.
+      minute: (by = db) =>
+        run(
+          "notice.follow",
+          {},
+          {
+            actor: "automation",
+            user: SYSTEM_USER,
+            origin: { surface: "system", automationId: "system.notices" },
+            db: by,
+            integrations: runtime,
+            events,
+            clock,
+          },
+        ),
+      settled: async () => {
+        const [person, plan] = [await rowOf(id, priya), await sub(schedule.id)];
+        return { state: person?.state, moves_at: plan?.moves_at, then_amount: plan?.then_amount };
+      },
+    };
+  };
+  const OFF = { state: "stopped", moves_at: null, then_amount: null };
+
+  it.each(["stop", "keepPrice"] as const)(
+    "writes no price when it is called off as the price is being written (%s)",
+    async (how) => {
+      const { callOff, minute, settled } = await about(how);
+      await minute(racing(callOff));
+      expect(await settled()).toEqual(OFF);
+      await minutes(3);
+      expect(await settled()).toEqual(OFF);
+    },
+  );
+
+  it.each(["stop", "keepPrice"] as const)(
+    "takes back a price written as it is being called off (%s)",
+    async (how) => {
+      const { callOff, minute, settled } = await about(how);
+      // They were told, so they hear that theirs stays.
+      expect((await callOff(racing(minute))) as object).toEqual({
+        told: how === "stop" ? 1 : true,
+      });
+      expect(await settled()).toEqual(OFF);
+      await minutes(3);
+      expect(await settled()).toEqual(OFF);
+    },
+  );
+
+  it("leaves no price whichever of the two lands first", async () => {
+    for (let i = 0; i < 4; i += 1) {
+      const { callOff, minute, settled } = await about("stop");
+      await Promise.all(i % 2 ? [callOff(), minute()] : [minute(), callOff()]);
+      expect(await settled()).toEqual(OFF);
+    }
+  });
+
+  it("sends nothing again once it is called off", async () => {
+    const { id, priya } = await alerted();
+    now = plusDays(START, 3);
+    const stop = () => run("notice.stop", { id, reason: "Not this year" }, staff());
+    expect(
+      await refusal(run("notice.again", { id }, { ...staff(), db: racing(stop) })),
+    ).toMatchObject({ details: { rule: "called_off" } });
+    expect(await rowOf(id, priya)).toMatchObject({ state: "stopped" });
   });
 
   it("writes no price for somebody who opened it before it was called off", async () => {

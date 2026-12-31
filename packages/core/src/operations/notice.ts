@@ -23,6 +23,7 @@ import {
   ValidationError,
 } from "../errors.ts";
 import { newId } from "../ids.ts";
+import { noticesAsRead, peopleAsRead } from "../notices/as-read.ts";
 import {
   type Audience,
   audienceSchema,
@@ -970,6 +971,7 @@ export const noticeAgain = defineOperation({
   permission: RIGHT,
   risk: "write",
   actors: ["human"],
+  readAgain: true,
   mcp: { expose: false },
   async handler(input, ctx) {
     const notice = await requireNotice(ctx, input.id);
@@ -997,6 +999,8 @@ export const noticeAgain = defineOperation({
     if (!rest.length) {
       throw new ConflictError("Nobody is left to send it to.", { rule: "all_opened" });
     }
+    noticesAsRead(ctx, [notice]);
+    peopleAsRead(ctx, rest);
     for (const row of rest) {
       const sends = Number(row.sends) + 1;
       // Nobody told them, so their price is worked out afresh, with its whole notice.
@@ -1038,6 +1042,7 @@ export const noticeKeepPrice = defineOperation({
   permission: RIGHT,
   risk: "write",
   actors: ["human"],
+  readAgain: true,
   mcp: { expose: false },
   async handler(input, ctx) {
     const row = await ctx.db
@@ -1062,6 +1067,7 @@ export const noticeStop = defineOperation({
   permission: RIGHT,
   risk: "write",
   actors: ["human"],
+  readAgain: true,
   mcp: { expose: false },
   async handler(input, ctx) {
     const [now] = await noticesOut(ctx, input.id);
@@ -1071,6 +1077,8 @@ export const noticeStop = defineOperation({
         rule: "too_late",
       });
     }
+    // One that went out a moment before has people to put right: read again.
+    noticesAsRead(ctx, [notice]);
     ctx.write(
       ctx.db
         .updateTable("core_notice")
@@ -1126,6 +1134,7 @@ export const noticeStart = defineOperation({
   risk: "write",
   actors: ["automation"],
   hostStep: true,
+  readAgain: true,
   mcp: { expose: false },
   async handler(_input, ctx) {
     hostOnly(ctx);
@@ -1138,6 +1147,7 @@ export const noticeStart = defineOperation({
       .orderBy("send_at")
       .limit(5)
       .execute();
+    noticesAsRead(ctx, due);
     let told = 0;
     for (const notice of due) {
       const rise = await loadRise(ctx.db as Db, notice.id);
@@ -1169,6 +1179,7 @@ export const noticeFollow = defineOperation({
   risk: "write",
   actors: ["automation"],
   hostStep: true,
+  readAgain: true,
   mcp: { expose: false },
   handler(_input, ctx) {
     hostOnly(ctx);

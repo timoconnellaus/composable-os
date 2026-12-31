@@ -8,6 +8,7 @@ import { newId } from "../ids.ts";
 import { type HandlerContext, recordHostChange } from "../operation.ts";
 import { ERASED } from "../records/erase-subject.ts";
 import { priceMoving, writeMove } from "../subscriptions/plan-move.ts";
+import { peopleAsRead } from "./as-read.ts";
 import type { RiseFacts } from "./rise.ts";
 import { channelsOf, type NoticePersonRow, type NoticeRow, startNotice } from "./start.ts";
 
@@ -17,6 +18,8 @@ export async function keepPrices(
   rows: readonly NoticePersonRow[],
   because: { reason: "kept" | "stopped"; why: string },
 ): Promise<{ told: number }> {
+  // One told of it since, by the minute's step, has a price of theirs to put back: read again.
+  peopleAsRead(ctx, rows);
   const tell: string[] = [];
   for (const row of rows) {
     const facts = row.facts === null ? null : (jsonColumn(row.facts) as RiseFacts);

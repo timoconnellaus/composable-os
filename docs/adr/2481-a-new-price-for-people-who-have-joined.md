@@ -70,3 +70,7 @@ badly means charging somebody an amount they weren't told of.
 - **A price is never written for a notice that was called off**, even when the change was already waiting
   its turn. The row stops instead. Opening a message counts once, from the state that was read, and
   somebody who had just opened it is told that their price stays the same.
+- **Writing a price and calling it off never both land.** Each first locks the notice and the people's rows
+  it read, and finds them as they were (`notices/as-read.ts`). Whichever comes second waits, writes
+  nothing, and runs again on what is there now (`readAgain`, which staff calls and the host's own steps
+  may now ask for). So a price is written with the row that says its payer was told, or not at all.
