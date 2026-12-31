@@ -5,18 +5,25 @@
 import { enforceAgesEntry } from "../ages/enforce.ts";
 import { enforceEntry } from "../agreements/enforce.ts";
 import { settleGear } from "../bring/enforce.ts";
-import { assertClaimRelationKept, claimantMove } from "../capacity/claimants.ts";
+import { assertClaimRelationKept, claimantMove, claimKind } from "../capacity/claimants.ts";
+import { settleOnClaim, settleOnPerson } from "../capacity/keeps.ts";
 import { waitlistMove } from "../capacity/waitlist.ts";
+import { enforceContactEntry } from "../care/enforce.ts";
 import { ForbiddenError, ValidationError } from "../errors.ts";
 import { enforceSignedEntry } from "../family/signed.ts";
 import type { ObjectDefinition } from "../fields/types.ts";
+import { keepForBooking, moveKept } from "../lends/booked.ts";
+import { settleLoan } from "../lends/index.ts";
+import { enforceCancelRule } from "../misses/enforce.ts";
 import { enforceNeedsEntry } from "../needs/enforce.ts";
 import { assertThingBookable } from "../occupies/open.ts";
 import type { HandlerContext } from "../operation.ts";
 import { enforceHold, enforceLimit } from "../person-stops/enforce.ts";
 import { watchLow } from "../stock/low.ts";
 import { assertStockMovesKept, stockMovesOnMove } from "../stock/moves.ts";
+import { enforceWhoEntry } from "../who-can/enforce.ts";
 import { assertLimits } from "./limits.ts";
+import { hooksFor, type RecordMove } from "./move-hooks.ts";
 import { type StageCache, stagesLifecycle } from "./stages.ts";
 import { statesLifecycle } from "./states.ts";
 import {
@@ -25,7 +32,6 @@ import {
   type Mover,
   NO_TRANSITION,
   type Placement,
-  type Position,
   runTransition,
   type TransitionOutcome,
 } from "./transitions.ts";
@@ -36,10 +42,18 @@ export interface TransitionOptions {
    * calls the engine itself passes it, and no operation takes it from its input.
    */
   by: Mover;
+  /**
+   * With `by: "host"`: whose own word the host is acting on, when somebody said yes to something it
+   * asked them (a place on a waitlist, ADR 2250). They are asked all that their own write would ask
+   * of them: a parent's signature, agreements, gear and how much one Person may hold.
+   */
+  asks?: Mover | undefined;
   /** Stage reads shared across one operation (an import touches the same few stages). */
   cache?: StageCache | undefined;
   /** The record import (`record.import`, a person's door) is writing it: someone moving over. */
   imported?: boolean | undefined;
+  /** The host makes it for its Person, who is asked what their own press of Book would be. */
+  asPerson?: boolean | undefined;
   /**
    * Host facts platform code withdraws in this write without moving the record (ADR 0757: an
    * invoice voided clears a job's invoicedAt). Only with `by: "host"`.
@@ -59,46 +73,6 @@ export function callerMover(ctx: Pick<HandlerContext, "principal" | "onBehalfOf"
   if (caller.kind === "staff") return "staff";
   if (caller.kind === "customer") return "customer";
   throw new ForbiddenError("This call cannot move a record");
-}
-
-// --- The hook when a record moves (ADR 0426) ------------------------------------------------------
-
-/** A move the engine has allowed, as a hook sees it. */
-export interface RecordMove {
-  readonly object: ObjectDefinition;
-  readonly id: string;
-  /** The position left; null when the record was created into `to`, or it cannot be read. */
-  readonly from: Position | null;
-  readonly to: Position;
-  readonly by: Mover;
-  /** The record's values before the write (null on create) and as the write leaves it. */
-  readonly before: Record<string, unknown> | null;
-  readonly after: Record<string, unknown>;
-}
-
-/**
- * Platform code that acts when a record of one object moves: it queues its own statements with
- * `ctx.write`, so they commit in the batch of the write that made the move, or not at all, and it
- * may throw to refuse the write. It runs for every actor and in the approval queue's dry run.
- */
-export type MoveHook = (ctx: HandlerContext, move: RecordMove) => void | Promise<void>;
-
-const moveHooks = new Map<string, MoveHook[]>();
-
-/**
- * Registers a hook for an object's moves. For platform code only, at module load: a behaviour
- * the host enforces (`capacity` confirming and releasing an order's holds, `sellable` granting
- * what a paid line grants). It is not in the SDK or the contract, so no extension can hook a
- * write (ADR 0404). Returns a function that removes the hook (tests).
- */
-export function onRecordMove(object: string, hook: MoveHook): () => void {
-  const hooks = moveHooks.get(object) ?? [];
-  hooks.push(hook);
-  moveHooks.set(object, hooks);
-  return () => {
-    const at = hooks.indexOf(hook);
-    if (at >= 0) hooks.splice(at, 1);
-  };
 }
 
 /**
@@ -126,20 +100,11 @@ function assertGuestHeld(object: ObjectDefinition, after: Record<string, unknown
   }
 }
 
-const everyMoveHooks: MoveHook[] = [];
-
-/**
- * Registers a hook for every object's moves: a behaviour declared on objects the registry learns
- * at run time (`sellable.moves`, ADR 0560), which reads the declaration itself and returns at once
- * for an object without it. Platform code only, at module load, as `onRecordMove`.
- */
-export function onEveryRecordMove(hook: MoveHook): () => void {
-  everyMoveHooks.push(hook);
-  return () => {
-    const at = everyMoveHooks.indexOf(hook);
-    if (at >= 0) everyMoveHooks.splice(at, 1);
-  };
-}
+/** Whether a record is in a state it only follows what it is on into: a class called off. */
+const followsNow = (object: ObjectDefinition, values: Record<string, unknown>): boolean =>
+  Object.values(object.states?.follows?.when ?? {}).includes(
+    String(values[object.states?.field ?? ""] ?? ""),
+  );
 
 /**
  * Applies `object`'s lifecycle to a write. `before` is the record's values before (null on
@@ -155,6 +120,7 @@ export async function applyTransition(
   written: Record<string, unknown>,
   options: TransitionOptions,
 ): Promise<TransitionOutcome> {
+  const asks = options.asks ?? options.by;
   const run = async <P extends Placement>(lifecycle: Lifecycle<P>) => {
     assertClaimRelationKept(object, before, written);
     // Nobody is booked who may not book now (stage 146, ADR 2060), whoever makes the booking, the
@@ -184,12 +150,31 @@ export async function applyTransition(
     const aged = await enforceAgesEntry(
       ctx,
       object,
+      id,
       before,
       { ...(before ?? {}), ...written, ...placed.values },
       options.by,
+      {
+        written,
+        imported: options.imported === true,
+        asPerson: options.asPerson === true,
+        answered: options.by === "host" && asks !== "host",
+      },
+    );
+    const outcome = {
+      ...placed,
+      values: { ...placed.values, ...aged.values },
+      placeFor: aged.place,
+    };
+    // Nor into what is for other people, where no order asks (ADR 2442), at the same moments.
+    await enforceWhoEntry(
+      ctx,
+      object,
+      before,
+      { ...(before ?? {}), ...written, ...outcome.values },
+      options.by,
       { written, imported: options.imported === true },
     );
-    const outcome = { ...placed, values: { ...placed.values, ...aged } };
     // Nor without the level or skill it needs first (ADR 2171), at the same moments.
     await enforceNeedsEntry(
       ctx,
@@ -205,7 +190,16 @@ export async function applyTransition(
       object,
       before,
       { ...(before ?? {}), ...written, ...outcome.values },
-      options.by,
+      asks,
+      options.imported === true,
+    );
+    // Nor a member for themselves before the emergency contact the business needs (ADR 2383).
+    await enforceContactEntry(
+      ctx,
+      object,
+      before,
+      { ...(before ?? {}), ...written, ...outcome.values },
+      asks,
       options.imported === true,
     );
     // Nobody books without the agreements they need (stage 44 step 3, ADR 0644): a caller's
@@ -216,7 +210,7 @@ export async function applyTransition(
       object,
       before,
       { ...(before ?? {}), ...written, ...outcome.values },
-      options.by,
+      asks,
       options.imported === true,
     );
     Object.assign(
@@ -230,6 +224,20 @@ export async function applyTransition(
         written,
       ),
     );
+    // What cancelling late, or not turning up, costs (stage 164, ADR 2240): kept as it happens.
+    if (!(options.imported && before === null)) {
+      Object.assign(
+        outcome.values,
+        await enforceCancelRule(
+          ctx,
+          object,
+          id,
+          before,
+          { ...(before ?? {}), ...written, ...outcome.values },
+          options.by,
+        ),
+      );
+    }
     // A room fits so many, and customers book its free times (ADRs 2180 and 2181).
     await assertThingBookable(
       ctx,
@@ -248,12 +256,21 @@ export async function applyTransition(
         object,
         before,
         { ...(before ?? {}), ...written, ...outcome.values },
-        options.by,
+        asks,
         { id, written, imported: options.imported === true },
       ),
     );
+    // What it lends, and what that costs (ADR 2453); what a booking borrows or buys (ADR 2454).
+    const settled = () => ({ ...(before ?? {}), ...written, ...outcome.values });
+    Object.assign(
+      outcome.values,
+      await settleLoan(ctx, object, id, before, settled(), options.by, options.imported === true),
+    );
+    if (object.bringOf && !options.imported)
+      await keepForBooking(ctx, object, id, before, settled());
+    if (before) await moveKept(ctx, object, id, before, settled());
     // How much one Person may hold (ADR 2131): a customer's own write, never staff's or the host's.
-    if (options.by === "customer") {
+    if (asks === "customer") {
       await assertLimits(ctx, object, id, before, {
         ...(before ?? {}),
         ...written,
@@ -266,17 +283,31 @@ export async function applyTransition(
     if (outcome.moved && object.claims) {
       const after = { ...(before ?? {}), ...written, ...outcome.values };
       await waitlistMove(ctx, object, id, before, after, options.by, "before");
+      // What its class keeps back (ADR 2333) is settled first for a place taken, and before a place
+      // given back is handed on. A class that is called off takes its bookings with it: nothing
+      // more is given out on it.
+      const had = claimKind(object, before) !== null;
+      const has = claimKind(object, after) !== null;
+      const follows = options.by === "host" && followsNow(object, after);
+      if (has && !had) await settleOnClaim(ctx, object, id, after, true);
       await claimantMove(ctx, object, id, before, after);
+      if (had && !has && !follows) await settleOnClaim(ctx, object, id, after, false);
       await waitlistMove(ctx, object, id, before, after, options.by, "after");
+    }
+    // One more, or one fewer, giving what it is on (a class's coaches, ADR 2333).
+    if (outcome.moved && !(options.by === "host" && followsNow(object, outcome.values))) {
+      await settleOnPerson(ctx, object, id, {
+        ...(before ?? {}),
+        ...written,
+        ...outcome.values,
+      });
     }
     // A state that moves stock (ADR 0681): its own record's, or its lines', in this batch.
     if (outcome.moved) {
       const after = { ...(before ?? {}), ...written, ...outcome.values };
       await stockMovesOnMove(ctx, object, id, after, outcome.moved.id);
     }
-    const hooks = outcome.moved
-      ? [...(moveHooks.get(object.name) ?? []), ...everyMoveHooks]
-      : undefined;
+    const hooks = outcome.moved ? hooksFor(object.name) : undefined;
     if (outcome.moved && hooks?.length) {
       const move: RecordMove = {
         object,

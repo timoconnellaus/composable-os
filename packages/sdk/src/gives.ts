@@ -21,8 +21,9 @@ export interface FirstChoice {
  * A value the host gives a record's customer (ADR 2141): a booked class's online link.
  *
  * - `value`: text or url fields, each named as a window's `at` is (`class.onlineLink`); the first
- *   with a value is given. A url has the format `web`: it is opened on the customer's own device. None of them may be in any object's `public`, `signedIn`,
- *   `customerVia` or `customer` read: no list, get or search answers it to an outsider.
+ *   with a value is given, an address that isn't https only where no later one is. A url has the
+ *   format `web`: it is opened on the customer's own device. None of them may be in any object's
+ *   `public`, `signedIn`, `customerVia` or `customer` read: no list, get or search answers it to an outsider.
  * - `live`: the states of this object in which its customer is given it (booked).
  * - `when` (optional): only while this holds (the class can be joined online).
  * - `opens` and `closes`: from `opens` (inclusive) until `closes` (exclusive), by the host's clock.

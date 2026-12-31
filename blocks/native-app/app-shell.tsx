@@ -18,11 +18,11 @@
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AppState, SafeAreaView, StatusBar, StyleSheet, View } from "react-native";
 import type { LucideIcon } from "../native-base/icon.tsx";
+import { PageSkeleton } from "../native-base/page-skeleton.tsx";
 import { Screen } from "../native-base/screen.tsx";
 import { TabBar } from "../native-base/tab-bar.tsx";
 import { TabHead } from "../native-base/tab-head.ts";
 import { type TabPart, type TabPartContext, TabPartsContext } from "../native-base/tab-parts.tsx";
-import { Text } from "../native-base/text.tsx";
 import { theme } from "../native-base/theme.ts";
 import { useBack } from "../native-base/use-back.ts";
 import { SheetFoot, WholeScreen } from "../native-base/whole-screen.ts";
@@ -235,7 +235,7 @@ export function AppShell<K extends string>({
       <View style={[styles.app, head]}>
         {bar}
         <Screen>
-          <Text tone="muted">Loading…</Text>
+          <PageSkeleton shape="list" label="the app" />
         </Screen>
       </View>
     );

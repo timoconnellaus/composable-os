@@ -15,9 +15,13 @@
     "location.values.set"
   ],
   "files": [
+    "cancel-rules.tsx",
     "at-locations.tsx",
     "class-settings.tsx",
     "class-type-rules.tsx",
+    "on-the-day.tsx",
+    "make-up-rules.tsx",
+    "free-class-rules.tsx",
     "rule-choice.tsx",
     "rule-lines.tsx",
     "LICENSE"
@@ -33,6 +37,7 @@
     "ui-field",
     "ui-input",
     "ui-needs-pick",
+    "ui-page-skeleton",
     "ui-select",
     "ui-setting-sentence"
   ],

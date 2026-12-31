@@ -178,3 +178,8 @@ with the business.
 
 An appointment also takes its room whole while customers can book that room, whether or not it is marked
 "one booking at a time".
+
+## Amended 2026-12-27: steps, two people and stand-ins (stage 174, [ADR 2340](2340-what-cancelling-a-one-to-one-costs.md))
+
+The late limit is now the first step of the one to one's own cancel steps, counted from the same anchor. An
+appointment also keeps a second person, who stood in, and whether the coach is paid directly.

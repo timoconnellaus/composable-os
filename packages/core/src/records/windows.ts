@@ -17,17 +17,19 @@ import { type HeldCache, heldCache, heldTerms } from "../allowance/held.ts";
 import { registryFieldName } from "../extensions/naming.ts";
 import { getObject } from "../fields/index.ts";
 import type {
+  NightNumberDefinition,
   ObjectDefinition,
   WindowBoundDefinition,
   WindowDefinition,
   WindowNumberDefinition,
 } from "../fields/types.ts";
 import { locationOfRecord } from "../locations/index.ts";
-import { byLocationFields, recordAt, valuesAt } from "../locations/values.ts";
+import { byLocationFields, largestAt, recordAt, valuesAt } from "../locations/values.ts";
 import type { HandlerContext } from "../operation.ts";
 import { loadGeneralSettings } from "../settings.ts";
-import { localDaysBefore } from "../time/local.ts";
+import { localDaysBefore, localParts } from "../time/local.ts";
 import { orgReader, type Reader, visibleSource } from "../visibility/index.ts";
+import { viewColumnOf } from "./columns.ts";
 import { type RuleChange, rulesChanged, ruleWhenMade } from "./rule-changes.ts";
 
 /**
@@ -105,9 +107,9 @@ export function pathReader(
       if (!stored) return null;
       const values: Record<string, unknown> = {};
       for (const field of target.fields) {
-        if (field.column && Object.hasOwn(stored, field.column)) {
-          values[field.name] = stored[field.column];
-        }
+        // A relation to many has no column of its own: its view gives the list.
+        const column = viewColumnOf(field);
+        if (column && Object.hasOwn(stored, column)) values[field.name] = stored[column];
       }
       return where ? recordAt(ctx.db, target, id, values, where) : values;
     })();
@@ -271,7 +273,7 @@ export async function boundMoment(
  * One of a bound's numbers, or null when it cannot be worked out. `longest` picks the one that gives
  * the longer window, of two (ADR 2130).
  */
-async function windowNumber(
+export async function windowNumber(
   reader: PathReader,
   value: WindowNumberDefinition | undefined,
   longest: (a: number, b: number) => number,
@@ -279,8 +281,22 @@ async function windowNumber(
   if (value === undefined) return 0;
   if (typeof value === "number") return value;
   if (typeof value === "string") return asNumber(await reader.read(value));
+  const number = await numberFrom(reader, value, longest);
+  if (number === null || !value.within) return number;
+  // Never past another number, less so many (ADR 2331): 0 when there is no room for it.
+  const { less, ...other } = value.within;
+  const most = await numberFrom(reader, other, longest);
+  return most === null ? number : Math.min(number, Math.max(0, most - less));
+}
+
+async function numberFrom(
+  reader: PathReader,
+  value: Exclude<WindowNumberDefinition, number | string>,
+  longest: (a: number, b: number) => number,
+): Promise<number | null> {
   // A field's value, else the extension's setting (ADR 0505).
-  const raw = value.field === undefined ? null : await reader.read(value.field);
+  const first = value.first === undefined ? null : await reader.read(value.first);
+  const raw = first ?? (value.field === undefined ? null : await reader.read(value.field));
   if (raw === UNREADABLE) return null;
   const own = asNumber(raw);
   const usual = async () =>
@@ -301,6 +317,50 @@ async function windowNumber(
     numbers.push(theirs);
   }
   return numbers.reduce((a, b) => longest(a, b));
+}
+
+/** A choice as the record leaves it: its own answer, else the business's (ADR 2330). */
+export async function chosenOf(
+  reader: PathReader,
+  choice: { field?: string | undefined; setting?: string | undefined },
+): Promise<unknown> {
+  const own = choice.field === undefined ? null : await reader.read(choice.field);
+  if (own !== null && own !== undefined && own !== "") return own;
+  return choice.setting === undefined ? null : reader.setting(choice.setting);
+}
+
+/**
+ * The largest a number read from a field or a setting is anywhere: the setting's own value, any
+ * record's, any location's. Null when it is set nowhere, so that a sweep which needs it reads
+ * nothing more.
+ */
+export async function largestOf(
+  db: Kysely<CoreDatabase>,
+  object: ObjectDefinition,
+  number: { field?: string | undefined; setting?: string | undefined },
+): Promise<number | null> {
+  const found: (number | null)[] = [];
+  const ext = object.extension;
+  if (number.setting !== undefined && ext) {
+    found.push(
+      asNumber((await extensionSettingValues(db, ext))[number.setting]),
+      await largestAt(db, ext, number.setting),
+    );
+  }
+  if (number.field !== undefined) {
+    const parts = number.field.split(".");
+    const last = parts.pop() as string;
+    const target = parts.length ? getObject(pathTarget(object, parts.join(".")) ?? "") : object;
+    const name = target && parts.length && ext ? registryFieldName(ext, target.name, last) : last;
+    const column = target?.fields.find((f) => f.name === name)?.column;
+    if (target && column) {
+      const { rows } = await sql<{ most: number | string | null }>`SELECT max(${sql.ref(column)}) AS
+        most FROM ${sql.table(target.source)}`.execute(db);
+      found.push(asNumber(rows[0]?.most), await largestAt(db, target.name, name));
+    }
+  }
+  const numbers = found.filter((n): n is number => n !== null);
+  return numbers.length ? Math.max(...numbers) : null;
 }
 
 /** The days a window opens at, for whoever takes the place and for someone holding a plan. */
@@ -348,14 +408,22 @@ export async function boundFrom(
   const longest = end === "from" ? Math.max : Math.min;
   const days = await windowNumber(reader, b.daysBefore, longest);
   const minutes = await windowNumber(reader, b.minutesBefore, longest);
-  if (days === null || minutes === null) return null;
+  const after = await windowNumber(reader, b.minutesAfter, end === "from" ? Math.min : Math.max);
+  if (days === null || minutes === null || after === null) return null;
   const minuteOfDay = b.atMinute === undefined ? null : await dayTime(reader, b.atMinute);
   if (minuteOfDay === UNREADABLE) return null;
+  const later = b.orLater === undefined ? null : await reader.read(b.orLater);
+  if (later === UNREADABLE) return null;
+  const laterMs = typeof later === "string" ? Date.parse(later) : Number.NaN;
+  // A later moment of the record's own stands instead of the one worked out (ADR 2253).
+  const orLater = (moment: number) => (laterMs > moment ? laterMs : moment);
   const whole = Math.trunc(days);
   // Half a day is twelve hours: with a clock time of its own, only the whole days count.
   const partOfDay = minuteOfDay === null ? (days - whole) * 1440 : 0;
-  const less = Math.round((minutes + partOfDay) * 60_000);
-  if (whole === 0 && minuteOfDay === null) return (instant) => instant - less;
+  const less = Math.round((minutes - after + partOfDay) * 60_000);
+  const night = b.nightBefore ? await nightOf(reader, b.nightBefore) : null;
+  if (night === UNREADABLE) return null;
+  if (whole === 0 && minuteOfDay === null && !night) return (instant) => orLater(instant - less);
   const zoneValue = b.zone ? await reader.read(b.zone) : null;
   // An empty zone is the organisation's (ADR 0507); an unreadable one is not known.
   if (zoneValue === UNREADABLE) return null;
@@ -364,13 +432,43 @@ export async function boundFrom(
       ? zoneValue
       : (await loadGeneralSettings(ctx.db)).timezone;
   return (instant) => {
+    if (night) {
+      const local = localParts(instant, zone);
+      if (local.hour * 60 + local.minute < night.startsBefore) {
+        return orLater(localDaysBefore(instant, 1, zone, night.at));
+      }
+      if (whole === 0 && minuteOfDay === null) return orLater(instant - less);
+    }
     const at = localDaysBefore(instant, whole, zone, minuteOfDay);
     // On the day itself at a time that is after it: the day before, or it would never open.
     if (minuteOfDay !== null && whole >= 0 && at >= instant) {
-      return localDaysBefore(instant, whole + 1, zone, minuteOfDay) - less;
+      return orLater(localDaysBefore(instant, whole + 1, zone, minuteOfDay) - less);
     }
-    return at - less;
+    return orLater(at - less);
   };
+}
+
+/**
+ * The clock times of a bound's `nightBefore` (ADR 2241), or null when it does not apply: the
+ * record's own two, else the settings', which give way to a time before the record's kind has of its
+ * own (`unless`).
+ */
+async function nightOf(
+  reader: PathReader,
+  def: NonNullable<Exclude<WindowBoundDefinition, string>["nightBefore"]>,
+): Promise<{ startsBefore: number; at: number } | null | typeof UNREADABLE> {
+  const both = async (read: (n: NightNumberDefinition) => Promise<unknown>) => {
+    const raw = [await read(def.startsBefore), await read(def.at)];
+    if (raw.includes(UNREADABLE)) return UNREADABLE;
+    const [startsBefore = null, at = null] = raw.map(asNumber);
+    return startsBefore === null || at === null ? null : { startsBefore, at };
+  };
+  const own = await both(async (n) => (n.field ? reader.read(n.field) : null));
+  if (own) return own;
+  const unless = def.unless ? await reader.read(def.unless) : null;
+  if (unless === UNREADABLE) return UNREADABLE;
+  if (asNumber(unless) !== null) return null;
+  return both(async (n) => (n.setting ? reader.setting(n.setting) : null));
 }
 
 /** A bound's own time of day, in minutes from midnight; null when it has none (the same time). */

@@ -252,7 +252,7 @@ describe("the member's calendar", () => {
     });
     await press(starting("6:30 pm · Strength"));
     await press(button("Cancel booking"));
-    await press(button("Cancel booking late"));
+    await press(button("Cancel anyway"));
     expect(words()).toContain("Cancelled late. The class stays used.");
     expect(words()).not.toContain("Undo");
   });
@@ -430,6 +430,7 @@ describe("changing to another time (stage 166)", () => {
   const options = noting("options", () => ({
     result: "options" as const,
     until: null,
+    guests: ["Tom"],
     classes: [
       time("cls_thu", "2026-03-05", "Tess Moran", 3),
       time("cls_fri", "2026-03-06", "Jonah Reyes", 8),
@@ -453,6 +454,7 @@ describe("changing to another time (stage 166)", () => {
     await press(button("Change to another time"));
     expect(words()).toContain("From Mon 2 Mar, 6:30 pm");
     expect(words()).toContain("Tess Moran · 3 places left");
+    expect(words()).toContain("Tom's place goes too.");
     await press(button("Change to Fri 6 Mar, 6:00 am, Jonah Reyes · 8 places left"));
     expect(asked.filter((a) => a.name === "change").map((a) => a.input)).toEqual([
       { bookingId: "bk_strength", toClassId: "cls_fri" },

@@ -164,3 +164,9 @@ Hyperdrive; the decision stands.
 A working copy may name a setting's number (`{free cancel time}`). Publishing writes the words it says
 that day, before the hash is taken, and a version still never changes. A paper in force whose number
 has changed since says so to staff ([ADR 2392](2392-numbers-in-the-businesss-own-words.md)).
+
+## Amended 2026-12-26: rules beside the document (stage 178)
+
+How long a signature lasts, who is asked, whether staff witness it and at which locations are kept
+beside the document, not in its versions, so changing one makes no new version. The words are still a
+version's and still never change ([ADR 2380](2380-a-waiver-ends-on-a-day-and-its-rules-sit-beside-it.md)).

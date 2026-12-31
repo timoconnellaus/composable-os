@@ -27,6 +27,7 @@ import { sql } from "kysely";
 import { z } from "zod";
 import { NotFoundError, OperationError, ValidationError } from "../errors.ts";
 import { getObject } from "../fields/index.ts";
+import { HEALTH_LETTER } from "../health/people.ts";
 import { newId } from "../ids.ts";
 import { notifyStatements } from "../notifications/send.ts";
 import { defineOperation, type HandlerContext, type RecordChange } from "../operation.ts";
@@ -42,6 +43,7 @@ import {
   actsFor,
   assertMayShare,
   childrenMayShare,
+  heldToRole,
   inPictureTurn,
   MEMBER_FILE_USES,
   MEMBER_FILES_MAX_BYTES,
@@ -453,7 +455,13 @@ export const photoOpen = defineOperation({
     const items: z.infer<typeof pictureOut>[] = [];
     for (const id of new Set(input.ids)) {
       const row = await memberFile(ctx.db, id);
-      if (row && (await mayOpen(ctx, row))) items.push(await signed(ctx, row));
+      if (!row) continue;
+      if (await mayOpen(ctx, row, { looking: true })) items.push(await signed(ctx, row));
+      // Someone on the staff who may not read health answers tried a doctor's letter: kept on
+      // record, though they are told no more than anyone.
+      else if (row.object_type === HEALTH_LETTER && ctx.principal.kind === "staff") {
+        ctx.auditRead?.({ refused: [row.id] });
+      }
     }
     return { items };
   },
@@ -493,9 +501,11 @@ export const photoServe = defineOperation({
     const key = size === "large" ? row?.key : row?.small_key;
     // One asked to be taken down is sent only to staff who check them (who alone were given its
     // address, by photo.toCheck).
-    if (!row || !key || !(await mayOpen(ctx, row, { checking: checks(ctx) }))) {
+    if (!row || !key || !(await mayOpen(ctx, row, { checking: checks(ctx), looking: true }))) {
       throw photoNotFound();
     }
+    // A pack role with nobody to look after reaches this for the faces on its lists alone.
+    if (row.use !== "profile" && heldToRole(ctx) && !ctx.roleLooksAfter) throw photoNotFound();
     if (row.use === "private") ctx.auditRead?.({ files: [row.id], person: row.person_id });
     return { key, type: row.type };
   },
@@ -729,8 +739,8 @@ export const photoProfileGet = defineOperation({
   name: "photo.profile.get",
   description:
     "The profile pictures of these people (at most 50), as addresses for you alone: your own and " +
-    "a linked child's, or, for staff, anyone's they may read. Someone with none, or whose picture " +
-    "you may not see, is left out. Without people, your own. Read-only.",
+    "a linked child's, or, for staff, anyone's they may read (a role held to today: whoever " +
+    "is on one of today's lists). Someone with none, or whose picture you may not see, is left out. Without people, your own. Read-only.",
   input: z.object({ people: z.array(personId).min(1).max(50).optional() }),
   output: z.object({ items: z.array(pictureOut.extend({ person: z.string() })) }),
   permission: "records:read",

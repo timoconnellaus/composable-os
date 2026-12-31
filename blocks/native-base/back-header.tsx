@@ -20,6 +20,7 @@ export function BackHeader({
   line,
   action,
   beside,
+  picture,
 }: {
   /** Where the way back goes: the screen before this one. */
   back: string;
@@ -30,6 +31,8 @@ export function BackHeader({
   action?: { label: string; onPress: () => void } | null;
   /** One control beside the title (the map button by a visit's address). */
   beside?: ReactNode;
+  /** A wide picture of the thing, between the way back and the title (an event's). */
+  picture?: ReactNode;
 }) {
   useBack(onBack);
   return (
@@ -58,6 +61,7 @@ export function BackHeader({
           </Pressable>
         ) : null}
       </View>
+      {picture ? <View style={styles.picture}>{picture}</View> : null}
       {over ? <Text style={styles.over}>{over}</Text> : null}
       {beside ? (
         <View style={styles.titled}>
@@ -79,6 +83,14 @@ export function BackHeader({
 const styles = StyleSheet.create({
   header: { gap: theme.space.xs },
   top: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  // 16 by 9, rounded, with room before the title as the drawing has it.
+  picture: {
+    aspectRatio: 16 / 9,
+    borderRadius: theme.radius,
+    overflow: "hidden",
+    marginTop: theme.space.xs,
+    marginBottom: 12,
+  },
   titled: { flexDirection: "row", alignItems: "flex-start", gap: theme.space.sm },
   grows: { flex: 1 },
   back: {

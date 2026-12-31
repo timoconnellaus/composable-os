@@ -11,8 +11,8 @@ import {
   expectNoHorizontalScroll,
   isPhone,
   open,
-  openFromBar,
   openPlace,
+  openSearch,
   unique,
 } from "./helpers.ts";
 
@@ -217,12 +217,11 @@ test.describe("the automations list survives history navigation", () => {
   const rows = (page: Page) => page.getByTestId("automation-item");
   /**
    * Client-side navigation as people do it: Automations is in no menu (U14, stage 79 step 6), so
-   * by search; a place by its entry in the menu (the drawer at phone width).
+   * by search; a place by its line in the menu.
    */
   async function searchTo(page: Page, query: string) {
-    const palette = page.getByRole("dialog", { name: "Command palette" });
-    // In the drawer on a phone (the bar holds notices only).
-    await openFromBar(page, "open-palette");
+    const palette = page.getByRole("dialog", { name: "Search" });
+    await openSearch(page);
     await expect(palette).toBeVisible();
     await page.keyboard.type(query);
     await page.keyboard.press("Enter");

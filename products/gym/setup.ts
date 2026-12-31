@@ -32,6 +32,66 @@ export const setup = [
     key: "core:owing-tell-staff",
     call: { op: "owing.settings.update", input: { failedFee: null, tellStaffDays: 14 } },
   },
+  // Forms: feedback and complaints (stage 187, ADR 2476). A draft: nobody sees it until the gym has
+  // read it, said who is told, and opened it.
+  {
+    key: "forms:form:feedback",
+    record: {
+      object: "forms.form",
+      values: {
+        title: "Feedback or a complaint",
+        kind: "feedback",
+        answeredBy: "customers",
+        inAccount: true,
+        makesTask: true,
+        thanks: "Thank you. One of us will read this and get back to you if you asked us to.",
+        questions: {
+          items: [
+            {
+              kind: "text",
+              key: "said",
+              label: "What would you like to tell us?",
+              required: true,
+              long: true,
+            },
+            { kind: "yesNo", key: "reply", label: "Would you like a reply?", required: true },
+          ],
+        },
+      },
+    },
+  },
+  // Photos, emergencies and accidents (stage 178, ADRs 2382 and 2383): members are asked whether
+  // photos of them may be used and whom to call, and an accident has a kind of note of its own, for
+  // staff only. The gym changes them in Settings, Waivers and photos. A gym already running has none
+  // of them until it turns them on.
+  {
+    key: "core:accident-kind",
+    call: {
+      op: "note.kinds.save",
+      input: {
+        name: "Accident or near miss",
+        defaultLevel: "staff",
+        lowestLevel: "staff",
+        sections: [
+          { label: "What happened" },
+          { label: "Who was hurt, and where on the body" },
+          { label: "What was done at the time" },
+          { label: "Who saw it" },
+        ],
+      },
+    },
+  },
+  {
+    key: "core:photos-and-emergencies",
+    call: {
+      op: "care.updateSettings",
+      input: {
+        photos: true,
+        emergency: "asked",
+        accidentKind: { $ref: "core:accident-kind" },
+      },
+    },
+  },
   // Knowledge: the sections staff procedures are filed under.
   {
     key: "knowledge:section:safety",
@@ -77,6 +137,24 @@ export const setup = [
   {
     key: "bookings:settings:overlap",
     settings: { pack: "bookings", values: { overlapAllowed: false } },
+  },
+  // Ten people at most wait for a class, and someone who gets a place once cancelling is no longer
+  // free has half an hour to give it back (stage 165, ADRs 2252 and 2253). New gyms only, as above.
+  {
+    key: "bookings:settings:waitlist",
+    settings: { pack: "bookings", values: { waitlistMost: 10, dropFreeMinutes: 30 } },
+  },
+  // Checking in closes 15 minutes after a class starts, and Today names somebody with a plan who has
+  // not been in for 10 days (stage 173, ADRs 2331 and 2334). New gyms only: a running one has neither.
+  {
+    key: "bookings:settings:onTheDay",
+    settings: { pack: "bookings", values: { checkInClosesMinutes: 15, stoppedDays: 10 } },
+  },
+  // Free to cancel until 4 hours before (stage 164, ADR 2240). New gyms only: a running one keeps
+  // the hour it had. Fees and stops stay off until the gym turns them on.
+  {
+    key: "bookings:settings:cancelling",
+    settings: { pack: "bookings", values: { lateMinutes: 240 } },
   },
   // Rostering: the certificates every gym asks its coaches for (stage 186, ADR 2460). New gyms only,
   // and nobody has to hold one until the gym says who needs it.
@@ -172,6 +250,34 @@ export const setup = [
       },
     },
   },
+  {
+    key: "pipelines:move:getInTouch",
+    upgrade: true,
+    record: {
+      object: "pipelines.move",
+      find: { key: "getInTouch" },
+      values: {
+        key: "getInTouch",
+        name: "when they send an enquiry or a first message",
+        signals: { items: ["forms.enquired", "chat.started"] },
+        position: 7,
+      },
+    },
+  },
+  {
+    key: "pipelines:move:membershipStarted",
+    upgrade: true,
+    record: {
+      object: "pipelines.move",
+      find: { key: "membershipStarted" },
+      values: {
+        key: "membershipStarted",
+        name: "when they start a membership",
+        signals: { items: ["memberships.started"] },
+        position: 8,
+      },
+    },
+  },
   // The pipelines a gym may start from. A step's `move` is the key of what moves a card to it.
   {
     key: "pipelines:template:enquiries",
@@ -186,6 +292,7 @@ export const setup = [
           steps: [
             {
               name: "New",
+              move: "getInTouch",
               quietDays: 2,
               followUps: [
                 {
@@ -229,6 +336,11 @@ export const setup = [
                   after: 2880,
                   kind: "task",
                   words: "Call {first name} about joining",
+                },
+                {
+                  after: 10080,
+                  kind: "text",
+                  words: "Ready to join, {first name}? Reply here and we'll help you pick a plan.",
                 },
               ],
             },
@@ -358,6 +470,65 @@ export const setup = [
             {
               name: "Not coming back",
               type: "lost",
+            },
+          ],
+        },
+      },
+    },
+  },
+  // A new member's first weeks (stage 187, ADR 2475). Nothing is sent until a gym makes the
+  // pipeline from it and reads its messages; leaving stops what is left.
+  {
+    key: "pipelines:template:firstWeeks",
+    upgrade: true,
+    record: {
+      object: "pipelines.template",
+      find: { name: "First weeks" },
+      values: {
+        name: "First weeks",
+        position: 5,
+        outline: {
+          steps: [
+            {
+              name: "New member",
+              move: "membershipStarted",
+              ownMatter: true,
+              followUps: [
+                {
+                  after: 1440,
+                  kind: "text",
+                  words:
+                    "Hi {first name}, it's good to have you with us. Not sure what to book next? Reply here and we'll help.",
+                },
+                {
+                  after: 10080,
+                  kind: "text",
+                  words:
+                    "Hi {first name}, how was your first week? If anything wasn't clear, reply here and we'll sort it out.",
+                },
+                {
+                  after: 43200,
+                  kind: "text",
+                  words:
+                    "Hi {first name}, that's a month with us. How is it going? Reply here any time.",
+                },
+                {
+                  after: 43200,
+                  kind: "task",
+                  words: "Ask {first name} how their first month went",
+                },
+              ],
+            },
+          ],
+          ends: [
+            {
+              name: "Settled in",
+              type: "won",
+            },
+            {
+              name: "Left",
+              type: "lost",
+              move: "membershipEnded",
             },
           ],
         },

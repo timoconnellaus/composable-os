@@ -1,4 +1,4 @@
-// The one side menu's frame (ADR 2700), for a business whose switch is on: packages/ui's side shell
+// The one side menu's frame (ADR 2700), for a business whose product has one: packages/ui's side shell
 // (packages/ui/src/components/side-shell.tsx) with the person's menu in it.
 //
 // - Down the side: the areas. Pressing one opens its first page and shows its pages under it; its
@@ -34,10 +34,11 @@ import {
 } from "@composable-os/ui/components/side-shell";
 import { Skeleton } from "@composable-os/ui/components/skeleton";
 import { COS_ATTRIBUTE, cosName, named } from "@composable-os/ui/lib/cos-name";
-import { useRouterState } from "@tanstack/react-router";
+import { useMatches, useRouterState } from "@tanstack/react-router";
 import { MenuIcon, SearchIcon, SettingsIcon } from "lucide-react";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
-import { useKeepTrail, useTrail, useWayBack } from "#/lib/back-trail";
+import { sameAddress, useKeepTrail, useTrail, useWayBack } from "#/lib/back-trail";
+import { olderNames } from "#/lib/nav-unplaced";
 import { type Place, placeIcon, useWhere } from "#/lib/places";
 import {
   areaAt,
@@ -45,18 +46,20 @@ import {
   locationOf,
   type MySide,
   type MySideArea,
+  pageName,
   pageRoute,
   type SideWhere,
   sideAt,
 } from "#/lib/side";
-import { screenNameOf, useSliceWhere, useToday, waitingBySlice } from "#/lib/slices";
+import { screenNameOf, useSliceWhere, useToday, waitingByArea } from "#/lib/slices";
 // A pack's screen draws its head from the base layer's own copy of the page parts, which has its
 // own context: the frame's words reach both.
 import { PageFrameContext as BlockPageFrameContext } from "../../../../../blocks/ui-page-layout/page-layout.tsx";
 import { HrefLink } from "../href-link.tsx";
+import type { Badge } from "../places/place-badges.ts";
 import { useProductName } from "../product-name.ts";
 import { MenuLink } from "./menu-link.tsx";
-import type { Badge } from "./slice-frame.tsx";
+import { PageViews } from "./page-views.tsx";
 
 const MENU_ID = "phone-menu";
 const FOOT_MENU = cosName("part", "foot-menu");
@@ -72,8 +75,9 @@ export function useSideWhere(side: MySide | null): SideWhere | null {
   // A screen on a record is where the screens beside it are (a class's levels, ADR 2071).
   const area = side.areas.find((a) => a.pages.some((p) => p.key === beside?.place.key));
   const page = area?.pages.find((p) => p.key === beside?.place.key);
-  if (beside && !beside.exact && area && page) {
-    return { kind: "area", area, page, tab: beside.tab, exact: false };
+  const tab = page?.tabs.find((t) => t.key === beside?.tab.key);
+  if (beside && !beside.exact && area && page && tab) {
+    return { kind: "area", area, page, tab, exact: false };
   }
   for (const step of [...trail].reverse()) {
     const from = areaAt(side, locationOf(step.href));
@@ -88,9 +92,11 @@ interface Waits {
   some: boolean;
 }
 
+const countShown = (count: number): string => (count > 99 ? "99+" : `${count}`);
+
 /** An area's accessible name: its words, and what waits in it. */
 function nameOf(area: MySideArea, waits: Waits): string | undefined {
-  if (waits.count > 0) return `${area.label}, ${waits.count} waiting`;
+  if (waits.count > 0) return `${area.label}, ${countShown(waits.count)} waiting`;
   return waits.some ? `${area.label}, something waiting` : undefined;
 }
 
@@ -98,7 +104,7 @@ function Waiting({ waits }: { waits: Waits }) {
   if (waits.count > 0) {
     return (
       <SideCount className="ml-auto" aria-hidden>
-        {waits.count > 99 ? "99+" : waits.count}
+        {countShown(waits.count)}
       </SideCount>
     );
   }
@@ -141,6 +147,7 @@ function AreaLink({
       >
         <Icon aria-hidden />
         <span className="min-w-0 truncate">{area.label}</span>
+        {/* A space, so what is read by eye ("Today 3") starts the accessible name. */}{" "}
         <Waiting waits={waits} />
       </MenuLink>
     </SideItem>
@@ -316,8 +323,7 @@ function PhoneMenu({
                     area.pages.length > 1 ? (
                       <SideHeading size="area" aria-label={nameOf(area, waits)}>
                         <Icon aria-hidden />
-                        {area.label}
-                        <Waiting waits={waits} />
+                        {area.label} <Waiting waits={waits} />
                       </SideHeading>
                     ) : (
                       <AreaLink area={area} where={where} waits={waits} id="menu" />
@@ -446,7 +452,7 @@ function PhoneFoot({
   );
 }
 
-/** What the frame's page heads show: its area's settings, and the way back (page-layout.tsx). */
+/** What the frame's page heads show: the menu's name, its area's settings, the way back (page-layout.tsx). */
 function PageFrame({ where, children }: { where: SideWhere | null; children: ReactNode }) {
   const settings = where?.kind === "area" && where.exact ? where.area.settings : null;
   const wayBack = useWayBack(() => null);
@@ -454,8 +460,25 @@ function PageFrame({ where, children }: { where: SideWhere | null; children: Rea
   const label = wayBack?.label;
   const route = settings?.route;
   const words = settings?.label;
+  const page = where?.kind === "area" && where.exact ? where.page : null;
+  const tab = where?.kind === "area" ? where.tab : null;
+  const at = useRouterState({ select: (s) => s.location.href });
+  const drawn = useMatches({ select: (matches) => matches.at(-1)?.pathname });
+  const next = useMemo(
+    () => ({
+      name: page && tab ? pageName(page, tab, locationOf(at), olderNames) : null,
+      views: page?.views && tab ? <PageViews page={page} open={tab} at={locationOf(at)} /> : null,
+    }),
+    [at, page, tab],
+  );
+  // The address changes before the page does: the page that is leaving keeps its name and views.
+  const kept = useRef(next);
+  if (drawn && sameAddress(drawn, locationOf(at).pathname)) kept.current = next;
+  const { name, views } = kept.current;
   const value = useMemo(
     () => ({
+      ...(name ? { name } : {}),
+      ...(views ? { views } : {}),
       ...(route && words
         ? {
             settings: (
@@ -482,7 +505,7 @@ function PageFrame({ where, children }: { where: SideWhere | null; children: Rea
           }
         : {}),
     }),
-    [href, label, route, words],
+    [href, label, name, route, views, words],
   );
   return (
     <PageFrameContext.Provider value={value}>
@@ -543,7 +566,7 @@ export function SideFrame({
   useKeepTrail(side);
   const where = useSideWhere(side);
   const today = useToday();
-  const waiting = waitingBySlice(today.data?.items ?? [], side?.areas ?? []);
+  const waiting = waitingByArea(today.data?.items ?? [], side?.areas ?? []);
   const waitsIn = (area: MySideArea): Waits => {
     const counted = area.pages.map((page) => badgeOf(page)).find((badge) => badge?.count);
     if (counted) return { count: counted.count, some: true };

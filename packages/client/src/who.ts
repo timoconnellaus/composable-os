@@ -264,10 +264,30 @@ export interface OrderQuoted {
   problems: { rule: string; message: string }[];
 }
 
+/** Who a place on an order is for (stage 183): `{}` the buyer, a child of theirs, or a guest. */
+export interface OrderPlaceFor {
+  personId?: string;
+  name?: string;
+  email?: string;
+}
+
+/** What a line may say besides what it is and how many: for a thing booked by name. */
+export interface OrderLineExtras {
+  /** Each place's person, instead of a quantity. */
+  people?: OrderPlaceFor[];
+  /** What they pay for each, where they say it themselves. In the minor unit. */
+  amount?: number;
+  /** Something on top for a cause. In the minor unit. */
+  gift?: number;
+}
+
 /** `order.quote`, as a pack's client entry names it in its operations. */
 export type OrderQuoteOperation = {
   kind: "query";
-  input: { lines: { object: string; id: string; quantity: number }[]; code?: string };
+  input: {
+    lines: ({ object: string; id: string; quantity?: number } & OrderLineExtras)[];
+    code?: string;
+  };
   output: OrderQuoted;
 };
 

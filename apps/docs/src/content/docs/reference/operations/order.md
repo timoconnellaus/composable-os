@@ -555,6 +555,31 @@ Get one order with its lines: its state, amounts (in the currency's minor unit),
 | `email` | string or null |   |   |   |
 | `placedAs` | `"customer"`, `"public"`, `"staff"` |   |   |   |
 
+## order.guestLink
+
+A guest's own link, where they read and sign what the business asks of them: for whoever booked their place, and staff. A guest with an address is emailed it again, and it is not shown; for one without, the link is returned to pass on, and any given before stops working.
+
+|  |  |
+| --- | --- |
+| Permission | `records:write` |
+| Risk | `write` |
+| Audiences | `staff`, `customer` |
+| Actors | `human` |
+| Also | host-internal (`hostInternal`); not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `id` | string | yes | min length 1, max length 64 | The place (opn_…), from order.people |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `url` | string or null | yes |   | The link to pass on; null when it was emailed |
+| `emailed` | boolean | yes |   |   |
+
 ## order.honourLate
 
 Keep a payment that arrived after the order expired: the order becomes paid (part paid for a late deposit). When what it bought has limited places they are taken again, and this is refused when they have gone: refund the payment instead. A person with the refund permission decides, not an AI assistant. Returns the order.
@@ -639,6 +664,7 @@ Whether the signed-in customer can pay in the phone app here, and the card they 
 | `of` | object |   |   | What they would pay for: { object, values } as they would make it |
 | `of.object` | string | yes | min length 1, max length 80 |   |
 | `of.values` | map of any | yes |   |   |
+| `of.personId` | string |   | min length 1, max length 64 | Who for; left out, themselves |
 
 ### Output
 
@@ -758,6 +784,31 @@ A page of orders, newest first unless sorted otherwise, without their lines (ord
 | `items[].email` | string or null |   |   |   |
 | `items[].placedAs` | `"customer"`, `"public"`, `"staff"` |   |   |   |
 | `nextCursor` | string or null | yes |   |   |
+
+## order.onPlan
+
+Tool-only (a pack's tool that works a price out itself): whether somebody is on a plan now, as the price for people on a plan asks. `object` and `id` name the record whose `memberPlans` says which plans; none named is any plan. A signed-in customer asks for themselves or someone they act for; staff name a person; a visitor is on none. Read-only.
+
+|  |  |
+| --- | --- |
+| Permission | `records:read` |
+| Risk | `read` |
+| Audiences | `staff`, `customer`, `public` |
+| Also | called only from a tool's run (`toolOnly`); host-internal (`hostInternal`); not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `object` | string | yes | min length 1, max length 81 |   |
+| `id` | string | yes | min length 1, max length 64 |   |
+| `personId` | string |   | min length 1, max length 64 | Left out: the caller |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `on` | boolean | yes |   |   |
 
 ## order.overdue
 
@@ -936,6 +987,150 @@ An order's money in detail, for staff: each checkout opened, each payment (the p
 | `refundable[].paid` | number | yes |   |   |
 | `refundable[].refundable` | number | yes |   |   |
 
+## order.people
+
+Who is coming on the places somebody booked by name: themselves, their children and the guests they bring, for one order or for one thing (an event). A signed-in customer sees the places they booked; staff see everybody's. Places given up are left out. Read-only.
+
+|  |  |
+| --- | --- |
+| Permission | `records:read` |
+| Risk | `read` |
+| Audiences | `staff`, `customer` |
+| Also | host-internal (`hostInternal`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `orderId` | string |   | min length 1, max length 64 | The order (ord_…) |
+| `of` | object |   |   | What the places are at: an event |
+| `of.object` | string | yes | min length 1, max length 80 |   |
+| `of.id` | string | yes | min length 1, max length 64 | The record |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `people` | array of object | yes |   |   |
+| `people[].id` | string | yes |   |   |
+| `people[].orderId` | string | yes |   |   |
+| `people[].kind` | `"self"`, `"child"`, `"guest"` | yes |   |   |
+| `people[].personId` | string or null | yes |   | Null to the buyer for a guest: whose it is is theirs |
+| `people[].name` | string or null | yes |   | Null: a guest nobody named |
+| `people[].state` | `"held"`, `"going"` | yes |   | held: the order is not paid yet |
+| `people[].record` | object or null | yes |   | What it gave, once paid: their ticket |
+| `people[].record.object` | string | yes |   |   |
+| `people[].record.id` | string | yes |   |   |
+| `people[].link` | `"none"`, `"to_share"`, `"emailed"`, `"signed"` | yes |   | A guest's own link: to_share, the buyer passes it on (order.guestLink); emailed, it went to their address; signed, they used it to sign |
+
+## order.prices
+
+What things on sale cost, for a list of them: what everybody pays, what people on a plan pay, and what the person asked about would pay for one now, when they may buy it, and what giving it up gives back. A visitor pays what everybody pays. A signed-in customer asks for themselves or someone they act for; staff name a person. Before any offer (discount.onSale); what a purchase comes to is order.quote's. Plans are not answered. Amounts are in the currency's minor unit; 0 is free. Read-only.
+
+|  |  |
+| --- | --- |
+| Permission | `records:read` |
+| Risk | `read` |
+| Audiences | `staff`, `customer`, `public` |
+| Also | host-internal (`hostInternal`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `object` | string | yes | min length 1, max length 81 | What is sold, e.g. ticketing.tickettype |
+| `ids` | array of string | yes | at least 1, at most 100 |   |
+| `personId` | string |   | min length 1, max length 64 | Who it is for (per_…) |
+| `location` | string |   | min length 1, max length 64 | The home location to price them at; left out, the person's own |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `currency` | string or null | yes |   |   |
+| `items` | array of object | yes |   |   |
+| `items[].id` | string | yes |   |   |
+| `items[].price` | integer or null | yes |   | What everybody pays; null: it has no price yet |
+| `items[].member` | integer or null | yes |   | What people on a plan pay; null: the same as everybody |
+| `items[].somePlans` | boolean | yes |   | Only some plans get the lower price |
+| `items[].yours` | integer or null | yes |   | What this person pays for one |
+| `items[].opensAt` | string or null | yes |   | When this person may buy it, while that is still to come |
+| `items[].over` | boolean | yes |   | It is no longer on sale |
+| `items[].pullOut` | array of object or null | yes |   | What giving one up gives back, first step first; null or empty: ask staff |
+| `items[].pullOut.gives` | `"money"`, `"credit"`, `"nothing"` | yes |   |   |
+| `items[].pullOut.part` | number | yes |   | Of what was paid, as a percent |
+| `items[].pullOut.until` | string | yes |   | When this step is over (ISO 8601) |
+
+## order.pullOut
+
+Give one bought place up (a ticket): it is void, its place is free, and the buyer gets back what order.pullOutQuote says. A signed-in customer gives up what they bought, with `expect` what they were shown: refused (rule pull_out_changed) when it is something else by now. Staff may choose what it gives (`give`, the whole price; needs orders:refund), and say it was called off (`calledOff`): then everything goes back, any gift too. Money back is a refund that a person approves; credit is there at once.
+
+|  |  |
+| --- | --- |
+| Permission | `records:write` |
+| Risk | `write` |
+| Audiences | `staff`, `customer` |
+| Also | host-internal (`hostInternal`); not offered to MCP clients (`mcp.expose: false`) |
+| Staff-only input | `give`, `calledOff`, `reason` |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `object` | string | yes | min length 1, max length 80 | What is given up: a ticket's object |
+| `id` | string | yes | min length 1, max length 64 | The ticket |
+| `expect` | object |   |   | What the person was shown |
+| `expect.gives` | `"money"`, `"credit"`, `"nothing"` | yes |   | money: back the way it was paid; credit: on the buyer's account; nothing |
+| `expect.amount` | integer | yes | ≥ 0, ≤ 9007199254740991 |   |
+| `give` | `"money"`, `"credit"`, `"nothing"` |   |   | Staff only: what to give back, whatever the steps say |
+| `calledOff` | boolean |   | default `false` | Staff only: the business called it off. A used one is given back too |
+| `reason` | string |   | max length 300 | Staff only: why, kept with it |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `gives` | `"money"`, `"credit"`, `"nothing"` | yes |   | money: back the way it was paid; credit: on the buyer's account; nothing |
+| `amount` | number | yes |   | In the minor unit |
+| `byHand` | number | yes |   | How much of it a person pays back by hand, since it was not paid by card |
+
+## order.pullOutQuote
+
+What giving one bought place up would give back now (a ticket): its money, credit or nothing, how much, until when, and every step in order. `gives` is null when the buyer can't give it up themselves: `reason` says why. For whoever bought it, and staff. Changes nothing.
+
+|  |  |
+| --- | --- |
+| Permission | `records:read` |
+| Risk | `read` |
+| Audiences | `staff`, `customer` |
+| Also | host-internal (`hostInternal`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `object` | string | yes | min length 1, max length 80 | What is given up: a ticket's object |
+| `id` | string | yes | min length 1, max length 64 | The ticket |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `orderId` | string | yes |   |   |
+| `title` | string | yes |   |   |
+| `currency` | string | yes |   |   |
+| `paid` | number | yes |   | What this one cost, in the minor unit |
+| `gives` | `"money"`, `"credit"`, `"nothing"` or null | yes |   |   |
+| `amount` | number | yes |   | What comes back, in the minor unit |
+| `until` | string or null | yes |   | When this step is over |
+| `steps` | array of object | yes |   |   |
+| `steps[].gives` | `"money"`, `"credit"`, `"nothing"` | yes |   | money: back the way it was paid; credit: on the buyer's account; nothing |
+| `steps[].part` | number | yes |   |   |
+| `steps[].amount` | number | yes |   |   |
+| `steps[].until` | string | yes |   |   |
+| `startsAt` | string or null | yes |   |   |
+| `reason` | `"used"`, `"started"`, `"staff"`, `"deposit"` or null | yes |   | used: it is used or void already; started: it has begun; staff: only staff can; deposit: the order still has a balance to pay |
+
 ## order.quote
 
 Price a basket without starting an order: the host's price of each line, the delivery (its postage, nothing when the goods reach the option's free-over amount), the total and what is available, exactly as order.start would charge. Holds nothing and writes nothing: stock is held only once an order is started. Refuses what order.start refuses (not for sale, not sold that way, an address outside the option's countries) and reports, in `problems`, what the buyer still has to do (choose a delivery, give an address) and what is sold out or short; `ready` is true when none is left. Money off is worked out as order.start would: a membership's price by itself, and `code` (the better of the two), without holding a use of it; a code that does not apply is reported as code_not_valid. Amounts are in the currency's minor unit. Read-only.
@@ -956,6 +1151,13 @@ Price a basket without starting an order: the host's price of each line, the del
 | `lines[].id` | string | yes | min length 1, max length 64 | The record to buy |
 | `lines[].quantity` | integer |   | ≥ 1, ≤ 1000, default `1` |   |
 | `lines[].priceId` | string |   | min length 1, max length 64 | A plan's price that is paid once, upfront: the plan's record is the line, one of it. What a subscription to the plan gives is given from the payment until the price's length is over. Any other plan is subscribed to (subscription.start) |
+| `lines[].amount` | integer |   | ≥ 0, ≤ 9007199254740991 | What the buyer pays for each, in the minor unit, for a thing sold for what they like to pay: at least its least. Refused on anything with a set price |
+| `lines[].gift` | integer |   | ≥ 1, ≤ 9007199254740991 | What they give on top to the thing's cause, in the minor unit: a line of its own |
+| `lines[].people` | array of object |   | at least 1, at most 1000 | Who is coming, for a thing booked by name (an event's ticket): {} is the buyer, { personId } a child of theirs, { name, email? } a guest. One place each, so `quantity` is not needed. Left out, the first is the buyer's and the rest are guests with no name |
+| `lines[].people[].personId` | string |   | min length 1, max length 64 | A child linked to the buyer. Left out with no name: the buyer |
+| `lines[].people[].name` | string |   | min length 1, max length 80 | A guest's name |
+| `lines[].people[].email` | string |   | max length 320 | The guest's address, which their own link is sent to |
+| `lines[].firstDay` | string |   | pattern `^\d{4}-\d{2}-\d{2}$` | The first day of a pass whose buyer picks it (YYYY-MM-DD): from today, up to as many days ahead as the pass allows. Left out: today |
 | `delivery` | object |   |   | The delivery option chosen, and to post, the address (its country decides whether the option posts there). Left out, the quote says one is needed when there are goods. |
 | `delivery.object` | string | yes | min length 1, max length 80 | The delivery option's object |
 | `delivery.id` | string | yes | min length 1, max length 64 | The delivery option chosen |
@@ -1705,7 +1907,7 @@ Start an order for one or more records that are for sale, as a signed-in custome
 | Risk | `write` |
 | Audiences | `staff`, `customer`, `public` |
 | Also | host-internal (`hostInternal`); not offered to MCP clients (`mcp.expose: false`) |
-| Staff-only input | `anyway`, `leaveOutFees` |
+| Staff-only input | `anyway`, `leaveOutFees`, `personId`, `soldAt` |
 
 ### Input
 
@@ -1716,8 +1918,17 @@ Start an order for one or more records that are for sale, as a signed-in custome
 | `lines[].id` | string | yes | min length 1, max length 64 | The record to buy |
 | `lines[].quantity` | integer |   | ≥ 1, ≤ 1000, default `1` |   |
 | `lines[].priceId` | string |   | min length 1, max length 64 | A plan's price that is paid once, upfront: the plan's record is the line, one of it. What a subscription to the plan gives is given from the payment until the price's length is over. Any other plan is subscribed to (subscription.start) |
+| `lines[].amount` | integer |   | ≥ 0, ≤ 9007199254740991 | What the buyer pays for each, in the minor unit, for a thing sold for what they like to pay: at least its least. Refused on anything with a set price |
+| `lines[].gift` | integer |   | ≥ 1, ≤ 9007199254740991 | What they give on top to the thing's cause, in the minor unit: a line of its own |
+| `lines[].people` | array of object |   | at least 1, at most 1000 | Who is coming, for a thing booked by name (an event's ticket): {} is the buyer, { personId } a child of theirs, { name, email? } a guest. One place each, so `quantity` is not needed. Left out, the first is the buyer's and the rest are guests with no name |
+| `lines[].people[].personId` | string |   | min length 1, max length 64 | A child linked to the buyer. Left out with no name: the buyer |
+| `lines[].people[].name` | string |   | min length 1, max length 80 | A guest's name |
+| `lines[].people[].email` | string |   | max length 320 | The guest's address, which their own link is sent to |
+| `lines[].firstDay` | string |   | pattern `^\d{4}-\d{2}-\d{2}$` | The first day of a pass whose buyer picks it (YYYY-MM-DD): from today, up to as many days ahead as the pass allows. Left out: today |
 | `pay` | `"full"`, `"deposit"` |   | default `"full"` | full: pay the whole price now. deposit: pay the deposit now and the balance by its due date, when every line offers a deposit. |
 | `email` | string |   | max length 320 | The buyer's email address. Required when the caller is not a signed-in customer; a signed-in customer's order uses their account's address and must not pass one. |
+| `personId` | string |   | min length 1, max length 64 | Staff only: who is buying, by id, in place of `email`. Their receipt goes to the address on file, if there is one |
+| `soldAt` | string |   | min length 1, max length 64 | Staff only: the location it is sold at, whose shelf it comes off. Left out, the order's own |
 | `forPersonId` | string |   | min length 1, max length 64 | Who holds what it gives, when not the buyer: a child linked to the signed-in parent buying it, or anyone staff name. The buyer pays |
 | `agreements` | array of object |   | at most 20 | A visitor without an account only: what they agreed to on the way to paying, one entry per document the host says is due (each document's current version, the name they typed, a signature for a document agreed to by drawing, every answer for a health form). A signed-in customer agrees first (me.agreements.accept); staff never agree for anyone. |
 | `agreements[].versionId` | string | yes | min length 1, max length 64 | The version's id (agv_…) the visitor read |
@@ -1730,8 +1941,8 @@ Start an order for one or more records that are for sale, as a signed-in custome
 | `agreements[].answers[].key` | string | yes | min length 1, max length 40 |   |
 | `agreements[].answers[].yes` | boolean | yes |   |   |
 | `agreements[].answers[].note` | string |   | max length 1000 |   |
-| `anyway` | object |   |   | Go ahead although a rule says no (their age, no date of birth, without what it needs first, on hold, outside what they can book, not who it is for, before booking opens or after it closes, or past a limit on how much one person books: on hold and outside what they can book need a reason). Only a person on the staff, after being shown the rule; kept with the reason. |
-| `anyway.rules` | array of `"ages"`, `"birth_date_needed"`, `"needs"`, `"person_on_hold"`, `"person_limited"`, `"who_can"`, `"not_open"`, `"closed"`, `"overlap"`, `"in_row"`, `"most_in_day"`, `"most_at_once"` | yes | at least 1, at most 12 | The rules you were shown: each refusal's code. Any other rule still refuses |
+| `anyway` | object |   |   | Go ahead although a rule says no (their age, no date of birth, no adult with a child, without what it needs first, on hold, outside what they can book, not who it is for, before booking opens or after it closes, or past a limit on how much one person books or how many one booking has: on hold and outside what they can book need a reason). Only a person on the staff, after being shown the rule; kept with the reason. |
+| `anyway.rules` | array of `"ages"`, `"birth_date_needed"`, `"adult_needed"`, `"adult_full"`, `"adult_place"`, `"tick_needed"`, `"needs"`, `"person_on_hold"`, `"person_limited"`, `"who_can"`, `"not_open"`, `"closed"`, `"overlap"`, `"in_row"`, `"most_in_day"`, `"most_at_once"`, `"people_limit"` | yes | at least 1, at most 17 | The rules you were shown: each refusal's code. Any other rule still refuses |
 | `anyway.reason` | string |   | max length 300 | Why, in your words |
 | `code` | string |   | min length 1, max length 64 | A promo code the buyer typed. The host decides what it takes off, from the discount it names: the better for the buyer of it and any membership's price applies. One answer for a code that does not apply, whatever the reason. |
 | `location` | string |   | min length 1, max length 64 | The home location of a buyer who is new here: whose prices they pay. Kept as theirs. Refused (rule home_location) when it is not the home location they have, which is the main one for anybody who already holds something and never chose |
@@ -1910,6 +2121,13 @@ Start an order from the phone app, for things used in person: a pass, a plan pai
 | `lines[].id` | string | yes | min length 1, max length 64 | The record to buy |
 | `lines[].quantity` | integer |   | ≥ 1, ≤ 1000, default `1` |   |
 | `lines[].priceId` | string |   | min length 1, max length 64 | A plan's price that is paid once, upfront: the plan's record is the line, one of it. What a subscription to the plan gives is given from the payment until the price's length is over. Any other plan is subscribed to (subscription.start) |
+| `lines[].amount` | integer |   | ≥ 0, ≤ 9007199254740991 | What the buyer pays for each, in the minor unit, for a thing sold for what they like to pay: at least its least. Refused on anything with a set price |
+| `lines[].gift` | integer |   | ≥ 1, ≤ 9007199254740991 | What they give on top to the thing's cause, in the minor unit: a line of its own |
+| `lines[].people` | array of object |   | at least 1, at most 1000 | Who is coming, for a thing booked by name (an event's ticket): {} is the buyer, { personId } a child of theirs, { name, email? } a guest. One place each, so `quantity` is not needed. Left out, the first is the buyer's and the rest are guests with no name |
+| `lines[].people[].personId` | string |   | min length 1, max length 64 | A child linked to the buyer. Left out with no name: the buyer |
+| `lines[].people[].name` | string |   | min length 1, max length 80 | A guest's name |
+| `lines[].people[].email` | string |   | max length 320 | The guest's address, which their own link is sent to |
+| `lines[].firstDay` | string |   | pattern `^\d{4}-\d{2}-\d{2}$` | The first day of a pass whose buyer picks it (YYYY-MM-DD): from today, up to as many days ahead as the pass allows. Left out: today |
 | `forPersonId` | string |   | min length 1, max length 64 | Who holds what it gives, when not the buyer: a child linked to the signed-in parent buying it, or anyone staff name. The buyer pays |
 | `code` | string |   | min length 1, max length 64 | A promo code the buyer typed. The host decides what it takes off, from the discount it names: the better for the buyer of it and any membership's price applies. One answer for a code that does not apply, whatever the reason. |
 | `location` | string |   | min length 1, max length 64 | The home location of a buyer who is new here: whose prices they pay. Kept as theirs. Refused (rule home_location) when it is not the home location they have, which is the main one for anybody who already holds something and never chose |
@@ -1976,6 +2194,34 @@ Start an order from the phone app, for things used in person: a pass, a plan pai
 | `deal.title` | string | yes |   | The discount's name |
 | `deal.amount` | number | yes |   | What it takes off the order, in the currency's minor unit |
 | `codeApplied` | boolean or null | yes |   | Whether the code given is the deal: false when a better one applied instead (a membership's price); null when no code was given |
+
+## order.takeFree
+
+From a pack's tool: a signed-in customer takes something that costs nothing and is one for each person (a free visit, a free trial), for themselves or a child linked to them. The host asks everything buying it would, uses the person's one, and gives it at once. Refused with rule not_free when it costs anything, and once_per_person when they have had theirs, with the day the next can be from when there is one.
+
+|  |  |
+| --- | --- |
+| Permission | `records:write` |
+| Risk | `write` |
+| Audiences | `customer` |
+| Also | called only from a tool's run (`toolOnly`); host-internal (`hostInternal`); not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `object` | string | yes | min length 1, max length 80 | The object of the record to take |
+| `id` | string | yes | min length 1, max length 64 | The record to take |
+| `forPersonId` | string |   | min length 1, max length 64 | A child linked to the signed-in parent, who will hold it |
+| `firstDay` | string |   | pattern `^\d{4}-\d{2}-\d{2}$` | The first day, when its buyer picks it |
+| `location` | string |   | min length 1, max length 64 | The home location of someone new |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `recordId` | string | yes |   |   |
+| `title` | string | yes |   |   |
 
 ## order.toPay
 
@@ -2099,7 +2345,7 @@ No fields.
 
 ## order.useCredit
 
-At the desk: pay an order still owed money with the credit of the person it is for (for a child's drop-in, the child's first). It pays all it can, up to what is owed; a drop-in that books a place is paid in full or not at all, so record the rest at the same time instead (order.recordPayment with credit). Never for a plan, an invoice or a gift card. A person only, with the permission to record payments. Returns what was used and the order.
+At the desk: pay an order with the credit of the person it is for (for a child's drop-in, the child's first). It pays all it can, up to what is owed; a drop-in that books a place is paid in full or not at all, so record the rest at the same time instead (order.recordPayment with credit). An order that comes to nothing (free with a plan) uses none and is finished by it: paid, and what it sold is given. Never for a plan, an invoice or a gift card. A person only, with the permission to record payments. Returns what was used and the order.
 
 |  |  |
 | --- | --- |

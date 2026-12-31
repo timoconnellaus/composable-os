@@ -136,6 +136,9 @@ async function itemWith(
   const variant = await create(VARIANT, { item, name: `${name}, Large`, price, reorderAt: 1 });
   if (stock > 0) {
     await run("stock.opening", { object: VARIANT, id: variant, quantity: stock }, staff(admin));
+  } else {
+    // Counted, and none there: a new variant is not counted until somebody starts (ADR 2451).
+    await run("stock.count", { object: VARIANT, id: variant, counted: true }, staff(admin));
   }
   return { item, variant };
 }

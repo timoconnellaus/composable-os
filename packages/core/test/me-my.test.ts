@@ -67,6 +67,9 @@ const OPENED = [
   "me.calendarFeed.revoke",
   "me.calendarFeed.rotate",
   "me.calendarFeed.status",
+  // Stage 178 (ADRs 2382, 2383): the caller's own photo answers and whom to call, and their child's.
+  "me.care.update",
+  "me.care.view",
   // Stage 51 step 3 (ADR 0783): the caller's own check-in code and PIN.
   "me.code",
   // Stage 30 step 5 (ADR 0675): the caller's own contact preferences and their dependants'.
@@ -76,6 +79,8 @@ const OPENED = [
   // Stage 56 step 5 (ADR 1730): what the business shared with the caller, by the seam's rule.
   "me.documents.get",
   "me.documents.list",
+  "me.door.code",
+  "me.door.open",
   // Stage 48 (ADR 0712): changing the sign-in address.
   "me.email.change",
   "me.email.confirm",
@@ -96,6 +101,16 @@ const OPENED = [
   // Getting in (stage 169, ADRs 2291 and 2292): may the caller come in now, and the door code.
   "me.getIn",
   "me.getIn.code",
+  // Stage 181 (ADR 2410): who they bring, and bringing somebody.
+  "me.guests",
+  "me.guests.bring",
+  "me.guests.cancel",
+  "me.guests.check",
+  "me.guests.link",
+  // Your health (stage 177, ADRs 2370 to 2373): what is waited for, a letter sent, the doctor's form.
+  "me.health",
+  "me.health.letterForm",
+  "me.health.send",
   "me.location.get",
   "me.location.set",
   // Whether the caller may book and come in (stage 146, ADR 2060).
@@ -123,6 +138,9 @@ const OPENED = [
   "me.sessions.revoke",
   "me.signOut",
   "me.update",
+  // A warning they or their child were given (stage 180, ADR 2400).
+  "me.warning.answer",
+  "me.warnings",
   "my.get",
   // Stage 154 (ADR 2141): a field given for a while, as an online class's link is.
   "my.given",
@@ -163,6 +181,8 @@ describe("what this step opens", () => {
           "me.calendarFeed.revoke",
           "me.calendarFeed.rotate",
           "me.calendarFeed.status",
+          "me.care.update",
+          "me.care.view",
           "me.code",
           "me.contact.choices",
           "me.contact.setChoices",
@@ -170,6 +190,8 @@ describe("what this step opens", () => {
           // Stage 56 step 5 (ADR 1730): what the business shared with the caller, by the seam's rule.
           "me.documents.get",
           "me.documents.list",
+          "me.door.code",
+          "me.door.open",
           "me.email.change",
           "me.email.confirm",
           "me.family.add",
@@ -184,6 +206,15 @@ describe("what this step opens", () => {
           "me.family.view",
           "me.getIn",
           "me.getIn.code",
+          // Stage 181 (ADR 2410): who they bring, and bringing somebody.
+          "me.guests",
+          "me.guests.bring",
+          "me.guests.cancel",
+          "me.guests.check",
+          "me.guests.link",
+          "me.health",
+          "me.health.letterForm",
+          "me.health.send",
           "me.location.get",
           "me.location.set",
           "me.may",
@@ -204,6 +235,8 @@ describe("what this step opens", () => {
           "me.sessions.list",
           "me.sessions.revoke",
           "me.signOut",
+          "me.warning.answer",
+          "me.warnings",
         ].includes(entry.name),
       );
     }

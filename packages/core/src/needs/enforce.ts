@@ -26,6 +26,7 @@ import type { HandlerContext } from "../operation.ts";
 import { entryAsked, idIn } from "../records/entry-asked.ts";
 import { callerOf, type Mover } from "../records/transitions.ts";
 import { pathReader, UNREADABLE } from "../records/windows.ts";
+import { wasHereBefore } from "../who-can/facts.ts";
 import {
   answerItem,
   askedItems,
@@ -36,7 +37,7 @@ import {
   type NeedFacts,
   type NeedFrom,
   needFacts,
-  needsOfRecords,
+  needsAskedOf,
   whereFrom,
 } from "./facts.ts";
 
@@ -88,6 +89,10 @@ export async function refusalFor(
   const { needs, title, who, past } = asked;
   const answers = askedItems(needs).map((item) => answerItem(facts, item, who.personId));
   if (enough(needs, answers) || past?.has(NEEDS_RULE)) return null;
+  // Whoever was here before the day it was asked from is known already (ADR 2473).
+  if (needs.since && who.personId) {
+    if (await wasHereBefore(ctx.db, who.personId, needs.since, ctx.now)) return null;
+  }
   const caller = callerOf(ctx);
   const staff = caller.kind === "staff" && !asked.toThem;
   const missing = answers.filter((answer) => answer.why !== "has");
@@ -206,15 +211,14 @@ export async function enforceNeedsEntry(
   const id = await pathReader(ctx, object, after).read(spec.of);
   const targetId = id === UNREADABLE ? null : idIn(id);
   if (!targetId) return;
-  const found = (await needsOfRecords(ctx.db, target, [targetId])).get(targetId);
-  if (!found?.needs) return;
-  await judge(ctx, {
-    title: found.title,
-    needs: found.needs,
-    personId: idIn(after[spec.person]),
-    past,
-    day: () => dayOfEntry(ctx, object, after),
-  });
+  for (const found of (await needsAskedOf(ctx.db, target, [targetId])).get(targetId) ?? []) {
+    await judge(ctx, {
+      ...found,
+      personId: idIn(after[spec.person]),
+      past,
+      day: () => dayOfEntry(ctx, object, after),
+    });
+  }
 }
 
 /** Checks what is being bought, for the person who will hold it: a plan started, a pass bought. */
@@ -228,11 +232,15 @@ export async function enforceNeedsPurchase(
     const object = getObject(name);
     if (!object?.needs) continue;
     const ids = items.filter((item) => item.object === name).map((item) => item.id);
-    for (const { title, needs } of (await needsOfRecords(ctx.db, object, ids)).values()) {
-      if (!needs) continue;
+    // What two ticket types of one event both ask is asked once.
+    const asked = new Map(
+      [...(await needsAskedOf(ctx.db, object, ids)).values()]
+        .flat()
+        .map((one) => [JSON.stringify(one), one]),
+    );
+    for (const one of asked.values()) {
       await judge(ctx, {
-        title,
-        needs,
+        ...one,
         personId: participantId,
         past: new Set(past),
         day: () => businessDayAt(ctx.db, ctx.now),

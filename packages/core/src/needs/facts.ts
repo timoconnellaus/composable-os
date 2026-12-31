@@ -56,8 +56,9 @@ export const columnOf = (object: ObjectDefinition, name: string | undefined): st
 const numberIn = (value: unknown): number | null =>
   value === null || value === undefined || value === "" ? null : Number(value);
 
-/** The objects a record of which can be needed here. */
-export const neededObjects = () => listObjects().filter((object) => object.needed);
+/** The objects a record of which staff may choose as needed: not those a pack asks for itself. */
+export const neededObjects = () =>
+  listObjects().filter((object) => object.needed && !object.needed.called);
 
 /** Records by id, as `viewer` sees them (the host by default), whole rows. */
 async function rowsOf(
@@ -219,6 +220,8 @@ export const askedItems = (needs: Needs): NeedItem[] =>
 /** What each item is called, for words with nobody in them. */
 export const itemName = (facts: NeedFacts, item: NeedItem): string | null => {
   const from = facts.records.get(key(item.of, item.id));
+  const called = getObject(item.of)?.needed?.called;
+  if (from && called) return called;
   const to = item.upTo ? facts.records.get(key(item.of, item.upTo)) : null;
   return from ? needName(from.title, to?.title) : null;
 };
@@ -331,4 +334,44 @@ export async function needsOfRecords(
       },
     ]),
   );
+}
+
+/** Something asked for, and what asks for it: "Autumn grading". */
+export interface NeedsAsked {
+  title: string;
+  needs: Needs;
+}
+
+/**
+ * Everything asked of whoever books or buys these records, as `viewer` sees them: what each needs
+ * itself, then what the record it belongs to does (`needs.via`, ADR 2350: a ticket type's event).
+ * A record that asks for nothing is there with none.
+ */
+export async function needsAskedOf(
+  db: Db,
+  object: ObjectDefinition,
+  ids: readonly string[],
+  viewer: Viewer = orgReader(db),
+): Promise<Map<string, NeedsAsked[]>> {
+  const own = await needsOfRecords(db, object, ids, viewer);
+  const out = new Map<string, NeedsAsked[]>(
+    [...own].map(([id, { title, needs }]) => [id, needs ? [{ title, needs }] : []]),
+  );
+  const via = object.fields.find((f) => f.name === object.needs?.via);
+  const target = via?.options?.to ? getObject(via.options.to) : undefined;
+  const column = columnOf(object, via?.name);
+  if (!target?.needs || !column) return out;
+  const belongs = new Map(
+    (await rowsOf(db, object, "id", [...out.keys()])).flatMap((row): [string, string][] => {
+      const to = textIn(row[column]);
+      return to ? [[String(row.id), to]] : [];
+    }),
+  );
+  // Read as the host: who may see the ticket type is told what it takes to have one.
+  const theirs = await needsOfRecords(db, target, [...new Set(belongs.values())]);
+  for (const [id, to] of belongs) {
+    const found = theirs.get(to);
+    if (found?.needs) out.get(id)?.push({ title: found.title, needs: found.needs });
+  }
+  return out;
 }

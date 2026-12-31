@@ -1,10 +1,16 @@
 import { validateManifest } from "@composable-os/sdk";
 import { beforeAll, describe, expect, it } from "vitest";
-import { type ActingUser, getObject, invoke, objectTableOf } from "../src/index.ts";
+import {
+  type ActingUser,
+  getObject,
+  invoke,
+  objectTableOf,
+  PendingApprovalError,
+} from "../src/index.ts";
 import { TIMES_FOLLOWERS_MAX } from "../src/staffing/index.ts";
 import { rawSql } from "./database.ts";
 import { extId, manifest, reconcile } from "./extension-helpers.ts";
-import { context, createUser } from "./helpers.ts";
+import { context, createUser, setPreset } from "./helpers.ts";
 import { upsertSql } from "./replace-shapes.ts";
 
 const VISIT_STATES = [
@@ -657,6 +663,25 @@ describe("where a pack declares who rosters", () => {
       await place(later, other.id, admin);
       await update(VISIT, later, { startsAt: at("20", "08:00") }, member);
       expect((await claims(other.id)).map((c) => c.starts)).toEqual([s(at("20", "08:00"))]);
+      // A change to who is on it, waiting for a yes, is rejected by a rosterer too (ADR 0345).
+      await setPreset("cautious");
+      const asked = await invoke(
+        "record.create",
+        { object: PLACE, values: { visit: later, staff: (await createUser("member")).id } },
+        context(admin, { actor: "assistant", clock: () => new Date(NOW) }),
+      )
+        .catch((e: unknown) => e)
+        .finally(() => setPreset("balanced"));
+      expect(asked).toBeInstanceOf(PendingApprovalError);
+      const actionIds = [(asked as PendingApprovalError).pending.actionId as string];
+      const reject = (by: ActingUser) => invoke("approval.reject", { actionIds }, context(by));
+      await expect(reject(member)).rejects.toMatchObject({
+        code: "forbidden",
+        details: { actionId: actionIds[0], rule: "rostering" },
+      });
+      expect(await reject(await createUser("admin"))).toMatchObject({
+        results: [{ status: "rejected" }],
+      });
       // Changing the type of a visit with crew changes which checklist they tick: a rosterer's,
       // as changing a shift's own kind is (ADR 0650, the review of PR #419).
       const checklist = "chk-safety";

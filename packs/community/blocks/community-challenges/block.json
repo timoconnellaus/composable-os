@@ -1,0 +1,58 @@
+{
+  "name": "community-challenges",
+  "pack": "community",
+  "skin": "web",
+  "operations": [
+    "x.community.challengeList",
+    "x.community.challengePeople",
+    "x.community.saveChallenge",
+    "x.community.callOffChallenge",
+    "x.community.addToChallenge",
+    "x.community.takeOutOfChallenge",
+    "x.community.putCountRight",
+    "x.community.messageChallenge",
+    "x.community.givePrizes",
+    "x.community.undoPrize",
+    "x.community.shoutOutChallenge",
+    "record.list",
+    "media.list",
+    "person.find",
+    "proof.kinds"
+  ],
+  "files": [
+    "challenges-screen.tsx",
+    "challenge-editor.tsx",
+    "challenge-preview.tsx",
+    "challenge-people.tsx",
+    "challenge-boxes.tsx",
+    "print-list.ts",
+    "LICENSE"
+  ],
+  "dependsOn": [
+    "ui-ages-pick",
+    "ui-alert-dialog",
+    "ui-button",
+    "ui-dialog",
+    "ui-dropdown-menu",
+    "ui-empty-state",
+    "ui-field",
+    "ui-input",
+    "ui-let-past",
+    "ui-page-layout",
+    "ui-page-skeleton",
+    "ui-pressable",
+    "ui-queue",
+    "ui-search-select",
+    "ui-select",
+    "ui-setting-sentence",
+    "ui-textarea",
+    "ui-toggle-group",
+    "ui-utils",
+    "ui-who-pick"
+  ],
+  "packages": {
+    "@composable-os/client": "*",
+    "@composable-os/pack-community": "*",
+    "lucide-react": "1.67.0"
+  }
+}

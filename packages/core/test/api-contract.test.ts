@@ -27,6 +27,9 @@ import {
   forPacks,
   OWNER_CLIENT_OPERATIONS,
   ownerClientOperations,
+  PACK_ROLE_FACES,
+  PACK_ROLE_PHOTO_SERVE,
+  PACK_ROLE_PRIVATE_FILES,
   type PackRolesFile,
   packRoleReaches,
   withPacks,
@@ -75,6 +78,20 @@ const computedRoles: PackRolesFile = {
           // The records it makes or changes itself (ADR 1001): the record writes.
           ...(role.writes ? { writes: role.writes } : {}),
         };
+        // The private files of the People it looks after (ADR 2320): the host asks the installed
+        // objects (`opensPrivateFiles`), and here none is installed, so the manifest's are read.
+        const files = Object.keys(role.looksAfter ?? {}).some((name) => {
+          const object = manifest.objects?.[name.slice(manifest.id.length + 1)];
+          return (
+            object?.customer?.private === true &&
+            Object.values(object.fields).some((f) => f.type === "file" && f.members === "private")
+          );
+        });
+        // The faces on its lists of the day (ADR 2334): the same, by the manifest's objects.
+        const today = Object.keys(role.today ?? {}).filter(
+          (name) => manifest.objects?.[name.slice(manifest.id.length + 1)]?.healthNotes,
+        );
+        const faces = role.people === "basics" && today.length > 0;
         return {
           name: held.name,
           pack: manifest.id,
@@ -82,7 +99,14 @@ const computedRoles: PackRolesFile = {
           description: role.description,
           read: [...role.read].sort(),
           operations: ops
-            .filter((op) => audiencesOf(op).includes("staff") && packRoleReaches(held, op))
+            // Not what only a pack's tool may call: no client of the role ever does.
+            .filter((op) => audiencesOf(op).includes("staff") && !op.toolOnly)
+            .filter(
+              (op) =>
+                packRoleReaches(held, op) ||
+                (files && PACK_ROLE_PRIVATE_FILES.includes(op.name)) ||
+                (faces && [PACK_ROLE_FACES, PACK_ROLE_PHOTO_SERVE].includes(op.name)),
+            )
             .map((op) => op.name)
             .sort(),
         };

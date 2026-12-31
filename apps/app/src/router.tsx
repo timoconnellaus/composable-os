@@ -1,8 +1,11 @@
 import type { PageWidth } from "@composable-os/ui/components/page-layout";
+import type { SkeletonShape } from "@composable-os/ui/components/page-skeleton";
 import { dehydrate, hydrate } from "@tanstack/react-query";
 import { createRouter } from "@tanstack/react-router";
 import { PagePending } from "./components/page-pending.tsx";
+import { PRELOAD_DELAY_MS } from "./lib/preload-href.ts";
 import { createQueryClient } from "./lib/query.ts";
+import { drawWithRouter } from "./lib/screen-reads.ts";
 import { routeTree } from "./routeTree.gen.ts";
 
 /**
@@ -27,7 +30,7 @@ export function getRouter() {
   // (intent preloading) and on navigation; components read it with the same query options
   // (lib/query.ts: opQueryOptions), so a page opened after a hover renders with its data (ADR 1250).
   const queryClient = createQueryClient();
-  return createRouter({
+  const router = createRouter({
     routeTree,
     context: { queryClient },
     // Scroll regions are the app's own (PageLayout, DataTable), restored per history entry by
@@ -36,10 +39,14 @@ export function getRouter() {
     // Hovering or focusing a link runs the next page's loaders, which warm the query cache, and
     // loads its code.
     defaultPreload: "intent",
+    // Long enough that passing over the menu fetches nothing (lib/preload-href.ts).
+    defaultPreloadDelay: PRELOAD_DELAY_MS,
     // The router keeps no loader data of its own: loaders only warm the query cache, so a preload
     // or navigation always runs them, and TanStack Query's staleTime decides whether any of them
     // asks the host (a fresh entry costs nothing). The pattern TanStack documents with Query.
     defaultPreloadStaleTime: 0,
+    // A page fetched on a hover runs its loader as it opens, before it is drawn, not behind it.
+    defaultStaleReloadMode: "blocking",
     // A page whose loader still waits shows its skeleton after this long (most open at once, from
     // the cache), and keeps it at least defaultPendingMinMs so it does not flash.
     defaultPendingComponent: PagePending,
@@ -53,6 +60,8 @@ export function getRouter() {
     dehydrate: () => ({ queries: JSON.stringify(dehydrate(queryClient)) }),
     hydrate: (state: { queries: string }) => hydrate(queryClient, JSON.parse(state.queries)),
   });
+  drawWithRouter(queryClient, router);
+  return router;
 }
 
 declare module "@tanstack/react-router" {
@@ -66,5 +75,7 @@ declare module "@tanstack/react-router" {
      * record layout and its loading page all read it.
      */
     pageWidth?: PageWidth;
+    /** The shape the page shows while its loader waits (ADR 2900): `PageSkeleton`'s, by its kind. */
+    skeleton?: SkeletonShape;
   }
 }

@@ -14,6 +14,7 @@
 // `deletePreviewWords`), and `sensitive`, which makes the host's `sign_in_again` its own outcome
 // so a block signs the customer in again in place and carries on (ADR 0715).
 import { say } from "@composable-os/sdk/messages";
+import { CARE_HOOKS_CALL, type CareOperations, careHooks } from "./care.ts";
 import type { QueryName } from "./client.ts";
 import {
   eachWords,
@@ -217,6 +218,7 @@ export interface AccountPortal {
  */
 export const ATTENTION_KINDS = [
   "agree",
+  "agree_soon",
   "card_failing",
   "to_pay",
   "confirm_payment",
@@ -299,7 +301,7 @@ export interface DeletePreview {
       id: string;
       title: string;
       state: string;
-      why: "end_date_later" | "state" | "more";
+      why: "end_date_later" | "state" | "more" | "terms";
     }[];
     dependantsWithoutGuardian: number;
   };
@@ -322,131 +324,132 @@ export interface DeleteDone {
 }
 
 /** The operations this entry calls, as the generated client types them. */
-export type AccountOperations = FamilyOperations & {
-  "me.portal": { kind: "query"; input: Record<string, never>; output: AccountPortal };
-  "me.attention": { kind: "query"; input: Record<string, never>; output: AccountAttention };
-  "owing.get": {
-    kind: "query";
-    input: Record<string, never>;
-    output: { next: NextPayment[] };
-  };
-  "me.email.change": {
-    kind: "mutation";
-    input: { email: string };
-    output: { newEmail: string; expiresAt: string };
-  };
-  "me.email.confirm": {
-    kind: "mutation";
-    input: { code: string };
-    output: { signInEmail: string; sessionsEnded: number };
-  };
-  "me.deleteAccount": {
-    kind: "mutation";
-    input: { confirm?: boolean; expect?: string };
-    output: DeletePreview | DeleteDone;
-  };
-  "me.get": { kind: "query"; input: Record<string, never>; output: AccountMe };
-  "me.update": {
-    kind: "mutation";
-    input: AccountDetailsInput;
-    output: Omit<AccountMe, "signInEmail" | "signInEmailVerified">;
-  };
-  "me.birthday.get": {
-    kind: "query";
-    input: Record<string, never>;
-    output: { birthday: AccountBirthday | null };
-  };
-  "me.birthday.set": {
-    kind: "mutation";
-    input: { birthday: AccountBirthday | null };
-    output: { birthday: AccountBirthday | null };
-  };
-  "me.birthDate.get": {
-    kind: "query";
-    input: { personId?: string | undefined };
-    output: AccountBirthDate;
-  };
-  "me.birthDate.set": {
-    kind: "mutation";
-    input: { birthDate: string; personId?: string | undefined };
-    output: AccountBirthDate;
-  };
-  "me.sessions.list": {
-    kind: "query";
-    input: Record<string, never>;
-    output: { items: AccountSession[] };
-  };
-  "me.sessions.revoke": {
-    kind: "mutation";
-    input: { id: string };
-    output: { id: string; revoked: true };
-  };
-  "me.family": { kind: "query"; input: Record<string, never>; output: AccountFamily };
-  "my.list": {
-    kind: "query";
-    input: {
-      object: string;
-      filter?: { field: string; op: string; value?: unknown };
-      sort?: { field: string; direction?: "asc" | "desc" };
-      cursor?: string;
-      limit?: number;
+export type AccountOperations = FamilyOperations &
+  CareOperations & {
+    "me.portal": { kind: "query"; input: Record<string, never>; output: AccountPortal };
+    "me.attention": { kind: "query"; input: Record<string, never>; output: AccountAttention };
+    "owing.get": {
+      kind: "query";
+      input: Record<string, never>;
+      output: { next: NextPayment[] };
     };
-    output: { items: MyRecord[]; nextCursor: string | null; currency?: string | null };
-  };
-  "subscription.list": {
-    kind: "query";
-    input: { limit?: number; cursor?: string };
-    output: { items: AccountSubscription[]; nextCursor: string | null };
-  };
-  "subscription.cancel": {
-    kind: "mutation";
-    input: { id: string; reason?: string };
-    output: { id: string; asked: "sent" | "pending" | "unknown"; requested: true };
-  };
-  "subscription.resume": {
-    kind: "mutation";
-    input: { id: string };
-    output: { id: string; asked: "sent" | "pending" | "unknown"; requested: true };
-  };
-  // Paying the customer's own order on the provider's page: the web's Orders only (ADR 0714).
-  "order.checkout": {
-    kind: "mutation";
-    input: { id: string; returnUrl: string };
-    output: {
-      url: string;
-      amount: number;
-      currency: string;
-      kind: "full" | "deposit" | "balance" | "part";
-      expiresAt: string | null;
+    "me.email.change": {
+      kind: "mutation";
+      input: { email: string };
+      output: { newEmail: string; expiresAt: string };
+    };
+    "me.email.confirm": {
+      kind: "mutation";
+      input: { code: string };
+      output: { signInEmail: string; sessionsEnded: number };
+    };
+    "me.deleteAccount": {
+      kind: "mutation";
+      input: { confirm?: boolean; expect?: string };
+      output: DeletePreview | DeleteDone;
+    };
+    "me.get": { kind: "query"; input: Record<string, never>; output: AccountMe };
+    "me.update": {
+      kind: "mutation";
+      input: AccountDetailsInput;
+      output: Omit<AccountMe, "signInEmail" | "signInEmailVerified">;
+    };
+    "me.birthday.get": {
+      kind: "query";
+      input: Record<string, never>;
+      output: { birthday: AccountBirthday | null };
+    };
+    "me.birthday.set": {
+      kind: "mutation";
+      input: { birthday: AccountBirthday | null };
+      output: { birthday: AccountBirthday | null };
+    };
+    "me.birthDate.get": {
+      kind: "query";
+      input: { personId?: string | undefined };
+      output: AccountBirthDate;
+    };
+    "me.birthDate.set": {
+      kind: "mutation";
+      input: { birthDate: string; personId?: string | undefined };
+      output: AccountBirthDate;
+    };
+    "me.sessions.list": {
+      kind: "query";
+      input: Record<string, never>;
+      output: { items: AccountSession[] };
+    };
+    "me.sessions.revoke": {
+      kind: "mutation";
+      input: { id: string };
+      output: { id: string; revoked: true };
+    };
+    "me.family": { kind: "query"; input: Record<string, never>; output: AccountFamily };
+    "my.list": {
+      kind: "query";
+      input: {
+        object: string;
+        filter?: { field: string; op: string; value?: unknown };
+        sort?: { field: string; direction?: "asc" | "desc" };
+        cursor?: string;
+        limit?: number;
+      };
+      output: { items: MyRecord[]; nextCursor: string | null; currency?: string | null };
+    };
+    "subscription.list": {
+      kind: "query";
+      input: { limit?: number; cursor?: string };
+      output: { items: AccountSubscription[]; nextCursor: string | null };
+    };
+    "subscription.cancel": {
+      kind: "mutation";
+      input: { id: string; reason?: string };
+      output: { id: string; asked: "sent" | "pending" | "unknown"; requested: true };
+    };
+    "subscription.resume": {
+      kind: "mutation";
+      input: { id: string };
+      output: { id: string; asked: "sent" | "pending" | "unknown"; requested: true };
+    };
+    // Paying the customer's own order on the provider's page: the web's Orders only (ADR 0714).
+    "order.checkout": {
+      kind: "mutation";
+      input: { id: string; returnUrl: string };
+      output: {
+        url: string;
+        amount: number;
+        currency: string;
+        kind: "full" | "deposit" | "balance" | "part";
+        expiresAt: string | null;
+      };
+    };
+    // A read at the host; opening the provider's page is an action here, as in Courses' hooks.
+    "subscription.portal": {
+      kind: "mutation";
+      input: { returnUrl: string };
+      output: { url: string };
+    };
+    "me.contact.choices": {
+      kind: "query";
+      input: Record<string, never>;
+      output: { people: ContactPerson[] };
+    };
+    "me.contact.setChoices": {
+      kind: "mutation";
+      input: ContactChoicesInput;
+      output: { changed: number };
+    };
+    "me.notices.list": {
+      kind: "query";
+      input: Record<string, never>;
+      output: { items: AccountNotice[] };
+    };
+    "me.notices.open": {
+      kind: "mutation";
+      input: { id: string };
+      output: { items: AccountNotice[] };
     };
   };
-  // A read at the host; opening the provider's page is an action here, as in Courses' hooks.
-  "subscription.portal": {
-    kind: "mutation";
-    input: { returnUrl: string };
-    output: { url: string };
-  };
-  "me.notices.list": {
-    kind: "query";
-    input: Record<string, never>;
-    output: { items: AccountNotice[] };
-  };
-  "me.notices.open": {
-    kind: "mutation";
-    input: { id: string };
-    output: { items: AccountNotice[] };
-  };
-  "me.contact.choices": {
-    kind: "query";
-    input: Record<string, never>;
-    output: { people: ContactPerson[] };
-  };
-  "me.contact.setChoices": {
-    kind: "mutation";
-    input: ContactChoicesInput;
-    output: { changed: number };
-  };
-};
 
 // --- What's changed (stage 188, ADR 2480) ---------------------------------------------------------
 
@@ -619,9 +622,15 @@ export interface AccountSectionEntry<Component = unknown> {
 export const BASE_SECTIONS = [
   { key: "calendar", label: "Calendar", order: 0 },
   { key: "orders", label: "Orders", order: 60 },
+  // Only for somebody whose plan lets them bring a guest.
+  { key: "guests", label: "Bring a friend", order: 62 },
   // In the product's words from the host ("Gym credit"); shown only once the host lists it.
   { key: "credit", label: "Credit", order: 65 },
+  // Only for someone who was given one, or whose child was.
+  { key: "warnings", label: "Warnings", order: 67 },
   { key: "agreements", label: "Agreements", order: 70 },
+  // Where the business asks about photos or whom to call; the host words it.
+  { key: "care", label: "Photos and emergencies", order: 75 },
   { key: "family", label: "Family", order: 80 },
   // Shown once the business has told them something.
   { key: "changes", label: "What's changed", order: 82 },
@@ -635,10 +644,11 @@ export const BASE_SECTIONS = [
 
 /**
  * The base sections not every customer has: nothing shows one before the host lists it
- * (`me.portal`). Credit is for someone who has some, or where there are gift cards; the calendar's
- * two are for a business whose packs have things to book.
+ * (`me.portal`). Guests are for somebody whose plan lets them bring one; credit is for
+ * someone who has some, or where there are gift cards; warnings for
+ * someone who was given one; the calendar's two are for a business whose packs have things to book.
  */
-const WHEN_LISTED = ["payment", "credit", "changes", "calendar", "calendarLink"];
+const WHEN_LISTED = ["payment", "guests", "credit", "warnings", "calendar", "calendarLink", "care", "changes"];
 
 export type BaseSectionKey = (typeof BASE_SECTIONS)[number]["key"];
 
@@ -844,6 +854,9 @@ const paidEvery = (sub: { interval: PaidEvery["interval"]; intervalCount: number
   count: sub.intervalCount,
 });
 
+/** A subscription whose first payment waits until its holder can train (ADR 2373). */
+export const NOT_STARTED_WORDS = "Not started yet: nothing is charged until training can start";
+
 /**
  * What a subscription's state means to its payer, in words, from what the host reports. Display
  * only: whether it gives access is the host's (the seam), never worked out from this.
@@ -853,6 +866,8 @@ export function subscriptionStatus(sub: AccountSubscription, locale?: string): s
   const ends = sub.cancelAtPeriodEnd ? sub.currentPeriodEnd : sub.cancelAt;
   switch (sub.state) {
     case "trialing":
+      // Waiting for staff to say they can train (stage 177): the host gives it no date yet.
+      if (!(ends ?? sub.trialEnd ?? sub.currentPeriodEnd)) return NOT_STARTED_WORDS;
       return ends
         ? `Free, ending on ${day(ends)}: nothing will be charged`
         : `Free until ${day(sub.trialEnd ?? sub.currentPeriodEnd)}, then charged ${eachWords(paidEvery(sub))}`;
@@ -914,19 +929,28 @@ const ASKED_WORDS = {
   resume: {
     sent: "Asked to keep it going. It shows here once the payment provider confirms.",
     pending:
-      "Your request to keep it going is waiting for the business to approve it. Until then it still ends when the period does.",
+      "Your request to keep it going is waiting for the business to approve it. Until then it still ends.",
     unknown:
       "We asked the payment provider to keep it going and did not hear back. If it still shows as ending here, try again.",
     refused:
-      "The payment provider refused to keep it going, so it still ends when the period does. Try again, or contact the business.",
-    denied:
-      "This can't be kept going from here, so it still ends when the period does. Contact the business.",
+      "The payment provider refused to keep it going, so it still ends. Try again, or contact the business.",
+    denied: "This can't be kept going from here, so it still ends. Contact the business.",
   },
 } as const;
 
 /** What came of `subscription.cancel` or `subscription.resume`, in words. */
 export function askedWords(act: "cancel" | "resume", answer: unknown): string {
-  const asked = (answer as { asked?: unknown } | null | undefined)?.asked;
+  const { asked, state, lastDay } = (answer ?? {}) as Record<string, unknown>;
+  if (act === "cancel" && state === "asked") {
+    return "Asked to cancel. The business answers first, so it carries on until then. They will email you.";
+  }
+  if (act === "cancel" && typeof lastDay === "string" && asked !== "pending") {
+    const day = accountDay(lastDay);
+    // The host keeps the last day and asks for it again until the provider has it.
+    return asked === "unknown" || asked === "refused"
+      ? `Asked to cancel. Your last day is ${day}, but the payment provider has not confirmed it yet, so we keep asking. If you are charged after that day, contact the business.`
+      : `Asked to cancel. Your last day is ${day}. It shows here once the payment provider confirms.`;
+  }
   // A host from before `asked` says only that it was asked.
   return ASKED_WORDS[act][asked === "pending" || asked === "unknown" ? asked : "sent"];
 }
@@ -1331,6 +1355,8 @@ export function deleteErrorWords(error: unknown): string {
       return `Your account was not deleted. We could not confirm that a subscription you pay for will end. ${OTHERS_MAY_END} Try again later, or contact the business.`;
     case "cooling_off_unconfirmed":
       return "Your account can't be deleted yet. Cooling off on a subscription you pay for is not confirmed, so that subscription may still charge you. Try again later, or contact the business.";
+    case "leaving_unconfirmed":
+      return "Your account can't be deleted yet. The payment provider has not confirmed that a subscription you are leaving will end, so it may still charge you. Try again later, or contact the business.";
     case "policy_denied":
       return `Your account was not deleted. A subscription you pay for can't be ended here. ${OTHERS_MAY_END} Contact the business.`;
     default:
@@ -1389,7 +1415,9 @@ export function deletePreviewWords(
         ? `${sub.title}: it has an end date set later, and may charge until the business ends it`
         : sub.why === "state"
           ? `${sub.title}: it cannot be ended this way now, and may charge until the business ends it`
-          : `${sub.title}: the business ends it, and it may charge until then`,
+          : sub.why === "terms"
+            ? `${sub.title}: it has notice or a contract, so deleting your account doesn't end it. Cancel it first in Membership`
+            : `${sub.title}: the business ends it, and it may charge until then`,
     );
   }
   if (staff.dependantsWithoutGuardian) {
@@ -1439,6 +1467,8 @@ export function attentionWords(
         "Read it and agree before the next booking.",
         "Read and agree",
       );
+    case "agree_soon":
+      return words(`${title} runs out on ${day}`, "Sign it now, before then.", "Sign it now");
     case "card_failing":
       if (money) {
         return words(
@@ -1562,6 +1592,7 @@ export function attentionTarget(
   const sub = subscriptions.find((s) => s.id === item.record.id);
   switch (item.kind) {
     case "agree":
+    case "agree_soon":
       return section("agreements");
     case "card_failing":
       return section("payment");
@@ -1611,6 +1642,7 @@ export const ACCOUNT_HOOKS_CALL = /* @__PURE__ */ (() =>
     useRevokeSession: ["me.sessions.revoke"],
     useFamily: ["me.family"],
     ...FAMILY_HOOKS_CALL,
+    ...CARE_HOOKS_CALL,
     useOrders: ["my.list"],
     useSubscriptions: ["subscription.list"],
     useCancelSubscription: ["subscription.cancel"],
@@ -1713,6 +1745,7 @@ function allAccountHooks(react: AccountReact, api: AccountClient) {
       return useQuery(api.query("me.family", {}));
     },
     ...familyHooks(react, api),
+    ...careHooks(react, api),
     /** One page of their orders with lines, newest first: pass a page's `nextCursor` for the next. */
     useOrders(cursor?: string) {
       // Keyed under my.list, so a mutation that makes my.list stale refreshes it too.

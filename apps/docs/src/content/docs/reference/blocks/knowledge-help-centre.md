@@ -16,7 +16,7 @@ Drawn with dummy data.
 | Pack | [knowledge](/packs/knowledge/screens/) |
 | Add it | `cos add knowledge-help-centre` |
 | Files | `help-centre.tsx`, `LICENSE` |
-| Depends on | [ui-input](/reference/blocks/ui-input/), [ui-field](/reference/blocks/ui-field/), [ui-empty-state](/reference/blocks/ui-empty-state/) |
+| Depends on | [ui-input](/reference/blocks/ui-input/), [ui-field](/reference/blocks/ui-field/), [ui-empty-state](/reference/blocks/ui-empty-state/), [ui-page-skeleton](/reference/blocks/ui-page-skeleton/) |
 | Packages | `@composable-os/pack-knowledge` |
 
 ## Operations it calls

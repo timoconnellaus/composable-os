@@ -120,6 +120,7 @@ Tool-only (a shipped pack's tool): times people said they cannot work, with thei
 | `items[].untilDate` | string or null | yes |   |   |
 | `items[].zone` | string | yes |   |   |
 | `items[].leaveRequest` | string or null | yes |   |   |
+| `everyone` | boolean | yes |   | Everybody's was read, not only the caller's own |
 
 ## staffing.back
 
@@ -757,7 +758,7 @@ Tool-only (a shipped pack's tool): put a shift of a weekly pattern back to its p
 
 ## staffing.free
 
-Tool-only (a shipped pack's tool): the free start times of one kind of booked work (a service's appointments, an object declaring staffed.open) between from and to (ISO instants; default the next 7 days, at most 31), soonest first, each with who is free then (the shift's person values, a staff profile) and the first free room. Free means within open hours, not away, no other shift (buffers included), a room free, no closure, not over the client's own; for a customer or a visitor also inside the booking window. providers limits it to some (at most 20); client is whose own bookings to leave out (a customer: themselves, the default, or a child of theirs). Never says why a time is not free. Read-only.
+Tool-only (a shipped pack's tool): the free start times of one kind of booked work (a service's appointments, an object declaring staffed.open) between from and to (ISO instants; default the next 7 days, at most 31), soonest first, each with who is free then (the shift's person values, a staff profile) and the first free room. Free means within open hours, not away, no other shift (buffers included), a room free, no closure, not over the client's own; for a customer or a visitor also inside the booking window. providers limits it to some (at most 20); client is whose own bookings to leave out (a customer: themselves, the default, or a child of theirs). With at, only that one start time is judged. Never says why a time is not free, but to a shipped pack's automation or to a person who asks about one (why). Read-only.
 
 |  |  |
 | --- | --- |
@@ -776,6 +777,7 @@ Tool-only (a shipped pack's tool): the free start times of one kind of booked wo
 | `moving` | string |   | min length 1, max length 64 | One the caller may read that is being moved: the times are for as long as it was booked for, whatever the kind or its length says now; length is then not read |
 | `from` | string (date-time) |   | pattern `^(?:(?:\d\d[2468][048]\|\d\d[13579][26]\|\d\d0[48]\|[02468][048]00\|[13579][26]00)-02-29\|\d{4}-(?:(?:0[13578]\|1[02])-(?:0[1-9]\|[12]\d\|3[01])\|(?:0[469]\|11)-(?:0[1-9]\|[12]\d\|30)\|(?:02)-(?:0[1-9]\|1\d\|2[0-8])))T(?:(?:[01]\d\|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$` |   |
 | `to` | string (date-time) |   | pattern `^(?:(?:\d\d[2468][048]\|\d\d[13579][26]\|\d\d0[48]\|[02468][048]00\|[13579][26]00)-02-29\|\d{4}-(?:(?:0[13578]\|1[02])-(?:0[1-9]\|[12]\d\|3[01])\|(?:0[469]\|11)-(?:0[1-9]\|[12]\d\|30)\|(?:02)-(?:0[1-9]\|1\d\|2[0-8])))T(?:(?:[01]\d\|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$` |   |
+| `at` | string (date-time) |   | pattern `^(?:(?:\d\d[2468][048]\|\d\d[13579][26]\|\d\d0[48]\|[02468][048]00\|[13579][26]00)-02-29\|\d{4}-(?:(?:0[13578]\|1[02])-(?:0[1-9]\|[12]\d\|3[01])\|(?:0[469]\|11)-(?:0[1-9]\|[12]\d\|30)\|(?:02)-(?:0[1-9]\|1\d\|2[0-8])))T(?:(?:[01]\d\|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$` | Staff and automations: only this start time, whether or not it is one that is offered; with moving, as if that one were not there. from and to are then not read |
 | `providers` | array of string |   | at least 1, at most 20 |   |
 | `client` | string |   | min length 1, max length 64 | A Person id |
 | `location` | string |   | min length 1, max length 64 | Only at this location (loc_…) |
@@ -792,6 +794,7 @@ Tool-only (a shipped pack's tool): the free start times of one kind of booked wo
 | `times[].room` | string or null | yes |   |   |
 | `times[].until` | string or null |   |   |   |
 | `zone` | string | yes |   | The location's time zone, else the organisation's: days and times are shown in it |
+| `why` | `"closed"`, `"away"`, `"busy"` or null |   |   | With at, when nobody is free then: closed, whoever gives it is away, or not free |
 
 ## staffing.hours.clear
 
@@ -1724,6 +1727,34 @@ Tool-only (a shipped pack's tool): the pay periods a person may look up their ow
 | `periods[].state` | `"open"`, `"locked"` | yes |   |   |
 | `periods[].ended` | boolean | yes |   |   |
 | `periods[].version` | integer or null | yes |   | The locked version; null when open |
+
+## staffing.now
+
+For a shipped pack's automation: of the staff accounts asked about, each one's name and whether they are on leave at a moment (now, when left out). Never the kind of leave, its note or its dates. Read-only.
+
+|  |  |
+| --- | --- |
+| Permission | `records:read` |
+| Risk | `read` |
+| Audiences | `staff` |
+| Actors | `automation` |
+| Also | not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `accounts` | array of string | yes | at least 1, at most 200 |   |
+| `at` | string (date-time) |   | pattern `^(?:(?:\d\d[2468][048]\|\d\d[13579][26]\|\d\d0[48]\|[02468][048]00\|[13579][26]00)-02-29\|\d{4}-(?:(?:0[13578]\|1[02])-(?:0[1-9]\|[12]\d\|3[01])\|(?:0[469]\|11)-(?:0[1-9]\|[12]\d\|30)\|(?:02)-(?:0[1-9]\|1\d\|2[0-8])))T(?:(?:[01]\d\|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$` |   |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `accounts` | array of object | yes |   |   |
+| `accounts[].account` | string | yes |   |   |
+| `accounts[].name` | string or null | yes |   |   |
+| `accounts[].onLeave` | boolean | yes |   |   |
 
 ## staffing.offer
 

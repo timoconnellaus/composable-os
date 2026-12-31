@@ -83,6 +83,47 @@ Give a person credit to spend with the business, with a reason: a goodwill gift,
 | `history[].byName` | string or null | yes |   | The member of staff who did it |
 | `history[].why` | string or null | yes |   | Why, in their words. The person never sees it. |
 
+## credit.giveForTool
+
+Give a person credit from a pack's tool that a member of staff pressed themselves, such as a challenge's prize. It is that person's gift, as credit.give would be: they need the same permission, it counts towards the same limit in 30 days, and over it the credit waits in the Approvals inbox for an admin. Refused to an AI, an automation and a tool nobody pressed. Returns the person's credit.
+
+|  |  |
+| --- | --- |
+| Permission | `records:write` |
+| Risk | `write` |
+| Audiences | `staff` |
+| Actors | `extension` |
+| Also | reviewed by a person when its own rule says so for the input (`reviewWhen`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `personId` | string | yes | min length 1, max length 64 | The person |
+| `amount` | integer | yes | ≥ 1, ≤ 100000000 | How much, in the currency's minor unit (cents) |
+| `why` | string | yes | min length 1, max length 500 | Why, for staff. The person never sees it. |
+| `runsOutOn` | string or null |   |   | The last day it can be used (YYYY-MM-DD). Null: it does not run out. Left out: as the payment settings say. |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `balance` | number | yes |   | What there is to spend, in minor units |
+| `held` | number | yes |   | Kept for an order that is not paid yet, in minor units |
+| `nextExpiry` | object or null | yes |   | The next amount to run out, and the last day it can be used (YYYY-MM-DD) |
+| `nextExpiry.amount` | number | yes |   |   |
+| `nextExpiry.useBy` | string | yes |   |   |
+| `currency` | string | yes |   |   |
+| `history` | array of object | yes |   |   |
+| `history[].id` | string | yes |   |   |
+| `history[].at` | string | yes |   |   |
+| `history[].amount` | number | yes |   | Minor units: positive in, negative out |
+| `history[].words` | string | yes |   | What happened, in plain words |
+| `history[].useBy` | string or null | yes |   | The last day an amount put in can be used (YYYY-MM-DD) |
+| `history[].orderId` | string or null | yes |   |   |
+| `history[].byName` | string or null | yes |   | The member of staff who did it |
+| `history[].why` | string or null | yes |   | Why, in their words. The person never sees it. |
+
 ## credit.mine
 
 Your own credit with the business, as a signed-in customer, and that of each child you act for: what there is to spend, what is kept for an order not paid yet, the next amount to run out, and what went in and out in plain words. What it would pay of an order is order.toPay. Never anyone else's. Read-only.

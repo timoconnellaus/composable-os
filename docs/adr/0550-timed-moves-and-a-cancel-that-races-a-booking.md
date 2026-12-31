@@ -86,3 +86,19 @@ counter guard taken out it fails every run).
 - **A tick's cascades share one budget** of records they may move (`FOLLOWERS_MAX`, ADR 0841):
   a move whose followers do not fit what the tick has left stays due, is not counted as failed,
   and moves on a later tick; a move that fails gives its followers back.
+
+## Amended 2026-12-26 (stage 185, ADR 2450)
+- **A move may wait for a thing to have one left** (`ifFree`), with or without a moment, and the
+  look-back does not bind it ([ADR 2450](2450-told-when-there-is-one-to-be-had.md)).
+
+## Amended 2026-12-25: a no-show may cost something (stage 164)
+
+The timed move still only marks the no-show. An object with a `cancelRule` then has it settled 30 minutes
+after the end, once: the visit, a fee, or one of the year's free ones
+([ADR 2242](2242-settled-once-and-taken-back-whole.md)). With nothing set, a no-show keeps its use as
+before.
+
+## Amended 2026-12-27: a move before its moment (stage 173, [ADR 2330](2330-a-move-made-before-a-moment.md))
+
+`states.after` takes `minutesBefore` with `lateBy`, and the conditions `when`, `unless`, `ifFewer` and
+`sinceBefore`. `state.ahead` says what will be moved and when.

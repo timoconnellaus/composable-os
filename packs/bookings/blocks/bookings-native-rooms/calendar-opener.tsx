@@ -9,13 +9,15 @@ import { entryState, type PayInApp } from "@composable-os/client";
 import type { BookingsHooks } from "@composable-os/pack-bookings/client";
 import { roomPaidWords, roomSpan } from "@composable-os/pack-bookings/client";
 import { useEffect } from "react";
-import { CouldNotLoad, Loading } from "../bookings-native-one-to-ones/book-one-to-one.tsx";
+import { CouldNotLoad } from "../bookings-native-one-to-ones/book-one-to-one.tsx";
 import { Page } from "../bookings-native-one-to-ones/page.tsx";
+import { PageSkeleton } from "../native-base/page-skeleton.tsx";
 import {
   type EntryOpeners,
   type OpenedEntry,
   useAddToPhone,
 } from "../native-calendar/calendar-screen.tsx";
+import type { BringHooks } from "../native-guests/bring-someone.tsx";
 import { PayStep, usePayOffer } from "../native-pay/pay-step.tsx";
 import { MyRoomPage } from "./my-room.tsx";
 
@@ -31,13 +33,21 @@ export type RoomEntryHooks = Pick<
 >;
 
 /** The calendar's page for a room booking, by the object it is a record of. */
-export const roomOpener = (bookings: RoomEntryHooks, pay?: PayInApp): EntryOpeners => ({
-  "bookings.roombooking": (opened) => <RoomEntry bookings={bookings} pay={pay} {...opened} />,
+export const roomOpener = (
+  bookings: RoomEntryHooks,
+  pay?: PayInApp,
+  /** `createGuestsHooks`. With it, a member whose plan lets them can bring somebody (stage 181). */
+  guests?: BringHooks,
+): EntryOpeners => ({
+  "bookings.roombooking": (opened) => (
+    <RoomEntry bookings={bookings} pay={pay} guests={guests} {...opened} />
+  ),
 });
 
 function RoomEntry({
   bookings,
   pay,
+  guests,
   id,
   entry,
   back,
@@ -45,7 +55,11 @@ function RoomEntry({
   done,
   refresh,
   addToPhone,
-}: OpenedEntry & { bookings: RoomEntryHooks; pay: PayInApp | undefined }) {
+}: OpenedEntry & {
+  bookings: RoomEntryHooks;
+  pay: PayInApp | undefined;
+  guests: BringHooks | undefined;
+}) {
   // One gone by opens too, so not only those coming up.
   const mine = bookings.useMyRooms({ roomBookingId: id, upcoming: false });
   const phone = useAddToPhone(entry, addToPhone);
@@ -60,7 +74,11 @@ function RoomEntry({
   if (!one) {
     return (
       <Page back={back} onBack={onBack} title={entry?.title ?? ""}>
-        {mine.error ? <CouldNotLoad onAgain={() => void mine.refetch?.()} /> : <Loading />}
+        {mine.error ? (
+          <CouldNotLoad onAgain={() => void mine.refetch?.()} />
+        ) : (
+          <PageSkeleton shape="record" label="the booking" />
+        )}
       </Page>
     );
   }
@@ -89,6 +107,7 @@ function RoomEntry({
       bookings={bookings}
       one={one}
       forName={child}
+      guests={guests}
       currency={mine.data?.currency ?? null}
       back={back}
       onBack={onBack}

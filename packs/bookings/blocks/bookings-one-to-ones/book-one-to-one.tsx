@@ -14,10 +14,13 @@ import {
   dayStrip,
   extraLabel,
   leftAfter,
+  lengthPrice,
   minutesWith,
   oneToOneNeeds,
   oneToOneTime,
+  payThereLabel,
   shortPrice,
+  staffLabel,
   todayIn,
   useOneToOneBooking,
   usesLine,
@@ -40,6 +43,7 @@ import { ToggleGroup, ToggleGroupItem } from "../ui-toggle-group/toggle-group.ts
 import { MemberAgreementStep } from "../web-agree/agreement-step.tsx";
 import { BirthDateStep } from "../web-birth-date/birth-date-step.tsx";
 import { SignStep } from "../web-family/sign-step.tsx";
+import { ForTwo } from "./for-two.tsx";
 
 /** How many days the strip shows: as far as the host is asked for times. */
 const STRIP_DAYS = 28;
@@ -194,7 +198,9 @@ function Pick({
       title={service.title}
       line={
         one && !more.length
-          ? [`${one.minutes} min`, shortPrice(one.price, currency)].filter(Boolean).join(" · ")
+          ? [`${one.minutes} min`, lengthPrice(one, Boolean(run.two?.on), currency)]
+              .filter(Boolean)
+              .join(" · ")
           : null
       }
     >
@@ -218,13 +224,14 @@ function Pick({
           onChoose={(key) => run.who(key === "me" ? null : key)}
         />
       ) : null}
+      {run.two ? <ForTwo two={run.two} /> : null}
       {more.length ? (
         <Tiles
           label={t("gym.oneToOne.howLong")}
           choices={service.lengths.map((l) => ({
             key: l.id ?? "first",
             label: `${l.minutes} min`,
-            line: shortPrice(l.price, currency),
+            line: lengthPrice(l, Boolean(run.two?.on), currency),
           }))}
           chosen={run.length?.id ?? "first"}
           onChoose={(key) => run.howLong(key === "first" ? null : key)}
@@ -242,7 +249,7 @@ function Pick({
             ...run.staff.map((s) => ({
               key: s.id,
               label: s.name ?? t("gym.bookings.coach"),
-              line: extraLabel(s.extra, currency),
+              line: staffLabel(s, currency),
             })),
           ]}
           chosen={run.chosen?.id ?? "anyone"}
@@ -253,9 +260,7 @@ function Pick({
           facts={[
             {
               label: t("gym.bookings.coach"),
-              value: [only.name ?? "", extraLabel(only.extra, currency)]
-                .filter(Boolean)
-                .join(" · "),
+              value: [only.name ?? "", staffLabel(only, currency)].filter(Boolean).join(" · "),
             },
           ]}
         />
@@ -400,6 +405,7 @@ function CheckAndBook({
               .join(" · "),
           },
           { label: t("gym.oneToOne.for"), value: run.child?.name ?? "" },
+          { label: t("gym.oneToOne.secondLabel"), value: run.two?.on ? run.two.who : "" },
           { label: t("gym.oneToOne.when"), value: oneToOneTime(told) },
           { label: t("gym.bookings.where"), value: told.location?.name ?? "" },
           {
@@ -429,7 +435,7 @@ function CheckAndBook({
                 ? [
                     {
                       key: "there",
-                      label: t("gym.oneToOne.payThere"),
+                      label: payThereLabel(told.staffMember),
                       line: shortPrice(told.there.amount, told.currency),
                     },
                   ]
@@ -441,6 +447,16 @@ function CheckAndBook({
           <p className="text-muted-foreground text-sm">
             {cancelTerms(told, holder ? { uses: told.uses } : { there: true })}
           </p>
+          {told.second === null ? null : (
+            <p className="text-muted-foreground text-sm">
+              {[
+                run.two?.who,
+                t("gym.oneToOne.secondPays", { price: shortPrice(told.second, told.currency) }),
+              ]
+                .filter(Boolean)
+                .join(" ")}
+            </p>
+          )}
           <WhatToBring bring={run.bring} />
           {(run.bring.missing ?? run.bring.line) ? (
             <p className="text-muted-foreground text-sm">{run.bring.missing ?? run.bring.line}</p>

@@ -3,7 +3,9 @@
 // document. No dependencies, so neither the host's core nor its runner carries more than it
 // imports.
 export * from "./agreement.ts";
+export * from "./certificate.ts";
 export type { PdfImage } from "./core.ts";
+export { type DoctorForm, doctorFormPdf } from "./doctor-form.ts";
 export {
   DOCUMENT_PDF_MAX_LINES,
   formatMinor,
@@ -17,6 +19,7 @@ export {
 export * from "./invoice.ts";
 export * from "./job-report.ts";
 export { readJpeg, shownSize } from "./jpeg.ts";
+export { readPicture } from "./picture.ts";
 export * from "./receipt.ts";
 export type { PdfSignature } from "./signature.ts";
 export type { PdfCell, PdfCellLine, PdfColumn, PdfTable } from "./table.ts";

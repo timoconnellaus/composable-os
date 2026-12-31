@@ -52,3 +52,8 @@ The counter also keeps the stock of objects that declare `stock`. For them `plac
 field staff type: it moves only with a movement in the stock ledger (`core_stock_movement`), and
 on hand is `places − taken`. Confirmed stock claims are never released by an order's move (a
 refund, or a cancel after a deposit). See [ADR 0680](0680-the-stock-behaviour.md).
+
+## Amended 2026-12-27: places kept back (stage 173, [ADR 2333](2333-places-a-class-keeps-back.md))
+
+A capacity may declare `keeps`: so many places for each person giving the record, and so many only
+staff give out until a set time. The host holds them on the counter, so `available` leaves them out.

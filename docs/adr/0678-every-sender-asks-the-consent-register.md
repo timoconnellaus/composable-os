@@ -203,3 +203,8 @@ stop links are written in one statement per 18 when it goes. Tests count both.
 `service` passes the same check as every other send: the suppression list and a child's address stop it,
 a no to news and offers doesn't. A caller other than the host that declares it is refused (ADR
 [2480](2480-telling-people-about-a-change-is-a-purpose-of-its-own.md)).
+
+## Amendment, 2026-12-29 (issue #1448)
+An AI's draft from a person's own mailbox is that person's to decide on: anyone else's approval or
+rejection is refused, and the draft goes on waiting until its owner answers or it expires. Whoever
+asked for the draft may still take it back, as with any change (ADR 0345).

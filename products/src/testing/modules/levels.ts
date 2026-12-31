@@ -12,7 +12,7 @@ type Mine = {
     self: boolean;
     sets: {
       set: string;
-      level: { name: string } | null;
+      level: { name: string; standingId: string } | null;
       next: { name: string; ready: boolean } | null;
       skill: { done: boolean; runsOut: string | null } | null;
     }[];
@@ -42,11 +42,41 @@ async function needing(host: ProductHost, customer: Customer, skillId: string | 
   };
 }
 
+/** The next level, passed on a day that is an event only the invited can book (stage 175). */
+async function passed(
+  host: ProductHost,
+  customer: Customer,
+  given: { setId: string; levelId: string | undefined },
+) {
+  const staff = holding(host, "staffmember");
+  const { personId } = customer;
+  const event = await create(host.admin, "ticketing.event", {
+    name: "Assessment day",
+    timezone: ZONE,
+    startsAt: new Date(Date.now() + 5 * HOUR).toISOString(),
+  });
+  await host.admin.call("record.update", {
+    object: "ticketing.event",
+    id: event.id,
+    values: { status: "on_sale" },
+  });
+  const { gradingId } = await host.admin.call<{ gradingId: string }>("x.levels.setGrading", {
+    eventId: event.id,
+    setId: given.setId,
+  });
+  await staff.call("x.levels.invite", { gradingId, personIds: [personId] });
+  const asked = await customer.call<{ invitations: unknown[] }>("x.levels.myGradings");
+  expect(asked.invitations).toEqual([expect.objectContaining({ personId, booked: false })]);
+  const pass = { personId, levelId: given.levelId, outcome: "passed", gradingId };
+  expect(await staff.call<Said>("x.levels.grade", pass)).toMatchObject({ result: "passed" });
+  expect(await staff.call<Said>("x.levels.grade", pass)).toMatchObject({ result: "already" });
+}
+
 /**
- * The owner sets up two grades and a ticket that lasts a year. Staff give someone the ticket and
+ * The owner sets up three grades and a ticket that lasts a year. Staff give someone the ticket and
  * the first grade, tick what the next takes and move them up; the person sees where they are.
  * A session that needs the ticket is booked by nobody without it, and by them the moment it is
- * ticked (stage 157).
+ * ticked (stage 157). They pass the third at a grading and open its certificate (stage 175).
  */
 export const levels: Journey = async (host) => {
   const save = async (input: Record<string, unknown>) =>
@@ -54,9 +84,11 @@ export const levels: Journey = async (host) => {
   const grades = await save({
     name: "Grades",
     kind: "levels",
+    certificate: true,
     levels: [
       { name: "Grade 1", color: "#ffffff" },
       { name: "Grade 2", color: "#3b6fe0", skills: [{ name: "Works unsupervised" }] },
+      { name: "Grade 3", color: "#1f8a4c", movedBy: "grading" },
     ],
   });
   const ticket = await save({
@@ -64,7 +96,7 @@ export const levels: Journey = async (host) => {
     kind: "skill",
     skill: { name: "Working at heights", runsOutAfter: 12 },
   });
-  const [one, two] = grades.levels;
+  const [one, two, three] = grades.levels;
   const customer = await host.customer("grader");
   const { personId } = customer;
   const coach = holding(host, "staffmember");
@@ -103,4 +135,13 @@ export const levels: Journey = async (host) => {
   expect(
     await host.staff.call("x.levels.holds", { personId, skillId: ticket.skill?.id }),
   ).toMatchObject({ holds: true, reason: "ok" });
+  await passed(host, customer, { setId: grades.id, levelId: three?.id });
+  const reached = first(await seen(), "their grades").level;
+  expect(reached?.name).toBe("Grade 3");
+  expect(
+    await customer.call("record.certificate", {
+      object: "levels.standing",
+      id: reached?.standingId,
+    }),
+  ).toMatchObject({ certificate: { what: "Grade 3", says: "has passed the grading for" } });
 };

@@ -26,10 +26,14 @@ export const categorySchema = z
 export const inboxSettingsSchema = z.object({
   /** The admin's list of categories, in the order they are offered. */
   categories: z.array(categorySchema).max(MAX_CATEGORIES).default([]),
+  /** People message the business from the app (stage 159). */
+  messageUs: z.boolean().default(true),
+  /** People and the staff who look after them have private chats (stages 85 and 159). */
+  coachChats: z.boolean().default(true),
 });
 export type InboxSettings = z.infer<typeof inboxSettingsSchema>;
 
-const DEFAULT_SETTINGS: InboxSettings = { categories: [] };
+const DEFAULT_SETTINGS: InboxSettings = { categories: [], messageUs: true, coachChats: true };
 
 /** The inbox's settings; a missing or unreadable value is the defaults. */
 export async function loadInboxSettings(db: Kysely<CoreDatabase>): Promise<InboxSettings> {

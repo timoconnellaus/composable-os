@@ -9,11 +9,13 @@ import { type CalendarHooks, entryLength, type PayInApp } from "@composable-os/c
 import { booksOn, everyDay, weekOf } from "@composable-os/pack-bookings/client";
 import { t } from "@composable-os/pack-bookings/messages";
 import { type ComponentProps, type ReactNode, useMemo } from "react";
+import type { FaceHooks } from "../bookings-native-timetable/whos-going.tsx";
 import {
   type AddToPhone,
   CalendarScreen,
   type EntryOpeners,
 } from "../native-calendar/calendar-screen.tsx";
+import type { BringHooks } from "../native-guests/bring-someone.tsx";
 import { BookingPage, type BookingPageHooks } from "./booking-page.tsx";
 import { MovedAsk, WEEK, WeekPage, weekAt, weekEntries } from "./week-page.tsx";
 
@@ -34,6 +36,8 @@ export function calendarTab({
   openers = {},
   addToPhone,
   pay,
+  photos,
+  guests,
 }: {
   calendar: Pick<CalendarHooks, "useCalendar">;
   bookings: BookingPageHooks;
@@ -43,6 +47,10 @@ export function calendarTab({
   addToPhone?: AddToPhone;
   /** Paying by card in the app (stage 171), for a class held and not paid for yet. */
   pay?: PayInApp;
+  /** Opens the pictures of who is going to a class. Their initials without it. */
+  photos?: FaceHooks | undefined;
+  /** `createGuestsHooks`. With it, a member whose plan lets them can bring somebody (stage 181). */
+  guests?: BringHooks | undefined;
 }): (context: {
   at?: string | undefined;
   open: (tab: "book") => void;
@@ -50,7 +58,9 @@ export function calendarTab({
   bookLabel?: string;
 }) => ReactNode {
   const pages: EntryOpeners = {
-    [BOOKING]: (opened) => <BookingPage bookings={bookings} pay={pay} {...opened} />,
+    [BOOKING]: (opened) => (
+      <BookingPage bookings={bookings} pay={pay} photos={photos} guests={guests} {...opened} />
+    ),
     [WEEK]: (opened) => <WeekPage bookings={bookings} {...opened} />,
     ...openers,
   };

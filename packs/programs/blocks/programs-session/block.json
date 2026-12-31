@@ -6,18 +6,23 @@
     "x.programs.sessionGet",
     "x.programs.logAdd",
     "x.programs.logRemove",
-    "x.programs.sessionComplete"
+    "x.programs.sessionComplete",
+    "x.programs.workoutResult",
+    "x.programs.resultSave"
   ],
   "files": ["session-view.tsx", "LICENSE"],
   "dependsOn": [
+    "programs-progress",
     "ui-button",
+    "ui-page-skeleton",
     "ui-card",
     "ui-input",
     "ui-item",
     "ui-toggle",
     "ui-field",
     "ui-toggle-group",
-    "ui-alert"
+    "ui-alert",
+    "ui-page-skeleton"
   ],
   "packages": {
     "@composable-os/pack-programs": "*"

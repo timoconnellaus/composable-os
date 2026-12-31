@@ -462,3 +462,32 @@ describe("a part's field that customers read", () => {
     ]);
   });
 });
+
+describe("a declaration that names another part's field", () => {
+  const plans = (label: string) => ({
+    label,
+    description: `${label}.`,
+    switchable: true,
+  });
+  it("is no mistake while that part is off", () => {
+    const course = {
+      ...base.objects.course,
+      fields: {
+        ...base.objects.course.fields,
+        price: { type: "currency", label: "Price" },
+        memberPrice: { type: "currency", label: "Price for people on a plan" },
+      },
+      sellable: { price: "price", memberPrice: { price: "memberPrice", plans: "memberPlans" } },
+    };
+    const words = { to: "acme.course", label: "Which plans", type: "relation", many: true };
+    const found = issues(
+      {
+        other: { ...plans("Other"), fields: { course: { note: { type: "text", label: "Note" } } } },
+        some: { ...plans("Some plans"), fields: { course: { memberPlans: words } } },
+      },
+      {},
+      { objects: { course } },
+    );
+    expect(found.filter((issue) => issue.includes("memberPlans"))).toEqual([]);
+  });
+});

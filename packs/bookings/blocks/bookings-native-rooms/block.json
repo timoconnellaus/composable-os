@@ -27,7 +27,10 @@
     "order.toPay",
     "order.payInApp",
     "order.chargeSavedCard",
-    "order.letGo"
+    "order.letGo",
+    "me.guests",
+    "me.guests.check",
+    "me.guests.bring"
   ],
   "files": [
     "rooms-part.tsx",
@@ -44,8 +47,9 @@
     "native-agree",
     "native-base",
     "native-birth-date",
-    "native-family",
     "native-calendar",
+    "native-family",
+    "native-guests",
     "native-pay"
   ],
   "packages": {

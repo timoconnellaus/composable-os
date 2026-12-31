@@ -25,7 +25,7 @@ import { confirmStatements, releaseStatements } from "../capacity/holds.ts";
 import { queueClaim } from "../capacity/records.ts";
 import { getObject } from "../fields/index.ts";
 import type { HandlerContext } from "../operation.ts";
-import { type MoveHook, onRecordMove } from "../records/lifecycle.ts";
+import { type MoveHook, onRecordMove } from "../records/move-hooks.ts";
 import { soldStatements } from "../stock/index.ts";
 
 export const ORDER_CLAIM_TYPE = "order";
@@ -68,8 +68,16 @@ export async function claimOrderPlaces(
   orderId: string,
   lines: readonly { object: string; recordId: string; quantity: number }[],
 ): Promise<void> {
+  // Two lines of one record (a member's price and everybody's, ADR 2430) are one claim.
+  const asked = new Map<string, { object: string; recordId: string; quantity: number }>();
   for (const line of lines) {
     if (!counted(line.object)) continue;
+    const key = `${line.object}\u0000${line.recordId}`;
+    const before = asked.get(key);
+    if (before) before.quantity += line.quantity;
+    else asked.set(key, { ...line });
+  }
+  for (const line of asked.values()) {
     await queueClaim(ctx, {
       object: line.object,
       record: line.recordId,

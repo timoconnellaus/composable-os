@@ -7,7 +7,8 @@ const blocks = join(dir, "../../../blocks");
 
 // The blocks driven in a DOM (`*.dom.test.tsx` here): pressed, as a person does, in happy-dom
 // under Node; workerd, where the other tests run, has no DOM. The blocks' sibling imports are
-// joined as in the pack's vitest.config.ts.
+// joined as in the pack's vitest.config.ts. The phone's screens are drawn with plain elements for
+// React Native, its icons and its drawings (the shared shims in blocks/test).
 export default defineConfig({
   test: {
     environment: "happy-dom",

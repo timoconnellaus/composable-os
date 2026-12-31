@@ -1,7 +1,25 @@
 // The fixture extension of the plan prices tests (stage 151): a plan with prices of their own
 // records, one payment day for everybody, and the membership a plan grants.
 import type { ExtensionManifest } from "@composable-os/sdk";
-import { AGES, ageFields, WHO_CAN_FIELDS, whoFields, whoPlansField } from "@composable-os/sdk";
+import {
+  AGES,
+  ageFields,
+  LEAVING_EARLY,
+  LEAVING_NOTICE_UNITS,
+  MEMBER_PRICE,
+  memberPlansField,
+  memberPriceField,
+  PAUSE_FEES,
+  PAUSE_FIRST,
+  PAUSE_MOST_IN,
+  PAUSE_PRICE,
+  PAUSE_STARTS,
+  PAUSE_UNITS,
+  PAUSE_WHO,
+  WHO_CAN_FIELDS,
+  whoFields,
+  whoPlansField,
+} from "@composable-os/sdk";
 import { manifest } from "./extension-helpers.ts";
 import { CURRENCY } from "./order-fixtures.ts";
 
@@ -19,6 +37,32 @@ const PAY_DAY = {
 };
 const PAY_NAMES = { day: "payDay", weekday: "payWeekday", date: "payDate", first: "payFirst" };
 
+/** What pausing takes, on a plan (stage 162). Each field has the name the spec has for it. */
+const PAUSING = {
+  pauseWho: select("Who pauses", PAUSE_WHO),
+  pauseUnit: select("Counted in", PAUSE_UNITS),
+  pauseMin: { type: "number" as const, label: "Shortest" },
+  pauseMax: { type: "number" as const, label: "Longest" },
+  pauseStep: { type: "number" as const, label: "Steps of" },
+  pauseMostIn: select("Most in", PAUSE_MOST_IN),
+  pauseMost: { type: "number" as const, label: "Most" },
+  pauseTimes: { type: "number" as const, label: "Times" },
+  pauseNotice: { type: "number" as const, label: "Notice" },
+  pauseFee: select("Costs", PAUSE_FEES),
+  pauseFeeAmount: { type: "currency" as const, label: "Fee", currency: CURRENCY },
+  pauseFeeShare: { type: "number" as const, label: "Share of the price" },
+  pauseStarts: select("Starts", PAUSE_STARTS),
+  pauseFirstUnit: select("Not in the first", PAUSE_FIRST),
+  pauseFirst: { type: "number" as const, label: "First" },
+  pauseAdds: { type: "boolean" as const, label: "Added to the contract" },
+};
+const PRICE_PAUSING = {
+  pauseRule: select("Pausing", PAUSE_PRICE),
+  pauseMax: { type: "number" as const, label: "Longest" },
+  pauseMost: { type: "number" as const, label: "Most" },
+  pauseFeeAmount: { type: "currency" as const, label: "Fee", currency: CURRENCY },
+};
+
 /** The pass, and the offers, of the tests of who can have what (stage 170). */
 const offersFixture = (id: string): Partial<ExtensionManifest["objects"]> => ({
   passtype: {
@@ -30,6 +74,10 @@ const offersFixture = (id: string): Partial<ExtensionManifest["objects"]> => ({
       price: { type: "currency", label: "Price", currency: CURRENCY },
       uses: { type: "number", label: "Uses" },
       days: { type: "number", label: "Days" },
+      ...memberPriceField(),
+      ...memberPlansField(`${id}.plan`),
+      saleFrom: { type: "datetime", label: "On sale from" },
+      membersFrom: { type: "datetime", label: "For members from" },
       ...whoFields(),
       ...whoPlansField(`${id}.plan`),
     },
@@ -37,6 +85,9 @@ const offersFixture = (id: string): Partial<ExtensionManifest["objects"]> => ({
     public: { read: ["title", "price"] },
     sellable: {
       price: "price",
+      memberPrice: MEMBER_PRICE,
+      mayBeFree: "members",
+      saleWindow: { from: "saleFrom", membersFrom: "membersFrom" },
       usedIn: "in_person",
       grants: {
         object: "pass",
@@ -129,7 +180,9 @@ const offersFixture = (id: string): Partial<ExtensionManifest["objects"]> => ({
  * `prices: false`: the plan as it was before, with one price of its own a month. `fees`: joining
  * fees of their own records, on a plan or one of its prices (stage 160). `point`: where the business
  * asks for its documents when a plan is started. `who`: the plan and its prices say who can have
- * them, with offers and passes beside.
+ * them, with offers and passes beside. `leaving`: notice, what
+ * leaving a contract costs, a later start and the cooling-off days (stage 161). `pausing`: who may
+ * pause, how long and for what, on a plan and its prices, with the special reasons (stage 162).
  */
 export function planPricesFixture(
   id: string,
@@ -137,13 +190,53 @@ export function planPricesFixture(
     prices = true,
     fees = false,
     who = false,
+    leaving = false,
+    pausing = false,
     point,
-  }: { prices?: boolean; fees?: boolean; who?: boolean; point?: string } = {},
+  }: {
+    prices?: boolean;
+    fees?: boolean;
+    who?: boolean;
+    leaving?: boolean;
+    pausing?: boolean;
+    point?: string;
+  } = {},
 ): ExtensionManifest {
   const forWhom = who ? { whoCan: WHO_CAN_FIELDS } : {};
   const whoCanFields = who ? { ...whoFields(), ...whoPlansField(`${id}.plan`) } : {};
   return manifest(id, {
-    ...(prices ? { settings: PAY_DAY } : {}),
+    ...(prices
+      ? {
+          settings: {
+            ...PAY_DAY,
+            ...(leaving
+              ? {
+                  leavingOn: {
+                    type: "boolean" as const,
+                    label: "Notice and leaving fees",
+                    default: false,
+                    personApproves: true,
+                  },
+                  tellDays: { type: "number" as const, label: "Told before", default: 30, min: 0 },
+                  startWithin: {
+                    type: "number" as const,
+                    label: "Start within",
+                    default: 0,
+                    min: 0,
+                  },
+                  coolingOffDays: {
+                    type: "number" as const,
+                    label: "Cooling off",
+                    default: 0,
+                    min: 0,
+                    max: 90,
+                    personApproves: true,
+                  },
+                }
+              : {}),
+          },
+        }
+      : {}),
     objects: {
       plan: {
         label: "Plan",
@@ -164,6 +257,21 @@ export function planPricesFixture(
                 tooOldPrice: { type: "relation" as const, label: "At", to: `${id}.price` },
               }
             : {}),
+          ...(leaving
+            ? {
+                noticeCount: { type: "number" as const, label: "Notice" },
+                noticeUnit: select("Notice in", LEAVING_NOTICE_UNITS),
+                leaveEarly: select("Leaving early", LEAVING_EARLY),
+                leaveAmount: {
+                  type: "currency" as const,
+                  label: "Leaving fee",
+                  currency: CURRENCY,
+                },
+                leaveShare: { type: "number" as const, label: "Share of what is left" },
+                leaveReasons: { type: "text" as const, label: "Free for" },
+              }
+            : {}),
+          ...(pausing ? PAUSING : {}),
         },
         ages: AGES,
         ...forWhom,
@@ -189,6 +297,19 @@ export function planPricesFixture(
                     shown: "shown",
                     order: "position",
                     saleWindow: { from: "saleFrom", until: "saleTo" },
+                    ...(leaving
+                      ? { contract: "contract", stops: "stops", leaveAmount: "leaveAmount" }
+                      : {}),
+                    ...(pausing
+                      ? {
+                          pause: {
+                            rule: "pauseRule",
+                            max: "pauseMax",
+                            most: "pauseMost",
+                            amount: "pauseFeeAmount",
+                          },
+                        }
+                      : {}),
                   },
                   payDay: { settings: PAY_NAMES, plan: PAY_NAMES },
                   tooOld: { what: "tooOld", plan: "tooOldPlan", price: "tooOldPrice" },
@@ -203,10 +324,60 @@ export function planPricesFixture(
                     name: "name",
                     amount: "amount",
                     order: "position",
+                    ...(leaving ? { kept: "kept" } : {}),
+                  },
+                }
+              : {}),
+            ...(leaving
+              ? {
+                  coolingOff: { setting: "coolingOffDays" },
+                  leaving: {
+                    settings: { on: "leavingOn", tellDays: "tellDays", startWithin: "startWithin" },
+                    plan: {
+                      noticeCount: "noticeCount",
+                      noticeUnit: "noticeUnit",
+                      early: "leaveEarly",
+                      amount: "leaveAmount",
+                      share: "leaveShare",
+                      reasons: "leaveReasons",
+                    },
                   },
                 }
               : {}),
             pause: {},
+            ...(pausing
+              ? {
+                  pausing: {
+                    plan: {
+                      who: "pauseWho",
+                      unit: "pauseUnit",
+                      min: "pauseMin",
+                      max: "pauseMax",
+                      step: "pauseStep",
+                      mostIn: "pauseMostIn",
+                      most: "pauseMost",
+                      times: "pauseTimes",
+                      notice: "pauseNotice",
+                      fee: "pauseFee",
+                      amount: "pauseFeeAmount",
+                      share: "pauseFeeShare",
+                      starts: "pauseStarts",
+                      firstUnit: "pauseFirstUnit",
+                      first: "pauseFirst",
+                      adds: "pauseAdds",
+                    },
+                    reasons: {
+                      object: "reason",
+                      name: "name",
+                      longest: "longest",
+                      unit: "unit",
+                      free: "free",
+                      proof: "proof",
+                      order: "position",
+                    },
+                  },
+                }
+              : {}),
             grants: {
               object: "membership",
               set: {
@@ -265,6 +436,18 @@ export function planPricesFixture(
                   ? { after: { type: "relation" as const, label: "After", to: `${id}.price` } }
                   : {}),
                 ...whoCanFields,
+                ...(leaving
+                  ? {
+                      contract: { type: "boolean" as const, label: "A contract" },
+                      stops: { type: "boolean" as const, label: "Stops" },
+                      leaveAmount: {
+                        type: "currency" as const,
+                        label: "Leaving fee",
+                        currency: CURRENCY,
+                      },
+                    }
+                  : {}),
+                ...(pausing ? PRICE_PAUSING : {}),
               },
               ...forWhom,
               public: {
@@ -296,6 +479,24 @@ export function planPricesFixture(
                   required: true,
                   byLocation: true,
                 },
+                position: { type: "number" as const, label: "Order" },
+                ...(leaving ? { kept: { type: "boolean" as const, label: "Kept" } } : {}),
+              },
+            },
+          }
+        : {}),
+      ...(pausing
+        ? {
+            reason: {
+              label: "Pause reason",
+              plural: "Pause reasons",
+              titleField: "name",
+              fields: {
+                name: { type: "text" as const, label: "Name", required: true },
+                longest: { type: "number" as const, label: "Longest" },
+                unit: select("In", PAUSE_UNITS),
+                free: { type: "boolean" as const, label: "Free" },
+                proof: { type: "boolean" as const, label: "Proof" },
                 position: { type: "number" as const, label: "Order" },
               },
             },

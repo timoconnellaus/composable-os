@@ -9,7 +9,16 @@ import { oneItem, storageWith } from "./data/shop.ts";
 
 const shop = createShopHooks(
   react,
-  fakeClient<ShopOperations>(SHOP_HOOKS_CALL, { "x.shop.itemsOnSale": oneItem }),
+  fakeClient<ShopOperations>(SHOP_HOOKS_CALL, {
+    "x.shop.itemsOnSale": oneItem,
+    "x.shop.wantedMine": { variants: [] },
+    "order.prices": {
+      currency: "AUD",
+      items: [
+        { id: "rec_hoodie_m_black", price: 7000, member: 6000, somePlans: false, yours: 6000 },
+      ],
+    },
+  }),
   storageWith([]),
 );
 

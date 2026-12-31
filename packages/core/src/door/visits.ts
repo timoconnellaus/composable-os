@@ -7,17 +7,18 @@
 import { sql } from "kysely";
 import { MAIN_LOCATION_ID } from "../fields/location.ts";
 import type { ObjectDefinition } from "../fields/types.ts";
+import { guestCame } from "../guests/door.ts";
 import { newId } from "../ids.ts";
 import { locationOfRecord } from "../locations/index.ts";
 import type { HandlerContext } from "../operation.ts";
 import { viewColumnOf } from "../records/columns.ts";
-import { onEveryRecordMove, type RecordMove } from "../records/lifecycle.ts";
+import { onEveryRecordMove, type RecordMove } from "../records/move-hooks.ts";
 import { pathReader } from "../records/windows.ts";
 import { orgReader } from "../visibility/index.ts";
 import { bookedBetween } from "./booked.ts";
+import { VISIT_HOURS } from "./hours.ts";
 
-/** How long one visit is: a second sign of someone within it is the same visit. */
-export const VISIT_HOURS = 3;
+export { VISIT_HOURS };
 
 export const VISIT_HOWS = ["tablet", "code", "staff", "door", "class"] as const;
 export type VisitHow = (typeof VISIT_HOWS)[number];
@@ -71,6 +72,13 @@ export function queueVisit(ctx: HandlerContext, visit: NewVisit): void {
         CAST(${record?.id ?? null} AS text), CAST(${passed ?? "[]"} AS jsonb),
         CAST(${visit.reason ?? null} AS text), CAST(${ctx.now} AS timestamptz)
       WHERE NOT EXISTS (${same})`.compile(ctx.db),
+    // Brought by a member, for something they have no booking of their own for (stage 181).
+    guestCame(ctx.db, {
+      personId: visit.personId,
+      location: visit.location,
+      at: visit.at,
+      now: ctx.now,
+    }),
   );
 }
 

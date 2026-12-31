@@ -194,22 +194,31 @@ export const AGREEMENT_PDF_ROUTE = "/api/v1/agreements/acceptances/";
 
 const ACCEPTANCE_ID = /^aga_[A-Za-z0-9_-]{1,60}$/;
 
+/** Where a signed-in customer downloads a certificate of theirs (stage 175, ADR 2351). */
+export const CERTIFICATE_PDF_ROUTE = "/api/v1/certificates/";
+
+const CERTIFICATE_ID = /^[a-z][A-Za-z0-9_.-]{1,80}\/[A-Za-z0-9_-]{1,64}$/;
+
 /**
  * A signed agreement's PDF, on this site's own hostname (stage 44): `GET
  * /api/v1/agreements/acceptances/<id>.pdf` is forwarded to the host over HOST with the customer's
  * cookie and nothing else, and the file comes back as the host drew it. Whose it may be is the
  * host's answer (`me.agreements.pdf`: the customer's own and their children's); anything else is
- * not found. Never cached. Null for any other request.
+ * not found. Never cached. A certificate (`record.certificate`) comes the same way. Null for any
+ * other request.
  */
 export async function agreementPdfRoute(request: Request, env: HostEnv): Promise<Response | null> {
   const url = new URL(request.url);
-  if (!url.pathname.startsWith(AGREEMENT_PDF_ROUTE)) return null;
+  const certificate = url.pathname.startsWith(CERTIFICATE_PDF_ROUTE);
+  const route = certificate ? CERTIFICATE_PDF_ROUTE : AGREEMENT_PDF_ROUTE;
+  if (!url.pathname.startsWith(route)) return null;
   if (request.method !== "GET") return refuse(405, "invalid_input", "Use GET");
-  const file = decoded(url.pathname.slice(AGREEMENT_PDF_ROUTE.length));
+  const file = decoded(url.pathname.slice(route.length));
   if (file === null) return badPath();
   const id = file.endsWith(".pdf") ? file.slice(0, -4) : "";
-  if (!ACCEPTANCE_ID.test(id)) return refuse(404, "not_found", "Not found");
-  const answer = await env.HOST.fetch(`${BOUND}${AGREEMENT_PDF_ROUTE}${id}.pdf`, {
+  if (!(certificate ? CERTIFICATE_ID : ACCEPTANCE_ID).test(id))
+    return refuse(404, "not_found", "Not found");
+  const answer = await env.HOST.fetch(`${BOUND}${route}${id}.pdf`, {
     method: "GET",
     headers: forVisitor(request),
   });
@@ -221,6 +230,48 @@ export async function agreementPdfRoute(request: Request, env: HostEnv): Promise
   const disposition = answer.headers.get("content-disposition");
   if (disposition) headers.set("content-disposition", disposition);
   return new Response(answer.body, { status: answer.status, headers });
+}
+
+/** Where a signed-in customer's photo is sent (stage 150): proof for leaving a plan, say. */
+export const PHOTO_ROUTE = "/api/v1/photos";
+
+/**
+ * A customer's photo on its way to the host (stage 161), from this site's own hostname: `POST
+ * /api/v1/photos?use=<use>[&person=<id>]` with the file as the body is forwarded over HOST with the
+ * customer's cookie, its size and its type, and nothing else. Whose it may be, how big and how many
+ * are the host's answer (`photo.checkUpload`, which the page calls first, `photo.upload`). It must
+ * come from this site. Null for any other request.
+ */
+export async function photoRoute(request: Request, env: HostEnv): Promise<Response | null> {
+  const url = new URL(request.url);
+  if (url.pathname !== PHOTO_ROUTE) return null;
+  if (request.method !== "POST") return refuse(405, "invalid_input", "Use POST");
+  if (request.headers.get("origin") !== url.origin) {
+    return refuse(403, "forbidden", "Photos are sent from this site only");
+  }
+  const query = new URLSearchParams();
+  for (const name of ["use", "person"]) {
+    const value = url.searchParams.get(name);
+    if (value) query.set(name, value);
+  }
+  const headers: Record<string, string> = {
+    "content-type": request.headers.get("content-type") ?? "application/octet-stream",
+    ...forVisitor(request),
+  };
+  const size = request.headers.get("content-length");
+  if (size) headers["content-length"] = size;
+  const answer = await env.HOST.fetch(`${BOUND}${PHOTO_ROUTE}?${query}`, {
+    method: "POST",
+    headers,
+    body: request.body,
+  });
+  return new Response(answer.body, {
+    status: answer.status,
+    headers: {
+      "content-type": answer.headers.get("content-type") ?? "application/json",
+      "cache-control": "no-store",
+    },
+  });
 }
 
 /** Where this site's pages ask for a picture: `<img src="/api/media/<id>?w=640">`. */

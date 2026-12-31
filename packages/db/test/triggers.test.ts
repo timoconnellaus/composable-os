@@ -45,17 +45,30 @@ const REPLACED: Record<string, string> = {
  * 2350 (stage 155): credit and gift cards, whose balance only their ledger moves. Migration 2330
  * (stage 153): how many records one person may hold. Migration 2300 (stage 150): a member's file,
  * whose limits, keys and place are held. Migration 2400 (stage 160): an amount waiting for a next
- * payment settles once.
+ * payment settles once. Migration 2390 (stage 159): a private chat keeps its two sides, and nothing
+ * outside it is linked to its messages.
+ * Migration 2570 (stage 177): a yes on a health question opens a check, and one is kept its time.
+ * Migration 2580 (stage 178): the day a signature ends and an answer about photos are never changed.
  */
 const ADDED = {
   functions: [
+    "core_activity_direct",
+    "core_activity_links_direct",
+    "core_agreement_acceptance_end_fixed",
     "core_agreement_rev_birth_date",
     "core_agreement_rev_signing_age",
+    "core_conversation_direct_fixed",
+    "core_health_check_no_delete",
+    "core_health_check_on_answer",
+    "core_health_check_on_settle",
+    "core_health_decision_fixed",
     "core_limit_guard_check",
     "core_member_file_ad",
     "core_member_file_fixed",
     "core_member_file_guard_check",
+    "core_order_person_limits",
     "core_pending_charge_settles",
+    "core_photo_consent_fixed",
     "core_stock_level_guard",
     "core_stock_level_move",
     "core_stored_value_balance",
@@ -66,11 +79,15 @@ const ADDED = {
     "core_thing_time_shared",
   ],
   /** Triggers that share a function above: credit and its entries are both kept by one. */
-  sharing: ["core_stored_value_entry_kept"],
+  sharing: ["core_order_person_limits_again", "core_stored_value_entry_kept"],
   views: ["rec_person_location", "rec_proof_kind", "rec_stored_value", "rec_stored_value_entry"],
   codes: [
+    "core_activity_direct",
+    "core_agreement_link_not_open",
     "core_agreement_not_a_minor",
     "core_guardian_signing_not_open",
+    "core_health_check_kept",
+    "core_health_decision_fixed",
     "core_limit_at_once",
     "core_limit_in_day",
     "core_limit_in_row",
@@ -79,7 +96,11 @@ const ADDED = {
     "core_member_file_day_full",
     "core_member_file_fixed",
     "core_member_file_person_full",
+    "core_order_person_each",
+    "core_order_person_family",
+    "core_order_person_others",
     "core_pending_charge_settled",
+    "core_photo_consent_immutable",
     "core_stock_level_derived",
     "core_stock_place_short",
     "core_stored_value_fixed",
@@ -526,15 +547,17 @@ describe("a sample of each area's rules", () => {
   });
 
   it("shared things: places are counted at each moment, and never beside a claim on the whole", async () => {
-    // Offsets are hours from now, so none of it is history yet.
+    // Offsets are hours from one moment, read once: a statement that took its own now() could start
+    // a second later than the one before, and spans that only touch would overlap. The moment is
+    // the present, so none of it is history yet.
+    const present = Math.floor(Date.now() / 1000);
+    const at = (hours: number) => present + hours * 3600;
     const share = (id: string, from: number, to: number, people: number, thing = "r1") =>
       `INSERT INTO core_thing_share (object_type, record_id, thing_object, thing_record, starts, ends, people, places)
-        VALUES ('b', '${id}', 'room', '${thing}', extract(epoch FROM now())::bigint + ${from * 3600},
-          extract(epoch FROM now())::bigint + ${to * 3600}, ${people}, 4)`;
+        VALUES ('b', '${id}', 'room', '${thing}', ${at(from)}, ${at(to)}, ${people}, 4)`;
     const whole = (id: string, from: number, to: number, thing = "r1") =>
       `INSERT INTO core_thing_time (object_type, record_id, thing_object, thing_record, starts, ends)
-        VALUES ('k', '${id}', 'room', '${thing}', extract(epoch FROM now())::bigint + ${from * 3600},
-          extract(epoch FROM now())::bigint + ${to * 3600})`;
+        VALUES ('k', '${id}', 'room', '${thing}', ${at(from)}, ${at(to)})`;
     await run(share("a", 10, 12, 2), share("b", 11, 13, 1), share("c", 12, 14, 3));
     // Two from 10 and one from 11 to 13: one place is left from 11 to 12, none from 12 to 13.
     await raises("core_thing_full", share("d", 11, 12, 2));

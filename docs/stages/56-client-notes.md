@@ -111,7 +111,8 @@ and for how long, is for the business to confirm with its accountant or lawyer.
   timeline, the `me.portal` section, E2E; the email is step 8, erase and merge step 7
 
 - **Step 6** — not built — needs: step 3 — The customer upload (issue #117): open route, limits,
-  daily count, `files.customer`, typed client upload
+  daily count, `files.customer`, typed client upload. A doctor's letter is built (stage 177, on stage
+  150's upload); a document kept with the notes is not
 
 - **Step 7** — not built — needs: step 3 — Erase, merge, evidence kinds, retention, holds, the
   erase preview

@@ -119,6 +119,7 @@ export const roomCheck = (input: In<"x.bookings.roomCheck">): Out<"x.bookings.ro
 
 const mine = (m: Partial<Mine> & Pick<Mine, "id" | "startsAt" | "endsAt">): Mine => ({
   personId: "per_priya",
+  adult: null,
   state: "booked",
   roomId: "rm_sauna",
   room: "Sauna",
@@ -133,6 +134,7 @@ const mine = (m: Partial<Mine> & Pick<Mine, "id" | "startsAt" | "endsAt">): Mine
   included: true,
   owes: 20,
   freeUntil: later(m.startsAt, -240),
+  guests: [],
   open: true,
   paid: null,
   orderId: null,
@@ -259,6 +261,10 @@ const setUp = (s: Partial<SetUp> & Pick<SetUp, "id" | "name">): SetUp => ({
   agesFrom: null,
   agesTo: null,
   agesIn: "years",
+  adultUnder: null,
+  adultMost: null,
+  adultPlace: null,
+  bookingTick: null,
   needs: null,
   exclusive: true,
   lengths: [],

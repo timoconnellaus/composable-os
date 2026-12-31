@@ -317,3 +317,7 @@ Now an ask written and not yet answered (`call_outcome` null; for staff finishin
 when it was written, with the conflict the row's unique key already gives when both write the
 first ask. After that wait an answer that never came is the sweep's, with the same key, and a
 person may ask again as before. The rule's other cases stand.
+
+## Amended 2026-12-25 (stage 161)
+The refund is full except for the joining fees the business ticked to keep
+([ADR 2214](2214-a-business-keeps-the-joining-fees-it-ticks.md)). With none ticked nothing changes.

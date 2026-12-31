@@ -16,6 +16,7 @@ import type { ObjectDefinition } from "../fields/types.ts";
 import type { HandlerContext } from "../operation.ts";
 import { viewColumnOf } from "../records/columns.ts";
 import { pathReader, UNREADABLE } from "../records/windows.ts";
+import { isWaiting } from "../subscriptions/health-wait.ts";
 import { orgReader, visibleSource } from "../visibility/index.ts";
 import { type OpenedCheckout, openCheckout } from "./checkout.ts";
 import {
@@ -254,6 +255,12 @@ export async function payInApp(
   });
   if (row.state === "paid") return said("paid");
   if (row.state !== "pending") throw gone(row);
+  if (row.total === 0) {
+    // Free (ADR 2431): it is theirs now, and no card is asked for.
+    if (lapsed(row, ctx.now)) throw gone(row);
+    await openCheckout(ctx, row, { way: { attempt: 0, card: null }, credit: "cards" });
+    return said("paid");
+  }
   await assertPaysInApp(ctx);
   const lines = await ctx.db
     .selectFrom("core_order_line")
@@ -335,7 +342,10 @@ export async function inAppState(ctx: HandlerContext, row: OrderRow): Promise<In
 }
 
 /** How a plan the signed-in person started in the app stands. Another's is not found. */
-export async function startedInApp(ctx: HandlerContext, id: string): Promise<InAppState> {
+export async function startedInApp(
+  ctx: HandlerContext,
+  id: string,
+): Promise<{ state: InAppState; waits: boolean }> {
   const personId = ctx.principal.kind === "customer" ? ctx.principal.personId : null;
   const page = await ctx.db
     .selectFrom("core_subscription_checkout")
@@ -351,14 +361,21 @@ export async function startedInApp(ctx: HandlerContext, id: string): Promise<InA
     .select("state")
     .where("id", "=", id)
     .executeTakeFirst();
-  if (made?.state === "expired") return "gone";
-  if (made) return made.state === "incomplete" ? "paying" : "paid";
+  // The first payment is taken once a health answer lets them train (stage 177, ADR 2373).
+  const waits = await isWaiting(ctx.db, id);
+  if (made) {
+    const over = made.state === "expired";
+    return { state: over ? "gone" : made.state === "incomplete" ? "paying" : "paid", waits };
+  }
   const status = await readProviderCheckout(
     ctx.integrations,
     await paymentsTarget(ctx.db),
     page.ref,
   );
-  return status === "complete" ? "paying" : status === "open" ? "to_pay" : "gone";
+  return {
+    state: status === "complete" ? "paying" : status === "open" ? "to_pay" : "gone",
+    waits,
+  };
 }
 
 /**

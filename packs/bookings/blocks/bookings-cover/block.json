@@ -1,0 +1,26 @@
+{
+  "name": "bookings-cover",
+  "pack": "bookings",
+  "skin": "web",
+  "operations": [
+    "x.bookings.coverNeeded",
+    "x.bookings.coverBookings",
+    "x.bookings.coverSave",
+    "x.bookings.oneToOneSetup"
+  ],
+  "files": ["cover.tsx", "today-cover.tsx", "LICENSE"],
+  "dependsOn": [
+    "ui-button",
+    "ui-empty-state",
+    "ui-field",
+    "ui-input",
+    "ui-page-layout",
+    "ui-page-skeleton",
+    "ui-queue",
+    "ui-select"
+  ],
+  "packages": {
+    "@composable-os/client": "*",
+    "@composable-os/pack-bookings": "*"
+  }
+}

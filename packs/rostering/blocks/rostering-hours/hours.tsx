@@ -25,6 +25,7 @@ import { useId, useState } from "react";
 import { Button } from "../ui-button/button.tsx";
 import { FieldError } from "../ui-field/field.tsx";
 import { ItemButton } from "../ui-item/item.tsx";
+import { PageSkeleton } from "../ui-page-skeleton/page-skeleton.tsx";
 import { DockPanel } from "../ui-side-dock/side-dock.tsx";
 import {
   Table,
@@ -86,7 +87,7 @@ export function Hours({ rostering }: { rostering: Hooks }) {
   const takeBack = rostering.useUndoException();
   const headingId = useId();
 
-  if (me.isPending) return <p aria-busy="true">Loading…</p>;
+  if (me.isPending) return <PageSkeleton shape="table" label="hours" />;
   if (me.error || !me.data) return <FieldError>{rosterRefusal(me.error).message}</FieldError>;
   if (!rosters) {
     return (
@@ -140,7 +141,7 @@ export function Hours({ rostering }: { rostering: Hooks }) {
           </Button>
         </div>
       </div>
-      {week.isPending ? <p aria-busy="true">Loading the week…</p> : null}
+      {week.isPending ? <PageSkeleton shape="table" label="the week" /> : null}
       {week.error ? <FieldError>{rosterRefusal(week.error).message}</FieldError> : null}
       {refusal ? <FieldError>{refusal}</FieldError> : null}
       {undo ? (

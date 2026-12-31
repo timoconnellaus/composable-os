@@ -13,9 +13,24 @@
 //   - the door role (`roles`, ADR 0436): check tickets in and read events, ticket types and
 //     tickets, and nothing else.
 // The tools in tools.ts compose the host's operations and add no rules of their own.
-import { defineExtension, knowField, WHO_CAN_FIELDS, whoFields } from "@composable-os/sdk";
+import {
+  AGES,
+  AGES_ADULT,
+  adultFields,
+  ageFields,
+  defineExtension,
+  knowField,
+  MEMBER_PRICE,
+  memberPlansField,
+  memberPriceField,
+  NEEDS,
+  needsField,
+  WHO_CAN_FIELDS,
+  whoFields,
+} from "@composable-os/sdk";
 import { ticketingAutomations } from "./automations.ts";
 import { ticketingDashboards } from "./dashboards.ts";
+import { callOff, messageEveryone, tellMe, whoIsComing } from "./events.ts";
 import { ticketingRoutineMail } from "./routine-mail.ts";
 import {
   checkIn,
@@ -28,6 +43,9 @@ import {
 
 /** Who can buy a ticket: anyone on a plan, not chosen plans, which are another pack's. */
 const { plans: _plans, ...BUYERS } = WHO_CAN_FIELDS;
+/** Whether a young child needs an adult there. Nothing is ticked: an event has its own words. */
+const { bookingTick: _tick, ...WITH_ADULT } = adultFields();
+const AGES_WITH_ADULT = { ...AGES, adult: AGES_ADULT.adult };
 
 export default defineExtension({
   id: "ticketing",
@@ -57,6 +75,13 @@ export default defineExtension({
       // Who each ticket type is for, and the offer on it (stage 170).
       "person.whoFits",
       "discount.onSale",
+      // What each ticket costs, when it opens and what giving one up gives back; who is coming; and
+      // giving everybody theirs back when an event is called off (stage 183).
+      "order.prices",
+      "order.people",
+      "order.pullOut",
+      // Admins are told of a ticket to a called-off event that nothing could pay back.
+      "notification.send",
       "extensionSettings.list",
       "order.settings.get",
       "wording.numbers",
@@ -148,9 +173,102 @@ export default defineExtension({
             "How many people the event holds across all its ticket types. Empty: no limit " +
             "beyond each ticket type's own.",
         },
+        // How many one booking takes, and what giving a place up gives back (stage 183): the host
+        // holds both. A new event starts with these; one made before has none of them.
+        mostEach: {
+          type: "number",
+          label: "Most for one person",
+          min: 1,
+          max: 100,
+          step: 1,
+          default: 1,
+          description: "Places one person may have. Empty: no limit.",
+        },
+        mostFamily: {
+          type: "number",
+          label: "Most on one booking",
+          min: 1,
+          max: 100,
+          step: 1,
+          default: 6,
+          description: "Everybody a person books for, themselves included. Empty: no limit.",
+        },
+        mostGuests: {
+          type: "number",
+          label: "Guests one person may bring",
+          min: 0,
+          max: 100,
+          step: 1,
+          default: 5,
+          description: "People who aren't their children. 0: nobody. Empty: no limit.",
+        },
+        moneyDays: {
+          type: "number",
+          label: "Money back until, days before",
+          min: 0,
+          max: 365,
+          step: 1,
+          default: 7,
+          description: "For someone who gives their place up. Empty: no money back.",
+        },
+        moneyPart: {
+          type: "number",
+          label: "How much money back, %",
+          min: 0,
+          max: 100,
+          step: 1,
+          description: "Empty: all of it.",
+        },
+        creditHours: {
+          type: "number",
+          label: "Credit until, hours before",
+          min: 0,
+          max: 8760,
+          step: 1,
+          default: 48,
+          description: "After the money back ends. Empty: no credit.",
+        },
+        creditPart: {
+          type: "number",
+          label: "How much credit, %",
+          min: 0,
+          max: 100,
+          step: 1,
+          description: "Empty: all of it.",
+        },
+        friend: {
+          type: "boolean",
+          label: "A place can go to a friend",
+          default: false,
+          description: "Tells people to message you to give their place to somebody else.",
+        },
+        cause: {
+          type: "text",
+          label: "Raising money for",
+          description:
+            "Who gifts go to. With it, anybody booking may give something on top, on its own line.",
+        },
+        // What everybody going was last told, and why it was called off (events.ts): the words of the
+        // messages the host sends them.
+        message: {
+          type: "text",
+          label: "Last message to everyone going",
+          readOnly: true,
+        },
+        messageAt: { type: "datetime", label: "Last message sent", readOnly: true },
+        offReason: { type: "text", label: "Why it was called off", readOnly: true },
+        offRefunds: {
+          type: "boolean",
+          label: "Money goes back",
+          readOnly: true,
+          description: "Set by calling the event off: everything paid goes back.",
+        },
         // Lines worth knowing before it (stage 179): on its page, on a ticket and in the reminder.
         goodToKnow: knowField(),
+        // What everybody booking any of its tickets needs first (ADR 2350): an invitation, a level.
+        ...needsField(),
       },
+      needs: NEEDS,
       bring: { know: "goodToKnow" },
       states: {
         field: "status",
@@ -174,6 +292,11 @@ export default defineExtension({
           "description",
           "image",
           "status",
+          "mostEach",
+          "mostFamily",
+          "mostGuests",
+          "friend",
+          "cause",
           "goodToKnow",
         ],
         when: { field: "status", in: ["on_sale"] },
@@ -183,7 +306,18 @@ export default defineExtension({
       customerVia: {
         from: "ticketing.ticket",
         field: "event",
-        read: ["name", "startsAt", "endsAt", "timezone", "venue", "status", "goodToKnow"],
+        read: [
+          "name",
+          "startsAt",
+          "endsAt",
+          "timezone",
+          "venue",
+          "description",
+          "image",
+          "status",
+          "friend",
+          "goodToKnow",
+        ],
       },
       indexes: [["status", "startsAt"], ["startsAt"]],
     },
@@ -203,11 +337,41 @@ export default defineExtension({
         event: { type: "relation", label: "Event", to: "ticketing.event", required: true },
         name: { type: "text", label: "Name", required: true },
         description: { type: "longText", label: "Description" },
-        price: { type: "currency", label: "Price", required: true },
+        price: {
+          type: "currency",
+          label: "Price",
+          required: true,
+          min: 0,
+          description: "What everybody pays. 0 is free.",
+        },
+        ...memberPriceField(),
+        payWhat: {
+          type: "boolean",
+          label: "Pay what you like",
+          default: false,
+          description: "The buyer says what they pay. People on a plan still get their own price.",
+        },
+        payLeast: {
+          type: "currency",
+          label: "The least they pay",
+          min: 0,
+          description: "For pay what you like. Empty: nothing at all is fine.",
+        },
+        paySuggested: {
+          type: "currency",
+          label: "Suggested",
+          min: 0,
+          description: "What pay what you like starts at. Empty: the price.",
+        },
         places: {
           type: "number",
           label: "Places",
           description: "How many of this ticket type there are. Empty: only the event's limit.",
+        },
+        membersFrom: {
+          type: "datetime",
+          label: "On sale to people on a plan from",
+          description: "Before everybody else. Empty: when it goes on sale to everybody.",
         },
         onSaleFrom: { type: "datetime", label: "On sale from" },
         onSaleUntil: { type: "datetime", label: "On sale until" },
@@ -222,11 +386,18 @@ export default defineExtension({
           description: "Set with a balance due date to let buyers pay a deposit now.",
         },
         balanceDue: { type: "date", label: "Balance due" },
+        ...ageFields(),
+        ...WITH_ADULT,
+        ...needsField(),
         ...whoFields(),
       },
-      // Who can buy one (stage 170, ADR 2300): the buyer, whom the host knows. No ages here: a
-      // parent buys a child's ticket, and an order doesn't say who will come.
+      // Who can have one (stage 170, ADR 2300), their ages (2041) and what they need first (2170):
+      // asked of everybody booked in that the host knows (ADR 2433). A guest's age is the door's.
       whoCan: BUYERS,
+      // A young child needs an adult on the same booking (ADR 2270), where the business says so.
+      ages: AGES_WITH_ADULT,
+      // What its event needs is needed too (ADR 2350).
+      needs: { ...NEEDS, via: "event" },
       capacity: { places: "places", pool: "event", show: "low", lowAt: 10 },
       // Where agreement may be needed (stage 44, ADR 0641): nothing is attached by default, so a
       // ticket sells as before until the business attaches a document (a waiver) to "event". The
@@ -242,7 +413,29 @@ export default defineExtension({
         price: "price",
         // Used in person, so it may be paid for in the app (stage 171, ADR 2310).
         usedIn: "in_person",
-        saleWindow: { from: "onSaleFrom", until: "onSaleUntil" },
+        saleWindow: { from: "onSaleFrom", until: "onSaleUntil", membersFrom: "membersFrom" },
+        // What people on a plan pay, and free tickets, booked as any other (ADRs 2430 to 2434).
+        memberPrice: MEMBER_PRICE,
+        mayBeFree: true,
+        payWhatYouLike: {
+          on: "payWhat",
+          least: "payLeast",
+          suggested: "paySuggested",
+          cause: "event.cause",
+        },
+        people: {
+          of: "event",
+          each: "event.mostEach",
+          family: "event.mostFamily",
+          others: "event.mostGuests",
+        },
+        pullOut: {
+          at: "event.startsAt",
+          moneyDays: "event.moneyDays",
+          moneyPart: "event.moneyPart",
+          creditHours: "event.creditHours",
+          creditPart: "event.creditPart",
+        },
         maxPerOrder: "maxPerOrder",
         deposit: { amount: "depositAmount", balanceDue: "balanceDue" },
         grants: {
@@ -286,6 +479,10 @@ export default defineExtension({
           "name",
           "description",
           "price",
+          "payWhat",
+          "payLeast",
+          "paySuggested",
+          "membersFrom",
           "onSaleFrom",
           "onSaleUntil",
           "maxPerOrder",
@@ -298,6 +495,73 @@ export default defineExtension({
       // it is not buying it: a customer buys only what they may read as the public (ADR 0439).
       customerVia: { from: "ticketing.ticket", field: "tickettype", read: ["name"] },
       indexes: [["event"]],
+    },
+    // "Tell me" (stage 183): somebody who can't have one yet, told once when they can. The host looks
+    // every minute (ADR 2450), so a place given up, refunded or added all count.
+    ask: {
+      label: "Told when there's a ticket",
+      plural: "Told when there's a ticket",
+      icon: "bell",
+      titleField: "name",
+      titleDefault: { from: ["person", "tickettype"] },
+      navigation: "settings",
+      place: { key: "events" },
+      description: "Somebody who asked to be told when a ticket can be had. It keeps no place.",
+      fields: {
+        name: { type: "text", label: "Name", required: true },
+        person: { type: "relation", label: "Person", to: "person", required: true },
+        event: { type: "relation", label: "Event", to: "ticketing.event", required: true },
+        tickettype: {
+          type: "relation",
+          label: "Ticket type",
+          to: "ticketing.tickettype",
+          required: true,
+        },
+        state: {
+          type: "select",
+          label: "State",
+          options: [
+            { value: "waiting", label: "Waiting for a place" },
+            { value: "soon", label: "Waiting for it to go on sale" },
+            { value: "sooner", label: "Waiting for it to go on sale to people on a plan" },
+            { value: "told", label: "Told" },
+            { value: "stopped", label: "Taken back" },
+          ],
+        },
+      },
+      states: {
+        field: "state",
+        initial: "waiting",
+        create: { in: { soon: ["customer"], sooner: ["customer"] } },
+        moves: [
+          { from: ["waiting", "soon", "sooner"], to: "told", by: ["host"], final: true },
+          {
+            from: ["waiting", "soon", "sooner"],
+            to: "stopped",
+            by: ["staff", "customer", "host"],
+            final: true,
+          },
+        ],
+        after: [
+          { from: "waiting", to: "told", ifFree: { of: "tickettype" } },
+          { from: "soon", to: "told", at: "tickettype.onSaleFrom" },
+          { from: "sooner", to: "told", at: "tickettype.membersFrom" },
+        ],
+        // Nobody is told of an event that is over or called off.
+        follows: {
+          relation: "event",
+          when: { ended: "stopped", cancelled: "stopped" },
+          from: ["waiting", "soon", "sooner"],
+        },
+      },
+      unique: [{ fields: ["person", "tickettype"], states: ["waiting", "soon", "sooner"] }],
+      customer: {
+        field: "person",
+        read: ["event", "tickettype", "state"],
+        write: ["event", "tickettype", "state"],
+        createOnly: ["event", "tickettype"],
+      },
+      indexes: [["person", "state"], ["state"], ["event", "state"]],
     },
     ticket: {
       label: "Ticket",
@@ -386,7 +650,14 @@ export default defineExtension({
         inlineStep: true,
       },
       // The holder reads their ticket's event, type, code and state, and changes nothing.
-      customer: { field: "holder", read: ["event", "tickettype", "code", "state"], write: [] },
+      // A child's ticket is their parent's or guardian's to show as well.
+      customer: {
+        field: "holder",
+        // Whose it is: theirs or a child's, for a screen that shows each apart (stage 175).
+        read: ["event", "tickettype", "holder", "code", "state"],
+        write: [],
+        guardians: {},
+      },
       // In the holder's own calendar (stage 62 step 2, ADR 0891): the event's name, venue and
       // times while the ticket is valid or used. A void ticket drops out on the next fetch.
       calendarEntry: {
@@ -435,6 +706,19 @@ export default defineExtension({
   dashboards: ticketingDashboards,
   // A buyer's tickets on their Person page; check-ins post to their timeline through the
   // ticket's tracked state and its holder link, and orders through the host (ADR 0429).
+  screens: {
+    // Everybody coming to an event, on its page (stage 183): ticked in, told something, or told it's
+    // off.
+    whoIsComing: {
+      label: "Who's coming",
+      block: "ticketing-who-is-coming",
+      export: "WhoIsComing",
+      width: "narrow",
+      skeleton: "list",
+      opens: ["whoIsComing", "checkIn"],
+      record: { object: "ticketing.event", as: "eventId", tab: "going" },
+    },
+  },
   recordTabs: {
     personTickets: {
       label: "Tickets",
@@ -510,6 +794,16 @@ export default defineExtension({
     },
   },
   automations: ticketingAutomations,
+  parts: {
+    // Choosing the plans a ticket's own price is for. Without Memberships it is for any plan.
+    memberPlans: {
+      label: "Which plans get the lower price",
+      description: "Says which plans a ticket type's price for people on a plan is for.",
+      needs: ["memberships"],
+      permissions: { read: ["memberships.plan"] },
+      fields: { tickettype: memberPlansField("memberships.plan") },
+    },
+  },
   roles: {
     door: {
       label: "Door",
@@ -520,9 +814,20 @@ export default defineExtension({
       read: ["ticketing.event", "ticketing.tickettype", "ticketing.ticket"],
     },
   },
-  tools: { eventsOnSale, orderStart, myTickets, salesSummary, checkIn, undoCheckIn },
+  tools: {
+    eventsOnSale,
+    orderStart,
+    myTickets,
+    tellMe,
+    salesSummary,
+    whoIsComing,
+    checkIn,
+    undoCheckIn,
+    messageEveryone,
+    callOff,
+  },
   // Its section of My account (stage 48, ADR 0710): the tickets a buyer holds, shown once they hold
-  // one. A child's ticket stays the child's: a ticket does not open to guardians.
+  // one, with their children's.
   portal: {
     tickets: {
       label: "My tickets",

@@ -63,3 +63,22 @@ records, and the next one written would forget.
 - A read of such an object by staff joins two views. By anyone who looks after nobody the second
   finds nothing.
 - Automations cannot start on a private record. A later stage that needs one asks for it by name.
+
+## Amended 2026-12-26 (stage 172, [ADR 2320](2320-a-private-record-their-coach-may-write.md))
+
+- **Decision 4.** An object may let the staff who look after the customer now write its private records
+  too (`teamWrites`), and may refuse any for a child (`adults`). Without them, only the customer
+  writes one, as here.
+- **Decision 5.** A file on a private record is deleted with the record, not a day later.
+
+## Amended 2026-12-26: a record sent to somebody, who may answer it (stage 176)
+
+[ADR 2360](2360-a-private-record-sent-to-someone-who-may-answer.md) adds `customer.carers`. `named` narrows
+who looks after the customer to the account the record names. `write` lets that person change the fields it
+lists, which point 4 kept for the customer alone. Their change is audited and announced as little as the
+customer's.
+
+## Amended 2026-12-27 (stage 184, [ADR 2440](2440-counting-what-people-did.md))
+
+A workout somebody keeps to themselves counts towards a challenge they join. The host counts it without
+showing it: people on the board learn a number, staff the number and the day of the last one.

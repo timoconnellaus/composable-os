@@ -23,6 +23,7 @@ import { Button } from "../ui-button/button.tsx";
 import { EmptyState } from "../ui-empty-state/empty-state.tsx";
 import { Field, FieldError, FieldLabel } from "../ui-field/field.tsx";
 import { Input } from "../ui-input/input.tsx";
+import { PageSkeleton } from "../ui-page-skeleton/page-skeleton.tsx";
 import {
   Table,
   TableBody,
@@ -84,7 +85,7 @@ export function ChecklistHistory({
           Earlier
         </Button>
       </div>
-      {answer.isPending ? <p aria-busy="true">Loading how each day went…</p> : null}
+      {answer.isPending ? <PageSkeleton inPage shape="table" label="how each day went" /> : null}
       {answer.error ? (
         <FieldError data-refusal={dayRefusal(answer.error).kind}>
           {dayRefusal(answer.error).message}
@@ -204,7 +205,7 @@ function DayDetail({
       <h3 className="font-medium">
         {day.template.name}, {dateLabel(day.date, locale)}
       </h3>
-      {answer.isPending ? <p aria-busy="true">Loading…</p> : null}
+      {answer.isPending ? <PageSkeleton inPage shape="list" label="the day" /> : null}
       {answer.error ? <FieldError>{dayRefusal(answer.error).message}</FieldError> : null}
       {item ? (
         <ol className="grid gap-1">

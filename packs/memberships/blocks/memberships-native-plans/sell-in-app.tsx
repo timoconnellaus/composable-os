@@ -22,7 +22,11 @@ import {
   withAgreements,
 } from "@composable-os/client";
 import type { MembershipsHooks } from "@composable-os/pack-memberships/client";
-import { needsRefusalWords, refusalWords } from "@composable-os/pack-memberships/client";
+import {
+  needsRefusalWords,
+  refusalWords,
+  takenWords,
+} from "@composable-os/pack-memberships/client";
 import { t } from "@composable-os/pack-memberships/messages";
 import { type ReactNode, useState } from "react";
 import { AgreementStep } from "../native-agree/agreement-step.tsx";
@@ -36,6 +40,8 @@ export interface ForSale {
   object: string;
   id: string;
   priceId?: string;
+  /** Costs nothing: it is taken, with no payment page (ADR 2471). */
+  free?: boolean;
   /** Paid for once: a pass, or a plan paid upfront. */
   once: boolean;
   name: string;
@@ -46,11 +52,22 @@ export interface ForSale {
 }
 
 export interface SellProps {
-  pay: PayInApp;
+  /** Null: the app takes no cards, so only what is free is given here. */
+  pay: PayInApp | null;
   /** For what must be agreed to first. Without it, the refusal is only named. */
   agreements?: (Pick<AgreementsHooks, "useDue" | "useAccept"> & Partial<AskHooks>) | undefined;
-  memberships: Pick<MembershipsHooks, "useGiveBirthDate"> & Partial<SigningHooks>;
+  memberships: Partial<Pick<MembershipsHooks, "useGiveBirthDate" | "useTakePass">> &
+    Partial<SigningHooks>;
 }
+
+/** Stands in for the app's payment while it takes no cards: nothing is ever paid with it. */
+const noCards = (): never => {
+  throw new Error("The app takes no cards");
+};
+const NO_CARDS = {
+  useStartInApp: () => ({ mutateAsync: noCards }),
+  useJoinInApp: () => ({ join: noCards }),
+} as unknown as PayInApp["hooks"];
 
 export function SellInApp({
   pay,
@@ -66,8 +83,10 @@ export function SellInApp({
   /** The page it is sold on, with the press that starts it. */
   children: (sale: { press: () => void; busy: boolean; problem: string | null }) => ReactNode;
 }) {
-  const start = pay.hooks.useStartInApp();
-  const plan = pay.hooks.useJoinInApp();
+  const hooks = pay?.hooks ?? NO_CARDS;
+  const start = hooks.useStartInApp();
+  const plan = hooks.useJoinInApp();
+  const take = memberships.useTakePass?.();
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [due, setDue] = useState<RefusedDocument[] | null>(null);
@@ -88,6 +107,14 @@ export function SellInApp({
     try {
       const price = what.priceId ? { priceId: what.priceId } : {};
       const outcome = await withAgreements(async () => {
+        if (what.free && take) {
+          await take.mutateAsync({
+            passTypeId: what.id,
+            ...(what.personId ? { forPersonId: what.personId } : {}),
+          });
+          return { result: "taken" as const };
+        }
+        if (!pay) return noCards();
         if (!what.once) {
           return plan.join(pay.sheet, {
             plan: { object: what.object, id: what.id },
@@ -119,8 +146,17 @@ export function SellInApp({
         return;
       }
       const answer = outcome.value;
-      if (answer.result === "order") setOrder(answer.id);
-      else if (answer.result === "paid") paid();
+      if (answer.result === "taken") {
+        onSaid(t("gym.memberships.passes.taken", { name: what.name }));
+      } else if (answer.result === "order") setOrder(answer.id);
+      else if ((answer.result === "paid" || answer.result === "paying") && answer.waits) {
+        // A health answer holds them (stage 177): nothing is taken until they can train.
+        onSaid(
+          t(what.personId ? "gym.memberships.app.theyWait" : "gym.memberships.app.youWait", {
+            name: what.name,
+          }),
+        );
+      } else if (answer.result === "paid") paid();
       else if (answer.result === "paying") onSaid(PAY_WORDS.late);
       else setProblem(answer.words);
     } catch (error) {
@@ -137,6 +173,7 @@ export function SellInApp({
           age?.message ??
             whoRefusal(error)?.message ??
             needsRefusalWords(error) ??
+            takenWords(error) ??
             purchaseErrorWords(error) ??
             refusalWords(details),
         );
@@ -146,7 +183,7 @@ export function SellInApp({
     }
   }
 
-  if (order) {
+  if (order && pay) {
     return (
       <PayStep
         pay={pay}
@@ -171,7 +208,9 @@ export function SellInApp({
         documents={due}
         back={what.name}
         onBack={() => setDue(null)}
-        submitLabel={t("gym.memberships.app.agreeAndPay")}
+        submitLabel={t(
+          what.free ? "gym.memberships.app.agreeAndGet" : "gym.memberships.app.agreeAndPay",
+        )}
         onAgreed={() => press()}
       />
     );
@@ -187,11 +226,11 @@ export function SellInApp({
       />
     );
   }
-  if (birth) {
+  if (birth && memberships.useGiveBirthDate) {
     return (
       <BirthDateStep
         asked={birth}
-        hooks={memberships}
+        hooks={{ useGiveBirthDate: memberships.useGiveBirthDate }}
         back={what.name}
         onBack={() => setBirth(null)}
         onGiven={() => press()}

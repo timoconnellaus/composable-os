@@ -40,6 +40,7 @@ function pack(todayItems: Record<string, unknown>) {
         block: "desk-front",
         export: "Front",
         width: "narrow",
+        skeleton: "list",
         opens: ["day"],
       },
     },

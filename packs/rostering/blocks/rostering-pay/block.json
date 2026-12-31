@@ -15,12 +15,13 @@
   "files": ["pay.tsx", "LICENSE"],
   "dependsOn": [
     "ui-button",
-    "ui-select",
-    "ui-input",
-    "ui-table",
-    "ui-item",
+    "ui-field",
     "ui-hooks",
-    "ui-field"
+    "ui-input",
+    "ui-item",
+    "ui-page-skeleton",
+    "ui-select",
+    "ui-table"
   ],
   "packages": {
     "@composable-os/pack-rostering": "*"

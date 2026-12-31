@@ -60,3 +60,8 @@ for its Person only: a person's override, which counts against the others.
 
 **Amended 2026-12-25** ([ADR 2303](2303-once-each-is-by-person.md)): one per person counts another record
 of the same person, by address, mobile, or name and date of birth.
+
+## Amended 2026-12-27: once in so many months
+
+[ADR 2471](2471-something-free-taken-by-its-holder.md): beside once a person, a thing on sale may say how many
+months must pass before they may have another. It also adds a way to take what costs nothing with no order.

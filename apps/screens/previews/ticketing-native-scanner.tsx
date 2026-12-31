@@ -77,7 +77,7 @@ const scans: CheckIn[] = [
 const ticketing = createTicketingHooks(
   react,
   fakeClient<TicketingOperations>(TICKETING_HOOKS_CALL, {
-    "x.ticketing.checkIn": ({ code }) => scans[Math.max(0, codes.indexOf(code))] as CheckIn,
+    "x.ticketing.checkIn": ({ code }) => scans[Math.max(0, codes.indexOf(code ?? ""))] as CheckIn,
   }),
 );
 

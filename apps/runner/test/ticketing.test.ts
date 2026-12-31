@@ -512,6 +512,7 @@ function hostClient(
       mutationKey: [name],
       mutationFn: (input: unknown) => run(name, input, ctx),
     })) as TicketingClient["mutation"],
+    call: ((name: string, input: unknown) => run(name, input, ctx)) as TicketingClient["call"],
   };
 }
 
@@ -670,6 +671,9 @@ describe("the staff side (step 4)", () => {
     expect(Object.keys(manifest.automations)).toEqual([
       "ticketsByEmail",
       "eventReminder",
+      "canBookNow",
+      "eventMessage",
+      "eventCalledOff",
       "eventEnded",
       "balanceReminders",
     ]);
@@ -1204,13 +1208,21 @@ describe("isolation (criterion 8)", () => {
     const mine = await run<Mine>("x.ticketing.myTickets", {}, as(a.principal));
     const aTickets = await ticketsOf(bought.a?.id as string);
     expect(mine.items.map((t) => t.id).sort()).toEqual(aTickets.map((t) => t.id).sort());
-    // What a holder reads of a ticket: its event, type, code and state, nothing else.
+    // What a holder reads of a ticket: its event, type, code and state, and whose it is
+    // (theirs, or a child's), nothing else.
     const one = await run<{ values: Record<string, unknown> }>(
       "my.get",
       { object: TICKET, id: aTickets[0]?.id },
       as(a.principal),
     );
-    expect(Object.keys(one.values).sort()).toEqual(["code", "event", "state", "tickettype"]);
+    expect(Object.keys(one.values).sort()).toEqual([
+      "code",
+      "event",
+      "holder",
+      "state",
+      "tickettype",
+    ]);
+    expect(one.values.holder).toBe(a.principal.personId);
     // B's ticket and B's code are not there for A.
     expect(
       await refusal(run("my.get", { object: TICKET, id: bTickets[0]?.id }, as(a.principal))),

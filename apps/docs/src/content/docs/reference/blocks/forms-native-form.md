@@ -15,7 +15,7 @@ Drawn with dummy data.
 | Skin | native |
 | Pack | [forms](/packs/forms/screens/) |
 | Add it | `cos add forms-native-form` |
-| Files | `form-screen.tsx`, `LICENSE` |
+| Files | `form-screen.tsx`, `in-account-screen.tsx`, `LICENSE` |
 | Depends on | [native-base](/reference/blocks/native-base/) |
 | Packages | `@composable-os/client`, `@composable-os/pack-forms` |
 
@@ -23,6 +23,7 @@ Drawn with dummy data.
 
 Through its hooks; the host decides what each caller may do.
 
+- [`x.forms.accountForms`](/packs/forms/tools/#accountforms)
 - [`x.forms.form`](/packs/forms/tools/#form)
 - [`x.forms.submit`](/packs/forms/tools/#submit)
 - [`x.forms.linkedForm`](/packs/forms/tools/#linkedform)

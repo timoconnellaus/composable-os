@@ -12,6 +12,7 @@ import { NumberTile, NumberTiles } from "../native-base/number-tile.tsx";
 import { Screen } from "../native-base/screen.tsx";
 import { Text } from "../native-base/text.tsx";
 import { theme } from "../native-base/theme.ts";
+import { type WholeRow, WholeWorkout } from "./whole-row.tsx";
 
 /** One of the session's bests: the heaviest set, the longest hold. */
 export interface DoneViewBest {
@@ -29,9 +30,18 @@ export interface DoneViewProps {
   sets: string;
   bests: DoneViewBest[];
   trainingBack: () => void;
+  /** The whole workout's result, for a session that has one. */
+  whole?: WholeRow | null;
 }
 
-export function DoneView({ sessionName, minutes, sets, bests, trainingBack }: DoneViewProps) {
+export function DoneView({
+  sessionName,
+  minutes,
+  sets,
+  bests,
+  trainingBack,
+  whole,
+}: DoneViewProps) {
   return (
     <View style={styles.root}>
       <View style={styles.page}>
@@ -66,6 +76,7 @@ export function DoneView({ sessionName, minutes, sets, bests, trainingBack }: Do
               </NumberTiles>
             </>
           ) : null}
+          {whole ? <WholeWorkout {...whole} /> : null}
         </Screen>
       </View>
       <ActionBar

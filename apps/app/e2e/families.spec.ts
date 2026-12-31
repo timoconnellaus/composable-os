@@ -174,13 +174,13 @@ test("a parent adds their child, signs, joins them and books, and another parent
     object: "bookings.classtype",
     values: { name: className, ...ages },
   });
-  const startsAt = new Date(Date.now() + 3 * HOUR).toISOString();
+  const starts = Date.now() + 3 * HOUR;
   const klass = await op<{ id: string }>(page.request, "record.create", {
     object: "bookings.class",
     values: {
       classType: classType.id,
-      startsAt,
-      endsAt: new Date(Date.now() + 4 * HOUR).toISOString(),
+      startsAt: new Date(starts).toISOString(),
+      endsAt: new Date(starts + HOUR).toISOString(),
       timezone: "UTC",
       places: 6,
     },
@@ -247,7 +247,12 @@ test("a parent adds their child, signs, joins them and books, and another parent
     await tab.goto(block("bookings-timetable", "Timetable"));
     const timetable = tab.getByRole("region", { name: "Timetable" });
     await choose(timetable.getByLabel("Who is it for?"), child);
-    await onItsDay(timetable, startsAt);
+    // The timetable opens on today, and late in the evening the class is tomorrow's.
+    const on = new Date(starts);
+    const day = timetable.getByRole("radio", {
+      name: `${on.toLocaleDateString("en-GB", { weekday: "short", timeZone: "UTC" })} ${on.getUTCDate()} `,
+    });
+    if (!(await day.isChecked())) await day.click();
     await timetable.getByRole("button", { name: `Book ${className}` }).click();
     await expect(timetable.getByRole("status")).toContainText(
       `Booked for ${child} Nair: ${className}`,

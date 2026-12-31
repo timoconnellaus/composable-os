@@ -8,9 +8,17 @@
 // All text here is fixture text.
 
 import { createIdentityProvider, getCustomerIdentity } from "@composable-os/auth";
-import { inviteCustomer, issueDeviceSession, parseAllowedOrigins } from "@composable-os/core";
+import {
+  applyPlan,
+  inviteCustomer,
+  issueDeviceSession,
+  parseAllowedOrigins,
+  planReconcile,
+  refreshSchemaRegistry,
+} from "@composable-os/core";
 import { env } from "@composable-os/db/testing/env";
 import { type AgreementPdf, agreementPdf } from "@composable-os/pdf";
+import { manifestSchema } from "@composable-os/sdk";
 import { beforeAll, describe, expect, it } from "vitest";
 import { handleAgreementPdf } from "../src/server/http/agreement-pdf.ts";
 import { type ApiEnv, apiContext } from "../src/server/http/api.ts";
@@ -211,6 +219,28 @@ describe("a customer's own signed PDF", () => {
   });
 });
 
+describe("the form for a doctor (stage 177)", () => {
+  it("is drawn for the person whose letter is waited for, and not found for anyone else", async () => {
+    const id = `hck_${unique("pdf")}`;
+    await rawSql.run(
+      "INSERT INTO core_health_check (id, person_id, source, need, only_records, state, opened_at) VALUES (?, ?, 'hurt', 'letter', '[]', 'open', ?)",
+      id,
+      ada.personId,
+      new Date().toISOString(),
+    );
+    await rawSql.run(
+      "INSERT INTO core_settings (key, value, updated_at) VALUES ('health_holds', '{\"on\":true}', ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value",
+      new Date().toISOString(),
+    );
+    const path = `/api/v1/health/letter-form/${id}.pdf`;
+    await expectPdf(await bound(path, { method: "GET", headers: { cookie: ada.cookie } }));
+    await expectPdf(await onHost(path, ada.cookie));
+    for (const cookie of [bea.cookie, undefined]) {
+      expect((await onHost(path, cookie)).status).toBe(404);
+    }
+  });
+});
+
 describe("staff", () => {
   it("a person on the staff downloads any acceptance's PDF and a version's blank form", async () => {
     await expectPdf(await onHost(`/api/agreements/acceptances/${acceptanceId}.pdf`, admin.cookie));
@@ -225,6 +255,92 @@ describe("staff", () => {
     );
     expect(row?.result).toBeTruthy();
     expect(row?.result).not.toContain("Fixture Name");
+  });
+});
+
+// Stage 175 (ADR 2351): what it says and who may open it are record.certificate's.
+describe("a certificate", () => {
+  const ext = unique("aw").replace(/[^a-z0-9]/g, "");
+  let path: string;
+  beforeAll(async () => {
+    const awards = manifestSchema.parse({
+      id: ext,
+      version: "1.0.0",
+      contractVersion: 1,
+      objects: {
+        award: {
+          label: "Award",
+          plural: "Awards",
+          titleField: "name",
+          fields: {
+            name: { type: "text", label: "Name" },
+            person: { type: "relation", label: "Person", to: "person" },
+            on: { type: "date", label: "On" },
+            state: {
+              type: "select",
+              label: "State",
+              options: [
+                { value: "given", label: "Given" },
+                { value: "undone", label: "Undone" },
+              ],
+            },
+          },
+          states: {
+            field: "state",
+            initial: "given",
+            moves: [{ from: "given", to: "undone", by: ["staff"], final: true }],
+          },
+          customer: { field: "person", read: ["name", "person", "on"], write: [] },
+          certificate: {
+            what: "name",
+            on: "on",
+            states: ["given"],
+            says: { field: "state", words: { given: "has reached" } },
+          },
+        },
+      },
+    });
+    const plan = await planReconcile(db.query, awards, { now: new Date().toISOString() });
+    await applyPlan((statements) => db.batch(statements), plan);
+    await refreshSchemaRegistry(db.query);
+    const { id } = await asAdmin<{ id: string }>("record.create", {
+      object: `${ext}.award`,
+      values: { name: "Orange belt", person: ada.personId, on: "2027-02-20" },
+    });
+    path = `certificates/${ext}.award/${id}.pdf`;
+  });
+
+  it("downloads for whoever it is for, on both addresses, and for staff", async () => {
+    await expectPdf(
+      await bound(`/api/v1/${path}`, { method: "GET", headers: { cookie: ada.cookie } }),
+    );
+    await expectPdf(await onHost(`/api/v1/${path}`, ada.cookie));
+    await expectPdf(await onHost(`/api/${path}`, admin.cookie));
+  });
+
+  it("says it can't be a PDF when the fonts lack its letters", async () => {
+    const [object = ""] = path.replace(/^certificates\//, "").split("/");
+    const { id } = await asAdmin<{ id: string }>("record.create", {
+      object,
+      values: { name: "黒帯", person: ada.personId, on: "2027-02-21" },
+    });
+    const response = await onHost(`/api/v1/certificates/${object}/${id}.pdf`, ada.cookie);
+    expect(response.status).toBe(400);
+    expect(await response.text()).toContain("can't be written in a PDF");
+  });
+
+  it("is not found for anybody else, nor by a path that isn't one", async () => {
+    const [object = "", id = ""] = path.replace(/^certificates\/|\.pdf$/g, "").split("/");
+    for (const response of [
+      await onHost(`/api/v1/${path}`, bea.cookie),
+      await onHost(`/api/v1/${path}`),
+      await bound(`/api/v1/${path}`, { method: "GET" }),
+      await onHost(`/api/v1/certificates/${object}/nobody.pdf`, ada.cookie),
+      await onHost(`/api/v1/certificates/person/${ada.personId}.pdf`, ada.cookie),
+      await onHost(`/api/v1/certificates/${object}/${id}/more.pdf`, ada.cookie),
+    ]) {
+      expect(response.status).toBe(404);
+    }
   });
 });
 

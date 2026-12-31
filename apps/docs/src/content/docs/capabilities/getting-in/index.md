@@ -25,6 +25,9 @@ same question, and each person who comes in leaves one visit.
   their bookings, or never; and whether it does when nobody is on.
 - **Nobody is on**: outside the staffed hours. For the code, staffed hours that are not set count as
   nobody on.
+- **Linked door**: a door that opens by itself for a person who may come in, through the business's lock
+  company. Off until a person says that people can always get out.
+- **Card, fob or own code**: what a person holds that opens a linked door. Stopped at once when it is lost.
 - **Reason**: the one thing that stops someone now, with a sentence and a step that fixes it.
 
 ## How the pieces fit
@@ -40,6 +43,13 @@ same question, and each person who comes in leaves one visit.
   visit.
 - The code is answered by `door.code.get` and `me.getIn.code` only. Neither is open to an AI, MCP, an
   automation or a pack, and no audit row holds the code.
+- `core_linked_door` holds the doors, `core_door_key` people's cards and codes, `core_door_entry` what each
+  door has been told, and `core_linked_door_event` what happened there, for 90 days.
+- A door works with no internet, so it is told ahead: the same question is asked for each moment of the next
+  three days when its answer could change. Something that changes the answer reaches the door within a
+  minute. A door the host can't reach carries on for two days, and staff see since when.
+- `me.door.open`, `door.open` and everything that sets up a door or a card take a person. None is open to an
+  AI, MCP, an automation or a pack.
 - The tablet is an enrolled device with the host's own role, and calls `visit.arrive` and nothing
   else.
 
@@ -51,6 +61,12 @@ same question, and each person who comes in leaves one visit.
   the plans.
 - **At the tablet.** The person holds up the code in their app, or types their name and PIN. It
   welcomes them by first name, or asks them to see the desk.
+- **Open the door.** At a linked door the person presses "Open the door". The app says where the phone is for
+  that one press, and the door opens, or it says to move closer, or why they can't come in.
+- **With a card, a fob or a code.** The door knows by itself. When it doesn't open it shows a red light, and
+  the person's phone says why.
+- **More than one came in.** Today shows the door and the time until someone has looked. Nobody is warned by
+  it.
 - **At the desk.** Who's in now finds a person and checks them in. Someone who is stopped can be let in
   with a reason, which is kept with the visit.
 - **Change the code.** An admin changes it on the door, then in Settings, Getting in. Admins are
@@ -60,7 +76,8 @@ same question, and each person who comes in leaves one visit.
 
 The operations, Settings, Getting in, the Who's in now screen, Getting in on a person's page, the
 check-in tablet on the desk's own address, and the phone block with the button and its screen.
-Nothing here opens a door by itself.
+Doors in Settings, cards on a person's page, and opening a door from Who's in now. Linked doors run against
+a made-up lock company.
 
 
 ## Reference

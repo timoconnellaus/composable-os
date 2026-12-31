@@ -5,8 +5,8 @@
 import type { CoreDatabase } from "@composable-os/db";
 import type { Kysely } from "kysely";
 import { z } from "zod";
-import { ConflictError, OperationError, ValidationError } from "../errors.ts";
-import { defineOperation, type HandlerContext } from "../operation.ts";
+import { ConflictError, ForbiddenError, OperationError, ValidationError } from "../errors.ts";
+import { type AfterCommit, defineOperation, type HandlerContext } from "../operation.ts";
 import { formatMoney } from "../orders/orders.ts";
 import {
   CREDIT_LIMIT_DAYS,
@@ -14,6 +14,8 @@ import {
   loadOrderCurrency,
   noOrderCurrency,
 } from "../orders/settings.ts";
+import { loadStaffRights } from "../pack-roles.ts";
+import { holdsPermission } from "../principals.ts";
 import { loadGeneralSettings } from "../settings.ts";
 import { creditExpiry, endOfNamedDay } from "../stored-value/expiry.ts";
 import { giftCardsInUse } from "../stored-value/gift-cards.ts";
@@ -140,6 +142,65 @@ const giveInput = z.object({
 const limitSince = (now: string) =>
   new Date(Date.parse(now) - CREDIT_LIMIT_DAYS * 86_400_000).toISOString();
 
+/** Whether this gift, with what the giver gave in the last 30 days, waits for an admin. */
+const overLimit = async (
+  input: { amount: number },
+  db: Kysely<CoreDatabase>,
+  caller: { userId: string; now: string },
+) =>
+  (await givenSince(db, caller.userId, limitSince(caller.now))) + input.amount >
+  (await loadCreditLimit(db));
+
+/** Puts the credit on: `giver` is the member of staff whose gift, and whose limit, it is. */
+async function give(
+  input: z.output<typeof giveInput>,
+  ctx: HandlerContext,
+  giver: string,
+): Promise<AfterCommit<z.infer<typeof staffState>>> {
+  await livePerson(ctx, input.personId);
+  const currency = await currencyOf(ctx.db);
+  const expiresAt =
+    input.runsOutOn === undefined
+      ? await creditExpiry(ctx.db, ctx.now)
+      : input.runsOutOn === null
+        ? null
+        : await endOfNamedDay(ctx.db, input.runsOutOn, ctx.now);
+  if (input.runsOutOn && !expiresAt) {
+    throw new ValidationError("Choose a day from today on", {
+      field: "runsOutOn",
+      rule: "runs_out",
+    });
+  }
+  // Judged by the pipeline on an earlier read: held to it here, and to what it read at commit,
+  // so two gifts at once cannot both fit under the limit. An approved one is an admin's.
+  if (!ctx.approval && !ctx.simulation) {
+    const since = limitSince(ctx.now);
+    const given = await givenSince(ctx.db, giver, since);
+    if (given + input.amount > (await loadCreditLimit(ctx.db))) {
+      throw new ConflictError(
+        "With what you gave a moment ago this is over your limit. Give it again: it will wait for an admin.",
+        { rule: "credit_limit" },
+      );
+    }
+    ctx.write(givenGuard(ctx.db, giver, since, given));
+  }
+  issue(ctx, {
+    storedValueId: await ensureCredit(ctx, input.personId, currency),
+    amount: input.amount,
+    rule: "staff",
+    expiresAt,
+    byUser: giver,
+    approval: ctx.approval?.actionId ?? null,
+    why: input.why,
+  });
+  ctx.postActivity({
+    subject: `Credit given: ${formatMoney(input.amount, currency)}`,
+    payload: { kind: "credit.given", amount: input.amount, currency },
+    links: [{ object: "person", id: input.personId }],
+  });
+  return ctx.afterCommit(() => forStaff(ctx, input.personId, currency));
+}
+
 export const creditGive = defineOperation({
   name: "credit.give",
   description:
@@ -154,54 +215,69 @@ export const creditGive = defineOperation({
   risk: "write",
   actors: ["human", "assistant", "mcp"],
   alwaysReview: ["assistant", "mcp"],
-  reviewWhen: async (input, db, caller) =>
-    (await givenSince(db, caller.userId, limitSince(caller.now))) + input.amount >
-    (await loadCreditLimit(db)),
+  reviewWhen: overLimit,
   auditSummary: (_output, input) => ({ personId: input.personId, amount: input.amount }),
-  async handler(input, ctx) {
-    await livePerson(ctx, input.personId);
-    const currency = await currencyOf(ctx.db);
-    const expiresAt =
-      input.runsOutOn === undefined
-        ? await creditExpiry(ctx.db, ctx.now)
-        : input.runsOutOn === null
-          ? null
-          : await endOfNamedDay(ctx.db, input.runsOutOn, ctx.now);
-    if (input.runsOutOn && !expiresAt) {
-      throw new ValidationError("Choose a day from today on", {
-        field: "runsOutOn",
-        rule: "runs_out",
-      });
-    }
-    // Judged by the pipeline on an earlier read: held to it here, and to what it read at commit,
-    // so two gifts at once cannot both fit under the limit. An approved one is an admin's.
-    if (!ctx.approval && !ctx.simulation) {
-      const since = limitSince(ctx.now);
-      const given = await givenSince(ctx.db, ctx.user.id, since);
-      if (given + input.amount > (await loadCreditLimit(ctx.db))) {
-        throw new ConflictError(
-          "With what you gave a moment ago this is over your limit. Give it again: it will wait for an admin.",
-          { rule: "credit_limit" },
-        );
-      }
-      ctx.write(givenGuard(ctx.db, ctx.user.id, since, given));
-    }
-    issue(ctx, {
-      storedValueId: await ensureCredit(ctx, input.personId, currency),
-      amount: input.amount,
-      rule: "staff",
-      expiresAt,
-      byUser: ctx.user.id,
-      approval: ctx.approval?.actionId ?? null,
-      why: input.why,
+  handler: (input, ctx) => give(input, ctx, ctx.user.id),
+});
+
+/**
+ * Whose gift a pack's tool gives: the person who pressed it themselves, when they may give credit
+ * (`orders:discount`, their role's or granted). An admin who approves one that waited has already
+ * looked, and then it is the pack's.
+ */
+async function presser(ctx: HandlerContext): Promise<string> {
+  if (ctx.approval) return ctx.user.id;
+  const tool = ctx.extension?.tool;
+  const called = tool?.calledBy;
+  if (
+    tool?.humanOnly !== true ||
+    called?.actor !== "human" ||
+    tool.startedByApproval ||
+    ctx.markStanding === "ai"
+  ) {
+    throw new ForbiddenError("Credit is given by a person, not on its own.", {
+      rule: "human_only",
     });
-    ctx.postActivity({
-      subject: `Credit given: ${formatMoney(input.amount, currency)}`,
-      payload: { kind: "credit.given", amount: input.amount, currency },
-      links: [{ object: "person", id: input.personId }],
+  }
+  const [account, rights] = await Promise.all([
+    ctx.db
+      .selectFrom("core_user")
+      .select("role")
+      .where("id", "=", called.account)
+      .where("deactivated_at", "is", null)
+      .executeTakeFirst(),
+    loadStaffRights(ctx.db, called.account),
+  ]);
+  const allowed =
+    account &&
+    (rights.packRole
+      ? rights.grants.includes("orders:discount")
+      : holdsPermission(account, rights.grants, "orders:discount"));
+  if (!allowed) {
+    throw new ForbiddenError("You can't give credit. Ask an admin.", {
+      permission: "orders:discount",
     });
-    return ctx.afterCommit(() => forStaff(ctx, input.personId, currency));
-  },
+  }
+  return called.account;
+}
+
+export const creditGiveForTool = defineOperation({
+  name: "credit.giveForTool",
+  description:
+    "Give a person credit from a pack's tool that a member of staff pressed themselves, such as " +
+    "a challenge's prize. It is that person's gift, as credit.give would be: they need the same " +
+    "permission, it counts towards the same limit in 30 days, and over it the credit waits in the " +
+    "Approvals inbox for an admin. Refused to an AI, an automation and a tool nobody pressed. " +
+    "Returns the person's credit.",
+  input: giveInput,
+  output: staffState,
+  // What a pack runs as holds no permission to give credit: the person's own is asked (`presser`).
+  permission: "records:write",
+  risk: "write",
+  actors: ["extension"],
+  reviewWhen: overLimit,
+  auditSummary: (_output, input) => ({ personId: input.personId, amount: input.amount }),
+  handler: async (input, ctx) => give(input, ctx, await presser(ctx)),
 });
 
 export const creditTakeBack = defineOperation({
@@ -452,6 +528,7 @@ export const creditSweep = defineOperation({
 export const creditOperations = [
   creditGet,
   creditGive,
+  creditGiveForTool,
   creditTakeBack,
   creditMine,
   creditReport,

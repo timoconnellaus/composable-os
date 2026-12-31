@@ -7,6 +7,7 @@
 // from "Ask AI", "Ask about N selected" and every "Ask the assistant" link. Its header is exactly
 // as tall as the shell header beside it (SHELL_HEADER_HEIGHT), so their borders meet.
 import { Button } from "@composable-os/ui/components/button";
+import { PageSkeleton } from "@composable-os/ui/components/page-skeleton";
 import {
   Sheet,
   SheetContent,
@@ -14,7 +15,6 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@composable-os/ui/components/sheet";
-import { useSidebar } from "@composable-os/ui/components/sidebar";
 import { Toggle } from "@composable-os/ui/components/toggle";
 import { useIsMobile } from "@composable-os/ui/hooks/use-mobile";
 import { cn } from "@composable-os/ui/lib/utils";
@@ -178,7 +178,9 @@ export function AssistantPanel({ canApprove }: { canApprove: boolean }) {
         className="min-h-0 flex-1 overflow-y-auto px-4 py-4"
         data-testid="assistant-scroll"
       >
-        {thread.items.length === 0 && !thread.running && !thread.loading ? (
+        {thread.items.length === 0 && thread.loading ? (
+          <PageSkeleton shape="list" inPage label={name} />
+        ) : thread.items.length === 0 && !thread.running ? (
           <p className="text-sm text-muted-foreground">
             Ask {name} about what you are looking at, or to do something: "Summarise this", "Create
             a task to follow up next week", "Add a widget of deals by stage".
@@ -276,7 +278,6 @@ function AssistantDock({
   onClose: () => void;
   children: ReactNode;
 }) {
-  const { open: navOpen } = useSidebar();
   const [width, setWidth] = useState(readDockWidth);
   const [dragging, setDragging] = useState(false);
   const ref = useRef<HTMLElement>(null);
@@ -328,7 +329,7 @@ function AssistantDock({
         "relative flex h-full min-h-0 shrink-0 flex-col border-l bg-background pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)]",
         dragging && "select-none",
       )}
-      style={{ width: dockWidthCss(width, navOpen ? "var(--sidebar-width)" : "0px") }}
+      style={{ width: dockWidthCss(width) }}
       onKeyDown={(event) => {
         if (event.key === "Escape" && !event.defaultPrevented) {
           event.preventDefault();

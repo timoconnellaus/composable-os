@@ -55,6 +55,14 @@ export function signalsOf(changes: readonly RecordChange[]): SignalRow[] {
   const rows = new Map<string, SignalRow>();
   for (const change of changes) {
     if (change.action !== "create" && change.action !== "update") continue;
+    for (const { id, person } of change.signals ?? []) {
+      rows.set(`${person}\u0000${id}`, {
+        person,
+        signal: id,
+        object: change.object,
+        record: change.id,
+      });
+    }
     const object = getObject(change.object);
     if (!object?.signals?.length || !change.after) continue;
     const before = change.action === "create" ? null : (change.before ?? null);
@@ -64,6 +72,7 @@ export function signalsOf(changes: readonly RecordChange[]): SignalRow[] {
       if (!journeySignalFires(signal, stateField, before, change.after)) continue;
       if (signal.only && !signal.only.in.includes(String(change.after[signal.only.field])))
         continue;
+      if (signal.unless && [true, 1].includes(change.after[signal.unless] as boolean)) continue;
       const person = idOf(change.after[signal.person]);
       if (!person) continue;
       const replaces = signal.replaces ? idOf(change.after[signal.replaces]) : null;

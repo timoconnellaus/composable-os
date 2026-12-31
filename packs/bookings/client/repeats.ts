@@ -10,6 +10,7 @@ import {
   signingRefusal,
 } from "@composable-os/client";
 import { t } from "../messages/en.ts";
+import { type AdultAnswer, type AdultRefused, adultAsk, guestsGoLine } from "./adults.ts";
 import type { Bring } from "./bring.ts";
 import type { BookingsHooks, BookingsOperations } from "./index.ts";
 import { nearDay } from "./index.ts";
@@ -29,6 +30,10 @@ type Slot = { weekday: number; minute: number };
 
 /** "Tuesday", for the host's 1 (Monday) to 7. */
 export const weekdayName = (weekday: number): string => CALENDAR_WEEKDAYS[weekday - 1]?.name ?? "";
+
+/** "Tuesday", for a moment in a zone. */
+export const weekdayOn = (iso: string, zone: string | null): string =>
+  formatDay(iso, { zone, weekday: "long", year: false }).split(" ")[0] ?? "";
 
 /** "Every Tuesday": what a repeat is called wherever its time is said beside it. */
 export const everyDay = (slot: Pick<Slot, "weekday">): string =>
@@ -98,6 +103,7 @@ export function notBookedWords(reason: string): string {
     not_at_location: "gym.repeat.why.notAtLocation",
     ended: "gym.repeat.why.notCovered",
     not_live: "gym.repeat.why.paused",
+    paused: "gym.repeat.why.paused",
     person_on_hold: "gym.repeat.why.onHold",
     capacity: "gym.repeat.why.full",
     kept_taken: "gym.repeat.why.full",
@@ -105,6 +111,7 @@ export function notBookedWords(reason: string): string {
     class_moved: "gym.repeat.why.moved",
     agreements_due: "gym.repeat.why.agreement",
     guardian_signs: "gym.repeat.why.signs",
+    emergency_contact_needed: "gym.repeat.why.contact",
     needs: "gym.repeat.why.needs",
     ages: "gym.repeat.why.ages",
     birth_date_needed: "gym.repeat.why.birthDate",
@@ -210,7 +217,9 @@ export function useWeeklyBooking(
     },
     /**
      * Every week from this class on. `name` is the class's, for what is said. `gear`: what they
-     * picked on its page, kept for each week; one booked already keeps what was said on it.
+     * picked on its page, kept for each week; one booked already keeps what was said on it. With
+     * `onAdult`, a refusal until they say which adult comes with a child is theirs to ask about, not
+     * a problem.
      */
     set: (
       classId: string,
@@ -218,13 +227,21 @@ export function useWeeklyBooking(
       zone: string | null,
       forPersonId?: string,
       gear: Bring["gear"] = {},
+      comes: AdultAnswer = {},
+      onAdult?: (asked: AdultRefused) => void,
     ) =>
       step(async () => {
         const answer = await setting.mutateAsync({
           classId,
           ...(forPersonId ? { forPersonId } : {}),
+          ...comes,
           ...gear,
         });
+        const asked = adultAsk(answer);
+        if (asked && onAdult) {
+          onAdult(asked);
+          return null;
+        }
         if (answer.result === "refused") return answer.message;
         const missed = answer.dates.filter((d) => d.result === "refused");
         on.said(
@@ -297,6 +314,8 @@ export function useBookingChange(
     failed: Boolean(options.error),
     again: () => void options.refetch?.(),
     classes: found?.result === "options" ? found.classes : [],
+    /** Whose place goes when it is changed: "Tom's place goes too.", or nothing. */
+    guests: found?.result === "options" ? guestsGoLine(found.guests) : "",
     to: change.isPending ? to : null,
     async changeTo(classId: string) {
       if (!bookingId || change.isPending) return;

@@ -1,0 +1,22 @@
+{
+  "name": "shop-native-shop",
+  "pack": "shop",
+  "skin": "native",
+  "screens": ["shop"],
+  "operations": [
+    "x.shop.itemsOnSale",
+    "x.shop.deliveryOptions",
+    "x.shop.wantedMine",
+    "x.shop.tellMe",
+    "order.prices",
+    "order.quote",
+    "order.startInApp",
+    "my.list"
+  ],
+  "files": ["shop-screen.tsx", "item-page.tsx", "basket-page.tsx", "LICENSE"],
+  "dependsOn": ["native-base", "native-pay", "shop-native-mine", "shop-native-parts"],
+  "packages": {
+    "@composable-os/client": "*",
+    "@composable-os/pack-shop": "*"
+  }
+}

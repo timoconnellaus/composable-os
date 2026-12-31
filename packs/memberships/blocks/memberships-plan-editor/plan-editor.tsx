@@ -3,12 +3,11 @@
 // it is opened or holds something. It holds what is typed (the pack's plan-form.ts), and saves it
 // with `x.memberships.savePlan`; what may be sold, and what a member is charged, is the host's.
 //
-// Joining fees (stage 160), ages (stage 144), who can have it (stage 170) and what somebody needs
-// first (stage 157) have a section here. Later pieces add their own sentences: cancelling and
-// pausing each in a Section between the prices
-// and the "+" links.
+// Joining fees (stage 160), cancelling (stage 161), ages (stage 144), who can have it (stage 170) and
+// what somebody needs first (stage 157) have a section here, and pausing (stage 162).
 //
 // Drawn from the mock-up .kim/mockups/gym/plan-prices/gym.html, "New plan".
+import { formatDay, todayIn } from "@composable-os/client";
 import {
   blankPlan,
   formOf,
@@ -17,6 +16,8 @@ import {
   type MembershipsHooks,
   moveChoices,
   newPrice,
+  PLAN_CHOICE_NAME,
+  type PlanChoiceOf,
   type PlanForm,
   type PlanProblems,
   problemsOf,
@@ -27,10 +28,9 @@ import {
   withPrice,
 } from "@composable-os/pack-memberships/client";
 import { t } from "@composable-os/pack-memberships/messages";
-import { CheckIcon, PlusIcon } from "lucide-react";
 import { type ReactNode, useId, useRef, useState } from "react";
 import { Button } from "../ui-button/button.tsx";
-import { Field, FieldError, FieldLabel } from "../ui-field/field.tsx";
+import { Field, FieldDescription, FieldError, FieldLabel } from "../ui-field/field.tsx";
 import { Input } from "../ui-input/input.tsx";
 import { NeedsPick } from "../ui-needs-pick/needs-pick.tsx";
 import {
@@ -39,101 +39,29 @@ import {
   PageHeader,
   pageWidthClass,
 } from "../ui-page-layout/page-layout.tsx";
-import { SelectItem } from "../ui-select/select.tsx";
 import { SettingSentence } from "../ui-setting-sentence/setting-sentence.tsx";
 import { Textarea } from "../ui-textarea/textarea.tsx";
-import { ToggleGroup, ToggleGroupItem } from "../ui-toggle-group/toggle-group.tsx";
 import { cn } from "../ui-utils/utils.ts";
 import { WhoPick } from "../ui-who-pick/who-pick.tsx";
+import { Cancelling } from "./cancelling.tsx";
 import { JoiningFees } from "./joining-fees.tsx";
+import { Pausing } from "./pausing.tsx";
 import { PlanPreview } from "./plan-preview.tsx";
 import { PriceRow, type WhoChoices } from "./price-row.tsx";
+import { AddLink, Chips, type Choice, Sentence } from "./sentence.tsx";
 
 type Hooks = Pick<
   MembershipsHooks,
   "useSavePlan" | "usePlanChoices" | "useProofKinds" | "useNeedsChoices"
 >;
-type Choice = { value: string; label: string };
 
 /** A part of the plan, with a line over it. Its heading is left out for the "+" links. */
-function Section({ title, children }: { title?: string; children: ReactNode }) {
+export function Section({ title, children }: { title?: string; children: ReactNode }) {
   return (
     <section className="flex flex-col items-start gap-3 border-t border-border pt-5 first:border-t-0 first:pt-0">
       {title ? <h2 className="text-base font-semibold">{title}</h2> : null}
       {children}
     </section>
-  );
-}
-
-/** A sentence with a choice in it, from its choices and the one held. */
-function Sentence({
-  before,
-  after,
-  choices,
-  value,
-  onPick,
-}: {
-  before: string;
-  after?: string;
-  choices: readonly Choice[];
-  value: string;
-  onPick: (value: string) => void;
-}) {
-  return (
-    <SettingSentence
-      control="pick"
-      before={before}
-      hasAfter={after !== undefined}
-      after={after ?? ""}
-      value={choices.find((c) => c.value === value)?.label ?? value}
-      selectTriggerProps={{ value, onValueChange: onPick }}
-      selectTriggerChildren={choices.map((c) => (
-        <SelectItem key={c.value} value={c.value}>
-          {c.label}
-        </SelectItem>
-      ))}
-    />
-  );
-}
-
-/** Choices to press, any number of them, each with a tick when it is chosen. */
-function Chips({
-  label,
-  choices,
-  value,
-  onChange,
-}: {
-  label: string;
-  choices: readonly Choice[];
-  value: string[];
-  onChange: (value: string[]) => void;
-}) {
-  return (
-    <ToggleGroup
-      type="multiple"
-      variant="outline"
-      spacing={2}
-      className="flex-wrap"
-      aria-label={label}
-      value={value}
-      onValueChange={onChange}
-    >
-      {choices.map((c) => (
-        <ToggleGroupItem key={c.value} value={c.value} className="rounded-full px-3.5">
-          {value.includes(c.value) ? <CheckIcon /> : null}
-          {c.label}
-        </ToggleGroupItem>
-      ))}
-    </ToggleGroup>
-  );
-}
-
-function AddLink({ children, onClick }: { children: ReactNode; onClick: () => void }) {
-  return (
-    <Button type="button" variant="ghost" className="-ml-3 max-sm:h-11" onClick={onClick}>
-      <PlusIcon />
-      {children}
-    </Button>
   );
 }
 
@@ -187,10 +115,51 @@ const usesChoices = (form: PlanForm): Choice[] => {
   ];
 };
 
+/** Where a plan or a pass works, for a business with more than one location (ADR 2281). */
+export function WorksAt({
+  locations,
+  value,
+  problem,
+  onChange,
+}: {
+  locations: readonly { id: string; name: string }[];
+  value: Pick<PlanForm, "worksAt" | "locations">;
+  problem?: string | undefined;
+  onChange: (change: Partial<Pick<PlanForm, "worksAt" | "locations">>) => void;
+}) {
+  if (locations.length < 2) return null;
+  return (
+    <>
+      <Sentence
+        before={t("gym.memberships.plans.worksAt")}
+        choices={[
+          { value: "every", label: t("gym.memberships.plans.worksAtEvery") },
+          { value: "home", label: t("gym.memberships.plans.worksAtHome") },
+          { value: "chosen", label: t("gym.memberships.plans.worksAtChosen") },
+        ]}
+        value={value.worksAt}
+        onPick={(worksAt) => onChange({ worksAt: worksAt as PlanForm["worksAt"] })}
+      />
+      {value.worksAt === "chosen" ? (
+        <Chips
+          label={t("gym.memberships.plans.locations")}
+          choices={locations.map((l) => ({ value: l.id, label: l.name }))}
+          value={value.locations}
+          onChange={(chosen) => onChange({ locations: chosen })}
+        />
+      ) : null}
+      {problem ? <FieldError>{problem}</FieldError> : null}
+    </>
+  );
+}
+
 /** Names of an object's records, to choose from. */
-function useChoices(memberships: Hooks, of: "bookings.classtype" | "bookings.service"): Choice[] {
+export function useChoices(memberships: Pick<Hooks, "usePlanChoices">, of: PlanChoiceOf): Choice[] {
   const { data } = memberships.usePlanChoices(of);
-  return (data?.items ?? []).map((r) => ({ value: r.id, label: String(r.values.name ?? "") }));
+  return (data?.items ?? []).map((r) => ({
+    value: r.id,
+    label: String(r.values[PLAN_CHOICE_NAME[of]] ?? ""),
+  }));
 }
 
 /** What happens on the birthday that makes someone too old for the plan (ADR 2233). */
@@ -254,14 +223,18 @@ function TooOldChoice({
 }
 
 type Extra =
+  | "session"
+  | "makeUps"
   | "who"
   | "ages"
   | "needs"
+  | "pausing"
   | "trial"
   | "payDay"
   | "description"
   | "group"
   | "hide"
+  | "comesWith"
   | "showAs";
 
 export function PlanEditor({
@@ -269,6 +242,8 @@ export function PlanEditor({
   plan,
   plans = [],
   currency,
+  leaving,
+  pauseReasons = [],
   locations = [],
   backHref,
   proofsHref,
@@ -282,6 +257,10 @@ export function PlanEditor({
   /** The business's plans: what someone too old for this one can move to, or a price's people be on. */
   plans?: readonly StaffPlan[];
   currency: string | null;
+  /** Whether notice and leaving fees are switched on, and the cooling-off days, from the settings. */
+  leaving: { on: boolean; coolingOffDays: number };
+  /** The special reasons somebody can be paused for, by name. */
+  pauseReasons?: readonly string[];
   /** The business's locations; empty while it has one, and then nothing here names them. */
   locations?: { id: string; name: string }[];
   backHref?: string | undefined;
@@ -300,6 +279,7 @@ export function PlanEditor({
   const save = memberships.useSavePlan();
   const classTypes = useChoices(memberships, "bookings.classtype");
   const services = useChoices(memberships, "bookings.service");
+  const passTypes = useChoices(memberships, "memberships.passtype");
   const kinds = memberships.useProofKinds();
   const who: WhoChoices = {
     proofs: (kinds.data?.items ?? []).map((k) => ({ value: k.id, label: k.name })),
@@ -319,13 +299,19 @@ export function PlanEditor({
   const open = (extra: Extra) => setOpened((was) => new Set([...was, extra]));
   const shows: Record<Extra, boolean> = {
     who: opened.has("who") || form.who.whoCan.length > 0,
+    // Two uses of one count (stage 182): a one to one may take two of the classes.
+    session:
+      form.sessions && form.uses !== "" && (opened.has("session") || form.sessionUses !== ""),
+    makeUps: form.classes && (opened.has("makeUps") || !form.makeUps),
     ages: opened.has("ages") || form.agesFrom !== "" || form.agesTo !== "",
     needs: opened.has("needs") || form.needs !== null,
+    pausing: opened.has("pausing") || form.pausing !== null,
     trial: opened.has("trial") || form.trialDays !== "",
     payDay: opened.has("payDay") || form.payDay !== null,
     description: opened.has("description") || form.summary !== "" || form.description !== "",
     group: opened.has("group") || form.group !== "",
     hide: opened.has("hide") || hidesPrices(form),
+    comesWith: opened.has("comesWith") || form.comesWith.length > 0 || form.comesWithThing !== "",
     showAs: opened.has("showAs") || form.showAs !== "weeks",
   };
   const onSale = form.status === "on_sale";
@@ -333,14 +319,18 @@ export function PlanEditor({
   const byMonth = form.prices.some((p) => p.unit === "month" || p.unit === "year");
 
   async function saveAs(status: PlanForm["status"]) {
-    const missing = problemsOf(form, status === "on_sale");
+    const missing = problemsOf(form, status === "on_sale", leaving.on);
     setProblems(missing);
     setRefused(null);
     if (missing) {
       // The first thing to put right, once it is drawn as wrong.
-      requestAnimationFrame(() =>
-        body.current?.querySelector<HTMLElement>("[aria-invalid=true]")?.focus(),
-      );
+      requestAnimationFrame(() => {
+        const wrong = [
+          ...(body.current?.querySelectorAll<HTMLElement>("[aria-invalid=true]") ?? []),
+        ];
+        // A choice is drawn twice, for a desk and a phone: the one that shows.
+        (wrong.find((el) => el.getClientRects().length > 0) ?? wrong[0])?.focus();
+      });
       return;
     }
     try {
@@ -510,29 +500,54 @@ export function PlanEditor({
                 />
               </>
             ) : null}
-            {locations.length > 1 ? (
-              <>
-                <Sentence
-                  before={t("gym.memberships.plans.worksAt")}
-                  choices={[
-                    { value: "every", label: t("gym.memberships.plans.worksAtEvery") },
-                    { value: "home", label: t("gym.memberships.plans.worksAtHome") },
-                    { value: "chosen", label: t("gym.memberships.plans.worksAtChosen") },
-                  ]}
-                  value={form.worksAt}
-                  onPick={(value) => set({ worksAt: value as PlanForm["worksAt"] })}
-                />
-                {form.worksAt === "chosen" ? (
-                  <Chips
-                    label={t("gym.memberships.plans.locations")}
-                    choices={locations.map((l) => ({ value: l.id, label: l.name }))}
-                    value={form.locations}
-                    onChange={(value) => set({ locations: value })}
-                  />
-                ) : null}
-                {problems?.locations ? <FieldError>{problems.locations}</FieldError> : null}
-              </>
+            <WorksAt
+              locations={locations}
+              value={form}
+              problem={problems?.locations}
+              onChange={set}
+            />
+            {shows.session ? (
+              <Sentence
+                before={t("gym.memberships.passes.sessionTakes")}
+                after={t("gym.memberships.passes.sessionTakesAfter")}
+                choices={[...new Set([1, 2, 3, 4, 5, Number(form.sessionUses) || 1])]
+                  .sort((a, b) => a - b)
+                  .map((n) => ({ value: String(n), label: String(n) }))}
+                value={form.sessionUses || "1"}
+                onPick={(value) => {
+                  open("session");
+                  set({ sessionUses: value === "1" ? "" : value });
+                }}
+              />
             ) : null}
+            {shows.makeUps ? (
+              <SettingSentence
+                control="switch"
+                before={t("gym.memberships.passes.makeUps")}
+                hasAfter={false}
+                hasSays
+                says={t("gym.memberships.passes.makeUpsSays")}
+                switchProps={{
+                  checked: form.makeUps,
+                  onCheckedChange: (makeUps) => {
+                    open("makeUps");
+                    set({ makeUps });
+                  },
+                }}
+              />
+            ) : null}
+            <div className="flex flex-wrap gap-x-4 empty:hidden">
+              {!form.sessions || !form.uses || shows.session ? null : (
+                <AddLink onClick={() => open("session")}>
+                  {t("gym.memberships.passes.sessionTakesAdd")}
+                </AddLink>
+              )}
+              {!form.classes || shows.makeUps ? null : (
+                <AddLink onClick={() => open("makeUps")}>
+                  {t("gym.memberships.passes.makeUpsAdd")}
+                </AddLink>
+              )}
+            </div>
           </Section>
 
           <Section title={t("gym.memberships.plans.price")}>
@@ -636,6 +651,49 @@ export function PlanEditor({
               onChange={(fees) => set({ fees })}
             />
           </Section>
+          {shows.comesWith ? (
+            <Section title={t("gym.memberships.plans.comesWith")}>
+              {passTypes.length ? (
+                <>
+                  <span className="text-sm font-medium">
+                    {t("gym.memberships.plans.comesWithPasses")}
+                  </span>
+                  <Chips
+                    label={t("gym.memberships.plans.comesWithPasses")}
+                    choices={passTypes}
+                    value={form.comesWith}
+                    onChange={(comesWith) => {
+                      open("comesWith");
+                      set({ comesWith });
+                    }}
+                  />
+                </>
+              ) : (
+                <p className="text-sm text-muted-foreground">
+                  {t("gym.memberships.plans.comesWithNone")}
+                </p>
+              )}
+              <Field need="optional" className="w-full gap-2">
+                <FieldLabel htmlFor={`${nameId}-thing`}>
+                  {t("gym.memberships.plans.comesWithThing")}
+                </FieldLabel>
+                <Input
+                  id={`${nameId}-thing`}
+                  maxLength={80}
+                  aria-describedby={`${nameId}-thing-help`}
+                  value={form.comesWithThing}
+                  onChange={(e) => {
+                    open("comesWith");
+                    set({ comesWithThing: e.target.value });
+                  }}
+                />
+                <FieldDescription id={`${nameId}-thing-help`}>
+                  {t("gym.memberships.plans.comesWithThingSays")}
+                </FieldDescription>
+              </Field>
+            </Section>
+          ) : null}
+
           {shows.who ? (
             <Section title={t("gym.memberships.plans.who")}>
               <WhoPick
@@ -649,6 +707,31 @@ export function PlanEditor({
               />
             </Section>
           ) : null}
+
+          {shows.pausing ? (
+            <Section title={t("gym.memberships.plans.pausing")}>
+              <Pausing
+                form={form}
+                currency={currency}
+                reasons={pauseReasons}
+                problems={problems}
+                onChange={(change) => {
+                  open("pausing");
+                  set(change);
+                }}
+              />
+            </Section>
+          ) : null}
+
+          <Section title={t("gym.memberships.plans.cancelling")}>
+            <Cancelling
+              form={form}
+              currency={currency}
+              leaving={leaving}
+              problems={problems}
+              onChange={set}
+            />
+          </Section>
 
           {shows.ages ? (
             <Section title={t("gym.memberships.plans.ages")}>
@@ -710,6 +793,7 @@ export function PlanEditor({
           {shows.needs ? (
             <Section title={t("gym.memberships.needs.first")}>
               <NeedsPick
+                days={{ today: todayIn(), words: (day) => formatDay(day) }}
                 lists={needsLists}
                 value={form.needs}
                 onChange={(needs) => {
@@ -855,9 +939,19 @@ export function PlanEditor({
               {shows.needs || !needsLists.length ? null : (
                 <AddLink onClick={() => open("needs")}>{t("gym.memberships.plans.needs")}</AddLink>
               )}
+              {shows.pausing ? null : (
+                <AddLink onClick={() => open("pausing")}>
+                  {t("gym.memberships.plans.pausing")}
+                </AddLink>
+              )}
               {shows.payDay ? null : (
                 <AddLink onClick={() => open("payDay")}>
                   {t("gym.memberships.plans.payDay")}
+                </AddLink>
+              )}
+              {shows.comesWith ? null : (
+                <AddLink onClick={() => open("comesWith")}>
+                  {t("gym.memberships.plans.comesWithAdd")}
                 </AddLink>
               )}
               {shows.trial ? null : (
@@ -880,7 +974,7 @@ export function PlanEditor({
           </Section>
         </div>
         <aside className="desk:sticky desk:top-4 desk:self-start">
-          <PlanPreview form={form} currency={currency} who={who} />
+          <PlanPreview form={form} currency={currency} who={who} leavingOn={leaving.on} />
         </aside>
       </div>
     </div>

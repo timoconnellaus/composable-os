@@ -32,9 +32,15 @@ import {
   runAgreementsDue,
   runCampaignsDue,
   runChecklistDue,
+  runDoorsDue,
   runDuplicateCron,
   runFollowUpsDue,
   runNoticesDue,
+  runGuestsDue,
+  runHealthSweep,
+  runKeepsDue,
+  runLendsDue,
+  runMissesDue,
   runOutsideListsDue,
   runOwingDue,
   runPayoutsDue,
@@ -54,11 +60,16 @@ import {
   sendAgreementAskMail,
   sendAgreementCopies,
   sendFamilyMail,
+  sendGuestMail,
+  sendHealthMail,
   sendOfferMail,
   sendPersonStopMail,
   sendReadyPushes,
   sendReadyTexts,
   sendScheduledTexts,
+  sendSubscriptionMail,
+  sendWaiverMail,
+  sendWarningMail,
   setDeployedProduct,
   setDeployedTestEnvironment,
   type WorkingCopy,
@@ -593,17 +604,27 @@ export async function minuteTick(env: Env, at: Date) {
       publishing: null,
       reindex: null,
       recurring: null,
+      keeps: null,
       waitlist: null,
       repeats: null,
       timedMoves: null,
+      lends: null,
+      misses: null,
       acknowledgements: null,
       agreements: null,
       agreementCopies: null,
       agreementAsks: null,
       personStopMail: null,
+      healthMail: null,
+      healthForms: null,
       offerMail: null,
       familyMail: null,
+      waiverMail: null,
+      guests: null,
+      guestMail: null,
       owing: null,
+      warningMail: null,
+      subscriptionMail: null,
       notices: null,
       quotes: null,
       customerSignup: null,
@@ -612,6 +633,7 @@ export async function minuteTick(env: Env, at: Date) {
       followUps: null,
       campaigns: null,
       accounting: null,
+      doors: null,
     };
   }
   const schedules = await minuteStep("schedules", () => runAutomationCron(env, at));
@@ -661,6 +683,14 @@ export async function minuteTick(env: Env, at: Date) {
       events: jobsEventSink(jobScopeOf(env)),
     }),
   );
+  // Kept places (stage 173, ADR 2333): those kept for staff let go at their time, and a changed
+  // number of places for each coach. Before the waitlists, which give out what comes free.
+  const keeps = await minuteStep("kept places", () =>
+    runKeepsDue(env.DB, {
+      floor: parseFloor(env.APPROVAL_FLOOR),
+      events: jobsEventSink(jobScopeOf(env)),
+    }),
+  );
   // Waitlists (stage 31a, ADR 0520): places handed to a waitlist go to its first waiters, as the
   // host, one batch each; holds nobody can take, and from the cut-off on, go back to everyone.
   // The real clock, not the tick's: a tick that runs late must not promote after the cut-off.
@@ -682,6 +712,23 @@ export async function minuteTick(env: Env, at: Date) {
   // host (a booking still booked after its class, on a class whose list was taken, a no-show).
   const timedMoves = await minuteStep("timed moves", () =>
     runTimedMovesDue(env.DB, {
+      floor: parseFloor(env.APPROVAL_FLOOR),
+      events: jobsEventSink(jobScopeOf(env)),
+    }),
+  );
+  // Things kept until they are given up (stage 185, ADR 2453): the next week or month of a locker,
+  // on its person's next payment. With nothing lent it reads nothing.
+  const lends = await minuteStep("lends", () =>
+    runLendsDue(env.DB, {
+      floor: parseFloor(env.APPROVAL_FLOOR),
+      events: jobsEventSink(jobScopeOf(env)),
+    }),
+  );
+  // Late cancels and no-shows (stage 164, ADR 2240): each that is due comes to what it costs, once.
+  // After the timed moves, which make the no-shows. A quiet minute is one read for each kind of
+  // booking with a cancel rule.
+  const misses = await minuteStep("misses", () =>
+    runMissesDue(env.DB, {
       floor: parseFloor(env.APPROVAL_FLOOR),
       events: jobsEventSink(jobScopeOf(env)),
     }),
@@ -748,6 +795,21 @@ export async function minuteTick(env: Env, at: Date) {
       { waiting: hostMail?.holds },
     ),
   );
+  // Health forms (stage 177, ADR 2371): the emails that one was read or is due again, one that has
+  // waited more than a day, and reminders two weeks before what was read runs out.
+  const healthMail = await minuteStep("health emails", () =>
+    sendHealthMail(
+      { db: env.DB.query, integrations: integrationRuntime(env), clock: () => at },
+      { waiting: hostMail?.health },
+    ),
+  );
+  // Days and weeks are what the forms are counted in, so each quarter of an hour is often enough.
+  const healthForms =
+    at.getUTCMinutes() % 15 === 0
+      ? await minuteStep("health forms", () =>
+          runHealthSweep(env.DB, { clock: () => at, floor: parseFloor(env.APPROVAL_FLOOR) }),
+        )
+      : null;
   // The emails about proof and prices (stage 170, ADRs 2301 and 2302).
   const offerMail = await minuteStep("price emails", () =>
     sendOfferMail(
@@ -760,6 +822,28 @@ export async function minuteTick(env: Env, at: Date) {
     sendFamilyMail(
       { db: env.DB.query, integrations: integrationRuntime(env), clock: () => at },
       { waiting: hostMail?.family },
+    ),
+  );
+  // Emails about waivers (stage 178): a guest's link to sign, and a signature that runs out.
+  const waiverMail = await minuteStep("waiver emails", () =>
+    sendWaiverMail(
+      { db: env.DB.query, integrations: integrationRuntime(env), clock: () => at },
+      { waiting: hostMail?.waivers },
+    ),
+  );
+  // Guests (stage 181): a visit that is over or left behind, then their links and what is cancelled.
+  const guests = await minuteStep("guests", () =>
+    runGuestsDue(env.DB, {
+      clock: () => at,
+      floor: parseFloor(env.APPROVAL_FLOOR),
+      events: jobsEventSink(jobScopeOf(env)),
+      waiting: hostMail?.guests,
+    }),
+  );
+  const guestMail = await minuteStep("guest emails", () =>
+    sendGuestMail(
+      { db: env.DB.query, integrations: integrationRuntime(env), clock: () => at },
+      { waiting: hostMail?.guests },
     ),
   );
   // Money owed (stage 160, ADRs 2201 and 2202): emails about it, and amounts to give the payment
@@ -781,6 +865,20 @@ export async function minuteTick(env: Env, at: Date) {
         clock: () => at,
       },
       { waiting: hostMail?.notices },
+    ),
+  );
+  // The emails about warnings and set fees (stage 180, ADR 2400).
+  const warningMail = await minuteStep("warning emails", () =>
+    sendWarningMail(
+      { db: env.DB.query, integrations: integrationRuntime(env), clock: () => at },
+      { waiting: hostMail?.warnings },
+    ),
+  );
+  // What somebody joined on, a contract about to end, and leaving (stage 161, ADR 2215).
+  const subscriptionMail = await minuteStep("membership emails", () =>
+    sendSubscriptionMail(
+      { db: env.DB.query, integrations: integrationRuntime(env), clock: () => at },
+      { waiting: hostMail?.subscriptions },
     ),
   );
   // Quotes (stage 35 step 6, ADR 0736): sent quotes past their valid-until expire. A quiet minute
@@ -837,6 +935,18 @@ export async function minuteTick(env: Env, at: Date) {
       clock: () => at,
     }),
   );
+  // Linked doors (stage 190, ADR 2501): what happened at them is taken in, and whoever may come in
+  // now and could not, or the other way round, is told to them. Last, so that what this minute's
+  // steps changed is told in it. With no door on it is one indexed read.
+  const doors = await minuteStep("doors", () =>
+    runDoorsDue({
+      db: env.DB,
+      integrations: integrationRuntime(env),
+      clock: () => at,
+      floor: parseFloor(env.APPROVAL_FLOOR),
+      events: jobsEventSink(jobScopeOf(env)),
+    }),
+  );
   return {
     paused: false,
     schedules,
@@ -848,9 +958,12 @@ export async function minuteTick(env: Env, at: Date) {
     publishing,
     reindex,
     recurring,
+    keeps,
     waitlist,
     repeats,
     timedMoves,
+    lends,
+    misses,
     staffing,
     checklists,
     bookingSystemLists,
@@ -859,9 +972,16 @@ export async function minuteTick(env: Env, at: Date) {
     agreementCopies,
     agreementAsks,
     personStopMail,
+    healthMail,
+    healthForms,
     offerMail,
     familyMail,
+    waiverMail,
+    guests,
+    guestMail,
     owing,
+    warningMail,
+    subscriptionMail,
     notices,
     quotes,
     customerSignup,
@@ -871,6 +991,7 @@ export async function minuteTick(env: Env, at: Date) {
     followUps,
     campaigns,
     accounting,
+    doors,
   };
 }
 

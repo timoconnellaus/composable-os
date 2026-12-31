@@ -10,7 +10,13 @@
     "x.levels.tickSkill",
     "x.levels.untick",
     "x.levels.move",
-    "x.levels.undoMove"
+    "x.levels.undoMove",
+    "x.levels.grade",
+    "x.levels.undoGrade",
+    "x.levels.nextGradings",
+    "x.levels.invite",
+    "x.levels.uninvite",
+    "record.certificate"
   ],
   "files": ["levels-people.tsx", "LICENSE"],
   "dependsOn": [
@@ -18,9 +24,9 @@
     "ui-button",
     "ui-empty-state",
     "ui-field",
-    "ui-input",
     "ui-item",
     "ui-page-layout",
+    "ui-page-skeleton",
     "ui-select",
     "ui-side-dock"
   ],

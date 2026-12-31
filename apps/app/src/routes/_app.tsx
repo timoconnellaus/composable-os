@@ -1,13 +1,11 @@
 // Signed-in layout: a viewport-high (h-dvh) shell that never scrolls itself. The frame
-// (components/frame/slice-frame.tsx, stage 86 Part C): the top bar with the business's name, Today
-// and the slice links, search, Build, Ask AI, notices and the user menu; the open slice's menu as
-// a sidebar under it (a drawer on phones); a place's tabs; the page, which brings its own fixed
-// header and single scroll region (PageLayout); and the assistant docked on the right when open (a
-// sheet on phones). It sits outside the page, so it stays put across page changes. Plus the
-// app-wide command palette, shortcut sheet and create dialogs.
+// (components/frame/side-frame.tsx, ADR 2700): the top bar with the business's name, search, Add,
+// Build, Ask AI, notices and the user menu; the one side menu under it (on a phone, the bar along
+// the foot and its Menu); a page's tabs; the page, which brings its own fixed header and single
+// scroll region (PageLayout); and the assistant docked on the right when open (a sheet on
+// phones). It sits outside the page, so it stays put across page changes. Plus the app-wide
+// search, shortcut sheet and create dialogs.
 import { Button } from "@composable-os/ui/components/button";
-import { Kbd } from "@composable-os/ui/components/kbd";
-import { SidebarProvider, useSidebar } from "@composable-os/ui/components/sidebar";
 import type { QueryClient } from "@tanstack/react-query";
 import {
   createFileRoute,
@@ -17,8 +15,8 @@ import {
   redirect,
   useRouterState,
 } from "@tanstack/react-router";
-import { HammerIcon, SearchIcon, SparklesIcon } from "lucide-react";
-import { type ReactNode, useEffect, useMemo } from "react";
+import { HammerIcon, SparklesIcon } from "lucide-react";
+import { useEffect, useLayoutEffect, useMemo } from "react";
 import {
   AppCommandsProvider,
   type CreateKind,
@@ -26,7 +24,6 @@ import {
   useAppCommands,
   useAppCommandsState,
 } from "../components/app-commands.tsx";
-import { usePlaceBadges } from "../components/app-sidebar.tsx";
 import { AssistantPanel } from "../components/assistant/assistant-panel.tsx";
 import {
   AssistantProvider,
@@ -35,16 +32,16 @@ import {
 } from "../components/assistant/assistant-provider.tsx";
 import { ThreadProvider, useThreadUnread } from "../components/assistant/thread-provider.tsx";
 import { VoiceProvider } from "../components/assistant/voice.tsx";
-import { CommandPalette } from "../components/command-palette.tsx";
+import { FrameRow } from "../components/frame/frame-row.tsx";
 import { SideAddMenu } from "../components/frame/side-add.tsx";
 import { SideFrame, searchWords } from "../components/frame/side-frame.tsx";
 import { SideSearch } from "../components/frame/side-search.tsx";
-import { SliceFrame } from "../components/frame/slice-frame.tsx";
 import { NotFoundPage } from "../components/not-found.tsx";
 import { NotificationBell } from "../components/notifications/notification-bell.tsx";
 import { CreateOrganisationDialog } from "../components/organisations/create-organisation-dialog.tsx";
 import { CreatePersonDialog } from "../components/people/create-person-dialog.tsx";
 import { usePagePoint } from "../components/places/page-point.ts";
+import { usePlaceBadges } from "../components/places/place-badges.ts";
 import { PlaceTabs, usePlaceTabsShown } from "../components/places/place-tabs.tsx";
 import { useProductName } from "../components/product-name.ts";
 import {
@@ -68,6 +65,7 @@ import { schemaObjectsQuery } from "../lib/schema.ts";
 import { searchAdapter } from "../lib/search-adapter.ts";
 import { readSession } from "../lib/session.ts";
 import type { SideResult } from "../lib/side.ts";
+import { keepTabFor } from "../lib/tab-person.ts";
 
 /**
  * For a fixed-role account: where a record's page `/x/<object>/<id>` opens instead, the route of a
@@ -119,7 +117,6 @@ export const Route = createFileRoute("/_app")({
       support,
       build,
       ai,
-      sideMenu,
     } = await readSession(context.queryClient);
     if (!principal || !user) {
       throw redirect({ to: "/sign-in", search: { redirect: location.href } });
@@ -154,18 +151,22 @@ export const Route = createFileRoute("/_app")({
       isAdmin: user.role === "admin",
       build,
       ai,
-      // The business's switch for the one side menu (ADR 2700); which frame is drawn, no more.
-      sideMenu,
       // The product has a setup screen of its own, which an admin sees without the menu.
       setupScreen: setupScreen && user.role === "admin",
     };
   },
   // The shell's reads, started before it renders: the menu, the screens and the objects every
   // generic page needs. In the browser only, and never waited on: the shell draws its own
-  // skeletons, and pages wait for what they need in their own loaders.
+  // skeletons, and pages wait for what they need in their own loaders. The menu names the open page
+  // (ADR 2700), so the server waits for it: a title does not change once the page is up.
   loader: ({ context }) => {
-    if (typeof window === "undefined") return;
     const { queryClient, user, packRole } = context;
+    if (typeof window === "undefined") {
+      return readMyPlaces(queryClient, user.id).then(
+        () => undefined,
+        () => undefined,
+      );
+    }
     void readMyPlaces(queryClient, user.id).catch(() => undefined);
     void readMyScreens(queryClient, user.id).catch(() => undefined);
     // A fixed-role account reads no schema (its role is refused it).
@@ -176,8 +177,16 @@ export const Route = createFileRoute("/_app")({
 });
 
 function AppLayout() {
-  const { packRole, setupScreen } = Route.useRouteContext();
+  const { user, packRole, setupScreen } = Route.useRouteContext();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
+  // Before any screen's own effects, which read what the tab kept.
+  useLayoutEffect(() => {
+    try {
+      keepTabFor(user.id, window.sessionStorage);
+    } catch {
+      // The browser refuses the tab's storage, so nothing was kept in it.
+    }
+  }, [user.id]);
   if (packRole) return <FixedRoleLayout />;
   if (setupScreen && pathname === "/setup") return <SetupLayout />;
   return <FullLayout />;
@@ -218,7 +227,6 @@ function SetupLayout() {
 
 function FullLayout() {
   const { user, ai } = Route.useRouteContext();
-  const side = useSide();
   useFocusOnNavigate();
   const shell = (
     <ReviewProvider role={user.role}>
@@ -228,10 +236,10 @@ function FullLayout() {
       >
         Skip to content
       </a>
-      <SidebarProvider className="h-dvh overflow-hidden">
-        {side === null ? <FullFrame /> : <FullSideFrame />}
+      <FrameRow>
+        <FullFrame />
         {ai && <AssistantPanel canApprove={user.role !== "viewer"} />}
-      </SidebarProvider>
+      </FrameRow>
       <AppOverlays />
     </ReviewProvider>
   );
@@ -253,14 +261,7 @@ function FullLayout() {
 }
 
 /** Opens and closes the assistant panel (Cmd-J). */
-function AssistantButton({
-  words = "hidden @lg:inline",
-  shortcut = true,
-}: {
-  words?: string;
-  /** Whether the button shows its shortcut beside its words. */
-  shortcut?: boolean;
-}) {
+function AssistantButton({ words }: { words: string }) {
   const assistant = useAssistant();
   const { unread } = useThreadUnread();
   return (
@@ -269,11 +270,7 @@ function AssistantButton({
       size="sm"
       className="relative"
       onClick={() => assistant.toggle()}
-      // The name holds the words shown, the shortcut too, so a person who says what they see is
-      // understood (WCAG 2.5.3).
-      aria-label={[shortcut ? "Ask AI ⌘J" : "Ask AI", unread && `${unread} unread`]
-        .filter(Boolean)
-        .join(", ")}
+      aria-label={unread ? `Ask AI, ${unread} unread` : "Ask AI"}
       aria-expanded={assistant.open}
       aria-controls={assistant.open ? PANEL_ID : undefined}
       aria-keyshortcuts="Meta+J Control+J"
@@ -281,7 +278,6 @@ function AssistantButton({
     >
       <SparklesIcon />
       <span className={words}>Ask AI</span>
-      {shortcut && <Kbd className="hidden @lg:inline-flex">⌘J</Kbd>}
       {unread > 0 && (
         <span
           className="absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] leading-none font-medium text-primary-foreground tabular-nums"
@@ -321,7 +317,7 @@ function SupportBanner() {
  * (`extensions:manage`). The frame draws it, not the product's menu, so no menu can remove it;
  * only the product can, whole (`build: false`, ADR 1420), and the session says so (`build`).
  */
-function BuildLink({ words = "hidden @lg:inline" }: { words?: string }) {
+function BuildLink({ words }: { words: string }) {
   const { build } = Route.useRouteContext();
   if (!build) return null;
   return (
@@ -334,109 +330,20 @@ function BuildLink({ words = "hidden @lg:inline" }: { words?: string }) {
   );
 }
 
-/** Opens search, the command palette (Cmd-K). */
-function SearchButton({ className }: { className?: string }) {
-  const { openPalette } = useAppCommands();
-  const { setOpenMobile } = useSidebar();
-  return (
-    <Button
-      variant="outline"
-      className={className}
-      onClick={() => {
-        setOpenMobile(false);
-        openPalette();
-      }}
-      data-testid="open-palette"
-      aria-label="Search or jump to"
-      aria-keyshortcuts="Meta+K Control+K"
-    >
-      <SearchIcon />
-      <span className="truncate">Search</span>
-    </Button>
-  );
-}
-
-/** Closes the phone's drawer when what is inside it is clicked: what it opens takes the screen. */
-function DrawerCloses({ className, children }: { className?: string; children: ReactNode }) {
-  const { setOpenMobile } = useSidebar();
-  return (
-    // biome-ignore lint/a11y/noStaticElementInteractions: the buttons inside are what is clicked.
-    // biome-ignore lint/a11y/useKeyWithClickEvents: the buttons inside handle their own keys.
-    <div className={className} onClickCapture={() => setOpenMobile(false)}>
-      {children}
-    </div>
-  );
-}
-
-/**
- * The full shell's frame: the top bar's end (search, Build, Ask AI, notices, the user menu; on a
- * phone, in the drawer under the menu, as the design's phone bar has room for notices only), the
- * counts on Today and on the menu's entries, the support banner and a place's tabs.
- */
-function FullFrame() {
-  const { principal, signOutUrl, ai } = Route.useRouteContext();
-  const { isMobile } = useSidebar();
-  const { badgeOf, pending } = usePlaceBadges();
-  const pagePoint = usePagePoint();
-  const tabs = usePlaceTabsShown();
-  // The business's name across the top, else the deployment's label (the frame's).
-  const settings = useOp("settings.get", {}, { staleTime: 60_000 });
-  const userMenu = <UserMenu principal={principal} signOutUrl={signOutUrl} />;
-  // Only for whoever may review: the bar keeps a slot for what it is given, drawn or not.
-  const review = useReviewAvailable() ? <ReviewButton /> : undefined;
-  return (
-    <SliceFrame
-      businessName={settings.data?.orgName}
-      badgeOf={badgeOf}
-      reviewCount={pending}
-      banner={<SupportBanner />}
-      placeTabs={tabs ? <PlaceTabs /> : undefined}
-      mainProps={pagePoint}
-      end={
-        isMobile
-          ? {
-              review,
-              notificationBell: <NotificationBell />,
-              drawerFoot: (
-                <div className="flex flex-col gap-2 border-t border-sidebar-border p-2">
-                  <SearchButton className="h-11 w-full justify-start gap-2 px-3 text-muted-foreground" />
-                  <DrawerCloses className="flex items-center gap-2">
-                    <BuildLink />
-                    {ai && <AssistantButton />}
-                  </DrawerCloses>
-                  {userMenu}
-                </div>
-              ),
-            }
-          : {
-              search: (
-                <SearchButton className="h-9 w-full justify-start gap-2 border-topbar-field-border bg-topbar-field px-3 text-topbar-muted-foreground hover:bg-topbar-muted hover:text-topbar-foreground @max-[64rem]:justify-center @max-[64rem]:px-0 @max-[64rem]:[&>span]:sr-only" />
-              ),
-              build: <BuildLink />,
-              askAI: ai ? <AssistantButton /> : undefined,
-              review,
-              notificationBell: <NotificationBell />,
-              userMenu,
-            }
-      }
-    >
-      <Outlet />
-    </SliceFrame>
-  );
-}
-
 /** Build and Ask AI have their words where the bar has room for them beside its wide search. */
 const BAR_WORDS = "sr-only @5xl:not-sr-only";
 
-/** The full shell in the one side menu's frame (ADR 2700): the same tools, one menu. */
-function FullSideFrame() {
+/**
+ * The full shell's frame (ADR 2700): the side menu, the top bar's tools (on a phone, some of them
+ * under Menu), the counts on the menu's entries, the support banner and a page's tabs.
+ */
+function FullFrame() {
   const { principal, signOutUrl, ai } = Route.useRouteContext();
-  const answer = useSide();
-  const side = answer === "loading" ? null : answer;
+  const side = useSide();
   const { badgeOf } = usePlaceBadges();
   const pagePoint = usePagePoint();
   const tabs = usePlaceTabsShown();
-  const { openPalette, create } = useAppCommands();
+  const { openSearch, create } = useAppCommands();
   const settings = useOp("settings.get", {}, { staleTime: 60_000 });
   const review = useReviewAvailable() ? <ReviewButton /> : undefined;
   return (
@@ -444,17 +351,17 @@ function FullSideFrame() {
       side={side}
       businessName={settings.data?.orgName}
       searchPlaceholder={searchWords(side, true)}
-      onSearch={openPalette}
+      onSearch={openSearch}
       add={side?.add.length ? <SideAddMenu add={side.add} onCreate={create} /> : undefined}
       build={<BuildLink words={BAR_WORDS} />}
-      askAI={ai ? <AssistantButton words={BAR_WORDS} shortcut={false} /> : undefined}
+      askAI={ai ? <AssistantButton words={BAR_WORDS} /> : undefined}
       review={review}
       notificationBell={<NotificationBell />}
       userMenu={<UserMenu principal={principal} signOutUrl={signOutUrl} named={false} />}
       tools={
         <>
           <BuildLink words="inline" />
-          {ai && <AssistantButton words="inline" shortcut={false} />}
+          {ai && <AssistantButton words="inline" />}
         </>
       }
       badgeOf={badgeOf}
@@ -467,12 +374,11 @@ function FullSideFrame() {
   );
 }
 
-/** Search with the one side menu, and what it finds that no menu holds (U16). */
-function FullSideSearch() {
+/** Search over the side menu and the business's records, and what no menu holds (U16). */
+function FullSearch() {
   const { isAdmin, navPermissions } = Route.useRouteContext();
   const state = useAppCommandsState();
-  const answer = useSide();
-  const side = answer === "loading" ? null : answer;
+  const side = useSide();
   const mine = useMyPlaces().data;
   const aiOn = useAiOn();
   const { setShortcuts } = state;
@@ -521,8 +427,8 @@ function FullSideSearch() {
   );
   return (
     <SideSearch
-      open={state.palette}
-      onOpenChange={state.setPalette}
+      open={state.search}
+      onOpenChange={state.setSearch}
       side={side}
       records={searchAdapter}
       others={others}
@@ -549,12 +455,10 @@ function createKindFor(pathname: string): { kind: CreateKind; options?: CreateOp
 
 /** Dialogs controlled by AppCommands, plus the global shortcuts that open them. */
 function AppOverlays() {
-  const { isAdmin, navPermissions } = Route.useRouteContext();
   const state = useAppCommandsState();
-  const side = useSide();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
 
-  useHotkey("mod+k", () => state.setPalette(!state.palette), { global: true });
+  useHotkey("mod+k", () => state.setSearch(!state.search), { global: true });
   useHotkey("?", () => state.setShortcuts(true));
   // `c` creates in context (see createKindFor).
   useHotkey("c", () => {
@@ -568,18 +472,7 @@ function AppOverlays() {
 
   return (
     <>
-      {side === null ? (
-        <CommandPalette
-          open={state.palette}
-          onOpenChange={state.setPalette}
-          onCreate={state.create}
-          onShowShortcuts={() => state.setShortcuts(true)}
-          isAdmin={isAdmin}
-          navPermissions={navPermissions}
-        />
-      ) : (
-        <FullSideSearch />
-      )}
+      <FullSearch />
       <ShortcutSheet open={state.shortcuts} onOpenChange={state.setShortcuts} />
       <CreatePersonDialog
         open={state.creating === "person"}

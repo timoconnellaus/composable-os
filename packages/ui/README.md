@@ -47,6 +47,8 @@ What a screen is built from, and the hand-written element each replaces:
 | `empty` (`Empty`, `EmptyHeader`, `EmptyMedia`, `EmptyTitle`, `EmptyDescription`, `EmptyContent`) | a hand-built empty panel |
 | `empty-state` (ours, on `empty`: `title`, `description`, `icon`, `action`) | a "No … yet" line |
 | `button` `size="inline"` (ours) | a `<button>` styled as words in a sentence ("Try again") |
+| `page-skeleton` (`PageSkeleton`, ours: `shape` is `board`, `table`, `calendar`, `form`, `record`, `cards`, `stack` or `list`, and `inPage` for a part of another page; U54) | "Loading…", or an empty page while its data comes |
+| `load-more` (`LoadMore`, ours: `fetching`, and its own words if they are not "Load more"; U54) | a `Button` that fetches the rest of a list and says "Loading…" while it does |
 | `badge`, `tabs`, `alert-dialog`, `skeleton`, `separator`, `card`, `label` | their hand-rolled versions |
 
 These components are also the web base layer a client app copies (`blocks/ui-*`, ADR 0424):

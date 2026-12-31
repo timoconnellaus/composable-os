@@ -5,7 +5,7 @@
 // are not valid; a pack tool's calls are counted per caller only; when the store is down calls go
 // through and it is reported; and wrong promo codes are counted per caller, reserved before the
 // lookup, locked for 15 minutes past 20, never on a shared bucket, with a host-wide ceiling.
-import { beforeAll, describe, expect, it, vi } from "vitest";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   type ActingUser,
   type AnyOperation,
@@ -331,7 +331,13 @@ describe("when the limiter is unavailable, calls go through and it is reported (
 });
 
 describe("wrong promo codes (guesses.ts)", () => {
-  const now = () => new Date().toISOString();
+  // One moment for each test: wrong codes are counted in fixed quarter-hours and hours, and a count
+  // that ran across one on the real clock would start again.
+  let moment = new Date();
+  beforeEach(() => {
+    moment = new Date();
+  });
+  const now = () => moment.toISOString();
   const asCustomer = (): GuessCaller => ({
     caller: { kind: "customer", customerId: unique("cus_") },
     address: at("shared-gym-wifi"),
@@ -412,7 +418,7 @@ describe("wrong promo codes (guesses.ts)", () => {
 
   it("past the host-wide ceiling, code checks pass a short host-wide rate; admins are told", async () => {
     const group = unique("ceiling");
-    const hour = new Date(Math.floor(Date.now() / 3_600_000) * 3_600_000).toISOString();
+    const hour = new Date(Math.floor(moment.getTime() / 3_600_000) * 3_600_000).toISOString();
     await rawSql.run(
       "INSERT INTO core_wrong_guess (guess_key, window_start, wrong) VALUES (?, ?, ?)",
       `host\n${group}\n${hour}`,

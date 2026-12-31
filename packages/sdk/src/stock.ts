@@ -56,6 +56,12 @@ export type StockMovementKind = (typeof STOCK_MOVEMENT_KINDS)[number];
  * - `places` is the object of this extension whose records are where it is kept (a warehouse, a
  *   van; stage 105): every movement then names one, and each place holds its own number. Left
  *   out, there is one place.
+ * - `placesAt` (ADR 2452): the places object's relation to one `location`, where a place is at one of
+ *   the business's locations. A sale at that location comes off that place first, and `stock.get` can
+ *   say what one location has.
+ * - `startsOff` (ADR 2451): a new record is not counted until somebody starts (`stock.count`, or its
+ *   first movement). Until then it is always in stock and its numbers are empty. Only for a thing
+ *   that is sold.
  * - The object is sellable goods (`sellable.goods`, ADR 0682), or the object a `stockMoves` of
  *   this extension moves (a part nobody sells still has stock).
  *
@@ -69,6 +75,8 @@ export interface StockSpec {
   lowAt?: number;
   notify?: string;
   places?: string;
+  placesAt?: string;
+  startsOff?: boolean;
 }
 
 const fieldName = z.string().max(40);
@@ -84,6 +92,8 @@ export const stockManifestSchema = z
     lowAt: z.number().int().min(1).max(1_000_000).optional(),
     notify: z.string().max(80).optional(),
     places: z.string().max(81).optional(),
+    placesAt: fieldName.optional(),
+    startsOff: z.boolean().optional(),
   })
   .strict();
 export type StockManifest = z.infer<typeof stockManifestSchema>;
@@ -123,6 +133,16 @@ export function checkObjectStock(
       );
     }
   }
+  if (stock.placesAt !== undefined) {
+    const holder = stock.places ? m.objects[stock.places.slice(m.id.length + 1)] : undefined;
+    const at = holder?.fields[stock.placesAt];
+    if (at?.type !== "relation" || at.many || at.to !== "location") {
+      contract(
+        `${path}.placesAt`,
+        `"${stock.placesAt}" must be a relation field (one record) of the places object to location`,
+      );
+    }
+  }
   for (const reserved of STOCK_VALUES) {
     if (Object.hasOwn(object.fields, reserved)) {
       contract(
@@ -144,6 +164,9 @@ export function checkObjectStock(
         );
       }
     }
+  }
+  if (stock.startsOff && !isSold(object)) {
+    contract(`${path}.startsOff`, "Only a thing that is sold may start uncounted");
   }
   if (stock.lowAt !== undefined && stock.show !== "low") {
     contract(`${path}.lowAt`, 'lowAt is the threshold of show: "low"');

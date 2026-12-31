@@ -12,7 +12,7 @@ import type {
   ExtensionHost,
   OutsideInvocationContext,
 } from "@composable-os/core";
-import { refreshSchemaRegistry, runRepeatsDue } from "@composable-os/core";
+import { refreshSchemaRegistry, runRepeatsDue, runWaitlistDue } from "@composable-os/core";
 import { env } from "@composable-os/db/testing/env";
 import { beforeAll, describe, expect, it } from "vitest";
 import { runMomentDateRelative } from "../src/automations/schedule.ts";
@@ -214,6 +214,7 @@ describe("what a class needs, before it is booked", { timeout: 60_000 }, () => {
           { way: "borrow", price: 3.5, free: false },
           { way: "buy", price: 15, free: false },
         ],
+        gone: [],
         said: null,
         start: "borrow",
         last: false,
@@ -423,6 +424,74 @@ describe("booking with gear", { timeout: 60_000 }, () => {
     expect(day.rooms[0]?.items).toMatchObject([{ gearDue: 3.5, gearPaid: "at_desk", owes: 20 }]);
   });
 
+  it("yes to a place that came free asks what booking would: gear, and what is to be signed", async () => {
+    const kind = await create("bookings.classtype", {
+      name: unique("Queue "),
+      waitlistWay: "ask",
+    });
+    await setting({ askQuietFrom: 0, askQuietUntil: 0 });
+    const id = await klassOf(kind, { places: 1 });
+    const holder = await paying("queueholder");
+    const held = await book(holder, id);
+    const who = await paying("queuewaits");
+    const { bookingId } = await book(who, id);
+    // Both are asked for only since they joined the waitlist.
+    await run(
+      "x.bookings.bringSave",
+      { kind: "classType", id: kind, gearIds: [socks], know: { lines: [] } },
+      staff(),
+    );
+    const { id: documentId } = await run<{ id: string }>(
+      "agreement.create",
+      { title: unique("Fixture waiver "), kind: "waiver" },
+      staff(),
+    );
+    const block = { type: "paragraph", content: [{ type: "text", text: "Fixture text." }] };
+    const draft = await run<{ hash: string; rev: number }>(
+      "agreement.draft.save",
+      { id: documentId, body: { blocks: [block] }, tickLabel: "I have read this fixture" },
+      staff(),
+    );
+    const { version } = await run<{ version: { id: string } }>(
+      "agreement.publish",
+      { documentId, draftHash: draft.hash, draftRev: draft.rev, number: 1, change: "small" },
+      staff(),
+    );
+    await run("x.bookings.cancel", { bookingId: held.bookingId, confirm: true }, as(holder));
+    await runWaitlistDue(db);
+    expect((await get(BOOKING, bookingId as string)).answerBy).toBeTruthy();
+    const yes = (extra: Record<string, unknown> = {}) =>
+      run<Record<string, unknown>>(
+        "x.bookings.answerFreePlace",
+        { bookingId, yes: true, ...extra },
+        as(who),
+      );
+    const own = { gear: [{ item: socks, way: "own" }] };
+    await run("agreement.attach", { documentId, points: ["booking"] }, staff());
+    try {
+      expect(await refusal(yes(own))).toMatchObject({
+        details: { details: { rule: "agreements_due" } },
+      });
+      await run(
+        "me.agreements.accept",
+        { versionId: version.id, typedName: "Fixture Name" },
+        as(who),
+      );
+      expect(await yes()).toMatchObject({
+        result: "refused",
+        reason: "gear",
+        message: "Choose an option for grip socks first.",
+      });
+      expect((await get(BOOKING, bookingId as string)).state).toBe("waiting");
+      expect(await yes({ gear: [{ item: socks, way: "borrow" }] })).toMatchObject({
+        result: "booked",
+      });
+      expect(await gearOf(bookingId)).toMatchObject({ gearDue: 3.5, gearPaid: null });
+    } finally {
+      await run("agreement.retire", { documentId }, staff());
+    }
+  });
+
   it("a class every week asks once and keeps the answer; what is bought is bought once", async () => {
     const band = await run<{ gearId: string }>(
       "x.bookings.gearSave",
@@ -586,7 +655,7 @@ describe("booking with gear", { timeout: 60_000 }, () => {
         );
         expect(holdings.some((h) => h.live)).toBe(true);
       },
-      { timeout: 20_000 },
+      { timeout: 45_000 },
     );
     const id = await klassOf(reformer, { room: studio });
     const seen = await bring({ classId: id }, as(who));

@@ -306,6 +306,7 @@ interface OpensOutside {
       };
       publishable?: { content: string[]; slug?: string };
       circle?: { role: string; read?: string[] };
+      tally?: { of: string; board?: { on: string } };
     }
   >;
   tools: Record<
@@ -375,6 +376,11 @@ export function outsideSummary(manifest: OpensOutside | null | undefined): strin
     if (circle?.read) {
       lines.push(
         `  people who take part see each other's ${manifest.id}.${name} (its circle's ${circle.role}): read ${circle.read.join(", ")}`,
+      );
+    }
+    if (object.tally?.board) {
+      lines.push(
+        `  people with a ${manifest.id}.${name} see how the others of the same ${object.tally.of} who said yes to boards are doing, while its "${object.tally.board.on}" is on`,
       );
     }
     const v = object.customerVia;

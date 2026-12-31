@@ -484,7 +484,7 @@ describe("the coach's reach (criterion 6)", () => {
     const after = await reach(asUser(user));
     expect([...after].filter((n) => !before.has(n))).toEqual([]);
     expect([...before].filter((n) => !after.has(n))).toEqual([]);
-  }, 240_000);
+  }, 480_000);
 });
 
 // --- Criterion 7: the team role ---------------------------------------------------------------

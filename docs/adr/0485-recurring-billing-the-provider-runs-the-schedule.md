@@ -259,3 +259,8 @@ count is a change made at the provider. A first charge may be held until a share
 part paid at once ([ADR 2112](2112-one-payment-day.md)), and a price may move to another at an agreed
 date, which the host asks for ([ADR 2111](2111-what-a-member-agreed-is-kept-on-their-subscription.md)).
 An amount of 0 is allowed. The provider still runs every schedule.
+
+## Note, 2026-12-25: a far trial that is not a trial (stage 177)
+
+A subscription that waits for its holder to be able to train is `trialing` at the provider, with a date
+the host never shows ([ADR 2373](2373-the-first-payment-waits-for-the-day-they-can-train.md)).

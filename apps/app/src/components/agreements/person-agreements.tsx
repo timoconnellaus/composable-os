@@ -6,6 +6,7 @@
 // or guardian staff pick, ADR 0648); the minor mark; and Sign at the desk (stage 44 step 6), with a
 // desk acceptance shown as its session records it and its marks. The host decides every one of these:
 // what the buttons show only follows what agreement.person says the caller may do.
+import type { CoreOutput } from "@composable-os/core";
 import { Badge } from "@composable-os/ui/components/badge";
 import { Button } from "@composable-os/ui/components/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@composable-os/ui/components/card";
@@ -34,6 +35,8 @@ const REASONS: Record<string, string> = {
   agree_again: "a new version asks everyone to agree again",
   ask_again: "asked again after its months",
   guardian: "a parent or guardian must agree for them",
+  ended: "it ran out",
+  witness: "a witness has still to sign",
 };
 
 const BY: Record<string, string> = {
@@ -56,6 +59,8 @@ type Acceptance = {
   recordedByName: string | null;
   signedOn: string | null;
   kind: string;
+  /** From the link emailed to a guest (stage 178). */
+  byLink?: boolean;
   /** At the desk (stage 44 step 6): its words and its marks, as the host gives them. */
   desk?: { words: string; marks: { kind: string; by?: string; how?: string }[] } | null;
 };
@@ -79,6 +84,7 @@ export function acceptanceLine(a: Acceptance): string {
   if (a.by === "guardian") {
     return `Agreed by ${a.agentName ?? "a parent or guardian"} for them, ${formatDateTime(a.acceptedAt)} (${a.how === "drawn" ? "signed" : "typed name"}, ${a.channel})`;
   }
+  if (a.byLink) return `Signed from a link emailed to them, ${formatDateTime(a.acceptedAt)}`;
   return `${BY[a.by] ?? a.by}, ${formatDateTime(a.acceptedAt)} (${a.how === "drawn" ? "signed" : "typed name"}, ${a.channel})`;
 }
 
@@ -94,12 +100,16 @@ export function PersonAgreements({
   const data = useOp("agreement.person", { personId });
   const [open, setOpen] = useState<string | null>(null);
   const [desk, setDesk] = useState(false);
+  const [witnessing, setWitnessing] = useState<{ id: string; title: string } | null>(null);
   const [paper, setPaper] = useState<{ versionId: string; title: string; kind: string } | null>(
     null,
   );
   if (data.isPending) return <Skeleton className="h-32 w-full" />;
   if (data.isError) return <FieldError>{errorMessage(data.error)}</FieldError>;
-  const { documents, acceptances, minor, can, healthNote } = data.data;
+  const { documents, acceptances, minor, can, healthNote, link } = data.data;
+  /** The signature a document counts on, for staff to sign beside. */
+  const signedFor = (documentId: string) =>
+    acceptances.find((a) => a.counts && a.documentId === documentId);
   return (
     <div className="grid gap-4" data-testid="person-agreements">
       <MinorCard personId={personId} minor={minor} canSet={can.setMinor && !readOnly} />
@@ -113,6 +123,10 @@ export function PersonAgreements({
             </Button>
           )}
         </div>
+      )}
+      {/* A guest or somebody who comes to watch signs from a link, never a child (ADR 2381). */}
+      {can.signAtDesk && !readOnly && !minor.child && !minor.marked && (
+        <SigningLink personId={personId} link={link} />
       )}
       <Card>
         <CardHeader>
@@ -132,11 +146,31 @@ export function PersonAgreements({
                 <li key={doc.documentId} className="flex flex-wrap items-center gap-2 py-2">
                   <span className="font-medium">{doc.title}</span>
                   <span className="text-muted-foreground text-sm">version {doc.versionNumber}</span>
-                  {doc.status === "current" ? (
+                  {doc.toWitness ? (
+                    <Badge variant="outline">Signed, waiting for a witness</Badge>
+                  ) : doc.status === "current" ? (
                     <Badge>Agreed</Badge>
                   ) : (
                     <Badge variant="outline">Due: {REASONS[doc.reason ?? "never"]}</Badge>
                   )}
+                  {doc.status === "current" && doc.endsOn ? (
+                    <span className="text-muted-foreground text-sm">
+                      runs out {formatDate(doc.endsOn)}
+                    </span>
+                  ) : null}
+                  {doc.toWitness && can.signAtDesk && !readOnly ? (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="max-md:h-11"
+                      onClick={() => {
+                        const signed = signedFor(doc.documentId);
+                        if (signed) setWitnessing({ id: signed.id, title: doc.title });
+                      }}
+                    >
+                      Sign as the witness
+                    </Button>
+                  ) : null}
                   {can.recordPaper && !readOnly && (
                     <Button
                       size="sm"
@@ -181,6 +215,11 @@ export function PersonAgreements({
                     </Button>
                   </div>
                   <span className="text-muted-foreground text-sm">{acceptanceLine(a)}</span>
+                  {a.witness ? (
+                    <span className="text-muted-foreground text-sm">
+                      Witnessed by {a.witness.name}, {formatDateTime(a.witness.at)}
+                    </span>
+                  ) : null}
                   {a.desk?.marks.length ? (
                     <div className="flex flex-wrap gap-1" data-testid="desk-marks">
                       {a.desk.marks.map((m) => (
@@ -208,6 +247,13 @@ export function PersonAgreements({
           onClose={() => setOpen(null)}
         />
       )}
+      {witnessing && (
+        <WitnessDialog
+          acceptance={witnessing}
+          personName={personName}
+          onClose={() => setWitnessing(null)}
+        />
+      )}
       {paper && (
         <PaperDialog
           personId={personId}
@@ -217,6 +263,117 @@ export function PersonAgreements({
         />
       )}
     </div>
+  );
+}
+
+const LINK_STATE = {
+  waiting: "They have not signed yet.",
+  signed: "They signed from it.",
+  ended: "It has run out.",
+} as const;
+
+/** Emails somebody a link to sign from before they come, with no account (stage 178, ADR 2381). */
+function SigningLink({
+  personId,
+  link,
+}: {
+  personId: string;
+  link: CoreOutput<"agreement.person">["link"];
+}) {
+  const send = useOpMutation("agreement.link.send", { invalidates: ["agreement.person"] });
+  const to = async (as: "guest" | "watching") => {
+    try {
+      const { sentTo } = await send.mutateAsync({ personId, as });
+      toast.success(`Link emailed to ${sentTo}`);
+    } catch (error) {
+      toast.error(errorMessage(error));
+    }
+  };
+  return (
+    <div className="grid gap-2">
+      <div className="flex flex-wrap gap-2">
+        <Button
+          variant="outline"
+          className="max-md:h-11"
+          disabled={send.isPending}
+          onClick={() => void to("guest")}
+        >
+          Email a guest a link to sign
+        </Button>
+        <Button
+          variant="outline"
+          className="max-md:h-11"
+          disabled={send.isPending}
+          onClick={() => void to("watching")}
+        >
+          Email a link for watching only
+        </Button>
+      </div>
+      {link ? (
+        <p className="text-muted-foreground text-sm">
+          Link sent {formatDate(link.sentAt)}. {LINK_STATE[link.state]}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+/** Staff sign beside somebody's signature, on their own screen (stage 178, ADR 2380). */
+function WitnessDialog({
+  acceptance,
+  personName,
+  onClose,
+}: {
+  acceptance: { id: string; title: string };
+  personName: string;
+  onClose: () => void;
+}) {
+  const id = useId();
+  const sign = useOpMutation("agreement.witness", {
+    invalidates: ["agreement.person", "x.bookings."],
+  });
+  const [name, setName] = useState("");
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    try {
+      await sign.mutateAsync({ acceptanceId: acceptance.id, typedName: name });
+      toast.success("Signed as the witness");
+      onClose();
+    } catch (error) {
+      toast.error(errorMessage(error));
+    }
+  }
+  return (
+    <Dialog open onOpenChange={(v) => !v && onClose()}>
+      <DialogContent>
+        <Form onSubmit={submit} className="grid gap-4">
+          <DialogHeader>
+            <DialogTitle>Sign as the witness</DialogTitle>
+            <DialogDescription>
+              {`Sign only if you saw ${personName} sign ${acceptance.title}, or checked it with them.`}
+            </DialogDescription>
+          </DialogHeader>
+          <Field need="required" missing="Type your name to sign" className="grid gap-1">
+            <FieldLabel htmlFor={`${id}-name`}>Your full name</FieldLabel>
+            <Input
+              id={`${id}-name`}
+              autoComplete="name"
+              maxLength={200}
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+            />
+          </Field>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={onClose}>
+              Cancel
+            </Button>
+            <Button type="submit" disabled={sign.isPending}>
+              Sign as the witness
+            </Button>
+          </DialogFooter>
+        </Form>
+      </DialogContent>
+    </Dialog>
   );
 }
 

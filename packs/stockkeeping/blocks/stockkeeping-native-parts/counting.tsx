@@ -21,6 +21,7 @@ import { EmptyState } from "../native-base/empty-state.tsx";
 import { GroupHeading } from "../native-base/group-heading.tsx";
 import { Keypad, keypadNext } from "../native-base/keypad.tsx";
 import { Notice } from "../native-base/notice.tsx";
+import { PageSkeleton } from "../native-base/page-skeleton.tsx";
 import { SearchField } from "../native-base/search-field.tsx";
 import { Sheet } from "../native-base/sheet.tsx";
 import { Text } from "../native-base/text.tsx";
@@ -193,9 +194,7 @@ export function CountingParts({
         <SearchField label="Part name" value={search} onChangeText={setSearch} autoFocus />
         {found.error ? <Text accessibilityRole="alert">{refusalWords(found.error)}</Text> : null}
         {search.trim().length >= 2 && found.isPending ? (
-          <Text tone="muted" accessibilityRole="progressbar">
-            Looking…
-          </Text>
+          <PageSkeleton inPage shape="list" label="what matches" />
         ) : null}
         {search.trim().length >= 2 && found.data && results.length === 0 ? (
           <EmptyState title="No part with that name" />

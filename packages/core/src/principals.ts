@@ -122,7 +122,8 @@ export type Role = (typeof ROLES)[number];
  * - `agreements:paper` record that a person signed a document on paper (stage 44, ADR 0642): a
  *   staff entry, never shown as the member's own acceptance. Admins by default, grantable; a
  *   person only whatever is granted.
- * - `agreements:health` read a health form's answers (stage 44, ADR 0643): health information.
+ * - `agreements:health` read a health form's answers (stage 44, ADR 0643) and a child's care details
+ *   (stage 178, ADR 2383): health information.
  *   Admins by default, grantable; a person only whatever is granted, and every read is audited.
  *   No AI actor reads them, with any grant.
  * - `agreements:desk` start and end a desk signing session for a named Person on a tablet an
@@ -157,6 +158,11 @@ export type Role = (typeof ROLES)[number];
  * - `inbox:work` take, assign, close and reopen conversations, write notes and mark one private.
  *   Admins and members.
  * - `inbox:manage` the inbox's settings and shared saved replies. Admins.
+ * - `chat:private` hold private chats with the people one looks after (stage 159, ADR 2194). Admins
+ *   and members; a pack role limited to the people its holder looks after reaches the same
+ *   operations (`PACK_ROLE_CHATS`). A person only, never on MCP.
+ * - `chat:open` open one private chat for a stated reason that both people see, and read what was
+ *   reported from one (ADR 1070). Admins only, not grantable; a person only.
  * - `texts:read` read a person's texts, in and out (stage 98, ADR 1320 decision 9). Admins and
  *   members; never a viewer, a pack role or an AI caller, and not grantable.
  * - `texts:send` send a text to one person (`text.send`), a person's own act. Admins and members.
@@ -238,6 +244,8 @@ export const PERMISSIONS = [
   "inbox:read",
   "inbox:work",
   "inbox:manage",
+  "chat:private",
+  "chat:open",
   "texts:read",
   "texts:send",
   "notes:clients",
@@ -279,6 +287,7 @@ export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
     "people:cards",
     "inbox:read",
     "inbox:work",
+    "chat:private",
     "texts:read",
     "texts:send",
   ],

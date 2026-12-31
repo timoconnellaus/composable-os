@@ -11,8 +11,8 @@
 // Text and push (ADR 0670): each booking kind also has a text's words and a push's, which go only
 // on the channels a human admin switches on for it. A text or push is pointless once the class has
 // started (`until`), and the timetable screen of the app is what a push opens. A member may turn
-// off reminders and waiting list news; the rest are essential (their email always goes). A
-// cancellation, and a place that came free, are urgent: their push does not wait for quiet hours to
+// off reminders, waitlist news and place alerts; the rest are essential (their email always goes).
+// A cancellation, being asked about a place, and a place that came free, are urgent: their push does not wait for quiet hours to
 // end (ADR 2082), and their text does not when the class starts before then.
 import type { RoutineMailSpec, RoutineSlotSpec } from "@composable-os/sdk";
 
@@ -48,8 +48,14 @@ const PHONE = {
   open: { screen: "timetable" },
 } as const;
 
+/** Until when somebody asked about a place may say yes. */
+const ANSWER_BY = { field: "answerBy", format: "datetime", zone: "class.timezone" } as const;
+
 /** The last line of every email. */
 const SIGN_IN = "You can see your bookings when you sign in[: {link}].";
+
+/** For somebody who got their place so late that cancelling for free was over, or nearly. */
+const FREE_UNTIL = "[You got the place late, so you can still cancel for free until {freeUntil}.]";
 
 /** The booking's class on the member's calendar. */
 const CALENDAR = {
@@ -117,7 +123,31 @@ const ONE_TO_ONE_CALENDAR = {
 } as const;
 
 /** Where to meet, for one by video: the link itself is in the app, never in an email. */
-const BY_VIDEO = "[{video}It is by video. The link is in your booking when you sign in.]";
+const BY_VIDEO =
+  "[{video}It is by video. The link is in your booking from 15 minutes before it starts.]";
+
+/** What a message about a week that was not booked reads of it. */
+const MISSED_SLOTS = {
+  session: { field: "service.title" },
+  short: { field: "service.title", max: 40 },
+  coach: { field: "staffMember.name", optional: true },
+  when: { at: true, zone: "weekly.timezone" },
+  link: { link: "bookingsUrl" },
+} satisfies Record<string, RoutineSlotSpec>;
+
+/** One week that was not booked: why, and what happens next. */
+const missed = (why: string, next: string) => ({
+  subject: "Not booked: {session}, {when}",
+  text: [`{session} on {when} is not booked for you. ${why}`, next, "", SIGN_IN].join("\n"),
+  textMessage: "Not booked: {short}, {when}. The email says why.",
+  push: { title: "Not booked", body: "{short}, {when}." },
+  guardian: {
+    subject: "Not booked: {session}, {when} ({member})",
+    text: [`{session} on {when} is not booked for {member}. ${why}`, next, "", SIGN_IN].join("\n"),
+    textMessage: "{member} is not booked for {short}, {when}. The email says why.",
+    push: { title: "Not booked", body: "{member}: {short}. See the email." },
+  },
+});
 
 /** The messages about one to ones (stage 152): booked or moved, changed, cancelled, a reminder. */
 const oneToOneMail = {
@@ -136,12 +166,14 @@ const oneToOneMail = {
         zone: "movedFrom.timezone",
         optional: true,
       },
+      twoLeft: { flag: true },
     },
     messages: {
       booked: {
         subject: "Booked: {session}",
         text: [
           "You are booked for {session}[ with {coach}] on {when}[, in {room}].",
+          "[{twoLeft}Your pass has two sessions left after this one. Your weekly time stops being booked when they are used.]",
           BY_VIDEO,
           "",
           "The attached file adds it to your calendar.",
@@ -153,6 +185,7 @@ const oneToOneMail = {
           subject: "Booked: {session} ({member})",
           text: [
             "{member} is booked for {session}[ with {coach}] on {when}[, in {room}].",
+            "[{twoLeft}Their pass has two sessions left after this one. Their weekly time stops being booked when they are used.]",
             BY_VIDEO,
             "",
             "The attached file adds it to your calendar.",
@@ -209,8 +242,58 @@ const oneToOneMail = {
       "parents or guardians, with an updated add-to-calendar file.",
     about: "appointment",
     ...ONE_TO_ONE_PHONE,
-    slots: ONE_TO_ONE_SLOTS,
+    slots: { ...ONE_TO_ONE_SLOTS, away: { field: "coverFor.name", optional: true } },
     messages: {
+      standIn: {
+        subject: "Someone else for {session}",
+        text: [
+          "[{away} is away. ]{session} on {when} is now[ with {coach}][, in {room}].",
+          "The time is the same. If this does not suit, move it or cancel it for free when you sign in.",
+          BY_VIDEO,
+          "",
+          "The attached file updates it in your calendar.",
+          SIGN_IN,
+        ].join("\n"),
+        textMessage:
+          "Someone else can take you for {short}, {day} at {time}. The email has the details.",
+        push: { title: "Someone else for {day}", body: "{short} at {time}. The time is the same." },
+        guardian: {
+          subject: "Someone else for {session} ({member})",
+          text: [
+            "[{away} is away. ]{member}'s {session} on {when} is now[ with {coach}][, in {room}].",
+            "The time is the same. If this does not suit, move it or cancel it for free when you sign in.",
+            BY_VIDEO,
+            "",
+            "The attached file updates it in your calendar.",
+            SIGN_IN,
+          ].join("\n"),
+          textMessage: "Someone else can take {member} for {short}, {day} at {time}.",
+          push: { title: "Someone else for {day}", body: "{member}: {short} at {time}." },
+        },
+        calendar: { ...ONE_TO_ONE_CALENDAR, update: true },
+      },
+      asked: {
+        subject: "Pick another time for {session}",
+        text: [
+          "[{coach} is away, and ]nobody else is free for {session} on {when}.",
+          "Move it to another time or with someone else when you sign in, or cancel it for free.",
+          "",
+          SIGN_IN,
+        ].join("\n"),
+        textMessage: "Nobody can take {short}, {day} at {time}. Sign in to pick another time.",
+        push: { title: "Pick another time", body: "Nobody can take {short}, {day} at {time}." },
+        guardian: {
+          subject: "Pick another time for {session} ({member})",
+          text: [
+            "[{coach} is away, and ]nobody else is free for {member}'s {session} on {when}.",
+            "Move it to another time or with someone else when you sign in, or cancel it for free.",
+            "",
+            SIGN_IN,
+          ].join("\n"),
+          textMessage: "Nobody can take {member} for {short}, {day} at {time}. Sign in to move it.",
+          push: { title: "Pick another time", body: "For {member}, {day} at {time}." },
+        },
+      },
       changed: {
         subject: "Changed: {session}",
         text: [
@@ -267,6 +350,7 @@ const oneToOneMail = {
           returned: "They have not lost a session for it.",
         },
       },
+      free: { flag: true },
     },
     messages: {
       cancelled: {
@@ -274,6 +358,7 @@ const oneToOneMail = {
         text: [
           "The {term:business} has cancelled {session}[ with {coach}] on {when}.",
           "{money}",
+          "[{free}We are sorry it was this late, so we have added a free one for you.]",
           "You can book another time when you sign in.",
           "",
           "The attached file takes it off your calendar.",
@@ -287,6 +372,7 @@ const oneToOneMail = {
           text: [
             "The {term:business} has cancelled {member}'s {session}[ with {coach}] on {when}.",
             "{money}",
+            "[{free}We are sorry it was this late, so we have added a free one for them.]",
             "You can book another time when you sign in.",
             "",
             "The attached file takes it off your calendar.",
@@ -297,6 +383,122 @@ const oneToOneMail = {
         },
         calendar: { ...ONE_TO_ONE_CALENDAR, cancelled: true, update: true },
       },
+    },
+  },
+
+  // The same time every week (stage 174, ADR 2341): kept or stopped, and a week left out.
+  oneToOneWeekly: {
+    label: "One to ones every week",
+    description:
+      "When a {term:staffmember} keeps somebody the same time every week, and when it is stopped. " +
+      "To the {term:customer} and their parents or guardians.",
+    about: "weeklytime",
+    channels: ["email", "text", "push"],
+    open: { screen: "timetable" },
+    slots: {
+      session: { field: "service.title" },
+      short: { field: "service.title", max: 40 },
+      coach: { field: "staffMember.name", optional: true },
+      weekday: WEEKDAY,
+      first: { at: true, zone: "timezone" },
+      link: { link: "bookingsUrl" },
+    },
+    messages: {
+      kept: {
+        subject: "Yours every {weekday}: {session}",
+        text: [
+          "You have {session}[ with {coach}] every {weekday}. The first is on {first}.",
+          "Each week is booked for you as booking opens, from your pass or membership. Move or cancel any one of them as usual.",
+          "",
+          SIGN_IN,
+        ].join("\n"),
+        textMessage: "You have {short} every {weekday}, from {first}.",
+        push: { title: "Yours every {weekday}", body: "{short}, from {first}." },
+        guardian: {
+          subject: "Every {weekday}: {session} ({member})",
+          text: [
+            "{member} has {session}[ with {coach}] every {weekday}. The first is on {first}.",
+            "Each week is booked as booking opens, from their pass or membership. Move or cancel any one of them as usual.",
+            "",
+            SIGN_IN,
+          ].join("\n"),
+          textMessage: "{member} has {short} every {weekday}, from {first}.",
+          push: { title: "Every {weekday}", body: "{member} has {short}." },
+        },
+      },
+      stopped: {
+        subject: "No longer every {weekday}: {session}",
+        text: [
+          "We have stopped booking {session}[ with {coach}] for you every {weekday}.",
+          "What is already booked stays booked until you cancel it.",
+          "",
+          SIGN_IN,
+        ].join("\n"),
+        textMessage: "{short} is no longer booked for you every {weekday}.",
+        push: { title: "No longer every {weekday}", body: "{short}. Your bookings are still on." },
+        guardian: {
+          subject: "No longer every {weekday}: {session} ({member})",
+          text: [
+            "We have stopped booking {session}[ with {coach}] for {member} every {weekday}.",
+            "What is already booked stays booked until you cancel it.",
+            "",
+            SIGN_IN,
+          ].join("\n"),
+          textMessage: "{short} is no longer booked for {member} every {weekday}.",
+          push: { title: "No longer every {weekday}", body: "{member}: {short}." },
+        },
+      },
+      paused: {
+        subject: "No longer every {weekday}: {session}",
+        text: [
+          "You are paused, so {session}[ with {coach}] is no longer kept for you every {weekday}.",
+          "Ask for your time again when you are back.",
+          "",
+          SIGN_IN,
+        ].join("\n"),
+        textMessage: "You are paused, so {short} is no longer kept for you every {weekday}.",
+        push: { title: "No longer every {weekday}", body: "You are paused: {short}." },
+        guardian: {
+          subject: "No longer every {weekday}: {session} ({member})",
+          text: [
+            "{member} is paused, so {session}[ with {coach}] is no longer kept for them every {weekday}.",
+            "Ask for the time again when they are back.",
+            "",
+            SIGN_IN,
+          ].join("\n"),
+          textMessage: "{member} is paused, so {short} is no longer kept every {weekday}.",
+          push: { title: "No longer every {weekday}", body: "{member} is paused: {short}." },
+        },
+      },
+    },
+  },
+  oneToOneMissed: {
+    label: "One to one weeks not booked",
+    description:
+      "When one week of a time kept every week could not be booked, and why. To the " +
+      "{term:customer} and their parents or guardians, once for each week.",
+    about: "weeklymiss",
+    channels: ["email", "text", "push"],
+    until: "startsAt",
+    open: { screen: "timetable" },
+    slots: MISSED_SLOTS,
+    messages: {
+      away: missed("[{coach} is away then.]", "Every other week stays as it is."),
+      closed: missed("The {term:business} is closed then.", "Every other week stays as it is."),
+      notFree: missed("The time was not free that week.", "Every other week stays as it is."),
+      // A rule of the business or the person stopped it. Which one is theirs to hear from staff.
+      refused: missed(
+        "It could not be booked that week. Ask at the {term:business}.",
+        "Every other week stays as it is.",
+      ),
+      unpaid: missed(
+        "No pass or membership covers it.",
+        "Once one does, we book it every week again if the time is still free.",
+      ),
+      onHold: missed(
+        "Bookings are on hold for now.",
+        "Once that is sorted, we book it every week again if the time is still free.",
+      ),
     },
   },
 
@@ -506,17 +708,25 @@ export const bookingsRoutineMail = {
     label: "Booking confirmations",
     description:
       "When a booking becomes booked: made by the {term:customer}, a parent or staff, a drop-in paid " +
-      "for, moved in from the waiting list, or moved to another class. To the {term:customer} " +
+      "for, moved in from the waitlist, or moved to another class. To the {term:customer} " +
       "and their parents or guardians, with an add-to-calendar file.",
     about: "booking",
     ...PHONE,
     slots: {
       ...CLASS_SLOTS,
+      ...BRING_SLOTS,
       oldClass: { field: "movedFrom.class.title", optional: true },
       oldWhen: {
         field: "movedFrom.class.startsAt",
         format: "datetime",
         zone: "movedFrom.class.timezone",
+        optional: true,
+      },
+      // Set only for somebody who got in from the waitlist close to the class (ADR 2253).
+      freeUntil: {
+        field: "freeUntil",
+        format: "datetime",
+        zone: "class.timezone",
         optional: true,
       },
     },
@@ -525,6 +735,7 @@ export const bookingsRoutineMail = {
         subject: "Booked: {class}",
         text: [
           "You are booked into {class} on {when}[, in {room}].",
+          FREE_UNTIL,
           "",
           "The attached file adds it to your calendar.",
           SIGN_IN,
@@ -535,12 +746,39 @@ export const bookingsRoutineMail = {
           subject: "Booked: {class} ({member})",
           text: [
             "{member} is booked into {class} on {when}[, in {room}].",
+            FREE_UNTIL,
             "",
             "The attached file adds it to your calendar.",
             SIGN_IN,
           ].join("\n"),
           textMessage: "{member} is booked into {class}, {day} at {time}.",
           push: { title: "Booked for {day}", body: "{member}: {short} at {time}." },
+        },
+        calendar: CALENDAR,
+      },
+      // A free first class (stage 187): somebody who has never been, so it says more.
+      free: {
+        subject: "Your free class: {class}",
+        text: [
+          "You are booked into {class} on {when}[, in {room}]. It's free: there is nothing to pay.",
+          "",
+          ...BRING_LINES,
+          "Before you come, sign in[: {link}] to read and sign anything we need. Use this email address.",
+          "",
+          "The attached file adds it to your calendar. If you can't come, cancel it when you sign in, or contact us.",
+        ].join("\n"),
+        textMessage: "Your free class is booked: {class}, {day} at {time}.",
+        push: { title: "Free class on {day}", body: "{class} at {time}." },
+        guardian: {
+          subject: "Free class: {class} ({member})",
+          text: [
+            "{member} is booked into {class} on {when}[, in {room}]. It's free: there is nothing to pay.",
+            "",
+            ...THEIR_BRING_LINES,
+            "Before they come, sign in[: {link}] to read and sign anything we need.",
+          ].join("\n"),
+          textMessage: "{member} has a free class: {short}, {day} at {time}.",
+          push: { title: "Free class on {day}", body: "{member}: {short} at {time}." },
         },
         calendar: CALENDAR,
       },
@@ -570,7 +808,8 @@ export const bookingsRoutineMail = {
       promoted: {
         subject: "You're in: {class}",
         text: [
-          "A place came free and you are now booked into {class} on {when}[, in {room}], moved in from the waiting list. It used one class from your membership or pass.",
+          "A place came free and you are now booked into {class} on {when}[, in {room}], moved in from the waitlist. It used one class from your membership or pass.",
+          FREE_UNTIL,
           "",
           "The attached file adds it to your calendar.",
           SIGN_IN,
@@ -582,13 +821,14 @@ export const bookingsRoutineMail = {
         guardian: {
           subject: "You're in: {class} ({member})",
           text: [
-            "A place came free and {member} is now booked into {class} on {when}[, in {room}], moved in from the waiting list. It used one class from their membership or pass.",
+            "A place came free and {member} is now booked into {class} on {when}[, in {room}], moved in from the waitlist. It used one class from their membership or pass.",
+            FREE_UNTIL,
             "",
             "The attached file adds it to your calendar.",
             SIGN_IN,
           ].join("\n"),
           textMessage: "A place came free: {member} is booked into {short}, {day} at {time}.",
-          push: { title: "In from the waiting list", body: "{member}: {short} at {time}." },
+          push: { title: "In from the waitlist", body: "{member}: {short} at {time}." },
         },
         calendar: CALENDAR,
       },
@@ -642,17 +882,106 @@ export const bookingsRoutineMail = {
     },
   },
 
-  waitingList: {
-    label: "Waiting list news",
+  // Asked about a place that came free, where the business has the next person asked, or staff
+  // offered them one (stage 165, ADR 2250). The place is kept for them only until `answerBy`.
+  placeAsk: {
+    label: "Asked about a place",
     description:
-      "When a place came free but the first person waiting could not be moved in (nothing they " +
-      "hold could pay for it), and when a place is given back after the waiting list has " +
-      "stopped. To each person waiting and their parents or guardians.",
+      "When a place comes free and the next person on the waitlist is asked if they want it, or " +
+      "staff offer it to somebody by hand. To them and their parents or guardians, with until " +
+      "when they can say yes.",
+    about: "booking",
+    channels: ["email", "text", "push"],
+    until: "answerBy",
+    open: { screen: "timetable" },
+    urgent: true,
+    slots: { ...CLASS_SLOTS, by: ANSWER_BY, byTime: { ...ANSWER_BY, format: "time" } },
+    messages: {
+      asked: {
+        subject: "A place came free in {class}. Want it?",
+        text: [
+          "A place came free in {class} on {when}[, in {room}]. Want it?",
+          "Say yes by {by}. It is kept for you until then, and after that the next person is asked.",
+          "",
+          "Answer when you sign in[: {link}].",
+        ].join("\n"),
+        textMessage:
+          "A place came free in {short}, {day} at {time}. Want it? Say yes by {by}, when you sign in.",
+        push: {
+          title: "A place came free. Want it?",
+          body: "{short}, {day}. Say yes by {byTime}.",
+        },
+        guardian: {
+          subject: "A place came free in {class} for {member}. Want it?",
+          text: [
+            "A place came free for {member} in {class} on {when}[, in {room}]. Want it?",
+            "Say yes by {by}. It is kept for {member} until then, and after that the next person is asked.",
+            "",
+            "Answer when you sign in[: {link}].",
+          ].join("\n"),
+          textMessage:
+            "A place came free for {member} in {short}, {day} at {time}. Say yes by {byTime}, when you sign in.",
+          push: {
+            title: "A place came free. Say yes by {byTime}",
+            body: "{member}: {short} at {time}.",
+          },
+        },
+      },
+    },
+  },
+
+  // The bell on a full class (stage 165): told once for each place, never booked in.
+  placeAlert: {
+    label: "Place alerts",
+    description:
+      "When a place opens to anyone in a full class that somebody asked to be told about, without " +
+      "joining its waitlist. To them and their parents or guardians.",
+    about: "placebell",
+    essential: false,
+    ...PHONE,
+    slots: CLASS_SLOTS,
+    messages: {
+      open: {
+        subject: "A place opened in {class}",
+        text: [
+          "You asked to be told: a place opened in {class} on {when}[, in {room}].",
+          "It goes to whoever books it first.",
+          "",
+          "Book it when you sign in[: {link}].",
+        ].join("\n"),
+        textMessage: "A place opened in {short}, {day} at {time}. Whoever books it first gets it.",
+        push: {
+          title: "A place opened",
+          body: "{short}, {day} at {time}. Whoever books first gets it.",
+        },
+        guardian: {
+          subject: "A place opened in {class} ({member})",
+          text: [
+            "You asked to be told: a place opened in {class} on {when}[, in {room}], for {member}.",
+            "It goes to whoever books it first.",
+            "",
+            "Book it when you sign in[: {link}].",
+          ].join("\n"),
+          textMessage:
+            "A place opened in {short}, {day} at {time}, for {member}. Whoever books it first gets it.",
+          push: { title: "A place opened", body: "{member}: {short} at {time}." },
+        },
+      },
+    },
+  },
+
+  waitingList: {
+    label: "Waitlist news",
+    description:
+      "When a place is free to whoever takes it first; when somebody's turn came but they could " +
+      "not be booked, and why; and when somebody asked about a place did not answer in time. To " +
+      "each person waiting and their parents or guardians.",
     about: "booking",
     essential: false,
     ...PHONE,
     slots: {
       ...CLASS_SLOTS,
+      by: { ...ANSWER_BY, optional: true },
       why: {
         choice: {
           noUsesLeft: "there are no classes left on the membership or pass for that week",
@@ -660,6 +989,8 @@ export const bookingsRoutineMail = {
           notCovered: "the membership or pass does not cover this class",
           onHold: "bookings are on hold for now",
           limited: "the desk needs to talk about this class before it is booked",
+          ages: "it is for people of other ages",
+          birthDate: "it is for some ages only, and we have no date of birth yet",
           other: "nothing held could pay for it",
         },
       },
@@ -668,49 +999,78 @@ export const bookingsRoutineMail = {
       passedOver: {
         subject: "A place came free: {class}",
         text: [
-          "A place came free on {class} on {when}, but we could not move you in: {why}.",
-          "You are still on the waiting list for the next place that comes free.",
+          "A place came free in {class} on {when}, but we could not move you in: {why}.",
+          "You are still on the waitlist for the next place that comes free.",
           "",
           SIGN_IN,
         ].join("\n"),
         textMessage:
-          "A place came free on {short}, {day} at {time}, but we could not move you in: {why}.",
+          "A place came free in {short}, {day} at {time}, but we could not move you in: {why}.",
         push: { title: "A place came free", body: "{short} at {time}: we could not move you in." },
         guardian: {
           subject: "A place came free: {class} ({member})",
           text: [
-            "A place came free on {class} on {when}, but we could not move {member} in: {why}.",
-            "{member} is still on the waiting list for the next place that comes free.",
+            "A place came free in {class} on {when}, but we could not move {member} in: {why}.",
+            "{member} is still on the waitlist for the next place that comes free.",
             "",
             SIGN_IN,
           ].join("\n"),
           textMessage:
-            "A place came free on {short}, {day} at {time}, but we could not move {member} in. The email says why.",
+            "A place came free in {short}, {day} at {time}, but we could not move {member} in. The email says why.",
           push: { title: "A place came free", body: "{member}: we could not move them in." },
         },
       },
-      placeFree: {
-        subject: "A place is free: {class}",
+      noAnswer: {
+        subject: "Your time to say yes has passed: {class}",
         text: [
-          "A place is free on {class} on {when}. The waiting list has stopped for this class, so whoever books it first gets it.",
-          "Book it now if you still want it.",
+          "We asked if you wanted a place in {class} on {when}, and did not hear from you[ by {by}]. The place went to the next person.",
+          "You are still on the waitlist for the next place that comes free.",
           "",
           SIGN_IN,
         ].join("\n"),
-        textMessage: "A place is free on {class}, {day} at {time}. Whoever books it first gets it.",
-        push: { title: "A place is free", body: "{short} at {time}: whoever books first gets it." },
+        textMessage:
+          "The place in {short}, {day} at {time}, went to the next person. You are still on the waitlist.",
+        push: {
+          title: "The place went to the next person",
+          body: "{short} at {time}. You are still on the waitlist.",
+        },
+        guardian: {
+          subject: "The time to say yes has passed: {class} ({member})",
+          text: [
+            "We asked if you wanted a place for {member} in {class} on {when}, and did not hear from you[ by {by}]. The place went to the next person.",
+            "{member} is still on the waitlist for the next place that comes free.",
+            "",
+            SIGN_IN,
+          ].join("\n"),
+          textMessage:
+            "The place for {member} in {short}, {day} at {time}, went to the next person. They are still on the waitlist.",
+          push: {
+            title: "The place went to the next person",
+            body: "{member}: {short} at {time}.",
+          },
+        },
+      },
+      // Before the waitlist stops where everyone is told at once, and after it for every business.
+      placeFree: {
+        subject: "A place is free: {class}",
+        text: [
+          "A place is free in {class} on {when}[, in {room}]. Whoever says yes first gets it.",
+          "",
+          "Take it when you sign in[: {link}].",
+        ].join("\n"),
+        textMessage: "A place is free in {short}, {day} at {time}. Whoever says yes first gets it.",
+        push: { title: "A place is free", body: "{short} at {time}. First to say yes gets it." },
         urgent: true,
         guardian: {
           subject: "A place is free: {class} ({member})",
           text: [
-            "A place is free on {class} on {when}. The waiting list has stopped for this class, so whoever books it first gets it.",
-            "Book it for {member} now if they still want it.",
+            "A place is free for {member} in {class} on {when}[, in {room}]. Whoever says yes first gets it.",
             "",
-            SIGN_IN,
+            "Take it when you sign in[: {link}].",
           ].join("\n"),
           textMessage:
-            "A place is free on {short}, {day} at {time}. Book it for {member} if they still want it.",
-          push: { title: "A place is free", body: "{short} at {time}, for {member}." },
+            "A place is free for {member} in {short}, {day} at {time}. Whoever says yes first gets it.",
+          push: { title: "A place is free", body: "{member}: {short} at {time}." },
         },
       },
     },
@@ -744,6 +1104,7 @@ export const bookingsRoutineMail = {
           limit: "it would go past how much one person can book",
           agreement: "there is something to read and agree to first",
           signs: "a parent or guardian signs first",
+          contact: "we need to know who to call in an emergency first",
           needs: "it needs a level or a skill first",
           ages: "it is for other ages",
           birthDate: "it needs a date of birth first",
@@ -905,7 +1266,7 @@ export const bookingsRoutineMail = {
       stays: {
         choice: {
           booking: "booking stays",
-          waiting: "place on the waiting list stays",
+          waiting: "place on the waitlist stays",
         },
       },
       moved: { flag: true },
@@ -945,6 +1306,29 @@ export const bookingsRoutineMail = {
         },
         calendar: { ...CALENDAR, update: true, if: "keep" },
       },
+      // A {term:customer}'s guest (stage 181) has no account to sign in to.
+      guest: {
+        subject: "Class changed: {class}",
+        text: [
+          "[{moved}{class}][{moved} on {before}][{moved} has moved to {when}.][{notMoved}{class} on {when} has changed.]",
+          "[{endChanged}It now ends at {ends}.]",
+          "[{roomChanged}It is now in {room}.]",
+          "You still have your place. If you can't come now, tell whoever is bringing you.",
+        ].join("\n"),
+        textMessage: "Class changed: {class}, now {day} at {time}.",
+        push: { title: "Class changed", body: "{short}: now {day} at {time}." },
+        guardian: {
+          subject: "Class changed: {class} ({member})",
+          text: [
+            "[{moved}{class}][{moved} on {before}][{moved} has moved to {when}.][{notMoved}{class} on {when} has changed.]",
+            "[{endChanged}It now ends at {ends}.]",
+            "[{roomChanged}It is now in {room}.]",
+            "{member} still has a place. If they can't come now, tell whoever is bringing them.",
+          ].join("\n"),
+          textMessage: "{member}'s class changed: {short}, now {day} at {time}.",
+          push: { title: "Class changed", body: "{member}: {short} has changed." },
+        },
+      },
     },
   },
 
@@ -977,6 +1361,25 @@ export const bookingsRoutineMail = {
             "The booking stays as it is. If the change does not suit, cancel it when you sign in.",
             "",
             SIGN_IN,
+          ].join("\n"),
+          textMessage: "{taker} is now taking {member}'s class, {short}, {day} at {time}.",
+          push: { title: "Who is taking the class", body: "{taker}: {short} at {time}." },
+        },
+      },
+      // A {term:customer}'s guest (stage 181) has no account to sign in to.
+      guest: {
+        subject: "{taker} is taking {class}",
+        text: [
+          "{taker} is now taking {class} on {when}[, in {room}].",
+          "You still have your place. If you can't come now, tell whoever is bringing you.",
+        ].join("\n"),
+        textMessage: "{taker} is now taking {short}, {day} at {time}. You still have your place.",
+        push: { title: "Who is taking your class", body: "{taker}: {short} at {time}." },
+        guardian: {
+          subject: "{taker} is taking {class} ({member})",
+          text: [
+            "{taker} is now taking {class} on {when}[, in {room}], which {member} is coming to.",
+            "They still have their place. If they can't come now, tell whoever is bringing them.",
           ].join("\n"),
           textMessage: "{taker} is now taking {member}'s class, {short}, {day} at {time}.",
           push: { title: "Who is taking the class", body: "{taker}: {short} at {time}." },
@@ -1037,10 +1440,14 @@ export const bookingsRoutineMail = {
       ...CLASS_SLOTS,
       // What staff wrote for members, never their own reason beside it (stage 154).
       reason: { field: "class.membersReason", max: 200, optional: true },
+      // The next class like it (stage 164): left out when none is on the timetable.
+      next: { at: true, zone: "class.timezone", optional: true },
       money: {
         choice: {
           refund:
             "The money paid for it goes back to the card it was paid with, once the {term:business} approves the refund: you will get an email when it has been made.",
+          rest: "Part of what was paid came back as credit when it was cancelled late. The rest goes back to the card it was paid with, once the {term:business} approves the refund.",
+          credit: "What was paid for it has already come back as credit.",
           unpaid: "Nothing was charged.",
           membership: "Nothing was used from your membership or pass.",
         },
@@ -1058,6 +1465,7 @@ export const bookingsRoutineMail = {
           "The {term:business} has cancelled {class} on {when}.",
           "[The reason: {reason}]",
           "{money}",
+          "[The next one is {next}. You can book it when you sign in.]",
           "",
           "The attached file takes it off your calendar.",
           SIGN_IN,
@@ -1071,6 +1479,7 @@ export const bookingsRoutineMail = {
             "The {term:business} has cancelled {class} on {when}, which {member} was booked into.",
             "[The reason: {reason}]",
             "{money}",
+            "[The next one is {next}. You can book it when you sign in.]",
             "",
             "The attached file takes it off your calendar.",
             SIGN_IN,
@@ -1084,6 +1493,58 @@ export const bookingsRoutineMail = {
     },
   },
 
+  // What a late cancel or a no-show came to (stage 164, ADR 2240), told once, when it is settled.
+  missed: {
+    label: "Late cancels and no-shows",
+    description:
+      "What a late cancel or a no-show cost, once the class has started: a fee, a free one, or, " +
+      "where too many stop people booking ahead, the class it used. To the {term:customer} and " +
+      "their parents or guardians. Nothing is sent when the {term:business} has set none of these.",
+    about: "booking",
+    slots: {
+      class: { field: "class.title" },
+      when: { field: "class.startsAt", format: "datetime", zone: "class.timezone" },
+      fee: { field: "missFee", format: "money", optional: true },
+      late: { flag: true },
+      noShow: { flag: true },
+      free: { flag: true },
+      freeOnly: { flag: true },
+      used: { flag: true },
+      makeUp: { flag: true },
+      link: { link: "bookingsUrl" },
+    },
+    messages: {
+      settled: {
+        subject: "[{late}Late cancel][{noShow}Missed]: {class}",
+        text: [
+          "[{late}You cancelled {class} on {when} after free cancelling had ended.][{noShow}You missed {class} on {when}.]",
+          "[It costs {fee}. You can see it with your payments when you sign in.]",
+          "[{free}It was a free one for this year, so there is nothing to pay and you get the class back.]",
+          "[{freeOnly}It was a free one for this year, so there is nothing to pay.]",
+          "[{used}It used one class.]",
+          "[{makeUp}You got a make-up class for it.]",
+          "",
+          "If something went wrong, tell the {term:business}.",
+          SIGN_IN,
+        ].join("\n"),
+        guardian: {
+          subject: "[{late}Late cancel][{noShow}Missed]: {class} ({member})",
+          text: [
+            "[{late}{member}'s place in {class} on {when} was cancelled after free cancelling had ended.][{noShow}{member} missed {class} on {when}.]",
+            "[It costs {fee}. You can see it with your payments when you sign in.]",
+            "[{free}It was a free one for this year, so there is nothing to pay and they get the class back.]",
+            "[{freeOnly}It was a free one for this year, so there is nothing to pay.]",
+            "[{used}It used one class.]",
+            "[{makeUp}They got a make-up class for it.]",
+            "",
+            "If something went wrong, tell the {term:business}.",
+            SIGN_IN,
+          ].join("\n"),
+        },
+      },
+    },
+  },
+
   reminder: {
     label: "Class reminders",
     description:
@@ -1093,31 +1554,116 @@ export const bookingsRoutineMail = {
     about: "booking",
     essential: false,
     ...PHONE,
-    slots: { ...CLASS_SLOTS, ...BRING_SLOTS },
+    slots: {
+      ...CLASS_SLOTS,
+      ...BRING_SLOTS,
+      // When the place of somebody who has not checked in is given away (stage 173, ADR 2331).
+      by: { at: true, zone: "class.timezone", optional: true },
+      early: { flag: true },
+    },
     messages: {
       reminder: {
         subject: "Reminder: {class}",
         text: [
           "A reminder: you are booked into {class} on {when}[, in {room}].",
           ...BRING_LINES,
+          "[Check in by {by}. After that your place goes to someone else.]",
           "If you cannot come, cancel when you sign in, so someone waiting can have the place.",
           "",
           SIGN_IN,
         ].join("\n"),
         textMessage:
-          "Reminder: {class}, {day} at {time}. Can't come? Cancel when you sign in, so someone waiting gets the place.",
-        push: { title: "Reminder for {day}", body: "{class} at {time}." },
+          "Reminder: {class}, {day} at {time}.[{early} Check in early.] Can't come? Cancel when you sign in, so someone waiting gets the place.",
+        push: {
+          title: "Reminder for {day}[{early}: check in early]",
+          body: "{class} at {time}.",
+        },
         guardian: {
           subject: "Reminder: {class} ({member})",
           text: [
             "A reminder: {member} is booked into {class} on {when}[, in {room}].",
             ...THEIR_BRING_LINES,
+            "[{member} has to be checked in by {by}. After that the place goes to someone else.]",
             "If they cannot come, cancel when you sign in, so someone waiting can have the place.",
             "",
             SIGN_IN,
           ].join("\n"),
-          textMessage: "Reminder: {member} is booked into {short}, {day} at {time}.",
+          textMessage:
+            "Reminder: {member} is booked into {short}, {day} at {time}.[{early} Check in early to keep the place.]",
+          push: {
+            title: "Reminder for {day}[{early}: check in early]",
+            body: "{member}: {short} at {time}.",
+          },
+        },
+      },
+      // A {term:customer}'s guest (stage 181) has no account to sign in to.
+      guest: {
+        subject: "Reminder: {class}",
+        text: [
+          "A reminder: you are coming to {class} on {when}[, in {room}].",
+          ...BRING_LINES,
+          "[Check in by {by}. After that your place goes to someone else.]",
+          "If you can't come, tell whoever is bringing you, so someone waiting can have the place.",
+        ].join("\n"),
+        textMessage:
+          "Reminder: {class}, {day} at {time}.[{early} Check in early to keep your place.]",
+        push: { title: "Reminder for {day}", body: "{class} at {time}." },
+        guardian: {
+          subject: "Reminder: {class} ({member})",
+          text: [
+            "A reminder: {member} is coming to {class} on {when}[, in {room}].",
+            ...THEIR_BRING_LINES,
+            "[{member} has to be checked in by {by}. After that the place goes to someone else.]",
+            "If they can't come, tell whoever is bringing them, so someone waiting can have the place.",
+          ].join("\n"),
+          textMessage:
+            "Reminder: {member} is coming to {short}, {day} at {time}.[{early} Check in early to keep the place.]",
           push: { title: "Reminder for {day}", body: "{member}: {short} at {time}." },
+        },
+      },
+    },
+  },
+
+  // Somebody who had not checked in by the time places are given away (stage 173, ADR 2331).
+  placeGiven: {
+    label: "Places given away",
+    description:
+      "When somebody has not checked in by the time the {term:business} gives places away: their " +
+      "place has gone, and whether it counts as a no-show. To the {term:customer} and their " +
+      "parents or guardians.",
+    about: "booking",
+    // They may be on their way.
+    urgent: true,
+    ...PHONE,
+    slots: { ...CLASS_SLOTS, counts: { flag: true } },
+    messages: {
+      given: {
+        subject: "Your place was given away: {class}",
+        text: [
+          "You had not checked in for {class} on {when}, so your place was given away.",
+          "[{counts}It counts as a no-show.]",
+          "If you are nearly there, ask at the desk whether there is still room.",
+          "",
+          SIGN_IN,
+        ].join("\n"),
+        textMessage:
+          "You had not checked in for {short} at {time}, so your place was given away. Nearly there? Ask at the desk.",
+        push: {
+          title: "Your place was given away",
+          body: "{short} at {time}. Nearly there? Ask at the desk.",
+        },
+        guardian: {
+          subject: "{member}'s place was given away: {class}",
+          text: [
+            "{member} had not been checked in for {class} on {when}, so the place was given away.",
+            "[{counts}It counts as a no-show.]",
+            "If you are nearly there, ask at the desk whether there is still room.",
+            "",
+            SIGN_IN,
+          ].join("\n"),
+          textMessage:
+            "{member} had not been checked in for {short} at {time}, so the place was given away.",
+          push: { title: "A place was given away", body: "{member}: {short} at {time}." },
         },
       },
     },
@@ -1201,6 +1747,45 @@ export const bookingsRoutineMail = {
             "Tell us here (it takes a minute; the link works once, for a week):",
             "{form}",
           ].join("\n"),
+        },
+      },
+    },
+  },
+  // A make-up class nobody has used (stage 182). Its last day is the host's own sum, which stands
+  // behind the end of any allowance (ADR 0590, the 2026-12-26 note).
+  makeUpEnding: {
+    label: "Make-up classes running out",
+    description:
+      "Three days before the last day of a make-up class nobody has used, with a link to book; and " +
+      "the morning after that day, to say it has ended.",
+    about: "makeup",
+    essential: false,
+    channels: ["email", "text", "push"],
+    open: { screen: "timetable" },
+    slots: { day: { field: "until", format: "date" }, link: { link: "bookingsUrl" } },
+    messages: {
+      ending: {
+        subject: "Use your make-up class by {day}",
+        text: "You have a make-up class you haven't used. Its last day is {day}.\n\nBook a class when you sign in[: {link}].",
+        textMessage: "You have a make-up class you haven't used. Its last day is {day}.",
+        push: { title: "Use it by {day}", body: "You have a make-up class you haven't used." },
+        guardian: {
+          subject: "Use {member}'s make-up class by {day}",
+          text: "{member} has a make-up class they haven't used. Its last day is {day}.\n\nBook a class when you sign in[: {link}].",
+          textMessage: "{member} has a make-up class they haven't used. Its last day is {day}.",
+          push: { title: "Use it by {day}", body: "{member} has a make-up class to use." },
+        },
+      },
+      ended: {
+        subject: "Your make-up class has ended",
+        text: "The last day to use your make-up class was {day}, so you can't book with it any more.\n\nYou can see your bookings when you sign in[: {link}].",
+        textMessage: "Your make-up class has ended. Its last day was {day}.",
+        push: { title: "Your make-up class has ended", body: "Its last day was {day}." },
+        guardian: {
+          subject: "{member}'s make-up class has ended",
+          text: "The last day to use {member}'s make-up class was {day}, so you can't book with it any more.\n\nYou can see their bookings when you sign in[: {link}].",
+          textMessage: "{member}'s make-up class has ended. Its last day was {day}.",
+          push: { title: "A make-up class has ended", body: "{member}: its last day was {day}." },
         },
       },
     },

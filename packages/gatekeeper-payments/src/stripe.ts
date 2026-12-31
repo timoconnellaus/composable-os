@@ -684,7 +684,15 @@ export class StripeProvider implements PaymentProvider {
       return;
     }
     const form = new URLSearchParams();
-    form.set("cancel_at_period_end", "true");
+    if (input.when === "at" && input.at) {
+      // Set once, however many periods ahead (ADR 2210): Stripe charges as usual until the period
+      // it falls in, whose invoice is for the time up to it (docs.stripe.com/billing/subscriptions/
+      // cancel, read 2026-12-25). A schedule left by a pause that is over refuses a new end.
+      await this.#releaseFinishedSchedule(input.subscriptionRef, `cancel-${Date.now()}`);
+      form.set("cancel_at", String(Math.floor(Date.parse(input.at) / 1000)));
+    } else {
+      form.set("cancel_at_period_end", "true");
+    }
     form.set("cancellation_details[comment]", input.reason.slice(0, MAX_METADATA_VALUE));
     // A fresh key per press: a cancel undone and asked again is a new request to Stripe.
     await this.#change("POST", path, form, `${key}-${Date.now()}`);
@@ -692,7 +700,13 @@ export class StripeProvider implements PaymentProvider {
 
   async resumeSubscription(input: PaymentsResumeSubscriptionInput): Promise<void> {
     const form = new URLSearchParams();
-    form.set("cancel_at_period_end", "false");
+    if (input.dated) {
+      // In a last period cut short, the rest of it is charged now rather than with the next one.
+      form.set("cancel_at", "");
+      form.set("proration_behavior", "always_invoice");
+    } else {
+      form.set("cancel_at_period_end", "false");
+    }
     await this.#change(
       "POST",
       `/v1/subscriptions/${encodeURIComponent(input.subscriptionRef)}`,
@@ -886,12 +900,38 @@ export class StripeProvider implements PaymentProvider {
    *   (`pause_schedules=""`, the reference's way to clear it), then the schedule is released; a
    *   release that fails after the clear leaves the pause withdrawn and is ignored.
    * Not paused and no schedule: nothing to end, refused.
+   *
+   * With `until`, a running pause keeps on until then: the entry with its `key` is given a new
+   * `resume_at` and `pause` is left out, as the guide's "Change a pause or resume date" has it
+   * (read 2026-12-24). Stripe keeps what is omitted, and refuses it while a resume waits for its
+   * payment. One with no schedule has no entry to change, so it is refused.
    */
   async unpauseSubscription(input: PaymentsUnpauseSubscriptionInput): Promise<void> {
     const ref = encodeURIComponent(input.subscriptionRef);
     const { body } = await this.#read(`/v1/subscriptions/${ref}?expand[]=latest_invoice`);
     const schedule = idOf(body.schedule);
     const attempt = `${input.pauseId}-${crypto.randomUUID()}`;
+    if (input.until) {
+      if (body.status !== "paused" || schedule === null) {
+        throw new ActionApplyError(
+          "The subscription is not in a pause with an end to move: nothing changed.",
+        );
+      }
+      const form = new URLSearchParams();
+      form.set("pause_schedules[0][key]", input.pauseId);
+      form.set("pause_schedules[0][resume][resume_at][type]", "timestamp");
+      form.set(
+        "pause_schedules[0][resume][resume_at][timestamp]",
+        String(Math.floor(Date.parse(input.until) / 1000)),
+      );
+      await this.#change(
+        "POST",
+        `/v1/subscription_schedules/${encodeURIComponent(schedule)}`,
+        form,
+        `cos-pause-end-${attempt}`,
+      );
+      return;
+    }
     if (body.status === "paused") {
       const form = new URLSearchParams();
       if (schedule !== null) {

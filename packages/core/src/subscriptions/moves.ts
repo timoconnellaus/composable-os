@@ -44,6 +44,9 @@ import {
 } from "./changes.ts";
 import { DEAL_ASK_WITHIN_MS } from "./deals.ts";
 import type { SubscriptionRow } from "./events.ts";
+import { waitsOpen } from "./health-wait.ts";
+import { anyDue, dueLeaving } from "./leaving.ts";
+import { anyPauseDue, duePauses, pausesOpen } from "./pausing.ts";
 import { addPeriods, lastPart } from "./terms.ts";
 
 const HOUR = 3_600_000;
@@ -132,7 +135,10 @@ async function dueAsks(db: Kysely<CoreDatabase>, now: string): Promise<DueAsk[]>
     .selectAll()
     .where("moves_at", "is not", null)
     .where("state", "=", "active")
-    .where("cancel_at", "is", null)
+    // Leaving later than the period the price moves in: it moves as agreed (ADR 2212).
+    .where(
+      sql<boolean>`(cancel_at IS NULL OR cancel_at >= current_period_end + (interval_count || ' ' || "interval")::interval)`,
+    )
     .where(sql<boolean>`NOT cancel_at_period_end`)
     .where("current_period_end", ">", now)
     .where(
@@ -308,9 +314,24 @@ function moveChange(ctx: HandlerContext, row: Moving, id: string, step: MoveStep
     to_interval_count: row.then_interval_count,
     // The contract was agreed at joining, with both prices: it does not change here.
     to_committed_until: null,
+    to_leave_terms: null,
+    to_pause_terms: null,
+    to_stops_at: null,
     part_amount: step.do === "part" ? step.amount : null,
     pause_from: null,
     pause_until: null,
+    pause_fee: null,
+    pause_counts: true,
+    pause_special: null,
+    special_from: null,
+    counts_until: null,
+    release_at: null,
+    move_keep: null,
+    pause_no_end: false,
+    pause_let_past: null,
+    contract_was: null,
+    contract_to: null,
+    over_at: null,
     effective_at: starts,
     expires_at: new Date(at(starts) + WAITING_LIFE_MS).toISOString(),
     call_outcome: null,
@@ -319,6 +340,11 @@ function moveChange(ctx: HandlerContext, row: Moving, id: string, step: MoveStep
     end_outcome: null,
     end_error: null,
     end_at: null,
+    suspended: false,
+    own_until: null,
+    end_moved_to: null,
+    move_outcome: null,
+    approval_id: null,
     reason: movesFor(row),
     requested_by: "host",
     requested_at: ctx.now,
@@ -369,12 +395,20 @@ export interface PlanPriceSweepOptions {
 
 /**
  * The cron's step for plan prices, every 5 minutes: moves that are due, and plans paid upfront
- * that are over. Nothing when nothing is due: an indexed read or two, no operation, no audit row.
+ * that are over, first payments that waited for a health answer, people who are leaving
+ * (leaving.ts), and the fees and ends of pauses (pausing.ts). Nothing when nothing is due: an indexed read or two, no operation, no audit row.
  */
 export async function runPlanPriceSweep(
   crm: CrmDb,
   { integrations, floor, events, clock }: PlanPriceSweepOptions = {},
-): Promise<{ asked: number; ended: number; repriced: number }> {
+): Promise<{
+  asked: number;
+  ended: number;
+  repriced: number;
+  started: number;
+  leaving: number;
+  pauses: number;
+}> {
   const now = (clock?.() ?? new Date()).toISOString();
   const host = {
     actor: "automation" as const,
@@ -386,8 +420,8 @@ export async function runPlanPriceSweep(
     ...(events ? { events } : {}),
     ...(clock ? { clock } : {}),
   };
-  const out = { asked: 0, ended: 0, repriced: 0 };
-  // One read, of two small indexes, answers for a business with neither.
+  const out = { asked: 0, ended: 0, repriced: 0, started: 0, leaving: 0, pauses: 0 };
+  // One read, of a few small indexes, answers for a business with none of them.
   const granted = grantedObjects();
   const upfrontDue = granted.length
     ? sql`EXISTS (SELECT 1 FROM core_order_grant WHERE ends_at IS NOT NULL AND ends_at <= ${now}
@@ -398,11 +432,19 @@ export async function runPlanPriceSweep(
     deals: boolean;
     proofs: boolean;
     upfront: boolean;
+    waits: boolean;
+    leaving: boolean;
+    pauses: boolean;
   }>`SELECT
     EXISTS (SELECT 1 FROM core_subscription WHERE moves_at IS NOT NULL) AS moves,
     EXISTS (SELECT 1 FROM core_subscription_deal WHERE check_at <= ${now}) AS deals,
     EXISTS (SELECT 1 FROM core_person_proof WHERE state = 'approved') AS proofs,
-    ${upfrontDue} AS upfront`
+    (EXISTS (SELECT 1 FROM core_subscription_leaving WHERE state = 'leaving')
+      OR EXISTS (SELECT 1 FROM core_subscription WHERE stops_at IS NOT NULL)
+      OR EXISTS (SELECT 1 FROM core_subscription WHERE leave_terms IS NOT NULL
+        AND committed_until > ${now})) AS leaving,
+    ${upfrontDue} AS upfront, ${waitsOpen} AS waits,
+    ${pausesOpen} AS pauses`
     .execute(crm.query)
     .then((r) => r.rows[0]);
   // What a price stands on first, so that a move it writes can be asked for at once.
@@ -416,8 +458,29 @@ export async function runPlanPriceSweep(
       (await invokeByName("subscription.moveSweep", {}, host)) as { asked: number }
     ).asked;
   }
+  if (found?.leaving && anyDue(await dueLeaving(crm.query, now))) {
+    const did = (await invokeByName("subscription.leavingSweep", {}, host)) as {
+      asked: number;
+      fees: number;
+      told: number;
+    };
+    out.leaving = did.asked + did.fees + did.told;
+  }
+  if (found?.pauses && anyPauseDue(await duePauses(crm.query, now))) {
+    const did = (await invokeByName("subscription.pauseSweep", {}, host)) as {
+      fees: number;
+      charged: number;
+      renewed: number;
+    };
+    out.pauses = did.fees + did.charged + did.renewed;
+  }
   if (found?.upfront) {
     out.ended = ((await invokeByName("order.upfrontSweep", {}, host)) as { ended: number }).ended;
+  }
+  if (found?.waits) {
+    out.started = (
+      (await invokeByName("health.paymentSweep", {}, host)) as { started: number }
+    ).started;
   }
   return out;
 }

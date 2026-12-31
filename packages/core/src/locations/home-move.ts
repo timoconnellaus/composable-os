@@ -193,7 +193,7 @@ export async function moveHome(
 }
 
 /** A home can be put at an open location; `shown`: only at one the public is shown. */
-async function requireOpen(
+export async function requireOpen(
   ctx: Pick<HandlerContext, "db">,
   location: string,
   shown: boolean,

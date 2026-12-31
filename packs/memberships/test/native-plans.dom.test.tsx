@@ -93,8 +93,31 @@ it("a plan is joined on the gym's payment page, and the host says it is theirs",
   says(`You've joined ${first}`);
 });
 
+it("somebody a health answer holds is told that nothing is taken yet, never that they paid", async () => {
+  for (const state of ["paid", "paying"] as const) {
+    await open({ "subscription.inAppState": { state, waits: true } });
+    await press(first);
+    await press("Join");
+    says(`You've joined ${first}. Your first payment starts when you can train.`);
+  }
+});
+
+it("a pass is refused to somebody on hold in the host's words", async () => {
+  await open({
+    "order.startInApp": () => {
+      throw Object.assign(new Error("You can't book for now. We need a letter."), {
+        code: "invalid_input",
+        details: { rule: "person_on_hold" },
+      });
+    },
+  });
+  await press(pass?.title ?? "");
+  await press("Pay");
+  says("We need a letter.");
+});
+
 it("closed without joining, says so and stays there", async () => {
-  await open({ "subscription.inAppState": { state: "to_pay" } });
+  await open({ "subscription.inAppState": { state: "to_pay", waits: false } });
   await press(first);
   await press("Join");
   says("You haven't joined yet.");
@@ -209,7 +232,7 @@ describe("for a child, by the parent who pays", () => {
       {
         "order.startInApp": (input) => {
           sent.push(input);
-          return { id: "ord_1", expiresAt: null };
+          return { id: "ord_1", total: 0, expiresAt: null };
         },
       },
       { gym },

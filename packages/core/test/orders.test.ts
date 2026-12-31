@@ -116,7 +116,7 @@ beforeAll(async () => {
 }, 60_000);
 
 describe("prices are the host's (criterion 3)", () => {
-  it("the input has nowhere to put a price, a total or an amount paid", () => {
+  it("the input has nowhere to put a price, a total or an amount paid, but where one is asked for", () => {
     const schema = z.toJSONSchema(orderStartInput, { io: "input" }) as {
       properties: Record<string, { items?: { properties: Record<string, unknown> } }>;
     };
@@ -126,7 +126,8 @@ describe("prices are the host's (criterion 3)", () => {
     // `leaveOutFees` names joining fees staff leave out (stage 160), each priced by the host.
     // `anyway` a member of staff letting someone past an age (stage 144), `forPersonId` the child
     // it is for (stage 163),
-    // `location` a buyer's home location when they have none yet (stage 168): no amount anywhere in any.
+    // `location` a buyer's home location when they have none yet (stage 168), and
+    // `personId` and `soldAt` who staff sell to and where (stage 185): no amount anywhere in any.
     expect((schema.properties.code as { type?: string }).type).toBe("string");
     expect(Object.keys(schema.properties).sort()).toEqual([
       "agreements",
@@ -139,6 +140,8 @@ describe("prices are the host's (criterion 3)", () => {
       "lines",
       "location",
       "pay",
+      "personId",
+      "soldAt",
     ]);
     const delivery = schema.properties.delivery as {
       properties: Record<string, { properties?: Record<string, unknown> }>;
@@ -155,8 +158,37 @@ describe("prices are the host's (criterion 3)", () => {
     ]);
     // `priceId` names one of a plan's prices (stage 151, ADR 2110): which one, never how much.
     const line = schema.properties.lines?.items?.properties ?? {};
-    expect(Object.keys(line).sort()).toEqual(["id", "object", "priceId", "quantity"]);
+    // Stage 183: `people` is who is coming (ADR 2433). `amount` and `gift` are what the buyer
+    // says they pay (ADR 2432), refused by every record that does not ask for one.
+    // `firstDay` is the first day of a pass that lets its buyer pick one (stage 182, ADR 2420).
+    expect(Object.keys(line).sort()).toEqual([
+      "amount",
+      "firstDay",
+      "gift",
+      "id",
+      "object",
+      "people",
+      "priceId",
+      "quantity",
+    ]);
     expect((line.priceId as { type?: string }).type).toBe("string");
+  });
+
+  it("refuses an amount from the buyer for something with a set price", async () => {
+    for (const [said, rule] of [
+      [{ amount: 1 }, "amount_not_asked"],
+      [{ gift: 500 }, "gift_not_asked"],
+    ] as const) {
+      expect(
+        await refusal(
+          run(
+            "order.start",
+            { lines: [{ object: TICKET_TYPE, id: general, quantity: 1, ...said }] },
+            outside(alice.principal),
+          ),
+        ),
+      ).toMatchObject({ details: { rule } });
+    }
   });
 
   it("an order sent with a tampered price and total is priced from the records", async () => {

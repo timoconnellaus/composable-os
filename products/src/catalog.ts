@@ -50,6 +50,8 @@ export interface PackFacts {
       fields: Record<string, FieldFacts>;
       /** Its seed records' keys (ADR 0100), for setup's `seed` and `$seed`. */
       seeds: string[];
+      /** Each is a draft or published: the host keeps its `publishState`. */
+      publishable?: true;
     }
   >;
   /** Fields it adds to other packs' or core's objects, by object (`<pack>.<object>`, `person`). */
@@ -151,6 +153,7 @@ export function packFacts(manifest: ExtensionManifest): PackFacts {
         Object.entries(object.fields).map(([key, field]) => [key, fieldFacts(field)]),
       ),
       seeds: Object.keys(object.seed ?? {}),
+      ...(object.publishable ? { publishable: true as const } : {}),
     };
   }
   const screens: PackFacts["screens"] = {};

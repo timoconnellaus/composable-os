@@ -14,6 +14,7 @@
 // - `subscriptions:manage`: pausing their payments while they are on hold.
 // - `orders:discount`: giving a person credit and taking it back, sending a gift card again.
 // - `orders:payments`: paying an order with the person's credit at the desk.
+// - `orders:refund`: paying some of the last payment back when a membership is ended.
 // - `finance:read`: what is owed in credit.
 // - `notices:send`: telling members about a change (stage 188).
 export const NAV_PERMISSIONS = [
@@ -22,10 +23,14 @@ export const NAV_PERMISSIONS = [
   "texts:read",
   "texts:send",
   "people:hold",
+  "chat:private",
+  "chat:open",
+  "agreements:health",
   "proof:check",
   "subscriptions:manage",
   "orders:discount",
   "orders:payments",
+  "orders:refund",
   "finance:read",
   "notices:send",
 ] as const;

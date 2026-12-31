@@ -12,6 +12,7 @@
 import { appBuild } from "@composable-os/product";
 import type { ConfigContext, ExpoConfig } from "expo/config";
 import { product } from "../../product.ts";
+import pkg from "./package.json";
 
 /** Inter's files, bundled into the app (nothing fetched): one per weight the screens draw. */
 const INTER = [
@@ -23,6 +24,30 @@ const INTER = [
   [800, "800ExtraBold/Inter_800ExtraBold.ttf"],
 ] as const;
 const interPath = (file: string) => `./node_modules/@expo-google-fonts/inter/${file}`;
+
+/** What Android calls knowing where the phone is. */
+const WHERE = [
+  "android.permission.ACCESS_COARSE_LOCATION",
+  "android.permission.ACCESS_FINE_LOCATION",
+];
+
+/**
+ * What the phone says when it asks for its camera and photos, for a photo or a file such as a
+ * doctor's letter (the native-photos block). Only an app that has Expo's modules for them asks:
+ * `cos add` brings them with the block.
+ */
+const PHOTOS: NonNullable<ExpoConfig["plugins"]> = [
+  [
+    "expo-image-picker",
+    {
+      cameraPermission: "To take a photo you want to add.",
+      photosPermission: "To choose a photo you want to add.",
+      microphonePermission: false,
+    },
+  ],
+  ["expo-media-library", { savePhotosPermission: "To save a photo to your phone." }],
+];
+const installed = (name: string) => name in pkg.dependencies;
 
 /** A path from the root of the repo, as this folder sees it. */
 function fromApp(path: string): string {
@@ -66,6 +91,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
           },
         },
       ],
+      ...PHOTOS.filter(([name]) => typeof name === "string" && installed(name)),
       // The phone's own alerts, only in an app product.ts says takes them (`mobile.app.alerts`).
       ...(store?.alerts ? ["expo-notifications"] : []),
     ],
@@ -87,14 +113,20 @@ export default ({ config }: ConfigContext): ExpoConfig => {
             config: { usesNonExemptEncryption: false },
             // iOS 16 asks before the app opens the "new event" page (src/calendar.ts); the store
             // wants these words whichever iOS a phone runs.
+            // The same for where the phone is (src/where.ts), which only an app with doors asks for.
             infoPlist: {
               NSCalendarsUsageDescription:
                 "To put a booking in your calendar when you press Add to phone calendar.",
+              NSLocationWhenInUseUsageDescription:
+                "To check you are at the door when you press Open the door.",
             },
           },
           android: {
             package: store.ids.android,
             versionCode: number,
+            // expo-location asks for these in every app that has it: taken out again unless
+            // product.ts says the app opens doors (`mobile.app.doors`).
+            ...(store.doors ? {} : { blockedPermissions: WHERE }),
             ...(store.alerts?.firebase
               ? { googleServicesFile: fromApp(store.alerts.firebase) }
               : {}),
@@ -110,6 +142,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
       environment: build.environment,
       build: number,
       alerts: Boolean(store?.alerts),
+      doors: Boolean(store?.doors),
       hostUrl: process.env.COS_HOST_URL || build.hostUrl || "",
       websiteUrl: build.websiteUrl ?? "",
     },

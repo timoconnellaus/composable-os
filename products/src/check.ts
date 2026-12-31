@@ -48,7 +48,7 @@ import {
 } from "./product.ts";
 import { type SetupKind, setupEntryHash, setupKind } from "./setup.ts";
 import { checkSetup } from "./setup-check.ts";
-import { checkSideMenu } from "./side-check.ts";
+import { checkSideMenu, type SideFacts } from "./side-check.ts";
 
 export interface ProductIssue {
   /** Where in the product: `places.classes.holds[2]`, `menus.staffmember`, `packs.bookings`. */
@@ -182,6 +182,32 @@ function missing(item: PlaceItem, catalog: Catalog): string | null {
   }
   return catalog.corePages.includes(item.core) ? null : `core has no page "${item.core}"`;
 }
+
+/** What the side menu's check asks of the catalog. A pack not carried is the places' to say. */
+const sideFacts = (catalog: Catalog): SideFacts => ({
+  missing: (item) => (catalog.packs[packOf(item) ?? ""] ? missing(item, catalog) : null),
+  missingField: (list, field) => {
+    const [pack, object] = splitList(list) ?? ["", ""];
+    if (!catalog.packs[pack]) return null;
+    const own = catalog.packs[pack]?.objects[object]?.fields;
+    const added = Object.values(catalog.packs).some(
+      (facts) => facts.adds[list] && Object.hasOwn(facts.adds[list], field),
+    );
+    // The host's own field on what is published, a draft or not (ADR 0446).
+    const host = field === "publishState" && catalog.packs[pack]?.objects[object]?.publishable;
+    return added || host || (own && Object.hasOwn(own, field))
+      ? null
+      : `${list} has no field "${field}"`;
+  },
+  isDate: (list, field) => {
+    const [pack, object] = splitList(list) ?? ["", ""];
+    if (!catalog.packs[pack]) return true;
+    const facts =
+      catalog.packs[pack]?.objects[object]?.fields[field] ??
+      Object.values(catalog.packs).find((p) => p.adds[list]?.[field])?.adds[list]?.[field];
+    return facts?.type === "date" || facts?.type === "datetime";
+  },
+});
 
 /** The pack an item is of, or null for a core page (`core/desk` is core's, not a pack's). */
 function packOf(item: PlaceItem): string | null {
@@ -386,7 +412,7 @@ export function checkProduct(product: Product, catalog: Catalog): ProductIssue[]
   }
 
   issues.push(...checkSlices(menu));
-  issues.push(...checkSideMenu(menu));
+  issues.push(...checkSideMenu(menu, sideFacts(catalog)));
 
   // A pack's suggested place keys onto this product's places.
   for (const [suggested, key] of Object.entries(menu.absorbs ?? {})) {
@@ -881,7 +907,7 @@ export function checkBespokeProduct(
   }
 
   if (menu) issues.push(...checkSlices(menu));
-  if (menu && places.length > 0) issues.push(...checkSideMenu(menu));
+  if (menu && places.length > 0) issues.push(...checkSideMenu(menu, sideFacts(catalog)));
 
   for (const problem of platformProblems(menu?.platform)) issue("platform", problem);
 

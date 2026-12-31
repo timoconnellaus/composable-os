@@ -6,6 +6,30 @@ sidebar:
 editUrl: false
 ---
 
+## record.adultMayKeep
+
+From a tool of the extension that owns it: whether private records of an object kept for adults may be made for a person: the caller, for a customer; for a member of staff, someone they look after now; for a shipped pack's automation, anyone (ADR 2360). Never an age or a date. Read-only.
+
+|  |  |
+| --- | --- |
+| Permission | `records:read` |
+| Risk | `read` |
+| Audiences | `staff`, `customer` |
+| Also | called only from a tool's run (`toolOnly`); host-internal (`hostInternal`); not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `object` | string | yes | min length 1, max length 80, pattern `^[a-z][a-z0-9]*(\.[a-z][a-z0-9]*)?$` | Object: an extension object (`<extension>.<object>`) or a core object |
+| `personId` | string |   | min length 1, max length 64 | Staff: the Person (per_…) |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `may` | boolean | yes |   |   |
+
 ## record.brief
 
 What to say about records in a line or two: each one's title and where it stands (its state or stage), its number and its next appointment when it has them, for a quote or an invoice its total with tax and its dates, and the same of the record it is about (the job a quote is for, the last job of work that is due), with what was paid for that one. A record that is gone, or that the caller may not read, is left out. Read-only.
@@ -93,6 +117,40 @@ Drop the scheduled publish of a record of a publishable object. What is live sta
 | Field | Type | Required | Limits | Description |
 | --- | --- | --- | --- | --- |
 | `cancelled` | string | yes |   | The time it was scheduled for |
+
+## record.certificate
+
+The certificate of one record, such as a level somebody reached: the business's name and logo, the person's name as it is today, what they reached, the day and who gave it. A customer opens their own, and a child's while they are linked. Not found when the business gives no certificate for it. The host draws it as a PDF (`/api/v1/certificates/<object>/<id>.pdf`). Read-only.
+
+|  |  |
+| --- | --- |
+| Permission | `records:read` |
+| Risk | `read` |
+| Audiences | `staff`, `customer` |
+| Also | host-internal (`hostInternal`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `object` | string | yes | min length 1, max length 81 | The object: levels.standing |
+| `id` | string | yes | min length 1, max length 64 |   |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `filename` | string | yes |   |   |
+| `logo` | string or null | yes |   | The business's logo as a data: URL |
+| `pdf` | boolean | yes |   | Whether it can be saved as a PDF. False: it has letters a PDF's fonts lack |
+| `certificate` | object | yes |   |   |
+| `certificate.business` | string | yes |   |   |
+| `certificate.name` | string | yes |   |   |
+| `certificate.says` | string | yes |   | "has passed the grading for" |
+| `certificate.what` | string | yes |   |   |
+| `certificate.on` | string | yes |   | The day, in words |
+| `certificate.by` | string or null | yes |   |   |
+| `certificate.colour` | string or null | yes |   |   |
 
 ## record.compareVersions
 
@@ -656,6 +714,7 @@ Update field values of a record. On extension objects any writable field; on cor
 | `values` | map of any | yes |   | Field values by registry field name (see schema.objects) |
 | `from` | string |   | min length 1, max length 64 | Only move the record if it is still in this state (or stage id), and move it out of it: for a write two people may make at once, such as checking a ticket in. Refused as a conflict (reason not_in_position or moved_meanwhile) when the record has left it. |
 | `while` | string |   | min length 1, max length 64 | Only write if the record is still in this state, and leave it there: for a correction that holds only in one state (why an item is out of service). Refused as a conflict (reason not_in_position) when it is elsewhere, and when it moves before the write commits. |
+| `unchangedSince` | string |   | min length 1, max length 64 | Only write if nobody has changed the record since you read it: its updatedAt, exactly as it was returned. For a write that replaces a whole document made from that copy. An extension's records only. Refused as a conflict (reason changed_meanwhile): read the record again, bring your change to it and write that. |
 
 ### Output
 

@@ -6,6 +6,11 @@
 // (`messageStatements`): the inbound gatekeeper's hook and the customer's chat operations in later
 // steps, the reply operations of staff. Nothing else writes them: `activity.update` refuses them.
 //
+// A person's chats from the app (stage 159, ADR 2193) are conversations too. The one with the
+// business (`kind` `app`) is read and answered here as any other. A private chat with one staff
+// account (`direct`) is left out for everyone, admins and that account included: only the chat
+// operations read it (chat/private.ts).
+//
 // Who reads (decision 4): every staff account holding `inbox:read` (admins, members, viewers);
 // a private conversation, with its messages and notes, only admins and whoever has it. The rule is
 // here once, as SQL over a conversation (`conversationReadable`) and over an activity
@@ -42,7 +47,7 @@ export interface InboxViewer {
   readonly role: Role;
 }
 
-/** Admins read every conversation, private ones included. */
+/** Admins read every conversation of the inbox, those marked private included. */
 export function readsEveryConversation(viewer: InboxViewer): boolean {
   return viewer.role === "admin";
 }
@@ -50,15 +55,17 @@ export function readsEveryConversation(viewer: InboxViewer): boolean {
 /** The viewer may read this conversation: it is not private, or they are an admin or have it. */
 export function mayRead(
   viewer: InboxViewer,
-  row: Pick<ConversationRow, "private_at" | "assignee_id">,
+  row: Pick<ConversationRow, "private_at" | "assignee_id" | "kind">,
 ): boolean {
+  if (row.kind === "direct") return false;
   return row.private_at === null || readsEveryConversation(viewer) || row.assignee_id === viewer.id;
 }
 
 /** SQL over a conversation aliased `alias`: one the viewer may read. */
 export function conversationReadable(viewer: InboxViewer, alias = "c"): RawBuilder<boolean> {
-  if (readsEveryConversation(viewer)) return sql<boolean>`1 = 1`;
-  return sql<boolean>`(${sql.ref(`${alias}.private_at`)} IS NULL OR ${sql.ref(`${alias}.assignee_id`)} = ${viewer.id})`;
+  const inbox = sql`${sql.ref(`${alias}.kind`)} <> 'direct'`;
+  if (readsEveryConversation(viewer)) return sql<boolean>`${inbox}`;
+  return sql<boolean>`${inbox} AND (${sql.ref(`${alias}.private_at`)} IS NULL OR ${sql.ref(`${alias}.assignee_id`)} = ${viewer.id})`;
 }
 
 /**
@@ -69,13 +76,15 @@ export function activityConversationReadable(
   viewer: InboxViewer,
   alias = "a",
 ): RawBuilder<boolean> {
-  if (readsEveryConversation(viewer)) return sql<boolean>`1 = 1`;
-  return sql<boolean>`(${sql.ref(`${alias}.conversation_id`)} IS NULL OR NOT EXISTS (SELECT 1 FROM core_conversation pc WHERE pc.id = ${sql.ref(`${alias}.conversation_id`)} AND pc.private_at IS NOT NULL AND (pc.assignee_id IS NULL OR pc.assignee_id <> ${viewer.id})))`;
+  const hidden = readsEveryConversation(viewer)
+    ? sql``
+    : sql` OR (pc.private_at IS NOT NULL AND (pc.assignee_id IS NULL OR pc.assignee_id <> ${viewer.id}))`;
+  return sql<boolean>`(${sql.ref(`${alias}.conversation_id`)} IS NULL OR NOT EXISTS (SELECT 1 FROM core_conversation pc WHERE pc.id = ${sql.ref(`${alias}.conversation_id`)} AND (pc.kind = 'direct'${hidden})))`;
 }
 
 /** SQL over an activity aliased `alias`: not in any private conversation (for reads as nobody). */
 export function notInPrivateConversation(alias = "a"): RawBuilder<boolean> {
-  return sql<boolean>`(${sql.ref(`${alias}.conversation_id`)} IS NULL OR NOT EXISTS (SELECT 1 FROM core_conversation pc WHERE pc.id = ${sql.ref(`${alias}.conversation_id`)} AND pc.private_at IS NOT NULL))`;
+  return sql<boolean>`(${sql.ref(`${alias}.conversation_id`)} IS NULL OR NOT EXISTS (SELECT 1 FROM core_conversation pc WHERE pc.id = ${sql.ref(`${alias}.conversation_id`)} AND (pc.kind = 'direct' OR pc.private_at IS NOT NULL)))`;
 }
 
 /** The SHA-256 of an address, lower-cased: how an unknown sender's conversation is found again. */
@@ -95,6 +104,9 @@ export interface NewConversation {
   subject?: string | null;
   senderUnverified?: boolean;
   about?: { object: string; id: string } | null;
+  /** A person's chat from the app (chat/private.ts); left out: a conversation of the inbox. */
+  kind?: ConversationRow["kind"];
+  withUserId?: string | null;
   now: string;
 }
 
@@ -126,6 +138,7 @@ export async function newConversationStatement(
       created_at: input.now,
       updated_at: input.now,
       version: 0,
+      ...(input.kind ? { kind: input.kind, with_user_id: input.withUserId ?? null } : {}),
     }),
   };
 }
@@ -152,6 +165,10 @@ export interface NewMessage {
    * message's words: a notice may go out by email or Slack (ADR 0740).
    */
   senderName?: string | null;
+  /** Two may write at once, as in a chat: neither is refused for the other's. */
+  atOnce?: boolean;
+  /** More to set on the conversation with it: who has read it. */
+  set?: { person_read_at?: string };
   now: string;
 }
 
@@ -197,6 +214,7 @@ export async function messageStatements(
     );
   }
   const version = conversation.version + 1;
+  const counted = input.atOnce ? sql<number>`version + 1` : version;
   if (input.direction === "inbound") {
     statements.push(
       db
@@ -207,7 +225,8 @@ export async function messageStatements(
           closed_at: null,
           closed_by: null,
           updated_at: now,
-          version,
+          version: counted,
+          ...input.set,
         })
         .where("id", "=", conversation.id),
     );
@@ -234,7 +253,7 @@ export async function messageStatements(
           last_reply_at: now,
           first_reply_at: sql<string>`coalesce(first_reply_at, ${now})`,
           updated_at: now,
-          version,
+          version: counted,
         })
         .where("id", "=", conversation.id),
     );
@@ -303,6 +322,7 @@ const userRef = z.object({ id: z.string(), name: z.string().nullable() });
 export const conversationSchema = z.object({
   id: z.string(),
   channel: z.enum(CONVERSATION_CHANNELS),
+  app: z.boolean().describe("Their chat from the app: message.send answers it"),
   subject: z.string().nullable(),
   status: z.enum(CONVERSATION_STATUSES),
   person: z
@@ -362,6 +382,7 @@ export function toConversation(row: ConversationListRow, aboutTitle?: string | n
   return {
     id: row.id,
     channel: row.channel,
+    app: row.kind === "app",
     subject: row.subject,
     status: row.status,
     person: row.person_id ? { id: row.person_id, name: row.person_name } : null,

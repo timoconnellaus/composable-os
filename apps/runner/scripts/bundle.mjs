@@ -102,7 +102,11 @@ await writeFile(
 // 5. The packs that may run in the host. Only a pack's own files may be in its module: its source
 //    hash is what says the installed version is this code (src/executor/in-host.ts), so a file
 //    from outside the pack would be code the hash does not cover.
-const IN_HOST_IMPORTS = ["@composable-os/sdk", "@composable-os/sdk/messages"];
+const IN_HOST_IMPORTS = [
+  "@composable-os/sdk",
+  "@composable-os/sdk/messages",
+  "@composable-os/sdk/result-words",
+];
 const inHostDir = join(out, "in-host");
 await rm(inHostDir, { recursive: true, force: true });
 await mkdir(inHostDir, { recursive: true });

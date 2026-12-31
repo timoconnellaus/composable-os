@@ -297,3 +297,9 @@ still moves to "Not now" with no reason given, and nothing stored changes.
 
 A campaign stays the way to send news and offers. Telling people about a change is not a campaign and
 needs no yes (ADR [2480](2480-telling-people-about-a-change-is-a-purpose-of-its-own.md)).
+
+## Amended 2026-12-27: enquiries by themselves, and waits up to 90 days
+
+[ADR 2472](2472-an-enquiry-and-a-first-chat-are-signals.md): an enquiry form and a first chat put a card on the
+board. [ADR 2475](2475-messages-for-the-first-weeks.md): a follow-up may wait up to 90 days (point 6 said a week).
+[ADR 2470](2470-a-free-first-one-booked-by-the-host.md) builds the free class page.

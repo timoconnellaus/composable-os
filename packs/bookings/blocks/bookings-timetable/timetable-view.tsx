@@ -14,6 +14,7 @@ import { Button } from "../ui-button/button.tsx";
 import { EmptyState } from "../ui-empty-state/empty-state.tsx";
 import { ItemSheet } from "../ui-item-sheet/item-sheet.tsx";
 import { PageHeader } from "../ui-page-layout/page-layout.tsx";
+import { PageSkeleton } from "../ui-page-skeleton/page-skeleton.tsx";
 import { Pressable } from "../ui-pressable/pressable.tsx";
 import { ToggleGroup, ToggleGroupItem } from "../ui-toggle-group/toggle-group.tsx";
 import { cn } from "../ui-utils/utils.ts";
@@ -56,7 +57,7 @@ export interface TimetableViewRow {
   /** Struck through, and named by `status`. */
   cancelled: boolean;
   onPress?: () => void;
-  /** "Booked", "Cancelled", "2nd on the waitlist". */
+  /** "Booked", "Cancelled", "2nd in line". */
   status?: string;
   /** Their own (booked, waiting): the status in the brand's colour. */
   mine?: boolean;
@@ -68,8 +69,8 @@ export interface TimetableViewClass {
   name: string;
   /** "Mon 2 Mar, 6:30 pm–7:30 pm". */
   when: string;
-  /** Over the facts: "Cancelled. Mia is away today." */
-  notice?: string | null;
+  /** Over the facts: "Cancelled. Mia is away today.", "A place came free in Spin. Want it?" */
+  notice?: { title: string; line?: string } | null;
   /** `href`: the page of what the value names, the coach's own. */
   facts: (ClassFact & { href?: string })[];
   /** With the actions: what it costs, or what a waitlist does. */
@@ -178,9 +179,7 @@ export function TimetableView({
           }
         />
       ) : loading ? (
-        <p aria-busy="true" className="py-6 text-sm text-muted-foreground">
-          {t("gym.classes.loading")}
-        </p>
+        <PageSkeleton shape="list" label={t("gym.website.timetable")} />
       ) : groups.length === 0 && empty ? (
         <EmptyState
           title={empty.title}
@@ -375,8 +374,9 @@ function OpenedClass({
     >
       {opened.notice ? (
         <Alert>
-          <AlertDescription className="font-medium text-foreground">
-            {opened.notice}
+          <AlertDescription>
+            <p className="font-medium text-foreground">{opened.notice.title}</p>
+            {opened.notice.line ? <p>{opened.notice.line}</p> : null}
           </AlertDescription>
         </Alert>
       ) : null}

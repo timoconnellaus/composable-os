@@ -2,9 +2,12 @@
 // `/dashboards`; none is "Home" any more.
 import { createFileRoute } from "@tanstack/react-router";
 import { TodayPage } from "#/components/today/today-page";
+import { todayReads } from "#/components/today/today-reads";
+import { opensWith } from "#/lib/page-reads";
 
 export const Route = createFileRoute("/_app/")({
-  staticData: { pageWidth: "standard" },
+  staticData: { pageWidth: "standard", skeleton: "cards" },
+  loader: (page) => opensWith(page, todayReads(page.context)),
   component: Today,
 });
 

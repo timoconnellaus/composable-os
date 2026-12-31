@@ -1,9 +1,10 @@
 // Who may approve which pending action (ADRs 0041, 0429, 0480, 0650, 0680, 0691, 0774, 0800,
 // 0833, 0872, 0881): the host's approver rules that read nothing but the action and the approver,
 // in one table. `approval.approve` (and `approval.decide`) refuse with the first rule a target
-// breaks, in this order; Today's "Changes waiting for you" (stage 60, ADR 0874) counts the
-// actions no rule refuses. The roster rule (`assertRosterApprover`, ADRs 0625 and 0626) reads the
-// shift and the approver's grants, so it is kept apart and run between the two halves, as before.
+// breaks, in this order, and a rejection is held to the same rules (ADR 0345, 2026-12-29); Today's
+// "Changes waiting for you" (stage 60, ADR 0874) counts the actions no rule refuses. The roster rule
+// (`assertRosterApprover`, ADRs 0625 and 0626) reads the shift and the approver's grants, so it is
+// kept apart and run between the two halves, as before.
 
 import { jsonColumn } from "@composable-os/db";
 import { ForbiddenError } from "../errors.ts";
@@ -187,7 +188,9 @@ const AFTER_ROSTER: readonly Rule[] = [
     (t) =>
       t.operation === "stock.adjust" ||
       t.operation === "stock.opening" ||
-      t.operation === "stock.countAs",
+      t.operation === "stock.countAs" ||
+      t.operation === "stock.count" ||
+      t.operation === "stock.return",
     "A stock change is approved by a person",
     "stock:adjust",
     "Approving a stock change needs the stock permission (stock:adjust)",
@@ -252,8 +255,8 @@ export function approverRulesAllow(approver: Approver, target: ApproverTarget): 
 
 /**
  * An AI's one-to-one draft from a person's own mailbox (ADR 0678), which only that mailbox's
- * owner may send: approved by anyone else it is skipped, never sent. `approval.approve` and
- * Today's count ask the same question.
+ * owner may send or drop: a decision by anyone else is refused, and it waits. Approving, rejecting
+ * and Today's count ask the same question.
  */
 export function othersPersonalDraft(
   input: { contact?: { personal?: unknown } | null | undefined },

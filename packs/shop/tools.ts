@@ -30,9 +30,13 @@ const stockRow = z.object({
   itemId: z.string().nullable(),
   item: z.string().nullable(),
   category: z.string().nullable(),
-  onHand: z.number().describe("On the shelf now: opening, received and returned, less sold"),
-  held: z.number().describe("Held by orders being paid for"),
-  available: z.number().describe("On hand less held: what can still be sold"),
+  counted: z.boolean().describe("False: nobody counts it, and it is always in stock"),
+  onHand: z
+    .number()
+    .nullable()
+    .describe("On the shelf now: opening, received and returned, less sold. Null: not counted"),
+  held: z.number().nullable().describe("Held by orders being paid for"),
+  available: z.number().nullable().describe("On hand less held: what can still be sold"),
   reorderAt: z.number().nullable(),
   reorderQty: z.number().nullable(),
   low: z.boolean().describe("On hand is at or below the reorder level"),
@@ -94,7 +98,7 @@ export const stockLevels = defineTool({
     return {
       truncated: result.truncated === true,
       variants: rows.map((row) => {
-        const onHand = Number(row.on_hand ?? 0);
+        const onHand = num(row.on_hand);
         const reorderAt = num(row.reorder_at);
         return {
           variantId: String(row.variant_id),
@@ -102,12 +106,13 @@ export const stockLevels = defineTool({
           itemId: text(row.item_id),
           item: text(row.item),
           category: text(row.category),
+          counted: onHand !== null,
           onHand,
-          held: Number(row.held ?? 0),
-          available: Number(row.available ?? 0),
+          held: onHand === null ? null : Number(row.held ?? 0),
+          available: onHand === null ? null : Number(row.available ?? 0),
           reorderAt,
           reorderQty: num(row.reorder_qty),
-          low: reorderAt !== null && onHand <= reorderAt,
+          low: reorderAt !== null && onHand !== null && onHand <= reorderAt,
           supplierId: text(row.supplier_id),
           supplier: text(row.supplier),
         };

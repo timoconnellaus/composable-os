@@ -6,14 +6,15 @@ import type { LevelsHooks } from "@composable-os/pack-levels/client";
 import { t } from "@composable-os/pack-levels/messages";
 import { ChevronRightIcon, PlusIcon } from "lucide-react";
 import { useState } from "react";
+import { FindPerson } from "../levels-parts/find-person.tsx";
 import { LevelGroups } from "../levels-parts/groups.tsx";
 import { type PersonHooks, PersonLevelsView } from "../levels-parts/person-view.tsx";
 import { Button } from "../ui-button/button.tsx";
 import { EmptyState } from "../ui-empty-state/empty-state.tsx";
-import { Field, FieldError, FieldLabel } from "../ui-field/field.tsx";
-import { Input } from "../ui-input/input.tsx";
+import { FieldError } from "../ui-field/field.tsx";
 import { ItemButton, ItemContent, ItemDescription, ItemTitle } from "../ui-item/item.tsx";
 import { PageHeader } from "../ui-page-layout/page-layout.tsx";
+import { PageSkeleton } from "../ui-page-skeleton/page-skeleton.tsx";
 import {
   Select,
   SelectContent,
@@ -25,48 +26,6 @@ import { DockPanel, SideDock } from "../ui-side-dock/side-dock.tsx";
 
 type Hooks = PersonHooks & Pick<LevelsHooks, "useSets" | "usePeople" | "useFind">;
 type Open = { kind: "person"; id: string; name: string } | { kind: "add" };
-
-function FindPerson({
-  levels,
-  onPick,
-}: {
-  levels: Pick<LevelsHooks, "useFind">;
-  onPick: (person: { id: string; name: string }) => void;
-}) {
-  const [typed, setTyped] = useState("");
-  const found = levels.useFind(typed);
-  const people = typed.trim().length > 1 ? found.data?.people : undefined;
-  return (
-    <div className="grid gap-4">
-      <Field>
-        <FieldLabel>{t("levels.findPerson")}</FieldLabel>
-        <Input
-          type="search"
-          autoComplete="off"
-          value={typed}
-          onChange={(e) => setTyped(e.target.value)}
-        />
-      </Field>
-      <div role="status">
-        {people && !people.length ? <p className="text-sm">{t("levels.findNone")}</p> : null}
-      </div>
-      {people?.length ? (
-        <ul className="overflow-hidden rounded-lg border">
-          {people.map((person) => (
-            <li key={person.id} className="border-t first:border-t-0">
-              <ItemButton variant="default" className="rounded-none" onClick={() => onPick(person)}>
-                <ItemContent>
-                  <ItemTitle>{person.name || t("levels.noName")}</ItemTitle>
-                  {person.email ? <ItemDescription>{person.email}</ItemDescription> : null}
-                </ItemContent>
-              </ItemButton>
-            </li>
-          ))}
-        </ul>
-      ) : null}
-    </div>
-  );
-}
 
 const skillLine = (row: { doneOn: string; runsOut: string | null; counts: boolean }) => {
   if (!row.counts && row.runsOut) return t("levels.ranOut", { day: formatDay(row.runsOut) });
@@ -82,7 +41,7 @@ export function LevelsPeople({ levels, recordId }: { levels: Hooks; recordId?: s
   const every = sets.data?.sets ?? [];
   const set = every.find((s) => s.id === picked) ?? every[0];
   const asked = levels.usePeople(set?.id ?? null);
-  if (sets.isPending) return <p aria-busy="true">{t("levels.loading")}</p>;
+  if (sets.isPending) return <PageSkeleton shape="list" label={t("levels.levels")} />;
   if (sets.error || !sets.data) return <FieldError>{t("levels.notLoaded")}</FieldError>;
   const { groups = [], skill = [] } = asked.data ?? {};
   const none = asked.data && !groups.length && !skill.length;
@@ -131,7 +90,7 @@ export function LevelsPeople({ levels, recordId }: { levels: Hooks; recordId?: s
         {set ? null : (
           <EmptyState title={t("levels.noneSetUp")} description={t("levels.noSetsHow")} />
         )}
-        {set && asked.isPending ? <p aria-busy="true">{t("levels.loading")}</p> : null}
+        {set && asked.isPending ? <PageSkeleton shape="list" label={t("levels.levels")} /> : null}
         {asked.error ? <FieldError>{t("levels.notLoaded")}</FieldError> : null}
         {none ? (
           <EmptyState title={t(set?.kind === "skill" ? "levels.nobodySkill" : "levels.nobody")} />

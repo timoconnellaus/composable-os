@@ -2,8 +2,15 @@
   "name": "levels-native-mine",
   "pack": "levels",
   "skin": "native",
-  "operations": ["x.levels.mine"],
-  "files": ["my-levels.tsx", "LICENSE"],
+  "operations": [
+    "x.levels.mine",
+    "x.levels.myGradings",
+    "x.levels.answerInvitation",
+    "x.levels.nextClasses",
+    "record.certificate"
+  ],
+  "screens": ["training"],
+  "files": ["certificate-screen.tsx", "gradings.tsx", "mark.tsx", "my-levels.tsx", "LICENSE"],
   "dependsOn": ["native-base"],
   "packages": {
     "@composable-os/pack-levels": "*",

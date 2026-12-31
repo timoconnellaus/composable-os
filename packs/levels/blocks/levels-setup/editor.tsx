@@ -253,6 +253,27 @@ export function LevelsEditor({
                 onCheckedChange: (parentsSee: boolean) => change({ parentsSee }),
               }}
             />
+            {lone ? null : (
+              <>
+                <SettingSentence
+                  control="switch"
+                  before={t("levels.inviteItself")}
+                  switchProps={{
+                    checked: form.inviteWhen === "itself",
+                    onCheckedChange: (on: boolean) =>
+                      change({ inviteWhen: on ? "itself" : "staff" }),
+                  }}
+                />
+                <SettingSentence
+                  control="switch"
+                  before={t("levels.certificates")}
+                  switchProps={{
+                    checked: form.certificate,
+                    onCheckedChange: (certificate: boolean) => change({ certificate }),
+                  }}
+                />
+              </>
+            )}
           </div>
           <div ref={panel} className="min-w-0 scroll-mt-4">
             {lone ? (

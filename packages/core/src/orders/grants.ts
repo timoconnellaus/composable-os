@@ -15,6 +15,8 @@
 // again, so the declaration's checks (packages/sdk/src/sellable.ts) keep a grant from failing.
 
 import { moveOrigins } from "@composable-os/sdk";
+import { lastMoment } from "../allowance/starts.ts";
+import { samePeople } from "../customers/accounts.ts";
 import { NotFoundError, ValidationError } from "../errors.ts";
 import { FIELD_TYPE_REGISTRY, formulaFromStorage } from "../fields/field-types.ts";
 import { getObject, listObjects } from "../fields/index.ts";
@@ -25,11 +27,22 @@ import type { HandlerContext } from "../operation.ts";
 import { createRecord, updateRecord } from "../operations/record.ts";
 import { viewColumnOf } from "../records/columns.ts";
 import { jsonList } from "../records/common.ts";
-import { type MoveHook, onRecordMove } from "../records/lifecycle.ts";
+import { type MoveHook, onRecordMove } from "../records/move-hooks.ts";
 import type { MarkSource } from "../routine-mail/marks.ts";
 import { loadGeneralSettings } from "../settings.ts";
-import { addLocalDays, localParts, wallClockToIso } from "../time/local.ts";
+import { addLocalLength } from "../subscriptions/terms.ts";
+import {
+  addLocalDays,
+  localDateStart,
+  localDay,
+  localParts,
+  parseLocalDate,
+  wallClockToIso,
+} from "../time/local.ts";
 import { type AnyRow, orgReader, visibleSource } from "../visibility/index.ts";
+import { countGuestLink, mailGuestLink } from "./guest-links.ts";
+import { hadOnce, onceEveryOf, releaseOver } from "./had-once.ts";
+import { peopleOnLine, personOfPlace } from "./people.ts";
 import { viewRow } from "./sellable.ts";
 import { currencyDecimals } from "./settings.ts";
 import { endedValues, grantUpfront, planGrantFor } from "./upfront.ts";
@@ -53,6 +66,8 @@ interface LineRow {
   title: string;
   quantity: number;
   unit_price: number;
+  /** The first day its buyer picked (ADR 2420). */
+  first_day?: string | null;
 }
 
 /** A field's value as a record holds it, read from a row of the object's view. */
@@ -100,14 +115,23 @@ export async function validFrom(
   granted: ObjectDefinition,
   valid: NonNullable<GrantDefinition["valid"]>,
   itemValue: (field: string) => unknown,
+  /** The first day its buyer, or staff giving it by hand, picked (`YYYY-MM-DD`). */
+  firstDay: string | null = null,
 ): Promise<Record<string, unknown>> {
   const zone = (await loadGeneralSettings(ctx.db)).timezone || "UTC";
   const typeOf = (field: string) => granted.fields.find((f) => f.name === field)?.fieldType;
   const local = localParts(ctx.now, zone);
   const out: Record<string, unknown> = {};
   if (valid.from) out[valid.from] = typeOf(valid.from) === "date" ? local.date : ctx.now;
-  const raw = valid.days ? itemValue(valid.days.slice("item.".length)) : null;
-  const days = typeof raw === "number" && Number.isFinite(raw) && raw > 0 ? Math.floor(raw) : null;
+  const whole = (source: string | undefined) => {
+    const raw = source ? itemValue(source.slice("item.".length)) : null;
+    return typeof raw === "number" && Number.isFinite(raw) && raw > 0 ? Math.floor(raw) : null;
+  };
+  const days = whole(valid.days);
+  const starts = valid.starts ? itemValue(valid.starts.slice("item.".length)) : null;
+  if (firstDay || (typeof starts === "string" && starts)) {
+    return wholeDays({ firstDay, starts, days, startWithin: whole(valid.startWithin) });
+  }
   if (valid.until && days) {
     if (typeOf(valid.until) === "date") {
       const d = addLocalDays(local, days - 1);
@@ -126,6 +150,45 @@ export async function validFrom(
     }
   }
   return out;
+
+  /** Counted in whole days, ending at midnight (stage 182, ADR 2420). */
+  function wholeDays(of: {
+    firstDay: string | null;
+    starts: unknown;
+    days: number | null;
+    startWithin: number | null;
+  }): Record<string, unknown> {
+    const date = (field: string) => typeOf(field) === "date";
+    // Not started: `until` is the last moment it can be. With no days there is nothing to count.
+    if (!of.firstDay && of.days && of.starts !== "bought") {
+      const last = of.startWithin
+        ? localDay(addLocalMonths(ctx.now, of.startWithin, zone), zone)
+        : null;
+      return {
+        ...(valid.from ? { [valid.from]: null } : {}),
+        ...(valid.until
+          ? { [valid.until]: last ? (date(valid.until) ? last.date : lastMoment(last.to)) : null }
+          : {}),
+      };
+    }
+    // A day picked before it was paid for that has gone by since: from today.
+    const first = of.firstDay && of.firstDay > local.date ? of.firstDay : local.date;
+    const start = localDateStart(parseLocalDate(first) ?? local, zone);
+    const end = of.days ? localDay(start, zone, of.days - 1) : null;
+    return {
+      ...(valid.from
+        ? { [valid.from]: date(valid.from) ? first : new Date(start).toISOString() }
+        : {}),
+      ...(valid.until && end
+        ? { [valid.until]: date(valid.until) ? end.date : lastMoment(end.to) }
+        : {}),
+    };
+  }
+}
+
+/** The same local time `months` later, or the last day of a shorter month. */
+function addLocalMonths(at: string, months: number, zone: string): string {
+  return addLocalLength(at, { unit: "months", count: months }, null, zone);
 }
 
 /**
@@ -156,8 +219,17 @@ export async function handGrantValues(
   if (!itemRow) throw new NotFoundError(item.name, itemId);
   const out = { ...values };
   if (grants.valid) {
-    const valid = await validFrom(ctx, granted, grants.valid, (field) =>
-      grantFieldValue(item, itemRow, field),
+    // Staff may say its first day (a pass that follows another): what they send is a moment on it.
+    const asked = grants.valid.from ? values[grants.valid.from] : undefined;
+    const { timezone } = await loadGeneralSettings(ctx.db);
+    const firstDay =
+      typeof asked === "string" && asked ? localParts(asked, timezone || "UTC").date : null;
+    const valid = await validFrom(
+      ctx,
+      granted,
+      grants.valid,
+      (field) => grantFieldValue(item, itemRow, field),
+      firstDay,
     );
     for (const key of [grants.valid.from, grants.valid.until]) {
       if (key) out[key] = valid[key] ?? null;
@@ -173,21 +245,19 @@ export async function handGrantValues(
         reason: "no_person",
       });
     }
-    const had = await ctx.db
-      .selectFrom("core_sellable_once")
-      .select("state")
-      .where("person_id", "=", personId)
-      .where("object_type", "=", item.name)
-      .where("state", "in", ["held", "used"])
-      .executeTakeFirst();
+    const every = onceEveryOf(item, (field) => grantFieldValue(item, itemRow, field));
+    const { had, over } = await hadOnce(ctx, [personId], item.name, every);
     if (had) {
       throw new ValidationError(
         had.state === "used"
-          ? "This is one per person, and this person has had theirs"
+          ? had.again
+            ? `This is once every ${every} months, and this person can have the next from ${had.again}`
+            : "This is one per person, and this person has had theirs"
           : "This is one per person, and an order for this person's is waiting to be paid",
         { rule: "once_per_person", reason: had.state },
       );
     }
+    releaseOver(ctx, over);
     // Refused by the unique index if another write took it a moment before. Checked for this
     // Person only, not for those sharing a folded address (ADR 0692): giving one by hand is a
     // person's deliberate act (a family sharing one mailbox), and it still counts for the others.
@@ -222,7 +292,15 @@ async function makeGranted(
   grants: GrantDefinition,
   granted: ObjectDefinition,
   line: Omit<LineRow, "id"> & { id: string | null },
-  order: { id: string | null; personId: unknown; email: unknown; currency: string },
+  order: {
+    id: string | null;
+    personId: unknown;
+    email: unknown;
+    currency: string;
+    free?: boolean | undefined;
+  },
+  /** Who holds each unit, where the line says who each is for (ADR 2433). Null: nobody. */
+  holders: readonly (string | null | undefined)[] = [],
 ): Promise<{ id: string; code: string | null }[]> {
   const sources = Object.values(grants.set);
   const itemRow =
@@ -231,15 +309,24 @@ async function makeGranted(
       : undefined;
   // When it is valid (ADR 0511): from now, for the item's days, in the organisation's zone.
   const valid = grants.valid
-    ? await validFrom(ctx, granted, grants.valid, (field) => grantFieldValue(item, itemRow, field))
+    ? await validFrom(
+        ctx,
+        granted,
+        grants.valid,
+        (field) => grantFieldValue(item, itemRow, field),
+        line.first_day ?? null,
+      )
     : {};
-  const from = (source: string): unknown => {
+  const from = (source: string, unit: number): unknown => {
     if (source === "item") return line.record_id;
     if (source.startsWith("item.")) return grantFieldValue(item, itemRow, source.slice(5));
     if (source === "order") return order.id;
-    if (source === "order.person") return order.personId;
+    if (source === "order.person") {
+      return holders[unit] === undefined ? order.personId : holders[unit];
+    }
     if (source === "order.email") return order.email;
     if (source === "line") return line.id;
+    if (source === "free") return order.free === true;
     if (source === "line.title") return line.title;
     if (source === "line.unitPrice")
       return line.unit_price / 10 ** currencyDecimals(order.currency);
@@ -254,7 +341,7 @@ async function makeGranted(
         code = newGrantCode();
         values[target] = code;
       } else {
-        values[target] = from(source);
+        values[target] = from(source, unit);
       }
     }
     // Who stands behind the granted record's values (ADR 0590): what it copies from the item
@@ -298,8 +385,14 @@ async function makeGranted(
  */
 export async function grantItem(
   ctx: HandlerContext,
-  gift: { object: string; id: string; title: string },
-  to: { personId: string | null; email: string | null; orderId?: string | null | undefined },
+  gift: { object: string; id: string; title: string; firstDay?: string | undefined },
+  to: {
+    personId: string | null;
+    email: string | null;
+    orderId?: string | null | undefined;
+    /** Taken free, or given with a plan: said on it where its grant asks (`free`). */
+    free?: boolean;
+  },
 ): Promise<string | null> {
   const item = getObject(gift.object);
   const grants = item?.sellable?.grants;
@@ -318,10 +411,73 @@ export async function grantItem(
       title: gift.title,
       quantity: 1,
       unit_price: 0,
+      ...(gift.firstDay ? { first_day: gift.firstDay } : {}),
     },
-    { id: to.orderId ?? null, personId: to.personId, email: to.email, currency: "" },
+    { id: to.orderId ?? null, personId: to.personId, email: to.email, currency: "", free: to.free },
   );
   return made?.id ?? null;
+}
+
+/**
+ * When each of `ids` was last given to any of `people`, however they came by it: paid for, by hand
+ * or with a plan. What came with a plan is in no row of `core_sellable_once`, so what is each once
+ * a person asks here too (`giveAlso`, and `free.ts`).
+ */
+export async function givenBefore(
+  db: HandlerContext["db"],
+  item: ObjectDefinition,
+  ids: readonly string[],
+  people: ReturnType<typeof samePeople> | string[],
+): Promise<Map<string, string>> {
+  const grants = item.sellable?.grants;
+  const granted = grants ? getObject(grants.object) : undefined;
+  const column = (source: string) => {
+    const name = Object.entries(grants?.set ?? {}).find(([, s]) => s === source)?.[0];
+    const found = granted?.fields.find((f) => f.name === name);
+    return found ? viewColumnOf(found) : null;
+  };
+  const [person, of] = [column("order.person"), column("item")];
+  if (!granted || !person || !of || !ids.length) return new Map();
+  // biome-ignore lint/suspicious/noExplicitAny: the source is a registry-driven view, not a key of the typed schema.
+  const rows = (await (db as any)
+    .selectFrom(visibleSource(orgReader(db), granted))
+    .select([of, "created_at"])
+    .where(person, "in", people)
+    .where(of, "in", [...ids])
+    .orderBy("created_at", "asc")
+    .execute()) as AnyRow[];
+  return new Map(rows.map((row) => [String(row[of]), String(row.created_at)]));
+}
+
+/**
+ * Gives what comes free with a plan (`grants.also`, ADR 2474), in the batch that makes the plan's
+ * own grant. Each once a person: one of the same thing they hold or held already is not given
+ * again, so leaving and joining gives no second.
+ */
+export async function giveAlso(
+  ctx: HandlerContext,
+  plan: ObjectDefinition,
+  planRow: AnyRow | undefined,
+  personId: string | null,
+): Promise<void> {
+  const also = plan.sellable?.recurring?.grants?.also;
+  const field = also ? plan.fields.find((f) => f.name === also) : undefined;
+  const item = field?.options?.to ? getObject(field.options.to) : undefined;
+  if (!also || !item?.sellable?.grants || !personId) return;
+  const ids = grantFieldValue(plan, planRow, also);
+  if (!Array.isArray(ids) || !ids.length) return;
+  const had = await givenBefore(ctx.db, item, ids.map(String), samePeople(ctx.db, personId));
+  for (const id of new Set(ids.map(String))) {
+    if (had.has(id)) continue;
+    const row = await readGrantItem(ctx, item, id);
+    if (!row) continue;
+    const title = item.titleField ? grantFieldValue(item, row, item.titleField) : null;
+    await grantItem(
+      ctx,
+      { object: item.name, id, title: typeof title === "string" && title ? title : item.label },
+      { personId, email: null, free: true },
+    );
+  }
 }
 
 async function grant(
@@ -343,7 +499,7 @@ async function grant(
     !onceRows.some((r) => r.object_type === object && r.state !== "released");
   const lines = (await ctx.db
     .selectFrom("core_order_line")
-    .select(["id", "object_type", "record_id", "title", "quantity", "unit_price"])
+    .select(["id", "object_type", "record_id", "title", "quantity", "unit_price", "first_day"])
     .where("order_id", "=", orderId)
     .orderBy("position")
     .execute()) as LineRow[];
@@ -353,6 +509,8 @@ async function grant(
   // Who holds what it grants: the child a parent bought it for (ADR 2231), else who bought it.
   const holder = typeof order.forPersonId === "string" ? order.forPersonId : payer;
   await grantUpfront(ctx, orderId, { payer, holder });
+  /** Guests made a Person in this batch, by address: one on two lines is one person. */
+  const guests = new Map<string, string | null>();
   for (const line of lines) {
     const item = getObject(line.object_type);
     const grants = item?.sellable?.grants;
@@ -378,13 +536,37 @@ async function grant(
         .executeTakeFirst();
       if (!delivery || delivery.kind === "here") continue;
     }
-    const made = await makeGranted(ctx, item, grants, granted, line, {
-      id: orderId,
-      personId: holder,
-      email: order.email ?? null,
-      currency,
-    });
-    for (const { id, code } of made) {
+    const people = await peopleOnLine(ctx.db, line.id);
+    const holders: (string | null | undefined)[] = [];
+    for (const person of people) {
+      const who = await personOfPlace(ctx, person, guests);
+      // An address that leads to nobody here gives a ticket with no holder. The buyer's own would
+      // tell them so.
+      holders[person.unit] = who ?? (person.kind === "guest" && person.email ? null : undefined);
+    }
+    const made = await makeGranted(
+      ctx,
+      item,
+      grants,
+      granted,
+      line,
+      { id: orderId, personId: holder, email: order.email ?? null, currency },
+      holders,
+    );
+    for (const [unit, { id, code }] of made.entries()) {
+      const place = people.find((person) => person.unit === unit);
+      if (place) {
+        ctx.write(
+          ctx.db
+            .updateTable("core_order_person")
+            .set({ person_id: holders[unit] ?? null, object_type: granted.name, record_id: id })
+            .where("id", "=", place.id),
+        );
+        // A guest with an address is sent their own link, to sign for themselves.
+        const guest = place.kind === "guest" && place.email ? holders[unit] : null;
+        if (guest) await mailGuestLink(ctx, place, guest);
+        else if (place.kind === "guest" && place.email) countGuestLink(ctx, place);
+      }
       ctx.write(
         ctx.db.insertInto("core_order_grant").values({
           object_type: granted.name,

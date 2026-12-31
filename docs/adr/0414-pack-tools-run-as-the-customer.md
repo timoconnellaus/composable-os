@@ -7,6 +7,9 @@ Amended 2026-12-25 by [ADR 2030](2030-records-only-their-customer-and-their-coac
 the object keeps private, a tool's `customerFields` may also set a read-only field after the record is
 made, since nobody else writes it.
 
+Amended 2026-12-26 by [ADR 2192](2192-alerts-for-a-chat.md): `automationsToo` opens a tool-only staff
+operation to a pack's automations too.
+
 ## Context
 ADR 0402 decided that a customer changes records only through a tool a pack opens to them. A
 tool is extension code. Until now extension code called operations as the extension, with the

@@ -8,6 +8,7 @@ import { queueEraseAllowances } from "../allowance/people.ts";
 import { queueEraseVisits } from "../door/people.ts";
 import { ValidationError } from "../errors.ts";
 import { mediaObject } from "../fields/media.ts";
+import { queueEraseGuests } from "../guests/people.ts";
 import { conversationsOf, eraseConversationStatements } from "../inbox/index.ts";
 import { eraseJourneyStatements } from "../journeys/entries.ts";
 import { queueEraseMeasures } from "../journeys/measures.ts";
@@ -31,6 +32,7 @@ import { deleteFilesOfNotes } from "../records/files.ts";
 import { queueEraseLinks } from "../records/person-links.ts";
 import { queueEraseRestricted } from "../records/restricted.ts";
 import { visibleTable } from "../visibility/index.ts";
+import { queueEraseWarnings } from "../warnings/people.ts";
 
 /**
  * Everything in Trash: what trash.list shows, the UI can restore, and trash.purge hard-deletes
@@ -312,6 +314,10 @@ export const trashPurge = defineOperation({
       ctx,
       purged.filter((r) => r.object === "person").map((r) => r.id),
     );
+    queueEraseWarnings(
+      ctx,
+      purged.filter((r) => r.object === "person").map((r) => r.id),
+    );
     // And what they were told (stage 188, ADR 2480).
     queueEraseNotices(
       ctx,
@@ -321,6 +327,12 @@ export const trashPurge = defineOperation({
     queueEraseVisits(
       ctx,
       purged.filter((r) => r.object === "person").map((r) => r.id),
+    );
+    // Who they brought, and who brought them (stage 181).
+    queueEraseGuests(
+      ctx,
+      purged.filter((r) => r.object === "person").map((r) => r.id),
+      [],
     );
     // A purged Person's conversations go with their messages and notes, as an erased Person's do
     // (ADR 0740): there is nobody left to continue them with.

@@ -152,9 +152,9 @@ describe("who can book, on a class type's page", () => {
   it("has anyone book it until it is staff only, or asked for", async () => {
     const saved = await page();
     await choose("Who books it", "staff only");
-    expect(saved()).toEqual({ staffOnly: true, askFirst: false });
+    expect(saved()).toEqual({ staffOnly: true, askFirst: false, turnUp: false });
     await choose("Who books it", "customers, once staff say yes");
-    expect(saved()).toEqual({ staffOnly: false, askFirst: true });
+    expect(saved()).toEqual({ staffOnly: false, askFirst: true, turnUp: false });
     await says("press Yes or No on Today");
   });
 

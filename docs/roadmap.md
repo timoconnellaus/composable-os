@@ -1,8 +1,8 @@
 # Roadmap
 
-Each stage runs as: **interview** (agree how it works) → **spec** in `docs/stages/NN-name.md` → a
-**build session** in its own worktree → review → merge. Stages are usable on their own and reduce
-risk for the next.
+A feature starts with a PRD and its screens ([`AGENTS.md`](../AGENTS.md), How a feature is built).
+Then each stage of its build is a **spec** in `docs/stages/NN-name.md` → a **build session** in its
+own worktree → review → merge. Stages are usable on their own and reduce risk for the next.
 
 A stage's row gives its state at the time its spec was agreed. Step-by-step progress is in the
 spec's Status section (`docs/stages/NN-*.md`), which each build step updates; build steps do not
@@ -255,6 +255,8 @@ Each spec still needs the owner's agreement before it is built.
 | 145 | Opening hours, staffed hours and special days | A business says when it is open, when someone is on and what is different on a public holiday; its rooms, app and website read the same hours, and a day closed on the timetable is a special day here ([spec](stages/145-opening-hours.md)) | agreed by the owner 2026-12-25; in progress |
 | 157 | Needs | A class type, a one to one, a plan, a pass or the door can need a level or a skill first. People without it are told what they need and how to get it; a class can also be asked for first ([spec](stages/157-needs.md)) | agreed by the owner 2026-12-25; built |
 | 169 | Getting in | A member presses Get in on their phone and sees the door code, or why the door won't open yet and what to do. A check-in tablet and the front desk ask the same question, and everyone who comes in leaves one visit ([spec](stages/169-getting-in.md)) | agreed by the owner 2026-12-25; built; doors that open themselves are later |
+| 177 | Health answers that hold | For each health question the gym chooses what a yes does: tells the people who read answers, holds bookings and the door until they have read it, or until a doctor's letter, which the member sends from the app; the first payment waits for the day they can train ([spec](stages/177-health-answers-that-hold.md)) | agreed by the owner 2026-12-25; built, switched off until a lawyer has looked (issue #1155) |
+| 190 | Linked doors | A door that opens by itself for whoever may come in: from the member's phone at the door, a card, a fob or a code of their own, with the internet down too. Staff turn doors on, give out and stop cards, and see when more than one person came in on one entry. Built against a made-up lock company ([spec](stages/190-linked-doors.md)) | agreed by the owner 2026-12-25; built; no real lock tried |
 
 ### Dependencies
 

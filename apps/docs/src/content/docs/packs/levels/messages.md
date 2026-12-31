@@ -10,7 +10,10 @@ Routine mail is email about this pack's records that the host sends without a pe
 
 ## Routine message kinds
 
-This pack sends no routine mail.
+| Kind | Label | About | When and to whom | Values it fills |
+| --- | --- | --- | --- | --- |
+| `gradingInvitation` | Invitations to a grading | `invitation` | When somebody is invited to a grading: the level they are ready for, and when it is. To the customer and their parents or guardians. | `grading`, `short`, `when`, `level`, `mark` |
+| `gradingResult` | Grading results | `result` | When somebody passes a level, and a note staff share on a grading, once. To the customer and, where parents see the levels, their parents or guardians. | `level`, `mark`, `note` |
 
 ## Journey signals
 

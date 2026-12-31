@@ -99,3 +99,9 @@ abuse check between. A door inside the Forms pack would need a second one for Re
   submission's host-only fields.
 - The Forms pack declares no public scope on its form, though this ADR allowed one: a `when` cannot
   say who may answer, so the public reads a form only through the door.
+
+## Amended 2026-12-27: two more ways through the door
+
+[ADR 2470](2470-a-free-first-one-booked-by-the-host.md): `intake.firstBook` lets a visitor make one booking, free,
+through the same checks. [ADR 2476](2476-a-form-in-account-and-a-task-for-each-answer.md): a form object may name
+the field that shows its forms in Account.

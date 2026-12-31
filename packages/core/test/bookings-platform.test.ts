@@ -639,6 +639,8 @@ describe("state.resolve", () => {
     ).toEqual({
       state: "cancelled",
       label: "cancelled",
+      adultToo: null,
+      guests: [],
       from: "booked",
       until: new Date(T + 3 * 60 * MINUTE).toISOString(),
     });
@@ -677,6 +679,7 @@ describe("create-only customer fields", () => {
       reader: { db: context(admin).db.query, principal },
       host: {} as never,
       mark: () => {},
+      markHost: () => {},
     };
     for (const values of [{ klass: "rec_other" }, { holder: "rec_pass" }]) {
       await expect(updateVisible(writer, BOOKING, "rec_x", values)).rejects.toMatchObject({

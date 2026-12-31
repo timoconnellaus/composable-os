@@ -212,6 +212,15 @@ describe("a pressed alert", () => {
     });
   });
 
+  it("opens Training for an invitation to a grading and how it went", () => {
+    for (const object of ["levels.invitation", "levels.result"]) {
+      expect(alertLink({ ...open, object }, ["home", "training"] as const)).toEqual({
+        tab: "training",
+        at: "bk_9f-2",
+      });
+    }
+  });
+
   it("opens the app and no more for anything else", () => {
     for (const request of [
       {},

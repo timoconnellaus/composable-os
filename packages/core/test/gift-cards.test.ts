@@ -212,6 +212,9 @@ describe("its code", () => {
   it("can be guessed 20 times, then that member is refused, the right code too", async () => {
     const { code } = await sentCode();
     const guesser = await h.buyer();
+    // Every guess at one moment: they are counted in fixed quarter-hours (guesses.ts), and a count
+    // that ran across the quarter on the real clock would start again.
+    const moment = new Date();
     const limits = {
       read: memoryRateLimit(10_000),
       write: memoryRateLimit(10_000),
@@ -225,6 +228,7 @@ describe("its code", () => {
         integrations: h.mail.runtime,
         publicLimits: limits,
         clientAddress: { key: "wifi", shared: false },
+        clock: () => moment,
       });
     const attempt = (typed: string, principal = guesser.principal) =>
       run("giftCard.add", { code: typed }, limited(principal));

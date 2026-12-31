@@ -30,6 +30,7 @@ import {
   DialogTitle,
 } from "../ui-dialog/dialog.tsx";
 import { Field, FieldError, FieldLabel } from "../ui-field/field.tsx";
+import { PageSkeleton } from "../ui-page-skeleton/page-skeleton.tsx";
 import { QueueGroup, RowAction, WorkRow } from "../ui-queue/queue.tsx";
 import { Switch } from "../ui-switch/switch.tsx";
 
@@ -260,12 +261,13 @@ export function ChangeDialog({
           <section className="grid gap-2" aria-label={t("gym.repeat.changeTime")}>
             <h3 className="text-sm font-medium">{t("gym.repeat.changeTime")}</h3>
             {change.problem ? <FieldError>{change.problem}</FieldError> : null}
+            {change.guests && change.classes.length ? (
+              <p className="text-sm text-muted-foreground">{change.guests}</p>
+            ) : null}
             {change.failed ? (
               <FieldError>{t("gym.repeat.noAnswer")}</FieldError>
             ) : change.loading ? (
-              <p aria-busy="true" className="text-sm text-muted-foreground">
-                {t("gym.repeat.changeLoading")}
-              </p>
+              <PageSkeleton inPage shape="list" label="other times" />
             ) : change.classes.length ? (
               <ul className="grid divide-y rounded-lg border">
                 {change.classes.map((klass) => {

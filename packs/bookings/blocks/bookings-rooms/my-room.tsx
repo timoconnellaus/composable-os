@@ -90,6 +90,7 @@ export function MyRoomPage({
         line={[`${one.minutes} min`, people].filter(Boolean).join(" · ")}
         problem={run.problem}
       >
+        {run.guests ? <p className="text-muted-foreground text-sm">{run.guests}</p> : null}
         <RoomTimes
           run={run}
           prices={one.owes !== null && !one.included && pricesDiffer(run.days)}
@@ -176,7 +177,9 @@ export function MyRoomPage({
         <DialogContent>
           <DialogHeader>
             <DialogTitle>{t("gym.oneToOne.cancelThis")}</DialogTitle>
-            <DialogDescription>{t("gym.room.cancelLine")}</DialogDescription>
+            <DialogDescription>
+              {[t("gym.room.cancelLine"), run.guests].filter(Boolean).join(" ")}
+            </DialogDescription>
           </DialogHeader>
           <DialogFooter>
             <Button

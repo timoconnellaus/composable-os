@@ -11,7 +11,16 @@
     "location.values.set",
     "needs.choices"
   ],
-  "files": ["setup.tsx", "edit.tsx", "at-locations.tsx", "draft.ts", "preview.tsx", "LICENSE"],
+  "files": [
+    "setup.tsx",
+    "edit.tsx",
+    "at-locations.tsx",
+    "draft.ts",
+    "preview.tsx",
+    "cancelling.tsx",
+    "cancel-draft.ts",
+    "LICENSE"
+  ],
   "dependsOn": [
     "ui-alert",
     "ui-button",
@@ -22,6 +31,7 @@
     "ui-item",
     "ui-needs-pick",
     "ui-page-layout",
+    "ui-page-skeleton",
     "ui-picker",
     "ui-select",
     "ui-setting-sentence",

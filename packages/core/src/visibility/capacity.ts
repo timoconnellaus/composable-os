@@ -13,13 +13,20 @@
 // given to everyone who may ask about its places (stage 96 step 7, for the owner's review). With
 // `show: "exact"` they are also told how many places it has, and, when what takes its places
 // declares requests (a booking's cancel), until when each enters its first state (in time).
-import { moveOrigins } from "@composable-os/sdk";
+import { moveOrigins, type WaitlistWay } from "@composable-os/sdk";
 import type { Kysely } from "kysely";
+import { keptBack } from "../capacity/keeps.ts";
 import { waitlistOf } from "../capacity/waitlist.ts";
+import { waitlistWay } from "../capacity/waitlist-offers.ts";
 import { NotFoundError } from "../errors.ts";
 import { getObject, listObjects } from "../fields/index.ts";
 import type { CapacityDefinition, ObjectDefinition } from "../fields/types.ts";
-import { boundMoment, extensionSettingValues, pathReader } from "../records/windows.ts";
+import {
+  boundMoment,
+  extensionSettingValues,
+  pathReader,
+  windowNumber,
+} from "../records/windows.ts";
 import { unknownObject } from "./customer.ts";
 import { givesFacts } from "./gives.ts";
 import {
@@ -123,6 +130,16 @@ export interface WaitlistFacts {
   waiting: number;
   /** When the waitlist stops moving people in; null when it cannot be worked out. */
   closesAt: string | null;
+  /**
+   * Only where places may be offered (ADR 2250), what a business chose for this record: what
+   * happens to a place that comes free, how long somebody asked has to say yes, the most who may
+   * wait (null: no limit) and how long somebody moved in late may cancel for free (null: no longer
+   * than anyone).
+   */
+  way?: WaitlistWay;
+  answerMinutes?: number | null;
+  most?: number | null;
+  freeMinutes?: number | null;
 }
 
 /** The waitlist on `name`'s places (the claimant object that waits for them), read as the host. */
@@ -143,14 +160,19 @@ async function waitlistFacts(
     .where(t.onColumn, "=", id)
     .where(t.stateColumn, "=", t.waitlist.state)
     .executeTakeFirst()) as { n: number | string } | undefined;
-  const closes = await boundMoment(
-    org,
-    pathReader(org, t.object, { [t.claims.on]: id }),
-    t.waitlist.until,
-  );
-  return {
+  const at = pathReader(org, t.object, { [t.claims.on]: id });
+  const closes = await boundMoment(org, at, t.waitlist.until);
+  const facts: WaitlistFacts = {
     waiting: Number(row?.n ?? 0),
     closesAt: closes === null ? null : new Date(closes).toISOString(),
+  };
+  if (!t.waitlist.offers) return facts;
+  return {
+    ...facts,
+    way: await waitlistWay(at, t),
+    answerMinutes: await windowNumber(at, t.waitlist.offers.minutes, Math.max),
+    most: await windowNumber(at, t.waitlist.most, Math.min),
+    freeMinutes: await windowNumber(at, t.waitlist.drop?.minutes, Math.max),
   };
 }
 
@@ -315,7 +337,7 @@ export async function readCapacity(
     status: capacityStatus(withCapacity.capacity, available),
     available,
     places: row?.places ?? null,
-    held: row?.held ?? 0,
+    held: (row?.held ?? 0) - (await keptBack(reader.db, name, id)),
     taken: row?.taken ?? 0,
     show: withCapacity.capacity.show,
     lowAt: object.capacity.lowAt ?? null,
