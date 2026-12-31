@@ -11507,6 +11507,9 @@
               }
             ],
             "description": "Null when there is none to give"
+          },
+          "timezone": {
+            "type": "string"
           }
         },
         "required": [
@@ -11516,7 +11519,8 @@
           "most",
           "had",
           "invites",
-          "visit"
+          "visit",
+          "timezone"
         ],
         "additionalProperties": false
       },
@@ -15167,13 +15171,31 @@
                       "string",
                       "null"
                     ]
+                  },
+                  "what": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "credit",
+                          "off",
+                          "free",
+                          "words",
+                          "visit"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
                   }
                 },
                 "required": [
                   "id",
                   "unit",
                   "reached",
-                  "gives"
+                  "gives",
+                  "what"
                 ],
                 "additionalProperties": false
               },

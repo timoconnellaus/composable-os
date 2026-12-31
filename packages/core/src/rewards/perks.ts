@@ -5,15 +5,16 @@ import type { Kysely } from "kysely";
 import { homeOf } from "../locations/home.ts";
 import { monthsBefore } from "../who-can/facts.ts";
 import { holdingsOf } from "./joined.ts";
-import { loadRewards, type Perk } from "./settings.ts";
+import { loadRewards, type Perk, type RewardSettings } from "./settings.ts";
 
 /** The perks somebody may see now. Nobody without a plan has any. */
 export async function perksFor(
   db: Kysely<CoreDatabase>,
   personId: string,
   now: string,
+  set?: RewardSettings,
 ): Promise<Perk[]> {
-  const { perks } = await loadRewards(db);
+  const { perks } = set ?? (await loadRewards(db));
   if (!perks.length) return [];
   const holdings = await holdingsOf(db, [personId], now);
   const live = holdings.filter((h) => h.live);

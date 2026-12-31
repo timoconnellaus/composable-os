@@ -19,6 +19,7 @@ import {
   todayIn,
   useRoll,
   viewerTimeZone,
+  visitsLabel,
   waiterLine,
   withAdultLine,
 } from "@composable-os/pack-bookings/client";
@@ -276,6 +277,7 @@ export function classListProps(
       photo: photoOf(b) ?? null,
       group: b.group,
       ...b.marks,
+      visits: visitsLabel(b.marks.visits),
       checked: b.state === "attended",
       onHold: b.onHold === true,
       missing: missingLabel(list.needs, b),

@@ -107340,7 +107340,7 @@
     },
     {
       "name": "person.listMarks",
-      "description": "For a list a pack declares (healthNotes on its object: a class's bookings): which of the People on it are here for the first time, have their birthday on the day (never said of a child), and owe money. Yes or no only, never a date or an amount. Pack code only. Read-only.",
+      "description": "For a list a pack declares (healthNotes on its object: a class's bookings): which of the People on it are here for the first time, have their birthday on the day (never said of a child), and owe money: yes or no only, never a date or an amount. visits is the milestone the day's visit is (their 100th), where the business marks it. Pack code only. Read-only.",
       "risk": "read",
       "audiences": [
         "staff"
@@ -107393,13 +107393,21 @@
                 },
                 "owes": {
                   "type": "boolean"
+                },
+                "visits": {
+                  "description": "Their 50th, 100th: a milestone; null: none",
+                  "type": [
+                    "number",
+                    "null"
+                  ]
                 }
               },
               "required": [
                 "personId",
                 "firstTime",
                 "birthday",
-                "owes"
+                "owes",
+                "visits"
               ],
               "additionalProperties": false
             }
@@ -123428,8 +123436,7 @@
       },
       "invalidates": [
         "reward.list",
-        "reward.settings",
-        "reward.today"
+        "reward.settings"
       ]
     },
     {
@@ -124280,6 +124287,10 @@
               "additionalProperties": false
             }
           },
+          "words": {
+            "type": "string",
+            "description": "What a customer reads of what both get for a friend"
+          },
           "currency": {
             "type": [
               "string",
@@ -124352,6 +124363,7 @@
           "milestonesOn",
           "milestones",
           "perks",
+          "words",
           "currency",
           "choices"
         ],
@@ -124476,8 +124488,7 @@
       },
       "invalidates": [
         "reward.list",
-        "reward.settings",
-        "reward.today"
+        "reward.settings"
       ]
     },
     {
@@ -124523,70 +124534,8 @@
       },
       "invalidates": [
         "reward.list",
-        "reward.settings",
-        "reward.today"
+        "reward.settings"
       ]
-    },
-    {
-      "name": "reward.today",
-      "description": "Of these people, whose visit on a day is a milestone the business marks: their 50th or 100th. For somebody not in yet it is the visit they come for. Read-only.",
-      "risk": "read",
-      "audiences": [
-        "staff"
-      ],
-      "kind": "query",
-      "input": {
-        "type": "object",
-        "properties": {
-          "people": {
-            "minItems": 1,
-            "maxItems": 500,
-            "type": "array",
-            "items": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 64
-            }
-          },
-          "day": {
-            "description": "Left out, today",
-            "type": "string",
-            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
-          }
-        },
-        "required": [
-          "people"
-        ]
-      },
-      "output": {
-        "type": "object",
-        "properties": {
-          "items": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "personId": {
-                  "type": "string"
-                },
-                "visits": {
-                  "type": "number"
-                }
-              },
-              "required": [
-                "personId",
-                "visits"
-              ],
-              "additionalProperties": false
-            }
-          }
-        },
-        "required": [
-          "items"
-        ],
-        "additionalProperties": false
-      },
-      "invalidates": []
     },
     {
       "name": "reward.updateSettings",
@@ -125595,8 +125544,7 @@
       },
       "invalidates": [
         "reward.list",
-        "reward.settings",
-        "reward.today"
+        "reward.settings"
       ]
     },
     {
@@ -168441,12 +168389,20 @@
                     "owes": {
                       "type": "boolean",
                       "description": "They owe the business money"
+                    },
+                    "visits": {
+                      "description": "The milestone this visit is: their 100th; null: none",
+                      "type": [
+                        "number",
+                        "null"
+                      ]
                     }
                   },
                   "required": [
                     "firstTime",
                     "birthday",
-                    "owes"
+                    "owes",
+                    "visits"
                   ],
                   "additionalProperties": false,
                   "description": "What staff want to know as somebody walks in"
@@ -187287,12 +187243,20 @@
                     "owes": {
                       "type": "boolean",
                       "description": "They owe the business money"
+                    },
+                    "visits": {
+                      "description": "The milestone this visit is: their 100th; null: none",
+                      "type": [
+                        "number",
+                        "null"
+                      ]
                     }
                   },
                   "required": [
                     "firstTime",
                     "birthday",
-                    "owes"
+                    "owes",
+                    "visits"
                   ],
                   "additionalProperties": false,
                   "description": "What staff want to know as somebody walks in"

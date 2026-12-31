@@ -819,6 +819,8 @@ export const WORDS: Record<string, string> = {
   "gym.roll.addedTicked": "{name} is in the class and ticked in.",
   "gym.roll.away": "Place given away",
   "gym.roll.birthday": "Birthday",
+  // Their 50th, their 100th: numbers a business marks, each said with its own ending.
+  "gym.roll.visits": "{nth} visit",
   "gym.roll.count": "{here} of {all} here",
   "gym.roll.didNotCome": "Did not come",
   "gym.roll.done": "Done",

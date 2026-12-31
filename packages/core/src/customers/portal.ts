@@ -11,8 +11,8 @@
 // A pack may also name a form object that lists its forms in Account (ADR 2476): that section shows
 // while there is a form the customer may answer, at two reads for each such object.
 //
-// Cost: five statements whatever is installed: what the business asks about photos and
-// emergencies, whether members bring guests (what they hold is read only then), the installed shipped packs' `portal` declarations,
+// Cost: six statements whatever is installed: what the business asks about photos and
+// emergencies, whether members bring guests (what they hold is read only then), what is rewarded, the installed shipped packs' `portal` declarations,
 // which of them have things for a customer's calendar, and one statement of EXISTS checks (one row, a column each) over every named object and the
 // subscriptions the caller pays. The checks are split over more statements only past
 // `CHECKS_PER_STATEMENT`, which the packs in the repository (seven objects) do not reach.
@@ -28,6 +28,7 @@ import { accountForms } from "../intake/forms.ts";
 import type { HandlerContext } from "../operation.ts";
 import { inProductWords } from "../product.ts";
 import { perksFor } from "../rewards/perks.ts";
+import { loadRewards } from "../rewards/settings.ts";
 import { bringsFriends } from "../rewards/visits.ts";
 import { giftCardsExist } from "../stored-value/gift-cards.ts";
 import { dependantsSql } from "../visibility/guardians.ts";
@@ -197,12 +198,13 @@ export async function portalOf(
     });
   }
 
+  const rewards = loadRewards(ctx.db);
   const [entries, asked, brings, refers, perks] = await Promise.all([
     entryObjects(ctx.db),
     loadCareSettings(ctx.db),
     mayBring(ctx, me),
-    bringsFriends(ctx, me),
-    perksFor(ctx.db, me, ctx.now),
+    rewards.then((set) => bringsFriends(ctx, me, set)),
+    rewards.then((set) => perksFor(ctx.db, me, ctx.now, set)),
   ]);
   const books = entries.length > 0;
   const care = careLabel(asked);

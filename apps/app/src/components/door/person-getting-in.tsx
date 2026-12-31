@@ -9,6 +9,7 @@ import { Skeleton } from "@composable-os/ui/components/skeleton";
 import { PersonGuests } from "#/components/guests/person-guests";
 import { usePickedLocations } from "#/components/locations/location-pick";
 import { useBusinessZone } from "#/components/people/hold-access";
+import { PersonRewards } from "#/components/rewards/person-rewards";
 import { errorMessage, useOp } from "#/lib/query";
 import { PersonKeys } from "./linked-doors.tsx";
 import { guestWords, HOW_WORDS, LetIn } from "./whos-in.tsx";
@@ -69,6 +70,7 @@ export function PersonGettingIn({ personId, name }: { personId: string; name: st
         <p className="text-sm text-muted-foreground">Not seen in the last 30 days.</p>
       )}
       <PersonGuests personId={personId} name={name} zone={zone} />
+      <PersonRewards personId={personId} name={name} zone={zone} />
       <PersonKeys personId={personId} name={name} />
     </div>
   );

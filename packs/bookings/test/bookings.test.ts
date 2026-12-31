@@ -1531,7 +1531,7 @@ describe("bookings pack (test host)", () => {
         gear: [],
         gearDue: 0,
         gearPaid: null,
-        marks: { firstTime: false, birthday: false, owes: false },
+        marks: { firstTime: false, birthday: false, owes: false, visits: null },
         group: null,
       },
     ]);
@@ -1796,7 +1796,7 @@ describe("bookings pack (test host)", () => {
         gear: [],
         missing: false,
         goneAt: null,
-        marks: { firstTime: false, birthday: false, owes: false },
+        marks: { firstTime: false, birthday: false, owes: false, visits: null },
         group: null,
       },
     ]);

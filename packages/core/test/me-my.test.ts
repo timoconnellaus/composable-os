@@ -97,6 +97,10 @@ const OPENED = [
   "me.family.tooOldAnswer",
   "me.family.tooOldOptions",
   "me.family.view",
+  "me.friends",
+  "me.friends.link",
+  "me.friends.use",
+  "me.friends.visit",
   "me.get",
   // Getting in (stage 169, ADRs 2291 and 2292): may the caller come in now, and the door code.
   "me.getIn",
@@ -115,6 +119,8 @@ const OPENED = [
   "me.location.set",
   // Whether the caller may book and come in (stage 146, ADR 2060).
   "me.may",
+  "me.perks",
+  "me.perks.code",
   // Stage 148 (ADR 2080): alerts on the phone the caller's own app is on.
   "me.phone.alerts",
   // Stage 30 step 3 (ADR 0673): checking one of the caller's own numbers by code.
@@ -131,6 +137,8 @@ const OPENED = [
   "me.postcode.set",
   "me.proof.list",
   "me.proof.send",
+  "me.rewards",
+  "me.rewards.seen",
   "me.sessions.list",
   "me.sessions.revoke",
   "me.signOut",
@@ -201,6 +209,10 @@ describe("what this step opens", () => {
           "me.family.tooOldAnswer",
           "me.family.tooOldOptions",
           "me.family.view",
+          "me.friends",
+          "me.friends.link",
+          "me.friends.use",
+          "me.friends.visit",
           "me.getIn",
           "me.getIn.code",
           // Stage 181 (ADR 2410): who they bring, and bringing somebody.
@@ -215,6 +227,8 @@ describe("what this step opens", () => {
           "me.location.get",
           "me.location.set",
           "me.may",
+          "me.perks",
+          "me.perks.code",
           "me.phone.alerts",
           "me.phone.check",
           "me.phone.register",
@@ -227,6 +241,8 @@ describe("what this step opens", () => {
           "me.postcode.set",
           "me.proof.list",
           "me.proof.send",
+          "me.rewards",
+          "me.rewards.seen",
           "me.sessions.list",
           "me.sessions.revoke",
           "me.signOut",

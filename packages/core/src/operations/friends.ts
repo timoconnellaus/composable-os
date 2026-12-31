@@ -109,7 +109,7 @@ export const meFriends = defineOperation({
         hadThisYear(ctx.db, mine, ctx.now),
         toGive(ctx, mine),
         origin(ctx),
-        bringsFriends(ctx, mine),
+        loadRewards(ctx.db).then((set) => bringsFriends(ctx, mine, set)),
         loadTimezone(ctx.db),
       ]);
     const { friends } = settings;
@@ -152,13 +152,13 @@ export const meFriendsLink = defineOperation({
   auditSummary: () => ({}),
   async handler(_input, ctx) {
     const mine = me(ctx);
-    const { friends } = await loadRewards(ctx.db);
-    if (!friends.on) {
+    const set = await loadRewards(ctx.db);
+    if (!set.friends.on) {
       throw new ConflictError("There is no reward for bringing a friend just now.", {
         rule: "friend_off",
       });
     }
-    if (!(await bringsFriends(ctx, mine))) {
+    if (!(await bringsFriends(ctx, mine, set))) {
       throw new ConflictError("Join first, then you can bring a friend.", { rule: "friend_off" });
     }
     return { url: friendUrl(await origin(ctx), await makeLink(ctx, mine)) };

@@ -14,6 +14,8 @@ import { debts } from "../owing/owed.ts";
 import { peopleMay } from "../person-stops/may.ts";
 import { viewColumnOf } from "../records/columns.ts";
 import { jsonList } from "../records/common.ts";
+import { onTheDay } from "../rewards/milestones.ts";
+import { loadRewards } from "../rewards/settings.ts";
 import { loadTimezone } from "../settings.ts";
 import { localParts, wallClockToInstant } from "../time/local.ts";
 import { visibleSource } from "../visibility/index.ts";
@@ -27,7 +29,8 @@ export const personListMarks = defineOperation({
   description:
     "For a list a pack declares (healthNotes on its object: a class's bookings): which of the " +
     "People on it are here for the first time, have their birthday on the day (never said of a " +
-    "child), and owe money. Yes or no only, never a date or an amount. Pack code only. Read-only.",
+    "child), and owe money: yes or no only, never a date or an amount. visits is the milestone the " +
+    "day's visit is (their 100th), where the business marks it. Pack code only. Read-only.",
   input: z.object({
     // Named as agreement.listHealthNotes names them, so a role's today limit holds both alike.
     records: z.string().min(1).max(80).describe("The calling pack's object (bookings.booking)"),
@@ -41,6 +44,7 @@ export const personListMarks = defineOperation({
         firstTime: z.boolean(),
         birthday: z.boolean(),
         owes: z.boolean(),
+        visits: z.number().nullable().describe("Their 50th, 100th: a milestone; null: none"),
       }),
     ),
   }),
@@ -71,7 +75,7 @@ export const personListMarks = defineOperation({
       wallClockToInstant({ year: day.year, month: day.month, day: day.day }, zone),
     ).toISOString();
     const people = jsonList(ids);
-    const [visited, came, births, facts, owed] = await Promise.all([
+    const [visited, came, births, facts, owed, milestones] = await Promise.all([
       ctx.db
         .selectFrom("core_visit")
         .select("person_id")
@@ -87,6 +91,7 @@ export const personListMarks = defineOperation({
         .execute(),
       peopleFacts(ctx.db, ids, ctx.now),
       debts(ctx.db, ctx.now, ids),
+      milestonesOn(ctx, ids, dayStart, zone),
     ]);
     const been = new Set([...visited.map((v) => v.person_id), ...came]);
     const owing = new Set(owed.map((d) => d.personId));
@@ -99,10 +104,25 @@ export const personListMarks = defineOperation({
         firstTime: !been.has(personId),
         birthday: born.has(personId) && !isMinor(facts.get(personId) ?? NO_PERSON),
         owes: owing.has(personId),
+        visits: milestones.get(personId) ?? null,
       })),
     };
   },
 });
+
+/** Whose visit on this day is a milestone (stage 189). None for a day to come: they may come before. */
+async function milestonesOn(
+  { db, now }: Pick<HandlerContext, "db" | "now">,
+  ids: readonly string[],
+  from: string,
+  zone: string,
+): Promise<Map<string, number>> {
+  if (from > now) return new Map();
+  const { year, month, day } = localParts(from, zone);
+  const until = new Date(wallClockToInstant({ year, month, day: day + 1 }, zone)).toISOString();
+  const reached = await onTheDay(db, await loadRewards(db), ids, { from, until });
+  return new Map(reached.map((one) => [one.personId, one.visits]));
+}
 
 /** The 29th of February is kept on the 28th in a year without one. */
 function isBirthday(

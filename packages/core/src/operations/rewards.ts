@@ -4,20 +4,18 @@
 //   reward.settings         staff                         what is given, for what, with the choices
 //   reward.updateSettings   a human admin                 changes it
 //   reward.list             staff                         one person: friends, milestones, rewards
-//   reward.today            staff                         whose 100th it is today, of some people
 //   reward.takeBack         a person on the staff         take one back, with a reason
 //   reward.handOver         staff                         a gift was handed over at the desk
 //   reward.shoutOut         a pack's own code             the next name to post, if they said yes
 //   reward.step             the host's own minute cron    one friend, reward or milestone a step on
 import { z } from "zod";
-import { addDaysToDate } from "../automations/cron.ts";
 import { planKey, planSources } from "../door/settings.ts";
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "../errors.ts";
 import { listObjects } from "../fields/index.ts";
 import { defineOperation, type HandlerContext, recordHostChange } from "../operation.ts";
 import { loadOrderCurrency } from "../orders/settings.ts";
 import { carryOn, type Reward } from "../rewards/give.ts";
-import { nextShoutOut, onTheDay, reach } from "../rewards/milestones.ts";
+import { nextShoutOut, reach } from "../rewards/milestones.ts";
 import { takeOffPayment } from "../rewards/offs.ts";
 import { moveReferral } from "../rewards/referral.ts";
 import {
@@ -28,9 +26,8 @@ import {
 } from "../rewards/settings.ts";
 import { invitesOf, rewardsOf } from "../rewards/shown.ts";
 import { isPass } from "../rewards/visits.ts";
-import { loadTimezone } from "../settings.ts";
+import { bothGet } from "../rewards/words.ts";
 import { writeEntry } from "../stored-value/ledger.ts";
-import { localDateStart, localParts, parseLocalDate } from "../time/local.ts";
 import { rowUserId } from "../users.ts";
 import { visibleSource } from "../visibility/index.ts";
 import { titleOf } from "./record-defaults.ts";
@@ -87,7 +84,11 @@ export const rewardSettingsGet = defineOperation({
     "by visits or years, and perks from other businesses. All off until set. choices names the " +
     "plans, passes and locations there are. Read-only.",
   input: z.object({}),
-  output: rewardSettingsSchema.extend({ currency: z.string().nullable(), choices: choicesOut }),
+  output: rewardSettingsSchema.extend({
+    words: z.string().describe("What a customer reads of what both get for a friend"),
+    currency: z.string().nullable(),
+    choices: choicesOut,
+  }),
   permission: "records:read",
   risk: "read",
   mcp: { idempotent: true },
@@ -97,7 +98,8 @@ export const rewardSettingsGet = defineOperation({
       loadOrderCurrency(ctx.db),
       choicesFor(ctx),
     ]);
-    return { ...settings, currency, choices };
+    const words = bothGet(settings.friends, currency, "member", "Your friend");
+    return { ...settings, words, currency, choices };
   },
 });
 
@@ -352,49 +354,6 @@ export const rewardList = defineOperation({
   },
 });
 
-export const rewardToday = defineOperation({
-  name: "reward.today",
-  description:
-    "Of these people, whose visit on a day is a milestone the business marks: their 50th or 100th. " +
-    "For somebody not in yet it is the visit they come for. Read-only.",
-  input: z.object({
-    people: z.array(z.string().min(1).max(64)).min(1).max(500),
-    day: z
-      .string()
-      .regex(/^\d{4}-\d{2}-\d{2}$/, "A day, as YYYY-MM-DD")
-      .optional()
-      .describe("Left out, today"),
-  }),
-  output: z.object({ items: z.array(z.object({ personId: z.string(), visits: z.number() })) }),
-  permission: "records:read",
-  risk: "read",
-  mcp: { idempotent: true },
-  async handler(input, ctx) {
-    const settings = await loadRewards(ctx.db);
-    if (!settings.milestonesOn) return { items: [] };
-    const { timezone } = await loadTimezone(ctx.db);
-    const day = input.day ?? localParts(ctx.now, timezone).date;
-    const start = (date: string) => {
-      const parsed = parseLocalDate(date);
-      if (!parsed) throw new ValidationError("There is no such day.", { field: "day" });
-      return new Date(localDateStart(parsed, timezone)).toISOString();
-    };
-    const people = await ctx.db
-      .selectFrom(visibleSource(ctx, "person"))
-      .select("id")
-      .where("id", "in", input.people)
-      .execute();
-    return {
-      items: await onTheDay(
-        ctx.db,
-        settings,
-        people.map((row) => String(row.id)),
-        { from: start(day), until: start(addDaysToDate(day, 1)) },
-      ),
-    };
-  },
-});
-
 const mayTakeBack = (row: Pick<Reward, "what" | "state" | "moved_to">) =>
   row.what === "credit"
     ? row.state === "done"
@@ -640,7 +599,6 @@ export const rewardOperations = [
   rewardSettingsGet,
   rewardSettingsUpdate,
   rewardList,
-  rewardToday,
   rewardTakeBack,
   rewardHandOver,
   rewardShoutOut,

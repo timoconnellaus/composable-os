@@ -9,6 +9,7 @@ import {
   ClockIcon,
   CopyIcon,
   DoorOpenIcon,
+  GiftIcon,
   HandCoinsIcon,
   HeartPulseIcon,
   HomeIcon,
@@ -74,6 +75,7 @@ export interface NavItem {
     | "/settings/getting-in"
     | "/settings/warnings"
     | "/settings/guests"
+    | "/settings/rewards"
     | "/settings/health"
     | "/settings/orders"
     | "/settings/inbox"
@@ -295,6 +297,13 @@ export const SETTINGS_NAV: NavItem[] = [
     label: "Guests",
     icon: UserPlusIcon,
     keywords: ["bring a friend", "bring someone", "visitors", "guest pass", "settings"],
+    adminOnly: true,
+  },
+  {
+    to: "/settings/rewards",
+    label: "Rewards",
+    icon: GiftIcon,
+    keywords: ["referral", "refer a friend", "milestones", "shout-outs", "perks", "settings"],
     adminOnly: true,
   },
   {

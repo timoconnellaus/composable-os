@@ -22,6 +22,7 @@ import {
   noPhotosLabel,
   toSignLabel,
   useRoll,
+  visitsLabel,
   withAdultLine,
 } from "@composable-os/pack-bookings/client";
 import { t } from "@composable-os/pack-bookings/messages";
@@ -65,6 +66,7 @@ const marksOf = ({ marks, group }: OnRoll) =>
     group,
     marks.firstTime ? t("gym.roll.firstTime") : null,
     marks.birthday ? t("gym.roll.birthday") : null,
+    visitsLabel(marks.visits),
     marks.owes ? t("gym.roll.owes") : null,
   ].filter(Boolean);
 

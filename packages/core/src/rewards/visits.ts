@@ -56,8 +56,8 @@ export interface VisitToGive {
 export async function bringsFriends(
   ctx: Pick<HandlerContext, "db" | "now">,
   me: string,
+  { friends, visit }: RewardSettings,
 ): Promise<boolean> {
-  const { friends, visit } = await loadRewards(ctx.db);
   if (!friends.on && !visit.pass) return false;
   return (await holdingsOf(ctx.db, [me], ctx.now)).some((h) => h.live && h.recurring);
 }

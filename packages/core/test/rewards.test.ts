@@ -12,6 +12,8 @@ import {
   runRewardsDue,
   sendRewardMail,
 } from "../src/index.ts";
+import { onTheDay } from "../src/rewards/milestones.ts";
+import { loadRewards } from "../src/rewards/settings.ts";
 import { connectMail, mailDouble } from "./agreement-mail-double.ts";
 import { rawSql } from "./database.ts";
 import { extId, reconcile } from "./extension-helpers.ts";
@@ -132,6 +134,14 @@ async function visits(personId: string, n: number) {
     );
   }
 }
+/** What a class's list says of them today (person.listMarks is tested with a real list in the runner). */
+const today = async (personId: string) => {
+  const from = new Date(Math.floor(Date.parse(clock.now) / DAY) * DAY).toISOString();
+  return onTheDay(db.query, await loadRewards(db.query), [personId], {
+    from,
+    until: plusDays(from, 1),
+  });
+};
 const saysYes = async (who: Buyer) => {
   const { id } = await staff("record.create", {
     object: `${CLUB}.profile`,
@@ -646,9 +656,7 @@ describe("milestones", () => {
     forward(1);
     const who = await createBuyer(admin, "gift");
     await visits(me(who), 6);
-    expect((await staff("reward.today", { people: [me(who)] })).items).toEqual([
-      { personId: me(who), visits: 6 },
-    ]);
+    expect(await today(me(who))).toEqual([{ personId: me(who), visits: 6 }]);
     await minute();
     const list = await staff("reward.list", { personId: me(who) });
     const gift = list.rewards.find((r: Any) => r.what === "words");
@@ -667,9 +675,7 @@ describe("milestones", () => {
       "UPDATE core_visit SET at = at - interval '2 days' WHERE person_id = ?",
       me(who),
     );
-    expect((await staff("reward.today", { people: [me(who)] })).items).toEqual([
-      { personId: me(who), visits: 5 },
-    ]);
+    expect(await today(me(who))).toEqual([{ personId: me(who), visits: 5 }]);
   });
 });
 

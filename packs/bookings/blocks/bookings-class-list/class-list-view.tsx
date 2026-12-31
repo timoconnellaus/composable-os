@@ -68,6 +68,8 @@ export interface ClassListViewField {
   /** What staff want to know as somebody walks in (stage 173). */
   firstTime?: boolean;
   birthday?: boolean;
+  /** The milestone this visit is: "100th visit". */
+  visits?: string | null;
   owes?: boolean;
   /** Their group or lane, for this class. */
   group?: string | null;
@@ -146,10 +148,11 @@ function Marks({
   care,
   firstTime,
   birthday,
+  visits,
   owes,
 }: Pick<
   ClassListViewField,
-  "onHold" | "missing" | "healthNote" | "care" | "firstTime" | "birthday" | "owes"
+  "onHold" | "missing" | "healthNote" | "care" | "firstTime" | "birthday" | "visits" | "owes"
 >) {
   return (
     <>
@@ -161,6 +164,11 @@ function Marks({
       {birthday ? (
         <Badge className="phone:self-start" variant="secondary">
           {t("gym.roll.birthday")}
+        </Badge>
+      ) : null}
+      {visits ? (
+        <Badge className="phone:self-start" variant="secondary">
+          {visits}
         </Badge>
       ) : null}
       {owes ? (

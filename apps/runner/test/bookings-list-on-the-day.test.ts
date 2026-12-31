@@ -349,8 +349,19 @@ describe("a class's list", () => {
     for (const who of [old, fresh, kid]) await bookFor(who, k, { paidAtDesk: true });
     const marks = new Map((await roll(k)).map((r) => [r.person.id, r.marks]));
     expect(marks.get(old.personId)).toMatchObject({ firstTime: false, birthday: false });
-    expect(marks.get(fresh.personId)).toEqual({ firstTime: true, birthday: true, owes: false });
+    expect(marks.get(fresh.personId)).toEqual({
+      firstTime: true,
+      birthday: true,
+      owes: false,
+      visits: null,
+    });
     expect(marks.get(kid.personId)).toMatchObject({ firstTime: true, birthday: false });
+    // A milestone the business marks is beside the name before they are in (stage 189).
+    const one = { id: "one", unit: "visits", at: 1, shoutOut: false, give: { what: "nothing" } };
+    await run("reward.updateSettings", { milestonesOn: true, milestones: [one] }, staff());
+    const marked = new Map((await roll(k)).map((r) => [r.person.id, r.marks]));
+    expect(marked.get(fresh.personId)).toMatchObject({ visits: 1 });
+    await run("reward.updateSettings", { milestonesOn: false }, staff());
     await expect(
       run("person.listMarks", { records: BOOKING, value: k, at: inMinutes(30) }, staff()),
     ).rejects.toThrow();
