@@ -82,7 +82,7 @@ Small choices, each one the owner can change:
 
 ## Status
 
-- **Step 1** — built — commit 7819c680 —
+- **Step 1** — built — PR #1485 —
   Settings, Rewards; the friend's page at `/friend/<code>`; Bring a friend, Perks and
   the milestone's card for the phone app and the website; Friends and rewards on a person's page; "100th visit" on
   the class list; Community's shout-out; the demo gym. Migration 2690 only adds and can be rolled back.
