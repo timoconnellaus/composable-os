@@ -19,7 +19,6 @@ import { jsonColumn } from "@composable-os/db";
 import { env } from "@composable-os/db/testing/env";
 import { describe, expect, it, vi } from "vitest";
 import { automationHost } from "../src/automations/host.ts";
-import { runMomentDateRelative } from "../src/automations/schedule.ts";
 import { RunHost } from "../src/executor/host.ts";
 import { routineMailConnection } from "../src/integrations/code.ts";
 import { integrationRuntime } from "../src/integrations/runtime.ts";
@@ -38,6 +37,7 @@ import {
   givePass,
   HOUR,
   klass,
+  klassOnItsOwn,
   mailConnection,
   mailFlags,
   mailTo,
@@ -45,6 +45,7 @@ import {
   member,
   moveClass,
   type Out,
+  remind,
   rowsFor,
   SITE,
   staff,
@@ -483,7 +484,7 @@ describe("never on an AI's say-so, for the record's life (B1)", { timeout: 60_00
   it("a booking an MCP client made: its later reminder, a clock run, is held too", async () => {
     const who = await member("ai-later");
     await givePass(who.personId);
-    const k = await klass();
+    const k = await klassOnItsOwn();
     const out = await run<Out>(
       "x.bookings.bookFor",
       { classId: k, personId: who.personId, paidAtDesk: true },
@@ -491,8 +492,7 @@ describe("never on an AI's say-so, for the record's life (B1)", { timeout: 60_00
     );
     expect(out.result).toBe("booked");
     await rowsFor(out.bookingId as string, 1);
-    const startsAt = Date.parse(String((await get(CLASS, k)).startsAt));
-    await runMomentDateRelative(env, new Date(startsAt - 180 * 60_000));
+    await remind(k);
     const rows = await rowsFor(out.bookingId as string, 2);
     const reminder = rows.find((r) => r.kind === "bookings.reminder");
     expect(reminder).toMatchObject({ status: "waiting", routine: false });
@@ -784,7 +784,7 @@ describe("what a person's approval clears (the second review, B2)", { timeout: 6
   it("approving an AI's booking's email does not clear an address the AI changed after it was prepared", async () => {
     const who = await member("b2-addr");
     await givePass(who.personId);
-    const k = await klass();
+    const k = await klassOnItsOwn();
     const out = await run<Out>(
       "x.bookings.bookFor",
       { classId: k, personId: who.personId, paidAtDesk: true },
@@ -800,8 +800,7 @@ describe("what a person's approval clears (the second review, B2)", { timeout: 6
     );
     await run("approval.approve", { actionIds: before.map((r) => r.id) }, staff());
     // The reminder, a clock run: to the address the AI put there, so held.
-    const startsAt = Date.parse(String((await get(CLASS, k)).startsAt));
-    await runMomentDateRelative(env, new Date(startsAt - 180 * 60_000));
+    await remind(k);
     const rows = await rowsFor(out.bookingId as string, 2);
     const reminder = rows.find((r) => r.kind === "bookings.reminder");
     expect(reminder).toMatchObject({ recipient: attacker, status: "waiting", routine: false });

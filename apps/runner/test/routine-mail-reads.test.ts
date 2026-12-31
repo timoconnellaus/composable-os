@@ -7,9 +7,7 @@
 // (E1). Also: an erased person's orders keep no mark.
 
 import { jsonColumn } from "@composable-os/db";
-import { env } from "@composable-os/db/testing/env";
 import { describe, expect, it } from "vitest";
-import { runMomentDateRelative } from "../src/automations/schedule.ts";
 import { rawSql } from "./database.ts";
 import { run, unique } from "./helpers.ts";
 import { waitWithJobs } from "./jobs.ts";
@@ -19,9 +17,9 @@ import {
   classType,
   create,
   DAY,
-  get,
   givePass,
   klass,
+  klassOnItsOwn,
   mailConnection,
   mailFlags,
   mailTo,
@@ -30,6 +28,7 @@ import {
   moveClass,
   type Out,
   type Row,
+  remind,
   rowsFor,
   staff,
   useRoutineMail,
@@ -157,12 +156,11 @@ describe("every relation on the way is shown (the third review, B1)", { timeout:
     const r1 = await create("bookings.room", { name: unique("Studio One") });
     const two = unique("Studio Two");
     const r2 = await create("bookings.room", { name: two });
-    const k = await klass({ room: r1 });
+    const k = await klassOnItsOwn({ room: r1 });
     const { bookingId, who } = await booked("b1-room", k);
     await run("record.update", { object: CLASS, id: k, values: { room: r2 } }, mcp());
     expect(await markOf(CLASS, k, "room")).toEqual({ standing: "ai" });
-    const startsAt = Date.parse(String((await get(CLASS, k)).startsAt));
-    await runMomentDateRelative(env, new Date(startsAt - 180 * 60_000));
+    await remind(k);
     let reminder: Row | undefined;
     await waitWithJobs(
       async () => {
