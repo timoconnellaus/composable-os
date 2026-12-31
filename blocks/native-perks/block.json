@@ -1,0 +1,11 @@
+{
+  "name": "native-perks",
+  "pack": null,
+  "skin": "native",
+  "operations": ["me.perks", "me.perks.code", "me.rewards", "me.rewards.seen"],
+  "files": ["perks-screen.tsx", "milestone-card.tsx", "LICENSE"],
+  "dependsOn": ["native-base"],
+  "packages": {
+    "@composable-os/client": "*"
+  }
+}

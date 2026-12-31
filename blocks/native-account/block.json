@@ -46,7 +46,14 @@
     "me.guests.check",
     "me.guests.bring",
     "me.guests.cancel",
-    "me.guests.link"
+    "me.guests.link",
+    "me.friends",
+    "me.friends.link",
+    "me.friends.visit",
+    "me.rewards",
+    "me.perks",
+    "me.perks.code",
+    "me.rewards.seen"
   ],
   "files": ["account-screen.tsx", "LICENSE"],
   "dependsOn": [
@@ -65,7 +72,8 @@
     "native-calendar",
     "native-guests",
     "native-health",
-    "native-my-agreements"
+    "native-my-agreements",
+    "native-perks"
   ],
   "packages": {
     "@composable-os/client": "*"

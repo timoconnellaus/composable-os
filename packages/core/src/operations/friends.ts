@@ -35,6 +35,7 @@ import {
   visitByCode,
 } from "../rewards/visits.ts";
 import { bothGet } from "../rewards/words.ts";
+import { loadTimezone } from "../settings.ts";
 import { onLink } from "./link-signing.ts";
 import { givenOut, inviteOut } from "./rewards.ts";
 
@@ -91,6 +92,7 @@ export const meFriends = defineOperation({
     had: z.number().describe("Those you had in the last 12 months"),
     invites: z.array(inviteOut),
     visit: visitOut.nullable().describe("Null when there is none to give"),
+    timezone: z.string(),
   }),
   permission: "records:read",
   risk: "read",
@@ -98,16 +100,18 @@ export const meFriends = defineOperation({
   redactResult: ["url", "name"],
   async handler(_input, ctx) {
     const mine = me(ctx);
-    const [settings, currency, link, invites, had, visit, at, member] = await Promise.all([
-      loadRewards(ctx.db),
-      loadOrderCurrency(ctx.db),
-      linkOf(ctx, mine),
-      invitesOf(ctx.db, mine),
-      hadThisYear(ctx.db, mine, ctx.now),
-      toGive(ctx, mine),
-      origin(ctx),
-      bringsFriends(ctx, mine),
-    ]);
+    const [settings, currency, link, invites, had, visit, at, member, { timezone }] =
+      await Promise.all([
+        loadRewards(ctx.db),
+        loadOrderCurrency(ctx.db),
+        linkOf(ctx, mine),
+        invitesOf(ctx.db, mine),
+        hadThisYear(ctx.db, mine, ctx.now),
+        toGive(ctx, mine),
+        origin(ctx),
+        bringsFriends(ctx, mine),
+        loadTimezone(ctx.db),
+      ]);
     const { friends } = settings;
     const on = friends.on && member;
     return {
@@ -116,7 +120,13 @@ export const meFriends = defineOperation({
       url: on && link ? friendUrl(at, link) : null,
       most: on ? friends.most : null,
       had,
-      invites,
+      // Never that somebody was a customer before: a link could be used to ask who is one.
+      invites: invites.map((one) =>
+        one.state === "not_new"
+          ? { ...one, state: one.joinBy > ctx.now ? ("invited" as const) : ("late" as const) }
+          : one,
+      ),
+      timezone,
       visit: visit && {
         title: visit.title,
         left: visit.left,
@@ -205,6 +215,7 @@ export const meRewards = defineOperation({
         unit: z.enum(["visits", "years"]),
         reached: z.number(),
         gives: z.string().nullable().describe("What came with it"),
+        what: givenOut.shape.what.nullable(),
       })
       .nullable(),
   }),
@@ -228,17 +239,13 @@ export const meRewards = defineOperation({
     // Taken back is between staff and them, and is not said here.
     const rewards = given.filter((one) => one.state !== "taken_back");
     const reached = last && { id: last.id, unit: last.unit, reached: Number(last.reached) };
+    const gave = rewards.find(
+      (one) => one.milestone?.unit === reached?.unit && one.milestone?.reached === reached?.reached,
+    );
     return {
       rewards: rewards.map(({ left: _l, movedTo: _m, takenWhy: _t, ...one }) => one),
       reached: reached
-        ? {
-            ...reached,
-            gives:
-              rewards.find(
-                (one) =>
-                  one.milestone?.unit === reached.unit && one.milestone.reached === reached.reached,
-              )?.words ?? null,
-          }
+        ? { ...reached, gives: gave?.words ?? null, what: gave?.what ?? null }
         : null,
     };
   },

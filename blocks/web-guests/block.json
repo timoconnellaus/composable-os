@@ -7,9 +7,13 @@
     "me.guests.check",
     "me.guests.bring",
     "me.guests.cancel",
-    "me.guests.link"
+    "me.guests.link",
+    "me.friends",
+    "me.friends.link",
+    "me.friends.visit",
+    "me.rewards"
   ],
-  "files": ["guests.tsx", "LICENSE"],
+  "files": ["guests.tsx", "friends-part.tsx", "copy-link.tsx", "LICENSE"],
   "dependsOn": ["ui-button", "ui-field", "ui-input", "ui-page-skeleton", "ui-radio-group"],
   "packages": {
     "@composable-os/client": "*"

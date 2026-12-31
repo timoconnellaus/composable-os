@@ -33,6 +33,7 @@ import {
   type CalendarHooks,
   type CareHooks,
   type FamilyHooks,
+  type FriendsHooks,
   type GuestsHooks,
   portalSections,
   type WarningsHooks,
@@ -54,6 +55,7 @@ import { CalendarLink } from "../web-calendar/calendar-link.tsx";
 import { YourGuests } from "../web-guests/guests.tsx";
 import { MyAgreements } from "../web-my-agreements/my-agreements.tsx";
 import type { PayHooks } from "../web-pay/pay.tsx";
+import { type PerksParts, YourPerks } from "../web-perks/perks.tsx";
 
 /** A pack's section: its key, label and order, and what it draws (the pack's block). */
 export interface PackSection extends AccountSection {
@@ -118,6 +120,8 @@ export function MyAccount({
   agreements,
   credit,
   guests,
+  friends,
+  perks,
   warnings,
   calendar,
   hostUrl,
@@ -138,6 +142,13 @@ export function MyAccount({
   credit?: YourCreditHooks & PayHooks;
   /** The guest hooks (`createGuestsHooks`): Bring a friend. Without them the section is not shown. */
   guests?: GuestsHooks;
+  /**
+   * The friends hooks (`createFriendsHooks`): what a member gets when a friend joins, and a visit to
+   * give, in the same section. It needs `guests`.
+   */
+  friends?: FriendsHooks;
+  /** The perks (web-perks): offers from businesses nearby. Without them the section is not shown. */
+  perks?: PerksParts;
   /** The warning hooks (`createWarningsHooks`). Without them the section is not shown. */
   warnings?: WarningsHooks;
   /** The customer's calendar (`createCalendarHooks`). Left out, the page has no Calendar. */
@@ -183,7 +194,8 @@ export function MyAccount({
       : {}),
     orders: () => <YourOrders account={account} credit={credit} returnUrl={returnUrl} />,
     ...(credit ? { credit: () => <YourCredit credit={credit} /> } : {}),
-    ...(guests ? { guests: () => <YourGuests guests={guests} /> } : {}),
+    ...(guests ? { guests: () => <YourGuests guests={guests} friends={friends} /> } : {}),
+    ...(perks ? { perks: () => <YourPerks {...perks} /> } : {}),
     ...(warnings ? { warnings: () => <YourWarnings warnings={warnings} /> } : {}),
     agreements: () => <MyAgreements agreements={agreements} />,
     ...(useCare && useUpdateCare

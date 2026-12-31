@@ -50,7 +50,13 @@
     "me.guests.check",
     "me.guests.bring",
     "me.guests.cancel",
-    "me.guests.link"
+    "me.guests.link",
+    "me.friends",
+    "me.friends.link",
+    "me.friends.visit",
+    "me.rewards",
+    "me.perks",
+    "me.perks.code"
   ],
   "files": ["account.tsx", "LICENSE"],
   "dependsOn": [
@@ -68,7 +74,8 @@
     "web-calendar",
     "web-guests",
     "web-my-agreements",
-    "web-pay"
+    "web-pay",
+    "web-perks"
   ],
   "packages": {
     "@composable-os/client": "*"

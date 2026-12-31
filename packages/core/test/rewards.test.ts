@@ -346,7 +346,11 @@ describe("bring a friend", () => {
       details: { reason: "before" },
     });
     await visitor("friend.join", { code, firstName: "Given", email: old.who.email });
-    expect(await states(who)).toEqual(["not_new"]);
+    // Staff see why. The member doesn't: a link must not tell who is a member here.
+    expect((await staff("reward.list", { personId: me(who) })).friends).toMatchObject([
+      { state: "not_new" },
+    ]);
+    expect(await states(who)).toEqual(["invited"]);
     await post();
     // What is true goes to the address, and the page said the same as to anybody.
     expect(mailsTo(old.who.email)).toHaveLength(1);

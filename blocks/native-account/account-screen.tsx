@@ -36,6 +36,7 @@ import {
   type CareHooks,
   type CreditHooks,
   type FamilyHooks,
+  type FriendsHooks,
   type GuestsHooks,
   healthPeople,
   healthStatus,
@@ -73,6 +74,7 @@ import { CalendarLink } from "../native-calendar/calendar-link.tsx";
 import { GuestsScreen } from "../native-guests/guests-screen.tsx";
 import { type HealthParts, HealthScreen } from "../native-health/health-screen.tsx";
 import { MyAgreementsScreen } from "../native-my-agreements/my-agreements-screen.tsx";
+import { type PerksParts, PerksScreen } from "../native-perks/perks-screen.tsx";
 
 /** What the shell gives a pack's screen: "Manage on the website" opens the website account page. */
 export interface ShellProps {
@@ -154,6 +156,8 @@ export function AccountScreen({
   agreements,
   credit,
   guests,
+  friends,
+  perks,
   warnings,
   calendarLink,
   health,
@@ -180,6 +184,13 @@ export function AccountScreen({
   credit?: Pick<CreditHooks, "useCredit" | "useAddGiftCard">;
   /** The guest hooks (`createGuestsHooks`): Bring a friend. Without them the section is not shown. */
   guests?: GuestsHooks | undefined;
+  /**
+   * The friends hooks (`createFriendsHooks`): what a member gets when a friend joins, and a visit to
+   * give, on the same screen. It needs `guests`.
+   */
+  friends?: FriendsHooks | undefined;
+  /** The perks (native-perks): offers from businesses nearby. Without them the section is not shown. */
+  perks?: PerksParts | undefined;
   /** The warning hooks (`createWarningsHooks`). Without them the section is not shown. */
   warnings?: WarningsHooks;
   /**
@@ -298,6 +309,7 @@ export function AccountScreen({
     "agreements",
     "family",
     ...(guests ? ["guests"] : []),
+    ...(perks ? ["perks"] : []),
   ]);
 
   if (open === "row:health" && health) {
@@ -324,7 +336,10 @@ export function AccountScreen({
     );
   }
   if (open === "guests" && guests) {
-    return <GuestsScreen guests={guests} back={title} onBack={toList} />;
+    return <GuestsScreen guests={guests} friends={friends} back={title} onBack={toList} />;
+  }
+  if (open === "perks" && perks) {
+    return <PerksScreen {...perks} back={title} onBack={toList} />;
   }
   const section = shown.find((s) => s.key === open);
   if (section) {

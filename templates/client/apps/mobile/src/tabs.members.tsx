@@ -49,6 +49,7 @@ import { levelsPart } from "./blocks/levels-native-mine/my-levels.tsx";
 import { PlansScreen } from "./blocks/memberships-native-plans/plans-screen.tsx";
 import type { AppTab } from "./blocks/native-app/app-shell.tsx";
 import { letterFormOpener } from "./blocks/native-health/letter-form.ts";
+import { milestonePart } from "./blocks/native-perks/milestone-card.tsx";
 import { photoDevice, savePhoto } from "./blocks/native-photos/device.ts";
 import { openFile } from "./blocks/native-photos/open-file.ts";
 import { TrainingTab } from "./blocks/programs-native-training/training-tab.tsx";
@@ -185,6 +186,8 @@ export function useTabs(app: AppParts): readonly [AppTab<TabKey>, ...AppTab<TabK
         ...account,
         health,
         home: [
+          // "100 visits!", until they close it.
+          ...(account.friends ? [milestonePart(account.friends)] : []),
           // The news, the business's posts and what people post, as one list.
           communityPart({
             community: hooks.community,
