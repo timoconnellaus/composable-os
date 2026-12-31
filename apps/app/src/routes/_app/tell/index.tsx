@@ -18,11 +18,12 @@ import { EmptyState, ErrorState } from "#/components/empty-state";
 import { PageLayout } from "#/components/layout/page-layout";
 import { type Notice, sentWords, tellTitle } from "#/components/notices/words";
 import { useBusinessPlace } from "#/lib/business-place";
-import { preloadOp, useOp } from "#/lib/query";
+import { opensWith, read } from "#/lib/page-reads";
+import { useOp } from "#/lib/query";
 
 export const Route = createFileRoute("/_app/tell/")({
-  staticData: { pageWidth: "wide" },
-  loader: ({ context }) => preloadOp(context.queryClient, "notice.list", {}),
+  staticData: { pageWidth: "wide", skeleton: "list" },
+  loader: (page) => opensWith(page, [read("notice.list", {})]),
   component: TellPage,
 });
 

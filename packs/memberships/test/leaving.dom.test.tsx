@@ -6,6 +6,8 @@ import { act, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { CancelMembership } from "../blocks/memberships-mine/cancel-membership.tsx";
+import { MyMemberships } from "../blocks/memberships-mine/mine.tsx";
+import { MyMembershipsScreen } from "../blocks/memberships-native-mine/mine-screen.tsx";
 import { Plans } from "../blocks/memberships-plans/plans.tsx";
 import { LeaveRequests } from "../blocks/memberships-queue/leave-requests.tsx";
 import {
@@ -16,6 +18,7 @@ import {
   type MembershipsHooks,
   type SubscriptionLeaving,
 } from "../client/index.ts";
+import { PRIYAS } from "./fixtures/pausing.ts";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -370,5 +373,62 @@ describe("before joining", () => {
     says("Sat 20 Mar 2027");
     await press("Join");
     expect(subscribe).toHaveBeenCalledWith(expect.objectContaining({ startsOn: "2027-03-20" }));
+  });
+});
+
+describe.each([
+  ["on the website", MyMemberships],
+  ["in the phone app", MyMembershipsScreen],
+] as const)("told of a new price, %s", (_where, Mine) => {
+  const free = leaving({
+    id: PRIYAS.id,
+    freeBefore: "2027-03-15",
+    options: [
+      {
+        how: "notice",
+        lastDay: "2027-04-04",
+        endsAt: "2027-04-04T02:00:00.000Z",
+        payments: [],
+        fee: 0,
+        total: 0,
+        needsStaff: false,
+      },
+    ],
+  });
+  const sent = vi.fn(async (_input: unknown) => ({}));
+  const hooks = (item: SubscriptionLeaving) => {
+    const does = () => ({ mutateAsync: sent, isPending: false });
+    const read = answered({ items: [item] });
+    return {
+      useMine: () => answered({ holdings: [] }),
+      useMySubscriptions: () => answered({ items: [PRIYAS] }),
+      usePlans: () => answered({ plans: [] }),
+      useCoolingOff: () => answered({ items: [] }),
+      useChangePlan: does,
+      useCoolOff: does,
+      useCancelSubscription: does,
+      useResumeSubscription: does,
+      useLeaving: () => read,
+    } as unknown as MembershipsHooks;
+  };
+  const WORDS = "Your price is going up, so you can cancel before Mon 15 Mar 2027 with no fee.";
+
+  it("opens at Cancel when they are sent there, which says it is free", async () => {
+    await mount(<Mine memberships={hooks(free)} cancelOf={{ subscription: PRIYAS.id }} />);
+    says(WORDS);
+    says("Sun 4 Apr 2027");
+    says("You can change your mind");
+    saysNo("Leaving fee");
+    saysNo("Injury or illness");
+  });
+
+  it("says it beside their plan, and stays there for one already leaving", async () => {
+    await mount(<Mine memberships={hooks(free)} />);
+    says(WORDS);
+    saysNo("You can change your mind");
+    act(() => root?.unmount());
+    const gone = leaving({ id: PRIYAS.id, options: [] });
+    await mount(<Mine memberships={hooks(gone)} cancelOf={{ subscription: PRIYAS.id }} />);
+    saysNo("You can change your mind");
   });
 });

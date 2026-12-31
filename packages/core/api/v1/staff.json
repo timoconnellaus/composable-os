@@ -83886,6 +83886,8 @@
                     "contract",
                     "changing",
                     "paused",
+                    "suspended",
+                    "not_started",
                     "leaving",
                     "own_price",
                     "joined_lately",
@@ -83937,6 +83939,8 @@
                     "contract",
                     "changing",
                     "paused",
+                    "suspended",
+                    "not_started",
                     "leaving",
                     "own_price",
                     "joined_lately",
@@ -84246,6 +84250,8 @@
                         "contract",
                         "changing",
                         "paused",
+                        "suspended",
+                        "not_started",
                         "leaving",
                         "own_price",
                         "joined_lately",
@@ -137810,6 +137816,19 @@
                   ],
                   "description": "What they agreed to when they joined, whatever the plan says now"
                 },
+                "freeBefore": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                      "description": "The last day, in the business's calendar"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "They were told of a new price: before this day they leave with no notice and no fee, whatever the terms say"
+                },
                 "committedUntil": {
                   "description": "The contract's last moment; null when it is over or there is none",
                   "type": [
@@ -138135,6 +138154,7 @@
               "required": [
                 "id",
                 "terms",
+                "freeBefore",
                 "committedUntil",
                 "stopsAt",
                 "startsAt",

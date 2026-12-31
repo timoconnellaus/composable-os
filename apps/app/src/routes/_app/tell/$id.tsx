@@ -39,10 +39,12 @@ import {
 } from "#/components/notices/words";
 import { useBusinessPlace } from "#/lib/business-place";
 import { formatMoney } from "#/lib/money";
+import { opensWith, read } from "#/lib/page-reads";
 import { errorMessage, useOp, useOpMutation } from "#/lib/query";
 
 export const Route = createFileRoute("/_app/tell/$id")({
-  staticData: { pageWidth: "standard" },
+  staticData: { pageWidth: "standard", skeleton: "record" },
+  loader: (page) => opensWith(page, [read("notice.get", { id: page.params.id })]),
   component: ToldPage,
 });
 

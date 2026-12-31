@@ -54,12 +54,13 @@ import { type PickedRecord, RecordSearch } from "#/components/record-picker";
 import { useBusinessPlace } from "#/lib/business-place";
 import { formatDateTime } from "#/lib/format";
 import { formatMoney, fromMajorInput } from "#/lib/money";
-import { errorMessage, preloadOp, useOp, useOpMutation } from "#/lib/query";
+import { opensWith, read } from "#/lib/page-reads";
+import { errorMessage, useOp, useOpMutation } from "#/lib/query";
 import { useDebounced } from "#/lib/use-debounced";
 
 export const Route = createFileRoute("/_app/tell/new")({
-  staticData: { pageWidth: "standard" },
-  loader: ({ context }) => preloadOp(context.queryClient, "notice.options", {}),
+  staticData: { pageWidth: "standard", skeleton: "form" },
+  loader: (page) => opensWith(page, [read("notice.options", {})]),
   component: NewNoticePage,
 });
 
