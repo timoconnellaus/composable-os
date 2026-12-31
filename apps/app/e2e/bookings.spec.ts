@@ -254,7 +254,7 @@ test("a class for 16 and over asks a member their date of birth once, and the de
     // Asked in place, once; then the booking goes on.
     const born = bornYearsAgo(38);
     await expect(memberPage.getByText(`${klass.name} is for 16 and over.`)).toBeVisible();
-    await choose(memberPage.getByLabel("Day", { exact: true }), String(born.day));
+    await choose(memberPage.getByLabel("Day", { exact: true }), String(born.day), { exact: true });
     await choose(memberPage.getByLabel("Month", { exact: true }), MONTHS[born.month] ?? "");
     await choose(memberPage.getByLabel("Year", { exact: true }), String(born.year));
     await memberPage.getByRole("button", { name: "Continue" }).click();

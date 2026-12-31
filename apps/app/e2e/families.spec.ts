@@ -5,7 +5,7 @@
 // the page it opens. The blocks are the ones a client app copies, mounted at `/blocks` (development
 // only), signed in as a member by the host's code.
 import { type APIRequestContext, type Browser, expect, type Page, test } from "@playwright/test";
-import { choose, onItsDay, open, unique } from "./helpers.ts";
+import { choose, open, unique } from "./helpers.ts";
 import {
   addFakeResource,
   connectFake,
@@ -205,7 +205,7 @@ test("a parent adds their child, signs, joins them and books, and another parent
     await form.getByLabel("First name").fill(child);
     await form.getByLabel("Last name").fill("Nair");
     const born = bornYearsAgo(9);
-    await choose(form.getByLabel("Day", { exact: true }), String(born.day));
+    await choose(form.getByLabel("Day", { exact: true }), String(born.day), { exact: true });
     await choose(form.getByLabel("Month", { exact: true }), MONTHS[born.month] ?? "");
     await choose(form.getByLabel("Year", { exact: true }), String(born.year));
     await form.getByLabel(/Anything we should know/).fill("Shy with new people.");
