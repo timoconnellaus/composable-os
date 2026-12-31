@@ -285,7 +285,7 @@ Pending (not yet approved) actions that would change a record, for the 'pending 
 
 ## approval.reject
 
-Reject pending actions: a whole change set, or chosen actions. Nothing is applied. Every pending action that depends on a rejected one (e.g. an activity logged on a person whose creation is rejected) is rejected with it. People only.
+Reject pending actions: a whole change set, or chosen actions. Nothing is applied. Every pending action that depends on a rejected one (e.g. an activity logged on a person whose creation is rejected) is rejected with it. Rejecting needs what approving needs, for all of them; whoever asked for a change may always take it back. People only.
 
 |  |  |
 | --- | --- |

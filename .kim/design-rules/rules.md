@@ -1,7 +1,8 @@
 # Design rules
 
 What every mockup is compared with before anyone is shown it, together with every correction in
-[`corrections/`](corrections). They were agreed with the owner on 2026-12-23, after three
+[`corrections/`](corrections). A correction is a mistake the owner or a reviewer found in any
+screen, drawn or built: both kinds go on the list the same day (ADR 2910). The rules were agreed with the owner on 2026-12-23, after three
 corrections were lost between one agent's mockup and the next.
 
 - `kim corrections` prints these rules and the whole list as they stand on `main`.

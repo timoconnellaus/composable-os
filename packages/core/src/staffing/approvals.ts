@@ -177,9 +177,9 @@ export async function rosterChangeCall(
   );
 }
 
-/** Refuses an approval of a roster change by anyone who could not make it themselves. */
+/** Refuses a decision on a roster change by anyone who could not make it themselves. */
 export async function assertRosterApprover(
-  ctx: HandlerContext,
+  ctx: Pick<HandlerContext, "actor" | "user" | "now">,
   db: Kysely<CoreDatabase>,
   targets: readonly { id: string; operation: string; input: string | null }[],
 ): Promise<void> {

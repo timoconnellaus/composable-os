@@ -200,6 +200,8 @@ export type FakeSubscription = {
   trialEnd: string | null;
   currentPeriodStart: string;
   currentPeriodEnd: string;
+  /** The day of the month it bills on (Stripe's `billing_cycle_anchor`), kept through short months. */
+  billingDay?: number;
   canceledAt: string | null;
   endedAt: string | null;
   endReason: string | null;
@@ -331,21 +333,30 @@ export type FakeSubscriptionStep =
 
 /**
  * The end of the period from `from`: `count` intervals later, in UTC. A month with no such day ends
- * on its last (31 January and a month: 28 February), as Stripe's does.
+ * on its last (31 January and a month: 28 February), as Stripe's does. `billingDay` is the day of the
+ * month the subscription bills on, when `from` is a short month's end (28 February and a month, for
+ * one bought on the 31st: 31 March).
  */
-export function addInterval(from: string, interval: PaymentsInterval, count = 1): string {
+export function addInterval(
+  from: string,
+  interval: PaymentsInterval,
+  count = 1,
+  billingDay?: number,
+): string {
   const at = new Date(from);
   if (interval === "week") {
     at.setUTCDate(at.getUTCDate() + 7 * count);
     return at.toISOString();
   }
-  const day = at.getUTCDate();
+  const day = billingDay ?? at.getUTCDate();
   at.setUTCDate(1);
   at.setUTCMonth(at.getUTCMonth() + (interval === "month" ? count : 12 * count));
   const last = new Date(Date.UTC(at.getUTCFullYear(), at.getUTCMonth() + 1, 0)).getUTCDate();
   at.setUTCDate(Math.min(day, last));
   return at.toISOString();
 }
+
+const dayOf = (at: string): number => new Date(at).getUTCDate();
 
 export type FakeRefund = {
   refundRef: string;
@@ -1091,6 +1102,7 @@ export class FakePaymentsLedger {
       // A read calls it active from then on (stripe.ts, `cos_starts`).
       if (input.startsAt) {
         sub.currentPeriodEnd = input.startsAt;
+        sub.billingDay = dayOf(input.startsAt);
         sub.status = "active";
         sub.trialEnd = null;
       }
@@ -1211,6 +1223,7 @@ export class FakePaymentsLedger {
   /** The pause ends at `at`: a new period from then, charged less the credit for the paused one. */
   #endPause(sub: FakeSubscription, at: string): FakeWebhookBody[] {
     sub.currentPeriodStart = at;
+    sub.billingDay = dayOf(at);
     sub.currentPeriodEnd = addInterval(at, sub.interval, sub.intervalCount);
     sub.resumeAt = null;
     const invoice = this.#invoice(sub, "subscription_cycle");
@@ -1360,7 +1373,7 @@ export class FakePaymentsLedger {
       return { ok: true, deliveries: out };
     }
     sub.currentPeriodStart = end;
-    sub.currentPeriodEnd = addInterval(end, sub.interval, sub.intervalCount);
+    sub.currentPeriodEnd = addInterval(end, sub.interval, sub.intervalCount, sub.billingDay);
     // It ends inside this period: the period stops there, and is charged by the time left.
     let price = sub.amount;
     if (sub.cancelAt && sub.cancelAt < sub.currentPeriodEnd) {
@@ -1402,6 +1415,7 @@ export class FakePaymentsLedger {
       : plan.trialDays
         ? new Date(Date.parse(now) + plan.trialDays * 86_400_000).toISOString()
         : null;
+    const firstEnd = trialEnd ?? plan.firstPart?.until;
     const sub: FakeSubscription = {
       ref: randomId("fsub_"),
       customerRef: plan.customerRef ?? randomId("fcus_"),
@@ -1414,8 +1428,8 @@ export class FakePaymentsLedger {
       cancelAtPeriodEnd: false,
       trialEnd,
       currentPeriodStart: now,
-      currentPeriodEnd:
-        trialEnd ?? plan.firstPart?.until ?? addInterval(now, plan.interval, plan.intervalCount),
+      currentPeriodEnd: firstEnd ?? addInterval(now, plan.interval, plan.intervalCount),
+      billingDay: dayOf(firstEnd ?? now),
       canceledAt: null,
       endedAt: null,
       endReason: null,

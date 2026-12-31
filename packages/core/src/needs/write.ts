@@ -67,10 +67,10 @@ const isValues = (value: unknown): value is Record<string, unknown> =>
 /**
  * Whether a change to a record only says that something of `extensionId`'s own is needed for it, or
  * no longer is (ADR 2350): a grading day makes its event need the grading's invitation. Nothing else
- * may be written with it, and what the record needs of anybody else is there as it was and no easier
- * to meet: an own item is added only where all are asked, and taken
- * off with the rest as it was. Such a change, made by a person's own tool, is that person's act
- * (pipeline.ts).
+ * may be written with it. What the record needs of anybody else stays as the business set it: the
+ * items, who is asked for them (`under`, `since`), and whether all are asked or any one. An own item
+ * is added only where all are asked. Such a change, made by a person's own tool, is that person's
+ * act (pipeline.ts).
  */
 export async function onlyOwnNeeds(
   db: Kysely<CoreDatabase>,
@@ -91,9 +91,17 @@ export async function onlyOwnNeeds(
   const after = needsIn(input.values[field]);
   const others = (needs: Needs | null) =>
     (needs?.items ?? []).filter((item) => getObject(item.of)?.extension !== extensionId);
-  if (JSON.stringify(others(after)) !== JSON.stringify(others(before))) return false;
+  const theirs = others(before);
+  if (JSON.stringify(others(after)) !== JSON.stringify(theirs)) return false;
   if (!after) return true;
-  if (after.under !== null && after.under !== before?.under) return false;
+  // Who is asked is part of what the others need. With no others, an own item is asked of the same
+  // people or of everybody.
+  const asks = (key: "under" | "since") =>
+    (after[key] ?? null) === (before?.[key] ?? null) || (!theirs.length && !after[key]);
+  if (!asks("under") || !asks("since")) return false;
+  // Whether all are asked or any one is the business's choice, once there is more than one.
+  const several = (before?.items.length ?? 0) > 1 && after.items.length > 1;
+  if (theirs.length && several && after.match !== before?.match) return false;
   if (after.match === "all") return true;
   // Beside "any of these" an own item is one more way in for everybody, so none is added there; one
   // taken off is a way in the less.

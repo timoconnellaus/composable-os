@@ -197,3 +197,8 @@ stop links are written in one statement per 18 when it goes. Tests count both.
   still checked at submit.
 - The `add-automations-tools-dashboards` skill and the Consent to be contacted overview document
   `purpose` as the way an automation emails people.
+
+## Amendment, 2026-12-29 (issue #1448)
+An AI's draft from a person's own mailbox is that person's to decide on: anyone else's approval or
+rejection is refused, and the draft goes on waiting until its owner answers or it expires. Whoever
+asked for the draft may still take it back, as with any change (ADR 0345).
