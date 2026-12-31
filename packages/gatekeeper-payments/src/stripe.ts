@@ -573,7 +573,8 @@ export class StripeProvider implements PaymentProvider {
     const form = new URLSearchParams();
     form.set("customer", input.customerRef);
     form.set("subscription", input.subscriptionRef);
-    form.set("amount", String(input.amount));
+    // Below zero it comes off the invoice (docs.stripe.com/api/invoiceitems/create, `amount`).
+    form.set("amount", String(input.off ? -input.amount : input.amount));
     form.set("currency", input.currency.toLowerCase());
     form.set("description", input.description);
     form.set("discountable", "false");
@@ -1920,7 +1921,8 @@ export function stripeInvoiceRead(body: Record<string, unknown>): PaymentsInvoic
     const chargeId = stringOrNull(metadataOf(line.metadata).cos_charge);
     const details = metadataOf(metadataOf(line.parent).invoice_item_details);
     const item = idOf(details.invoice_item);
-    const amount = nonNegativeInteger(line.amount);
+    // One that came off the invoice is below zero.
+    const amount = Number.isSafeInteger(line.amount) ? Number(line.amount) : null;
     return chargeId && item && amount !== null ? [{ chargeId, ref: item, amount }] : [];
   });
   const taxed = metadataOf(body.automatic_tax).enabled === true;

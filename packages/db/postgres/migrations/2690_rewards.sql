@@ -102,6 +102,8 @@ CREATE TABLE core_reward (
   subscription_id text COLLATE "C",
   moved_from timestamptz,
   moved_to timestamptz,
+  -- The approval the provider's call waits for, when the business asks for one.
+  approval_id text COLLATE "C",
   asked_at timestamptz,
   asks bigint NOT NULL DEFAULT 0,
   done_at timestamptz,

@@ -30,6 +30,7 @@ import {
 import { deleteFilesOfNotes } from "../records/files.ts";
 import { queueEraseLinks } from "../records/person-links.ts";
 import { queueEraseRestricted } from "../records/restricted.ts";
+import { queueEraseRewards } from "../rewards/people.ts";
 import { visibleTable } from "../visibility/index.ts";
 import { queueEraseWarnings } from "../warnings/people.ts";
 
@@ -321,6 +322,11 @@ export const trashPurge = defineOperation({
     queueEraseVisits(
       ctx,
       purged.filter((r) => r.object === "person").map((r) => r.id),
+    );
+    queueEraseRewards(
+      ctx,
+      purged.filter((r) => r.object === "person").map((r) => r.id),
+      [],
     );
     // Who they brought, and who brought them (stage 181).
     queueEraseGuests(

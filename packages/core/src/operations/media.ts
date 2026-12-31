@@ -28,6 +28,7 @@ import { newId } from "../ids.ts";
 import { LIST_MAX_LIMIT, sortSchema } from "../list.ts";
 import { defineOperation, type HandlerContext } from "../operation.ts";
 import { MEDIA_PREFIX, mediaDimensions, servedWidth } from "../records/media.ts";
+import { onAPerk } from "../rewards/perks.ts";
 import { holdsAccess } from "../visibility/access.ts";
 import {
   orgReader,
@@ -498,6 +499,10 @@ export const mediaServe = defineOperation({
     });
     if (caller.kind === "staff") return answer(false);
     if (await outsiderShown(ctx, caller, input.id)) return answer(true);
+    // On a perk they may use (stage 189): theirs, so not kept for anybody else.
+    if (caller.kind === "customer" && (await onAPerk(ctx.db, caller.personId, input.id, ctx.now))) {
+      return answer(false);
+    }
     throw notServed();
   },
 });

@@ -4215,6 +4215,7 @@ core_reward	entry_id	-	text	judgment	migration 2690 (stage 189): no SQLite colum
 core_reward	subscription_id	-	text	judgment	migration 2690 (stage 189): no SQLite column
 core_reward	moved_from	-	timestamptz	judgment	migration 2690 (stage 189): no SQLite column
 core_reward	moved_to	-	timestamptz	judgment	migration 2690 (stage 189): no SQLite column
+core_reward	approval_id	-	text	judgment	migration 2690 (stage 189): no SQLite column
 core_reward	asked_at	-	timestamptz	judgment	migration 2690 (stage 189): no SQLite column
 core_reward	asks	-	bigint	judgment	migration 2690 (stage 189): no SQLite column
 core_reward	done_at	-	timestamptz	judgment	migration 2690 (stage 189): no SQLite column

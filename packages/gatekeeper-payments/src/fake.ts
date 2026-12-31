@@ -1265,7 +1265,12 @@ export class FakePaymentsLedger {
     const ref = randomId("fii_");
     sub.charges = [
       ...(sub.charges ?? []),
-      { chargeId: input.chargeId, ref, amount: input.amount, description: input.description },
+      {
+        chargeId: input.chargeId,
+        ref,
+        amount: input.off ? -input.amount : input.amount,
+        description: input.description,
+      },
     ];
     this.#putSubscription(sub);
     return { ok: true, ref };
@@ -1488,7 +1493,7 @@ export class FakePaymentsLedger {
       ref: randomId("fin_"),
       status: "open",
       amountPaid: 0,
-      amountDue: price + charges.reduce((sum, charge) => sum + charge.amount, 0),
+      amountDue: Math.max(0, price + charges.reduce((sum, charge) => sum + charge.amount, 0)),
       paymentRef: null,
       periodStart: sub.currentPeriodStart,
       periodEnd: sub.currentPeriodEnd,

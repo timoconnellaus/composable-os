@@ -27,6 +27,8 @@ import { mayBring } from "../guests/plans.ts";
 import { accountForms } from "../intake/forms.ts";
 import type { HandlerContext } from "../operation.ts";
 import { inProductWords } from "../product.ts";
+import { perksFor } from "../rewards/perks.ts";
+import { bringsFriends } from "../rewards/visits.ts";
 import { giftCardsExist } from "../stored-value/gift-cards.ts";
 import { dependantsSql } from "../visibility/guardians.ts";
 import { ownReadSource } from "../visibility/index.ts";
@@ -41,8 +43,11 @@ export const BASE_PORTAL_SECTIONS = [
   // pack has something to put on it (`calendarEntry`).
   { key: "calendar", label: "Calendar", order: 0 },
   { key: "orders", label: "Orders", order: 60 },
-  // Only for somebody whose plan lets them bring a guest (stage 181).
+  // Only for somebody whose plan lets them bring a guest (stage 181), or who is rewarded for a friend
+  // (stage 189).
   { key: "guests", label: "Bring a friend", order: 62 },
+  // Somebody with one they may use (stage 189).
+  { key: "perks", label: "Perks", order: 63 },
   // Someone with credit, or a business with gift cards whose code could be added (stage 155).
   { key: "credit", label: "{Term:business} credit", order: 65 },
   // Someone who was given one, or whose child was (stage 180).
@@ -192,10 +197,12 @@ export async function portalOf(
     });
   }
 
-  const [entries, asked, brings] = await Promise.all([
+  const [entries, asked, brings, refers, perks] = await Promise.all([
     entryObjects(ctx.db),
     loadCareSettings(ctx.db),
     mayBring(ctx, me),
+    bringsFriends(ctx, me),
+    perksFor(ctx.db, me, ctx.now),
   ]);
   const books = entries.length > 0;
   const care = careLabel(asked);
@@ -209,8 +216,10 @@ export async function portalOf(
           : s.key === "warnings"
             ? hasWarnings
             : s.key === "guests"
-              ? brings
-              : s.key !== "credit" || hasCredit,
+              ? brings || refers
+              : s.key === "perks"
+                ? perks.length > 0
+                : s.key !== "credit" || hasCredit,
   ).map((s) => ({
     ...s,
     label: s.key === "care" && care ? care : inProductWords(s.label),

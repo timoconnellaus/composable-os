@@ -545,6 +545,8 @@ export {
   STORED_IN,
 } from "./residency.ts";
 export * from "./retention.ts";
+export { sendRewardMail } from "./rewards/mail.ts";
+export { type RewardsDueOptions, type RewardsRun, runRewardsDue } from "./rewards/sweep.ts";
 export * from "./routine-mail/host-kinds.ts";
 export * from "./routine-mail/host-send.ts";
 export * from "./routine-mail/index.ts";

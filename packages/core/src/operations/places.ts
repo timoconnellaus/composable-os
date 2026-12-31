@@ -13,6 +13,7 @@ import { CORE_PAGES, type CorePageId, SIDE_CREATES, SIDE_MANAGER } from "@compos
 import type { ExtensionManifest, ViewFilter } from "@composable-os/sdk";
 import { z } from "zod";
 import { aiOff } from "../ai/switch.ts";
+import { planSources } from "../door/settings.ts";
 import { extensionLabel } from "../extensions/label.ts";
 import { filterSchema } from "../filter.ts";
 import { guestObjects } from "../guests/target.ts";
@@ -54,6 +55,7 @@ import { personCreate, personList } from "./person.ts";
 import { personFind } from "./person-basics.ts";
 import { proofKindSave, proofKinds, proofToCheck } from "./proof.ts";
 import { recordCreate, recordList } from "./record.ts";
+import { rewardSettingsGet, rewardSettingsUpdate } from "./rewards.ts";
 import { routineMailGet, routineMailSettingsUpdate } from "./routine-mail.ts";
 import { hasDoor, myScreens } from "./screens.ts";
 import { settingsGet, settingsUpdate } from "./settings.ts";
@@ -314,6 +316,10 @@ const CORE_SETTINGS_GATES: Readonly<Record<string, { reads: AnyOperation; writes
       reads: guestSettingsGet as AnyOperation,
       writes: guestSettingsUpdate as AnyOperation,
     },
+    rewards: {
+      reads: rewardSettingsGet as AnyOperation,
+      writes: rewardSettingsUpdate as AnyOperation,
+    },
     notes: { reads: noteKindsList as AnyOperation, writes: noteKindsSave as AnyOperation },
     duplicates: {
       reads: duplicateSettings as AnyOperation,
@@ -503,13 +509,16 @@ function offersOf(
   }
   // Ages, and proof for a price, are for a business with something to set them on (ADRs 2041 and
   // 2301), and getting in is for one people come to (ADR 2290), as health holds are (stage 177).
-  // Warnings are for one with house rules (ADR 2400), guests for one with something to bring them to (ADR 2410). A trades business has none of them.
+  // Warnings are for one with house rules (ADR 2400), guests for one with something to bring them to
+  // (ADR 2410), and rewards for one with plans to join on (stage 189). A trades business has none of
+  // them.
   if (!anyWho) offers.delete("proofs");
   const none = new Set([
     ...(anyAges ? [] : ["ages"]),
     ...(anyRules ? [] : ["warnings"]),
     ...(anyWho ? [] : ["proof"]),
     ...(guestObjects().length ? [] : ["guests"]),
+    ...(planSources().length ? [] : ["rewards"]),
     ...(anyDoor ? [] : ["gettingIn", "health"]),
   ]);
   return {

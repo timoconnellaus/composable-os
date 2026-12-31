@@ -1646,6 +1646,207 @@
       "invalidates": []
     },
     {
+      "name": "friend.join",
+      "description": "Leave your first name and email from a customer's link, so that joining later counts for you both. The answer is the same for everybody: an email to that address says what is true.",
+      "risk": "write",
+      "audiences": ["public"],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40,
+            "description": "The code in the link"
+          },
+          "firstName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60
+          },
+          "email": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 200
+          },
+          "mobile": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 40,
+                "pattern": "^\\+?[\\d\\s().-]{6,}$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": ["code", "firstName", "email"],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "sent": {
+            "type": "boolean",
+            "const": true
+          }
+        },
+        "required": ["sent"],
+        "additionalProperties": false
+      },
+      "invalidates": ["friend.page"]
+    },
+    {
+      "name": "friend.page",
+      "description": "The page a friend opens from a customer's link: the first name of who sent it, the business, and what it gives. Either for joining, or a free visit of their own. A wrong code is not found. Read-only.",
+      "risk": "read",
+      "audiences": ["public"],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40,
+            "description": "The code in the link"
+          }
+        },
+        "required": ["code"],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "business": {
+            "type": "string"
+          },
+          "member": {
+            "description": "The first name of who sent it",
+            "type": ["string", "null"]
+          },
+          "join": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "words": {
+                    "type": "string",
+                    "description": "You both get $30.00 off your next payment."
+                  },
+                  "stay": {
+                    "type": "object",
+                    "properties": {
+                      "unit": {
+                        "type": "string",
+                        "enum": ["days", "payments"]
+                      },
+                      "count": {
+                        "type": "number"
+                      }
+                    },
+                    "required": ["unit", "count"],
+                    "additionalProperties": false
+                  },
+                  "joinWithin": {
+                    "type": "number",
+                    "description": "Days to join after using the link"
+                  }
+                },
+                "required": ["words", "stay", "joinWithin"],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What joining through it gives; null when that is off"
+          },
+          "visit": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "title": {
+                    "type": "string"
+                  },
+                  "until": {
+                    "type": "string"
+                  },
+                  "state": {
+                    "type": "string",
+                    "enum": ["open", "used", "over"]
+                  }
+                },
+                "required": ["title", "until", "state"],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": ["business", "member", "join", "visit"],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
+      "name": "friend.visit",
+      "description": "Take the free visit a customer's link gives, for somebody who has not been before: it goes on a record of your own, and an email says how to use it. Under 18, a parent or guardian arranges it at the desk.",
+      "risk": "write",
+      "audiences": ["public"],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40,
+            "description": "The code in the link"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "email": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 200
+          },
+          "mobile": {
+            "type": "string",
+            "maxLength": 40,
+            "pattern": "^\\+?[\\d\\s().-]{6,}$"
+          },
+          "birthDate": {
+            "type": "string",
+            "description": "A date of birth, YYYY-MM-DD"
+          }
+        },
+        "required": ["code", "name", "email", "mobile", "birthDate"],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "given": {
+            "type": "boolean",
+            "const": true
+          }
+        },
+        "required": ["given"],
+        "additionalProperties": false
+      },
+      "invalidates": ["friend.page"]
+    },
+    {
       "name": "giftCard.buy",
       "description": "Start an order for a gift card: one of the amounts sold here, who it is for, their email address, an optional message, and the day it is sent (today when left out). Pay for it with order.checkout; the card is emailed to them on its day once it is paid. A discount never applies, and credit cannot pay for one. A guest gives their own email address and gets a token, shown once; staff give the buyer's. Returns the order's id and total.",
       "risk": "write",

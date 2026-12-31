@@ -29,6 +29,7 @@ import { changeOrder, formatMoney, type OrderRow, orderSnapshot } from "../order
 import { splitInProportion } from "../orders/tax.ts";
 import { type InvoiceExtras, NO_EXTRAS } from "../owing/owed.ts";
 import { applyTransition } from "../records/lifecycle.ts";
+import { takeOffs } from "../rewards/offs.ts";
 import { offOf } from "./deals.ts";
 import type { SubscriptionRow } from "./events.ts";
 import { FEE_LINE } from "./fees.ts";
@@ -122,6 +123,9 @@ export async function recordPaidPeriod(
     confirmation: null,
   });
   const take = (orderId: string | null) => {
+    if (extras.offs.length) {
+      ctx.write(...takeOffs(ctx, extras.offs, { invoiceRef: invoice.ref, orderId }));
+    }
     if (!extras.charges.length) return;
     ctx.write(
       ctx.db
@@ -163,22 +167,22 @@ export async function recordPaidPeriod(
   const off = part || flag || plan <= 0 ? null : await offOf(ctx.db, sub, plan);
   const id = newId("order");
   const lineId = newId("orderLine");
+  // What a reward took off comes off the plan's line (ADR 2491).
+  const rewarded = Math.min(extras.off, plan);
+  const planPaid = plan - rewarded;
   // What the plan was paid, then each fee. Paid less than the fees alone: each its share of it.
+  const fees = extras.lines.map((line) => line.amount);
+  const forFees = amount - planPaid;
   const extraAmounts =
-    plan > 0 || amount === extras.total
-      ? extras.lines.map((line) => line.amount)
-      : splitInProportion(
-          amount,
-          extras.lines.map((line) => line.amount),
-        );
+    forFees === fees.reduce((sum, one) => sum + one, 0) ? fees : splitInProportion(forFees, fees);
   const lines = [
-    ...(plan > 0
+    ...(planPaid > 0
       ? [
           {
             object_type: sub.plan_object,
             record_id: part?.planId ?? sub.plan_id,
             title: part?.title ?? sub.plan_title,
-            amount: plan,
+            amount: planPaid,
           },
         ]
       : []),
@@ -232,7 +236,7 @@ export async function recordPaidPeriod(
     created_at: ctx.now,
     updated_at: ctx.now,
     version: 0,
-    discount: off?.amount ?? 0,
+    discount: planPaid > 0 ? (off?.amount ?? 0) + rewarded : 0,
     channel: null,
     invoice_id: null,
     credited: 0,
@@ -251,7 +255,7 @@ export async function recordPaidPeriod(
     }),
     ...lines.map((line, position) => {
       // The plan's line shows its usual price and the offer that came off it.
-      const taken = off && position === 0 ? off.amount : 0;
+      const taken = planPaid > 0 && position === 0 ? (off?.amount ?? 0) + rewarded : 0;
       return ctx.db.insertInto("core_order_line").values({
         id: position === 0 ? lineId : newId("orderLine"),
         order_id: id,
@@ -268,7 +272,21 @@ export async function recordPaidPeriod(
       });
     }),
     ...started.history,
-    ...(off
+    ...(rewarded > 0 && planPaid > 0
+      ? [
+          ctx.db.insertInto("core_order_adjustment").values({
+            id: newId("orderAdjustment"),
+            order_id: id,
+            line_id: lineId,
+            kind: "referral",
+            source_object: "reward",
+            source_id: extras.offs[0]?.reward_id ?? null,
+            amount: rewarded,
+            created_at: ctx.now,
+          }),
+        ]
+      : []),
+    ...(off && planPaid > 0
       ? [
           ctx.db.insertInto("core_order_adjustment").values({
             id: newId("orderAdjustment"),

@@ -111,9 +111,9 @@ const invoiceRead = z.object({
     .max(2000)
     .nullable(),
   tax: z.object({ amount: minor, country }).optional(),
-  /** What the host put on it beside the plan (ADR 2201). */
+  /** What the host put on it beside the plan (ADR 2201); below 0, money off it (ADR 2491). */
   charges: z
-    .array(z.object({ chargeId: id, ref: id, amount: minor }))
+    .array(z.object({ chargeId: id, ref: id, amount: z.number().int() }))
     .max(100)
     .optional(),
 });

@@ -86,6 +86,7 @@ import {
 } from "../records/person-links.ts";
 import { queueRepointRelations } from "../records/relations.ts";
 import { loadTags, queueSetTags, tagsInputSchema } from "../records/tags.ts";
+import { queueEraseRewards, queueMergeRewards } from "../rewards/people.ts";
 import { endErasedSubscriptions } from "../subscriptions/erase.ts";
 import { queueMergeSubscriptions } from "../subscriptions/merge.ts";
 import { type Reader, visibleSource, visibleTable } from "../visibility/index.ts";
@@ -1279,6 +1280,7 @@ export const personMerge = defineOperation({
     queueMergeWarnings(ctx, survivor.id, merged.id);
     queueMergeVisits(ctx, survivor.id, merged.id);
     queueMergeGuests(ctx, survivor.id, merged.id);
+    queueMergeRewards(ctx, survivor.id, merged.id);
     const familyLinks = {
       moved: plan.moved,
       ended: plan.ended,
@@ -1619,6 +1621,7 @@ export const personErase = defineOperation({
     queueEraseWarnings(ctx, ids);
     queueEraseVisits(ctx, ids);
     queueEraseGuests(ctx, ids, subject.addresses);
+    queueEraseRewards(ctx, ids, subject.addresses);
     const counts = await queueErase(ctx, {
       object: "person",
       recordId: input.id,

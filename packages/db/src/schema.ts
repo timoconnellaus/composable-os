@@ -2530,6 +2530,7 @@ export interface CoreRewardTable {
   subscription_id: Defaulted<string | null>;
   moved_from: Defaulted<Timestamp | null>;
   moved_to: Defaulted<Timestamp | null>;
+  approval_id: Defaulted<string | null>;
   asked_at: Defaulted<Timestamp | null>;
   asks: Defaulted<number>;
   done_at: Defaulted<Timestamp | null>;

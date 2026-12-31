@@ -49,6 +49,7 @@ import {
   runRecurringDue,
   runReindexDue,
   runRepeatsDue,
+  runRewardsDue,
   runStaffingDue,
   runTimedMovesDue,
   runWaitlistDue,
@@ -65,6 +66,7 @@ import {
   sendPersonStopMail,
   sendReadyPushes,
   sendReadyTexts,
+  sendRewardMail,
   sendScheduledTexts,
   sendSubscriptionMail,
   sendWaiverMail,
@@ -621,6 +623,8 @@ export async function minuteTick(env: Env, at: Date) {
       waiverMail: null,
       guests: null,
       guestMail: null,
+      rewards: null,
+      rewardMail: null,
       owing: null,
       warningMail: null,
       subscriptionMail: null,
@@ -844,6 +848,24 @@ export async function minuteTick(env: Env, at: Date) {
       { waiting: hostMail?.guests },
     ),
   );
+  // Friends who joined, milestones and what is given for them (stage 189), then the emails.
+  const rewards =
+    hostMail?.rewards === false
+      ? null
+      : await minuteStep("rewards", () =>
+          runRewardsDue(env.DB, {
+            integrations: integrationRuntime(env),
+            clock: () => at,
+            floor: parseFloor(env.APPROVAL_FLOOR),
+            events: jobsEventSink(jobScopeOf(env)),
+          }),
+        );
+  const rewardMail = await minuteStep("reward emails", () =>
+    sendRewardMail(
+      { db: env.DB.query, integrations: integrationRuntime(env), clock: () => at },
+      { waiting: hostMail?.rewards },
+    ),
+  );
   // Money owed (stage 160, ADRs 2201 and 2202): emails about it, and amounts to give the payment
   // provider for someone's next payment.
   const owing = await minuteStep("money owed", () =>
@@ -964,6 +986,8 @@ export async function minuteTick(env: Env, at: Date) {
     waiverMail,
     guests,
     guestMail,
+    rewards,
+    rewardMail,
     owing,
     warningMail,
     subscriptionMail,

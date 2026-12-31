@@ -196,7 +196,10 @@ export async function queueEraseAgreements(
       UNION SELECT m.pending_action_id FROM core_agreement_ask_mail m
       JOIN core_agreement_ask k ON k.id = m.ask_id
       WHERE (k.person_id IN ${people} OR m.person_id IN ${people})
-        AND m.pending_action_id IS NOT NULL`.execute(ctx.db),
+        AND m.pending_action_id IS NOT NULL
+      -- An email about a friend, a milestone or a reward of theirs (stage 189).
+      UNION SELECT r.pending_action_id FROM core_reward_mail r
+      WHERE r.person_id IN ${people} AND r.pending_action_id IS NOT NULL`.execute(ctx.db),
     // The host's other emails, in reads of their own: one read joins five tables at most.
     sql<{ id: string }>`
       -- An email about a hold on them, or to them as a parent of who it is on (ADR 2062).

@@ -74,6 +74,7 @@ import { fieldOptionsOperations } from "./field-options.ts";
 import { fileOperations } from "./file.ts";
 import { financeOperations } from "./finance.ts";
 import { followUpOperations } from "./follow-up.ts";
+import { friendOperations } from "./friends.ts";
 import { giftCardOperations } from "./gift-card.ts";
 import { guestOperations } from "./guests.ts";
 import { healthOperations } from "./health.ts";
@@ -148,6 +149,7 @@ import { repeatOperations } from "./repeats.ts";
 import { residencyOperations } from "./residency.ts";
 import { restrictedOperations } from "./restricted.ts";
 import { retentionOperations } from "./retention.ts";
+import { rewardOperations } from "./rewards.ts";
 import { roomsOperations } from "./rooms.ts";
 import { routineOperations } from "./routine.ts";
 import { routineMailOperations } from "./routine-mail.ts";
@@ -315,6 +317,8 @@ export const coreOperations = [
   ...whoIsHereOperations,
   ...waiverOperations,
   ...guestOperations,
+  ...rewardOperations,
+  ...friendOperations,
   ...careOperations,
   ...owingOperations,
   ...personHoldOperations,

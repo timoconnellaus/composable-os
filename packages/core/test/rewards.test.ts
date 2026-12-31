@@ -1,0 +1,759 @@
+// Bring a friend, milestones and perks (stage 189, ADRs 2490 to 2493), on a fixture gym against a small
+// payment provider. Each "Done when" of the stage has its test here, named by its number. The clock is
+// each test's own; nothing is charged and the email is a double.
+import { jsonColumn } from "@composable-os/db";
+import { validateManifest } from "@composable-os/sdk";
+import { beforeAll, beforeEach, describe, expect, it } from "vitest";
+import {
+  type ActingUser,
+  createInvoker,
+  createRegistry,
+  memoryEventSink,
+  runRewardsDue,
+  sendRewardMail,
+} from "../src/index.ts";
+import { connectMail, mailDouble } from "./agreement-mail-double.ts";
+import { rawSql } from "./database.ts";
+import { extId, reconcile } from "./extension-helpers.ts";
+import { context, createUser, db, unique } from "./helpers.ts";
+import {
+  type Buyer,
+  CURRENCY,
+  createBuyer,
+  orderRegistry,
+  outside,
+  refusal,
+} from "./order-fixtures.ts";
+import { paymentsDouble } from "./payments-double.ts";
+import { type Events, rewardsGym, Schedule, shoutOutsClub } from "./reward-fixtures.ts";
+
+// biome-ignore lint/suspicious/noExplicitAny: each test reads the part of an answer it checks.
+type Any = any;
+const invoker = createInvoker(createRegistry([...orderRegistry.list()]));
+const run = (name: string, input: unknown, ctx: Any): Promise<Any> =>
+  invoker.invokeByName(name, input, ctx);
+
+const GYM = extId("rewards");
+const [PLAN, PASSTYPE] = [`${GYM}.plan`, `${GYM}.passtype`];
+const CLUB = extId("rewardsclub");
+const DAY = 86_400_000;
+const START = "2027-02-02T09:00:00.000Z";
+const clock = { now: START };
+let events: Events = memoryEventSink();
+const payments = paymentsDouble(() => events);
+const mail = mailDouble(payments.runtime);
+const integrations = { ...mail.runtime, appOrigin: async () => "https://gym.example.com" };
+const plusDays = (iso: string, days: number) =>
+  new Date(Date.parse(iso) + days * DAY).toISOString();
+const forward = (days: number) => {
+  clock.now = plusDays(clock.now, days);
+};
+
+let admin: ActingUser;
+let plan: { plan: string; price: string };
+let trialPlan: string;
+let passtype: string;
+
+const at = () => ({ integrations, events, clock: () => new Date(clock.now) });
+const staff = (name: string, input: unknown, user = admin) =>
+  run(name, input, context(user, at() as Any));
+const own = (who: Buyer, name: string, input: unknown = {}) =>
+  run(name, input, outside(who.principal, at() as Any));
+const visitor = (name: string, input: unknown) =>
+  run(name, input, outside({ kind: "public" }, at() as Any));
+const minute = () =>
+  runRewardsDue(db, {
+    integrations: integrations as Any,
+    clock: () => new Date(clock.now),
+    events,
+  });
+const post = () =>
+  sendRewardMail({
+    db: db.query,
+    integrations: integrations as Any,
+    clock: () => new Date(clock.now),
+  });
+const create = async (object: string, values: Record<string, unknown>) =>
+  (await staff("record.create", { object: `${GYM}.${object}`, values })).id as string;
+const me = (who: Buyer) => who.principal.personId;
+const codeIn = (url: string) => new URL(url).pathname.split("/").at(-1) as string;
+const mailsTo = (address: string) =>
+  mail.delivered.filter((m) => m.to.includes(address)).map((m) => m.subject);
+
+const FRIENDS = {
+  on: true,
+  member: { what: "off", amount: 3000 },
+  friend: { what: "off", amount: 3000 },
+  stay: { unit: "days", count: 14 },
+  plans: null,
+  most: null,
+  joinWithin: 90,
+};
+const friendsAre = (change: Record<string, unknown> = {}) =>
+  staff("reward.updateSettings", { friends: { ...FRIENDS, ...change } });
+
+async function join(who: Buyer, bought = plan): Promise<Schedule> {
+  const { subscriptionId } = await own(who, "subscription.start", {
+    plan: { object: PLAN, id: bought.plan },
+    priceId: bought.price,
+    returnUrl: "https://gym.example.com/account",
+  });
+  return new Schedule(subscriptionId, payments, clock).paid();
+}
+/** A member, on a fortnightly plan of $62.00. */
+async function member(bought = plan) {
+  const who = await createBuyer(admin, "member");
+  return { who, plan: await join(who, bought) };
+}
+const linkOf = async (who: Buyer) => codeIn((await own(who, "me.friends.link")).url);
+/** Somebody opens a member's link and leaves their details; they may join with the address later. */
+async function invited(code: string, firstName = "Tom") {
+  const email = `${unique("tom").toLowerCase()}@friends.example`;
+  await visitor("friend.join", { code, firstName, email });
+  return email;
+}
+const invites = async (who: Buyer): Promise<Any[]> => (await own(who, "me.friends")).invites;
+const rewards = async (who: Buyer): Promise<Any[]> => (await own(who, "me.rewards")).rewards;
+const states = async (who: Buyer) => (await invites(who)).map((i) => i.state);
+
+/** So many visits, the last one half an hour ago. */
+async function visits(personId: string, n: number) {
+  const main = (await rawSql.first<{ id: string }>("SELECT id FROM core_location WHERE main"))
+    ?.id as string;
+  for (let i = 0; i < n; i += 1) {
+    const when = new Date(Date.parse(clock.now) - 30 * 60_000 - (n - 1 - i) * DAY).toISOString();
+    await rawSql.run(
+      "INSERT INTO core_visit (id, person_id, location_id, at, how, created_at) VALUES (?, ?, ?, ?, 'staff', ?)",
+      unique("vis"),
+      personId,
+      main,
+      when,
+      when,
+    );
+  }
+}
+const saysYes = async (who: Buyer) => {
+  const { id } = await staff("record.create", {
+    object: `${CLUB}.profile`,
+    values: { person: me(who) },
+  });
+  // Only the person can say it, from their own app.
+  await rawSql.run(`UPDATE x_${CLUB}_profile SET in_shout_outs = true WHERE id = ?`, id);
+};
+const shoutOuts = async () => {
+  const names: string[] = [];
+  for (;;) {
+    const { next } = await run(
+      "reward.shoutOut",
+      {},
+      {
+        ...context(admin, at() as Any),
+        actor: "extension",
+        extension: {
+          id: CLUB,
+          permissions: {
+            read: [],
+            write: [],
+            operations: ["reward.shoutOut"],
+            modules: ["ops"],
+          },
+          tool: { name: "post", permission: null, calledBy: { account: admin.id, actor: "human" } },
+        },
+      },
+    );
+    if (!next) return names;
+    names.push(`${next.name} ${next.reached}`);
+  }
+};
+
+beforeAll(async () => {
+  admin = await createUser("admin");
+  const when = new Date().toISOString();
+  for (const m of [rewardsGym(GYM), shoutOutsClub(CLUB)]) {
+    expect(validateManifest(m).issues).toEqual([]);
+    await reconcile(m);
+    await rawSql.run(
+      "INSERT INTO core_extensions (id, source, status, version, commit_oid, manifest, user_id, installed_at, updated_at) VALUES (?, 'runtime', 'active', '1.0.0', 'c1', ?, ?, ?, ?)",
+      m.id,
+      jsonColumn(m),
+      admin.id,
+      when,
+      when,
+    );
+  }
+  await staff("order.settings.update", {
+    currency: CURRENCY,
+    returnOrigins: ["https://gym.example.com"],
+  });
+  await payments.connect(admin.id);
+  await connectMail(admin);
+  const newPlan = async (title: string, amount: number) => {
+    const id = await create("plan", { title, status: "on_sale" });
+    const price = await create("price", {
+      title: `${amount}`,
+      plan: id,
+      amount,
+      unit: "week",
+      count: 2,
+      lengthUnit: "none",
+      shown: "shown",
+    });
+    return { plan: id, price };
+  };
+  plan = await newPlan("Unlimited", 62);
+  trialPlan = (await newPlan("Starter", 20)).plan;
+  passtype = await create("passtype", { title: "Free visit", price: 25, uses: 1 });
+}, 60_000);
+
+beforeEach(async () => {
+  clock.now = START;
+  events = memoryEventSink();
+  mail.delivered.length = 0;
+  await friendsAre();
+  await staff("reward.updateSettings", {
+    visit: { pass: null, every: "month", days: 14 },
+    milestonesOn: false,
+    perks: [],
+  });
+});
+
+describe("bring a friend", () => {
+  it("is off until it is set, and is only for members", async () => {
+    await friendsAre({ on: false });
+    const { who } = await member();
+    expect(await own(who, "me.friends")).toMatchObject({ on: false, terms: null, url: null });
+    expect(await refusal(own(who, "me.friends.link"))).toMatchObject({
+      details: { rule: "friend_off" },
+    });
+    await friendsAre();
+    const nobody = await createBuyer(admin, "nobody");
+    expect((await own(nobody, "me.friends")).on).toBe(false);
+    const page = await own(who, "me.friends");
+    expect(page.terms.words).toBe("You both get $30.00 off your next payment.");
+  });
+
+  it("1: two members refer one friend: the earlier link wins and both are told", async () => {
+    const [priya, sam] = [await member(), await member()];
+    const email = await invited(await linkOf(priya.who));
+    forward(1);
+    await visitor("friend.join", { code: await linkOf(sam.who), firstName: "Tom", email });
+    expect(await states(priya.who)).toEqual(["invited"]);
+    expect(await states(sam.who)).toEqual(["second"]);
+    await post();
+    expect(mailsTo(sam.who.email)).toEqual(["Tom used another friend's link first"]);
+    expect(mailsTo(email)).toContain("You used another friend's link first");
+    const tom = await createBuyer(admin, "tom", email);
+    await join(tom);
+    await minute();
+    expect(await states(priya.who)).toEqual(["joined"]);
+    expect(await states(sam.who)).toEqual(["second"]);
+    forward(14);
+    await minute();
+    expect(await rewards(priya.who)).toHaveLength(1);
+    expect(await rewards(sam.who)).toHaveLength(0);
+  });
+
+  it("two links used in the same moment: one of them counts", async () => {
+    const [a, b] = [await member(), await member()];
+    const codes = [await linkOf(a.who), await linkOf(b.who)];
+    const email = `${unique("tom").toLowerCase()}@friends.example`;
+    await Promise.all(
+      codes.map((code) => visitor("friend.join", { code, firstName: "Tom", email })),
+    );
+    const both = [...(await states(a.who)), ...(await states(b.who))].sort();
+    expect(both).toEqual(["invited", "second"]);
+  });
+
+  it("2 and 6: given once, after the days are up, and not to one who left first", async () => {
+    const { who, plan: mine } = await member();
+    const code = await linkOf(who);
+    const email = await invited(code);
+    const tom = await createBuyer(admin, "tom", email);
+    const his = await join(tom);
+    await minute();
+    const [waiting] = await invites(who);
+    expect(waiting).toMatchObject({
+      name: "Tom",
+      state: "joined",
+      reward: "$30.00 off your next payment",
+    });
+    expect(waiting.readyAt).toBe(plusDays(START, 14));
+    forward(13);
+    await minute();
+    expect(await rewards(who)).toEqual([]);
+    forward(1);
+    await minute();
+    expect(await states(who)).toEqual(["given"]);
+    expect(await rewards(who)).toMatchObject([{ why: "friend", state: "waiting", friend: "Tom" }]);
+    expect(await rewards(tom)).toMatchObject([{ why: "joined", state: "waiting" }]);
+    await minute();
+    // It comes off the next payment, once, and the payment after it is whole.
+    expect((await mine.renew()).amountPaid).toBe(3200);
+    expect(await rewards(who)).toMatchObject([{ state: "done" }]);
+    expect((await mine.renew()).amountPaid).toBe(6200);
+    const [order] = await rawSql.all<{ total: number; discount: number }>(
+      "SELECT total, discount FROM core_order WHERE subscription_id = ? AND discount > 0",
+      mine.id,
+    );
+    expect([Number(order?.total), Number(order?.discount)]).toEqual([3200, 3000]);
+    // They leave and join again: nobody is given a second one.
+    await his.end();
+    await visitor("friend.join", { code, firstName: "Tom", email });
+    await join(tom);
+    for (let i = 0; i < 3; i += 1) {
+      forward(10);
+      await minute();
+    }
+    expect(await rewards(who)).toHaveLength(1);
+    expect(await rewards(tom)).toHaveLength(1);
+
+    const second = await invited(await linkOf(who), "Ana");
+    const ana = await createBuyer(admin, "ana", second);
+    const hers = await join(ana);
+    await minute();
+    forward(5);
+    await hers.end();
+    forward(1);
+    await minute();
+    forward(20);
+    await minute();
+    expect((await invites(who)).find((i) => i.name === "Ana").state).toBe("left");
+    expect(await rewards(ana)).toEqual([]);
+  });
+
+  it("6: one who is paid back brings nothing", async () => {
+    const { who } = await member();
+    const tom = await createBuyer(admin, "tom", await invited(await linkOf(who)));
+    const his = await join(tom);
+    await minute();
+    await rawSql.run(
+      "UPDATE core_order SET refunded = paid, version = version + 1 WHERE subscription_id = ?",
+      his.id,
+    );
+    forward(15);
+    await minute();
+    expect(await states(who)).toEqual(["left"]);
+    expect(await rewards(who)).toEqual([]);
+  });
+
+  it("5: a member already, or one in the last two years, doesn't count", async () => {
+    const { who } = await member();
+    const code = await linkOf(who);
+    const old = await member();
+    forward(1);
+    expect(await refusal(own(old.who, "me.friends.use", { code }))).toMatchObject({
+      message: expect.stringMatching(/^It has to be before they join\./),
+      details: { reason: "before" },
+    });
+    await visitor("friend.join", { code, firstName: "Given", email: old.who.email });
+    expect(await states(who)).toEqual(["not_new"]);
+    await post();
+    // What is true goes to the address, and the page said the same as to anybody.
+    expect(mailsTo(old.who.email)).toHaveLength(1);
+    await old.plan.end();
+    forward(30);
+    expect(await refusal(own(old.who, "me.friends.use", { code }))).toMatchObject({
+      details: { reason: "not_new" },
+    });
+    expect(await refusal(own(who, "me.friends.use", { code }))).toMatchObject({
+      details: { reason: "own" },
+    });
+  });
+
+  it("signed in and new: the link they use counts for the plan they join on", async () => {
+    const { who } = await member();
+    const tom = await createBuyer(admin, "tom");
+    await own(tom, "me.friends.use", { code: await linkOf(who) });
+    await join(tom);
+    await minute();
+    expect(await states(who)).toEqual(["joined"]);
+  });
+
+  it("counts only the plans that are chosen, and only within the days given", async () => {
+    await friendsAre({ plans: [`${PLAN}:${trialPlan}`], joinWithin: 7 });
+    const { who } = await member();
+    const code = await linkOf(who);
+    const tom = await createBuyer(admin, "tom", await invited(code));
+    await join(tom);
+    await minute();
+    expect(await states(who)).toEqual(["invited"]);
+    forward(9);
+    await minute();
+    expect(await states(who)).toEqual(["late"]);
+  });
+
+  it("waits for payments where the business says so, and gives at most so many a year", async () => {
+    await friendsAre({
+      stay: { unit: "payments", count: 2 },
+      member: { what: "credit", amount: 5000 },
+      friend: { what: "nothing" },
+      most: 1,
+    });
+    const { who } = await member();
+    const code = await linkOf(who);
+    const [one, two] = [await invited(code, "Tom"), await invited(code, "Ana")];
+    const tom = await join(await createBuyer(admin, "tom", one));
+    const ana = await join(await createBuyer(admin, "ana", two));
+    await minute();
+    expect(await states(who)).toEqual(["joined", "joined"]);
+    await tom.renew();
+    clock.now = START;
+    await ana.renew();
+    forward(1);
+    await minute();
+    const [given] = await rewards(who);
+    expect(given).toMatchObject({ what: "credit", state: "done", words: "$50.00 credit" });
+    expect(await rewards(who)).toHaveLength(1);
+    expect((await invites(who)).filter((i) => i.capped)).toHaveLength(1);
+    const credit = await own(who, "credit.mine");
+    expect(JSON.stringify(credit)).toContain("5000");
+  });
+
+  it("3: four free weeks move the next payment by exactly four weeks, asked once", async () => {
+    await friendsAre({
+      member: { what: "free", count: 4, unit: "week" },
+      friend: { what: "nothing" },
+    });
+    const { who, plan: mine } = await member();
+    const due = mine.sub.currentPeriodEnd as string;
+    const tom = await createBuyer(admin, "tom", await invited(await linkOf(who)));
+    await join(tom);
+    await minute();
+    // Before their own next payment: the friend has stayed 13 days and a little.
+    forward(13);
+    await friendsAre({ on: false });
+    await rawSql.run(
+      "UPDATE core_referral SET terms = jsonb_set(terms, '{stay,count}', '13'), check_at = ? WHERE member_id = ?",
+      clock.now,
+      me(who),
+    );
+    await minute();
+    await minute();
+    const { to, asked, request } = await mine.moved();
+    expect(asked).toBe(1);
+    expect(Date.parse(to) - Date.parse(due)).toBe(28 * DAY);
+    expect(request).toMatchObject({ amount: 6200, interval: "week", intervalCount: 2 });
+    await minute();
+    expect(await rewards(who)).toMatchObject([
+      { what: "free", state: "done", words: "4 free weeks" },
+    ]);
+    // What was asked is not asked again.
+    forward(1);
+    await minute();
+    expect((await mine.moved()).asked).toBe(1);
+  });
+
+  it("turns money off into credit when no payment is coming, and never charges below nothing", async () => {
+    await friendsAre({ member: { what: "off", amount: 10_000 }, friend: { what: "nothing" } });
+    const { who, plan: mine } = await member();
+    const tom = await createBuyer(admin, "tom", await invited(await linkOf(who)));
+    await join(tom);
+    await minute();
+    forward(14);
+    await minute();
+    expect((await mine.renew()).amountPaid).toBe(0);
+    await minute();
+    expect((await mine.renew()).amountPaid).toBe(2400);
+    expect(await rewards(who)).toMatchObject([{ state: "done" }]);
+
+    const other = await member();
+    const ana = await createBuyer(admin, "ana", await invited(await linkOf(other.who), "Ana"));
+    await join(ana);
+    await minute();
+    await other.plan.end();
+    forward(14);
+    await minute();
+    expect(await rewards(other.who)).toMatchObject([{ what: "off", state: "done" }]);
+    expect(JSON.stringify(await own(other.who, "credit.mine"))).toContain("10000");
+  });
+
+  it("is taken back by staff with a reason until it is on a payment", async () => {
+    const { who, plan: mine } = await member();
+    const tom = await createBuyer(admin, "tom", await invited(await linkOf(who)));
+    const his = await join(tom);
+    await minute();
+    forward(14);
+    await minute();
+    const list = await staff("reward.list", { personId: me(who) });
+    expect(list.friends[0]).toMatchObject({ name: "Tom", personId: me(tom) });
+    expect((await staff("reward.list", { personId: me(tom) })).broughtBy.id).toBe(me(who));
+    const [reward] = list.rewards;
+    expect(reward.mayTakeBack).toBe(true);
+    await staff("reward.takeBack", { id: reward.id, why: "The same household" });
+    expect((await mine.renew()).amountPaid).toBe(6200);
+    expect(await rewards(who)).toEqual([]);
+    const [his1] = (await staff("reward.list", { personId: me(tom) })).rewards;
+    clock.now = plusDays(START, 14);
+    await his.renew();
+    expect(await refusal(staff("reward.takeBack", { id: his1.id, why: "x" }))).toMatchObject({
+      details: { reason: "used" },
+    });
+    const assistant = { ...context(admin, at() as Any), actor: "assistant" };
+    expect((await refusal(run("reward.takeBack", { id: his1.id, why: "x" }, assistant))).code).toBe(
+      "forbidden",
+    );
+  });
+});
+
+describe("a visit to give away", () => {
+  const typed = (more: Record<string, unknown> = {}) => ({
+    name: `Tom ${unique("Fixture")}`,
+    email: `${unique("tom").toLowerCase()}@friends.example`,
+    mobile: `+614${String(Math.floor(Math.random() * 1e8)).padStart(8, "0")}`,
+    birthDate: "1990-02-03",
+    ...more,
+  });
+  const visitOn = (more = {}) =>
+    staff("reward.updateSettings", {
+      visit: { pass: `${PASSTYPE}:${passtype}`, every: "month", days: 14, ...more },
+    });
+
+  it("is one a month, for somebody new, once, and runs out", async () => {
+    const { who } = await member();
+    expect((await own(who, "me.friends")).visit).toBeNull();
+    await visitOn();
+    expect((await own(who, "me.friends")).visit).toMatchObject({ left: 1, url: null });
+    const { url } = await own(who, "me.friends.visit");
+    expect((await own(who, "me.friends.visit")).url).toBe(url);
+    const code = codeIn(url);
+    expect(await visitor("friend.page", { code })).toMatchObject({
+      visit: { title: "Free visit", state: "open" },
+      join: null,
+    });
+    const tom = typed();
+    await visitor("friend.visit", { code, ...tom });
+    await post();
+    expect(mailsTo(tom.email)).toEqual([expect.stringMatching(/^Your free visit to /)]);
+    expect((await visitor("friend.page", { code })).visit.state).toBe("used");
+    expect(await refusal(visitor("friend.visit", { code, ...typed() }))).toMatchObject({
+      details: { reason: "used" },
+    });
+    expect(await refusal(own(who, "me.friends.visit"))).toMatchObject({
+      details: { rule: "free_visit" },
+    });
+    // They came through this member, if they join.
+    expect(await states(who)).toEqual(["invited"]);
+    forward(30);
+    const next = codeIn((await own(who, "me.friends.visit")).url);
+    expect(await refusal(visitor("friend.visit", { code: next, ...tom }))).toMatchObject({
+      details: { reason: "first_visit" },
+    });
+    // The same mobile and name with another address is the same friend.
+    expect(
+      await refusal(
+        visitor("friend.visit", { code: next, ...tom, email: "another@friends.example" }),
+      ),
+    ).toMatchObject({ details: { reason: "first_visit" } });
+    expect(
+      await refusal(visitor("friend.visit", { code: next, ...typed({ birthDate: "2017-05-01" }) })),
+    ).toMatchObject({ details: { reason: "adult" } });
+    forward(15);
+    expect((await visitor("friend.page", { code: next })).visit.state).toBe("over");
+    expect(await refusal(visitor("friend.visit", { code: next, ...typed() }))).toMatchObject({
+      details: { reason: "over" },
+    });
+  });
+
+  it("is given once however many take it at the same moment", async () => {
+    await visitOn({ every: "once" });
+    const { who } = await member();
+    const code = codeIn((await own(who, "me.friends.visit")).url);
+    const got = await Promise.allSettled(
+      [typed(), typed()].map((t) => visitor("friend.visit", { code, ...t })),
+    );
+    expect(got.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+  });
+});
+
+describe("milestones", () => {
+  const marks = (more: Record<string, unknown>[] = []) =>
+    staff("reward.updateSettings", {
+      milestonesOn: true,
+      milestones: [
+        { id: "a", unit: "visits", at: 5, shoutOut: true, give: { what: "nothing" } },
+        ...more,
+      ],
+    });
+
+  it("4: one who said no is never named, and reads it in private", async () => {
+    await marks();
+    forward(1);
+    const [yes, no] = [await createBuyer(admin, "yes"), await createBuyer(admin, "no")];
+    await saysYes(yes);
+    await visits(me(yes), 5);
+    await visits(me(no), 5);
+    await minute();
+    await minute();
+    const names = await shoutOuts();
+    expect(names).toHaveLength(1);
+    expect(names[0]).toMatch(/ 5$/);
+    expect(await shoutOuts()).toEqual([]);
+    for (const who of [yes, no]) {
+      const { reached } = await own(who, "me.rewards");
+      expect(reached).toMatchObject({ unit: "visits", reached: 5 });
+    }
+    const mine = (await own(no, "me.rewards")).reached;
+    expect((await refusal(own(yes, "me.rewards.seen", { id: mine.id }))).code).toBe("not_found");
+    await own(no, "me.rewards.seen", { id: mine.id });
+    expect((await own(no, "me.rewards")).reached).toBeNull();
+    await post();
+    expect(mailsTo(no.email)).toEqual(["5 visits!"]);
+    forward(3);
+    await minute();
+    const [row] = await rawSql.all<{ shout: string }>(
+      "SELECT shout FROM core_milestone WHERE person_id = ?",
+      me(no),
+    );
+    expect(row?.shout).toBe("let_go");
+  });
+
+  it("7: nobody under 18 is named, whatever was said for them", async () => {
+    await marks();
+    forward(1);
+    const teen = await createBuyer(admin, "teen");
+    // Old enough to sign for themselves here, and still not 18.
+    await staff("ages.updateSettings", { signingAge: 16 });
+    await staff("person.birthDate.set", { personId: me(teen), birthDate: "2010-01-01" });
+    await saysYes(teen);
+    await visits(me(teen), 5);
+    await minute();
+    expect(await shoutOuts()).toEqual([]);
+    expect((await own(teen, "me.rewards")).reached).toMatchObject({ reached: 5 });
+  });
+
+  it("counts from the day it is turned on: visits brought in give nothing by themselves", async () => {
+    const who = await createBuyer(admin, "old");
+    await visits(me(who), 5);
+    await marks();
+    await minute();
+    expect((await own(who, "me.rewards")).reached).toBeNull();
+  });
+
+  it("gives what it is set to give: a gift the desk hands over once", async () => {
+    await marks([
+      {
+        id: "b",
+        unit: "visits",
+        at: 6,
+        shoutOut: false,
+        give: { what: "words", words: "A T-shirt" },
+      },
+    ]);
+    forward(1);
+    const who = await createBuyer(admin, "gift");
+    await visits(me(who), 6);
+    expect((await staff("reward.today", { people: [me(who)] })).items).toEqual([
+      { personId: me(who), visits: 6 },
+    ]);
+    await minute();
+    const list = await staff("reward.list", { personId: me(who) });
+    const gift = list.rewards.find((r: Any) => r.what === "words");
+    expect(gift).toMatchObject({ words: "A T-shirt", state: "waiting" });
+    await staff("reward.handOver", { id: gift.id });
+    expect((await refusal(staff("reward.handOver", { id: gift.id }))).details.reason).toBe("done");
+  });
+
+  it("tells the desk whose it is today, before they are in", async () => {
+    await marks();
+    const who = await createBuyer(admin, "today");
+    forward(1);
+    clock.now = "2027-02-10T02:00:00.000Z";
+    await visits(me(who), 4);
+    await rawSql.run(
+      "UPDATE core_visit SET at = at - interval '2 days' WHERE person_id = ?",
+      me(who),
+    );
+    expect((await staff("reward.today", { people: [me(who)] })).items).toEqual([
+      { personId: me(who), visits: 5 },
+    ]);
+  });
+});
+
+describe("perks", () => {
+  const perk = (id: string, more: Record<string, unknown> = {}) => ({
+    id,
+    name: "Corner Cafe",
+    words: "10% off coffee",
+    code: "KESTREL10",
+    picture: null,
+    plans: [],
+    locations: [],
+    months: 0,
+    ...more,
+  });
+  it("8: a perk for a plan or time as a member is refused to anybody else, code included", async () => {
+    await staff("reward.updateSettings", {
+      perks: [
+        perk("all"),
+        perk("other", { plans: [`${PLAN}:${trialPlan}`] }),
+        perk("long", { months: 6, code: null }),
+      ],
+    });
+    const { who } = await member();
+    const nobody = await createBuyer(admin, "nobody");
+    const { items } = await own(who, "me.perks");
+    expect(items.map((p: Any) => p.id)).toEqual(["all"]);
+    expect(JSON.stringify(items)).not.toContain("KESTREL10");
+    expect(await own(who, "me.perks.code", { id: "all" })).toEqual({ code: "KESTREL10" });
+    for (const id of ["other", "long"]) {
+      expect((await refusal(own(who, "me.perks.code", { id }))).code).toBe("not_found");
+    }
+    expect((await own(nobody, "me.perks")).items).toEqual([]);
+    expect((await refusal(own(nobody, "me.perks.code", { id: "all" }))).code).toBe("not_found");
+    forward(200);
+    expect((await own(who, "me.perks")).items.map((p: Any) => p.id)).toEqual(["all", "long"]);
+    const audits = await rawSql.all<{ result: string }>(
+      "SELECT CAST(result AS text) AS result FROM core_audit WHERE operation = 'me.perks.code'",
+    );
+    expect(JSON.stringify(audits)).not.toContain("KESTREL10");
+  });
+});
+
+describe("the settings, and a person who is merged or erased", () => {
+  it("refuses a setting that can't work", async () => {
+    const bad = async (input: Any) =>
+      (await refusal(staff("reward.updateSettings", input))).details.rule;
+    const nothing = { what: "nothing" };
+    expect(await bad({ friends: { ...FRIENDS, member: nothing, friend: nothing } })).toBe(
+      "reward_nothing",
+    );
+    expect(await bad({ visit: { pass: `${PLAN}:${plan.plan}`, every: "once", days: 5 } })).toBe(
+      "reward_pass",
+    );
+    const user = await createUser("member");
+    expect((await refusal(staff("reward.updateSettings", { milestonesOn: true }, user))).code).toBe(
+      "forbidden",
+    );
+  });
+
+  it("keeps one reward for a friend on file twice, and forgets one who is erased", async () => {
+    const { who } = await member();
+    const email = await invited(await linkOf(who));
+    const tom = await createBuyer(admin, "tom", email);
+    await join(tom);
+    await minute();
+    const twin = await staff("person.create", { givenName: "Tom" });
+    await staff("person.merge", { survivorId: me(tom), mergedId: twin.id });
+    forward(14);
+    await minute();
+    expect(await rewards(who)).toHaveLength(1);
+    const { friends } = await staff("reward.list", { personId: me(who) });
+    expect(friends).toHaveLength(1);
+    await staff("person.erase", { id: me(tom) });
+    const after = await staff("reward.list", { personId: me(who) });
+    expect(after.friends).toMatchObject([{ name: "Someone", state: "given", personId: null }]);
+    expect(after.rewards).toHaveLength(1);
+    for (const table of ["core_reward", "core_reward_mail", "core_friend_link", "core_milestone"]) {
+      const row = await rawSql.first<{ n: number }>(
+        `SELECT count(*) AS n FROM ${table} WHERE person_id = ?`,
+        me(tom),
+      );
+      expect(Number(row?.n)).toBe(0);
+    }
+    const typed = await rawSql.first<{ n: number }>(
+      "SELECT count(*) AS n FROM core_referral WHERE email = ?",
+      email,
+    );
+    expect(Number(typed?.n)).toBe(0);
+  });
+});

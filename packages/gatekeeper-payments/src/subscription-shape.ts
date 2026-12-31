@@ -173,8 +173,8 @@ export function invoiceOf(value: unknown): PaymentsInvoice | null {
       const c = obj(value);
       const chargeId = refOrNull(c?.chargeId);
       const chargeRef = refOrNull(c?.ref);
-      if (!c || !chargeId || !chargeRef || !minor(c.amount)) return null;
-      charges.push({ chargeId, ref: chargeRef, amount: c.amount });
+      if (!c || !chargeId || !chargeRef || !Number.isSafeInteger(c.amount)) return null;
+      charges.push({ chargeId, ref: chargeRef, amount: Number(c.amount) });
     }
   }
   if (

@@ -345,7 +345,7 @@ async function holderUsed(db: Db, holder: string | null, id: string): Promise<bo
  * of statements whatever the number of rows (at most 20 are asked at once).
  */
 export async function coolingOffStatuses(
-  ctx: HandlerContext,
+  ctx: Pick<HandlerContext, "db" | "now" | "principal">,
   rows: readonly SubscriptionRow[],
 ): Promise<CoolingOffStatus[]> {
   if (!rows.length) return [];
