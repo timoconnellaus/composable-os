@@ -8,7 +8,7 @@ import { TODAY } from "./when.ts";
 
 export interface PersonProgram {
   id: string;
-  /** As they see it. None until some of it is published. */
+  /** As they see it. None until it is published. */
   given?: Plan;
   /** Whose. */
   person: string;

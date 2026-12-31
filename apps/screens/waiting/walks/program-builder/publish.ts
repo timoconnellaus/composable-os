@@ -1,16 +1,9 @@
-// What a program has that nobody else sees yet, workout by workout, and what they see once some of it is published.
+// What a program has that nobody else sees yet, workout by workout.
 import { dateLine } from "../model.ts";
 import type { Week, Workout } from "./blocks.ts";
-import { hasExercises, together, withoutDays } from "./class-days.ts";
+import { hasExercises, withoutDays } from "./class-days.ts";
 import type { ProgramExercise, WeightUnit } from "./model.ts";
-import {
-  type Phase,
-  type PhaseLabel,
-  type PlacedWeek,
-  type ProgramWeek,
-  weeksOf,
-  weeksText,
-} from "./phases.ts";
+import { type Phase, type PhaseLabel, type PlacedWeek, weeksOf, weeksText } from "./phases.ts";
 import { type Change, phaseNames, weekChanges } from "./shelf.ts";
 
 /** What can be published of a program. */
@@ -26,7 +19,7 @@ export const planOf = ({ name, from, phases, turns, times }: Plan): Plan => ({
   ...{ name, from, phases, turns, times },
 });
 
-/** One thing to tick. */
+/** One thing that is different. */
 export interface Row {
   id: string;
   /** Which week it is under, and the weeks that repeat that one. None for the program's own details. */
@@ -34,10 +27,8 @@ export interface Row {
   name: string;
   how: "in" | "out" | "other";
   changes: Change[];
-  /** Nothing in it yet, so it isn't ticked to start with. */
+  /** Nothing in it yet. */
   empty?: boolean;
-  /** It goes with whatever else does. */
-  always?: boolean;
 }
 
 const DETAILS = "details";
@@ -165,7 +156,8 @@ export function rowsOf(
   for (const w of after) {
     if (under(w) !== w.id) continue;
     const also = after.filter((o) => o !== w && under(o) === w.id).map((o) => o.number);
-    const week = `Week ${w.number}${also.length > 0 ? ` and ${weeksText(also)}` : ""}`;
+    const its = weeksText([w.number, ...also]);
+    const week = `W${its.slice(1)}`;
     const had = old.get(w.id);
     if (!had && w.repeats) {
       const changes: Change[] = [
@@ -265,90 +257,9 @@ function detailsOf(now: Plan, was: Plan, labels: PhaseLabel[]): Row[] {
     ? [
         {
           ...{ id: DETAILS, name: "Program details", how: "other", changes },
-          // A workout is on days or in order, never some of each.
-          always: !!was.turns !== !!now.turns,
         },
       ]
     : [];
-}
-
-/** The first list's order, with each that is only in the second after what it came after there. */
-function merged<T>(first: T[], second: T[], key: (x: T) => string): T[] {
-  const out = [...first];
-  second.forEach((x, i) => {
-    if (out.some((o) => key(o) === key(x))) return;
-    const before = second.slice(0, i).findLast((b) => out.some((o) => key(o) === key(b)));
-    const at = before ? out.findIndex((o) => key(o) === key(before)) + 1 : 0;
-    out.splice(at, 0, x);
-  });
-  return out;
-}
-
-/** What others see once the ticked ones are published. */
-export function withPublished(now: Plan, was: Plan | undefined, ticked: string[]): Plan {
-  const { after, old, under } = sidesOf(now, was);
-  const on = (id: string) => ticked.includes(id);
-  const details = !was || on(DETAILS);
-  const [main, other] = details ? [now, was ?? now] : [was, now];
-  const mode = main.turns ? withoutDays : (week: Week) => week;
-
-  const contentOf = (id: string): Week | undefined => {
-    const [n, o] = [after.find((w) => w.id === id), old.get(id)];
-    if (!n) return on(id) ? undefined : o?.week;
-    if (!o && n.repeats && under(n) === n.id) return on(id) ? n.week : undefined;
-    const pairs = pairsOf(n.week, o?.week ?? { workouts: [], blocks: [], groups: [] });
-    const chosen = pairs.flatMap((p) => {
-      const mine = on(idOf(under(n), p));
-      const w = mine ? p.now : p.was;
-      return w ? [{ pair: p, mine, w }] : [];
-    });
-    if (chosen.length === 0) return undefined;
-    const place = (side: "now" | "was") => {
-      const all = (side === "now" ? n : o)?.week.workouts ?? [];
-      return chosen
-        .filter((c) => c.pair[side])
-        .toSorted(
-          (a, b) => all.indexOf(a.pair[side] as Workout) - all.indexOf(b.pair[side] as Workout),
-        );
-    };
-    const byNow = !now.turns || !o || !isReordered(pairs, o.week) || on(orderOf(under(n)));
-    const inPlace = merged(
-      place(byNow ? "now" : "was"),
-      place(byNow ? "was" : "now"),
-      (c) => c.w.id,
-    );
-    return together(
-      inPlace.map((c) => {
-        const from = c.mine ? n.week : (o?.week ?? n.week);
-        const its = only(from, c.w.id);
-        // Left as it was, but the program has days now.
-        return !c.mine && !main.turns && was?.turns && c.pair.now
-          ? {
-              ...its,
-              workouts: its.workouts.map((w) => ({ ...w, days: c.pair.now?.days ?? [] })),
-            }
-          : its;
-      }),
-    );
-  };
-
-  // A week never moves to another phase, so each phase is put together by itself.
-  const phases = merged(main.phases, other.phases, (p) => p.id).flatMap((phase): Phase[] => {
-    const [mine = [], theirs = []] = [main, other].map(
-      (side) => side.phases.find((p) => p.id === phase.id)?.weeks,
-    );
-    const weeks: ProgramWeek[] = [];
-    for (const { id } of merged(mine, theirs, (w) => w.id)) {
-      const its = contentOf(id);
-      if (!its) continue;
-      const own = mode(its);
-      const repeats = after.find((w) => w.id === id)?.repeats ?? old.get(id)?.repeats;
-      const same = repeats && JSON.stringify(weeks[0]?.own) === JSON.stringify(own);
-      weeks.push(same ? { id } : { id, own });
-    }
-    return weeks.length > 0 ? [{ ...phase, weeks }] : [];
-  });
-  return { ...planOf(details ? now : (was ?? now)), phases };
 }
 
 /** Whether they see all of it. */

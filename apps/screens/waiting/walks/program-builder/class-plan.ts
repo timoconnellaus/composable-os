@@ -31,7 +31,7 @@ export const laterOf = (a: string, b: string) => [a, b].toSorted().at(-1) ?? a;
 
 export interface ClassProgram {
   id: string;
-  /** As the class sees it. None until some of it is published. */
+  /** As the class sees it. None until it is published. */
   given?: Plan;
   name: string;
   /** A Monday. */
