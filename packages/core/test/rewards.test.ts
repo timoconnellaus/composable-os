@@ -27,6 +27,7 @@ import {
   refusal,
 } from "./order-fixtures.ts";
 import { paymentsDouble } from "./payments-double.ts";
+import { racingDatabase } from "./racing-database.ts";
 import { type Events, rewardsGym, Schedule, shoutOutsClub } from "./reward-fixtures.ts";
 
 // biome-ignore lint/suspicious/noExplicitAny: each test reads the part of an answer it checks.
@@ -53,7 +54,10 @@ const forward = (days: number) => {
 
 let admin: ActingUser;
 let plan: { plan: string; price: string };
+let monthly: { plan: string; price: string };
 let trialPlan: string;
+let cheaper: { plan: string; price: string };
+let dearer: { plan: string; price: string };
 let passtype: string;
 
 const at = () => ({ integrations, events, clock: () => new Date(clock.now) });
@@ -197,14 +201,14 @@ beforeAll(async () => {
   });
   await payments.connect(admin.id);
   await connectMail(admin);
-  const newPlan = async (title: string, amount: number) => {
+  const newPlan = async (title: string, amount: number, unit = "week", count = 2) => {
     const id = await create("plan", { title, status: "on_sale" });
     const price = await create("price", {
       title: `${amount}`,
       plan: id,
       amount,
-      unit: "week",
-      count: 2,
+      unit,
+      count,
       lengthUnit: "none",
       shown: "shown",
     });
@@ -212,6 +216,9 @@ beforeAll(async () => {
   };
   plan = await newPlan("Unlimited", 62);
   trialPlan = (await newPlan("Starter", 20)).plan;
+  monthly = await newPlan("Monthly", 120, "month", 1);
+  cheaper = await newPlan("Off-peak", 40);
+  dearer = await newPlan("Everything", 90);
   passtype = await create("passtype", { title: "Free visit", price: 25, uses: 1 });
 }, 60_000);
 
@@ -374,6 +381,29 @@ describe("bring a friend", () => {
     });
   });
 
+  it("one friend with two addresses counts for one link, and the other says so", async () => {
+    const [a, b] = [await member(), await member()];
+    const tom = await createBuyer(admin, "tom", await invited(await linkOf(a.who)));
+    forward(1);
+    const second = await invited(await linkOf(b.who));
+    await staff("person.update", {
+      id: me(tom),
+      emails: [{ email: tom.email }, { email: second }],
+    });
+    await join(tom);
+    // Whichever is looked at first: the later one, here.
+    await rawSql.run(
+      "UPDATE core_referral SET check_at = '2027-01-01T00:00:00.000Z' WHERE member_id = ?",
+      me(b.who),
+    );
+    for (let i = 0; i < 3; i += 1) {
+      expect((await minute()).failed).toBe(0);
+      forward(1);
+    }
+    expect(await states(a.who)).toEqual(["joined"]);
+    expect(await states(b.who)).toEqual(["second"]);
+  });
+
   it("signed in and new: the link they use counts for the plan they join on", async () => {
     const { who } = await member();
     const tom = await createBuyer(admin, "tom");
@@ -506,6 +536,293 @@ describe("bring a friend", () => {
     expect((await refusal(run("reward.takeBack", { id: his1.id, why: "x" }, assistant))).code).toBe(
       "forbidden",
     );
+  });
+});
+
+describe("free time and money off, when the payment provider doesn't have them", () => {
+  /** A member somebody gave free time to, on the day they joined. */
+  async function withFree(count: number, unit: string, bought = plan) {
+    const { who, plan: mine } = await member(bought);
+    const id = unique("rwd");
+    await rawSql.run(
+      "INSERT INTO core_reward (id, person_id, why, what, count, unit, state, created_at, updated_at) VALUES (?, ?, 'milestone', 'free', ?, ?, 'waiting', ?, ?)",
+      id,
+      me(who),
+      count,
+      unit,
+      clock.now,
+      clock.now,
+    );
+    return { who, mine, id };
+  }
+  const row = async (id: string) =>
+    (await rawSql.first<Any>("SELECT * FROM core_reward WHERE id = ?", id)) as Any;
+  const asksFor = (mine: Schedule) =>
+    payments.gw.changes.filter(
+      (c) =>
+        c.request.subscriptionRef === mine.sub.ref &&
+        c.request.reason === "Free time for bringing a friend",
+    );
+  const change = (mine: Schedule, to: { plan: string; price: string }) =>
+    staff("subscription.change", {
+      id: mine.id,
+      planId: to.plan,
+      priceId: to.price,
+      reason: "They asked",
+    });
+  const hours = (n: number) => forward(n / 24);
+
+  for (const [name, count, unit, bought] of [
+    ["one free payment", 1, "payment", () => plan],
+    ["a free week on a monthly plan", 1, "week", () => monthly],
+  ] as const) {
+    it(`refused until they paid again, ${name} is still to be given`, async () => {
+      const { mine, id } = await withFree(count, unit, bought());
+      payments.gw.nextChange = "refused";
+      await minute();
+      expect(asksFor(mine)).toHaveLength(1);
+      await mine.renew();
+      await minute();
+      expect(await row(id)).toMatchObject({ state: "waiting", moved_to: null });
+      hours(1);
+      await minute();
+      const end = mine.sub.currentPeriodEnd as string;
+      expect(asksFor(mine)).toHaveLength(2);
+      const { to } = await mine.moved();
+      expect(Date.parse(to) - Date.parse(end)).toBe((unit === "week" ? 7 : 14) * DAY);
+      await minute();
+      expect((await row(id)).state).toBe("done");
+    });
+  }
+
+  it("a lost answer: a renewal they paid for doesn't close it, and the provider's move does", async () => {
+    const { mine, id } = await withFree(1, "payment");
+    payments.gw.nextChange = "throw";
+    await minute();
+    await mine.renew();
+    await minute();
+    expect((await row(id)).state).toBe("waiting");
+
+    const other = await withFree(1, "payment");
+    payments.gw.nextChange = "throw";
+    await minute();
+    await other.mine.moved();
+    await minute();
+    expect((await row(other.id)).state).toBe("done");
+  });
+
+  it("asks for nothing more once a cheaper plan is asked for, so the old price never comes back", async () => {
+    const { mine, id } = await withFree(4, "week");
+    payments.gw.nextChange = "refused";
+    await minute();
+    await change(mine, cheaper);
+    expect(await row(id)).toMatchObject({ state: "waiting", moved_to: null });
+    // The provider holds the new price; ours is the old one until the period ends.
+    mine.sub = { ...mine.sub, amount: 4000 };
+    await mine.deliver("updated");
+    for (let i = 0; i < 3; i += 1) {
+      hours(1);
+      await minute();
+    }
+    expect(asksFor(mine)).toHaveLength(1);
+    await mine.renew();
+    hours(1);
+    await minute();
+    expect(asksFor(mine).at(-1)?.request).toMatchObject({ amount: 4000 });
+  });
+
+  it("an approval still waiting is withdrawn when they upgrade, and when they pay again", async () => {
+    payments.gw.approvalsUntil = plusDays(START, 60);
+    const status = async (id: string) =>
+      (await rawSql.first<Any>("SELECT status FROM core_pending_action WHERE id = ?", id))?.status;
+    const { mine, id } = await withFree(4, "week");
+    payments.gw.nextChange = "pending";
+    await minute();
+    const { approval_id: first } = await row(id);
+    expect(await status(first)).toBe("pending");
+    hours(2);
+    await minute();
+    expect(asksFor(mine)).toHaveLength(1);
+    await change(mine, dearer);
+    expect(await status(first)).toBe("rejected");
+    expect(await row(id)).toMatchObject({ moved_to: null, approval_id: null });
+    mine.sub = { ...mine.sub, amount: 9000 };
+    await mine.deliver("updated", mine.invoice(2000, "subscription_update"));
+    hours(1);
+    payments.gw.nextChange = "pending";
+    await minute();
+    expect(asksFor(mine).at(-1)?.request).toMatchObject({ amount: 9000 });
+    const { approval_id: second } = await row(id);
+    expect(await status(second)).toBe("pending");
+    await mine.renew();
+    await minute();
+    expect(await status(second)).toBe("rejected");
+    expect((await row(id)).state).toBe("waiting");
+    payments.gw.approvalsUntil = undefined;
+  });
+
+  it("a plan waits to change while the provider may have the free time, and staff to take it back", async () => {
+    const { who, mine, id } = await withFree(4, "week");
+    payments.gw.nextChange = "unknown";
+    await minute();
+    const mayTakeBack = async () =>
+      (await staff("reward.list", { personId: me(who) })).rewards[0].mayTakeBack;
+    expect(await mayTakeBack()).toBe(false);
+    const takeBack = () => staff("reward.takeBack", { id, why: "x" });
+    for (const asked of [() => change(mine, dearer), takeBack]) {
+      expect((await refusal(asked())).details.rule).toBe("reward_busy");
+    }
+    hours(1);
+    payments.gw.nextChange = "refused";
+    await minute();
+    expect(await mayTakeBack()).toBe(true);
+    await staff("reward.takeBack", { id, why: "The same household" });
+    expect((await row(id)).state).toBe("taken_back");
+    hours(2);
+    await minute();
+    expect(asksFor(mine)).toHaveLength(2);
+  });
+
+  it("free time asked for between the read and the write of taking it back stays", async () => {
+    const { mine, id } = await withFree(4, "week");
+    payments.gw.nextChange = "refused";
+    await minute();
+    hours(1);
+    const racing = racingDatabase(db, { beforeBatch: async () => void (await minute()) });
+    const late = run(
+      "reward.takeBack",
+      { id, why: "x" },
+      context(admin, { ...at(), db: racing.db } as Any),
+    );
+    expect((await refusal(late)).details.rule).toBe("reward_busy");
+    await mine.moved();
+    await minute();
+    expect((await row(id)).state).toBe("done");
+  });
+
+  /** Money off a member's next payment, not yet given to the provider. */
+  async function withOff(amount = 3000) {
+    const { who, plan: mine } = await member();
+    const id = unique("rwd");
+    await rawSql.run(
+      "INSERT INTO core_reward (id, person_id, why, what, amount, currency, left_amount, state, created_at, updated_at) VALUES (?, ?, 'milestone', 'off', ?, ?, ?, 'waiting', ?, ?)",
+      id,
+      me(who),
+      amount,
+      CURRENCY,
+      amount,
+      clock.now,
+      clock.now,
+    );
+    return { who, mine, id };
+  }
+  const offsOf = (id: string) =>
+    rawSql.all<Any>(
+      "SELECT * FROM core_payment_off WHERE reward_id = ? ORDER BY invoice_ref IS NULL",
+      id,
+    );
+  const strand = (id: string, set: string) =>
+    rawSql.run(`UPDATE core_subscription SET ${set}, version = version + 1 WHERE id = ?`, id);
+
+  it("money off given between the read and the write of taking it back is kept whole", async () => {
+    const { mine, id } = await withOff();
+    payments.gw.nextCharge = "throw";
+    await minute();
+    // Not given, and the claim is over: it can be taken back, and is given in the same moment.
+    await rawSql.run("UPDATE core_payment_off SET claimed_at = NULL WHERE reward_id = ?", id);
+    const racing = racingDatabase(db, { beforeBatch: async () => void (await minute()) });
+    const late = run(
+      "reward.takeBack",
+      { id, why: "x" },
+      context(admin, { ...at(), db: racing.db } as Any),
+    );
+    expect((await refusal(late)).details.rule).toBe("reward_busy");
+    expect(racing.fired).toBe(true);
+    expect(await row(id)).toMatchObject({ state: "waiting" });
+    expect(Number((await row(id)).left_amount)).toBe(0);
+    expect(await offsOf(id)).toMatchObject([{ state: "waiting" }]);
+    expect((await mine.renew()).amountPaid).toBe(3200);
+    expect((await row(id)).state).toBe("done");
+  });
+
+  it("money off on an unpaid plan waits for an answer, and one on an invoice holds nobody up", async () => {
+    // Twenty on invoices that were never paid, their plans over: as many as one run looks at.
+    const holder = await createBuyer(admin, "stuck");
+    for (let i = 0; i < 20; i += 1) {
+      const stuck = unique("rwd");
+      await rawSql.run(
+        "INSERT INTO core_reward (id, person_id, why, what, amount, currency, left_amount, state, created_at, updated_at) VALUES (?, ?, 'milestone', 'off', 3000, ?, 0, 'waiting', ?, ?)",
+        stuck,
+        me(holder),
+        CURRENCY,
+        "2020-01-01T00:00:00.000Z",
+        "2020-01-01T00:00:00.000Z",
+      );
+      await rawSql.run(
+        "INSERT INTO core_payment_off (id, reward_id, subscription_id, amount, currency, title, state, claimed_at, provider_ref, invoice_ref, created_at) VALUES (?, ?, ?, 3000, ?, 'x', 'waiting', ?, 'fii_x', 'fin_x', ?)",
+        unique("pof"),
+        stuck,
+        unique("sub"),
+        CURRENCY,
+        "2020-01-01T00:00:00.000Z",
+        "2020-01-01T00:00:00.000Z",
+      );
+    }
+    const { who, mine, id } = await withOff();
+    payments.gw.nextCharge = "lost";
+    await minute();
+    await strand(mine.id, "state = 'unpaid'");
+    forward(1);
+    await minute();
+    // The provider may take it off that plan's payment yet.
+    expect(await offsOf(id)).toMatchObject([{ state: "waiting", provider_ref: null }]);
+    expect(Number((await row(id)).left_amount)).toBe(0);
+    await strand(mine.id, "state = 'ended', ended_at = current_period_end");
+    await minute();
+    expect((await offsOf(id))[0].state).toBe("removed");
+    hours(1);
+    await minute();
+    expect(JSON.stringify(await own(who, "credit.mine"))).toContain("3000");
+  });
+
+  it("money off on a payment that wasn't made stays with it, and the next one has its own", async () => {
+    const { mine, id } = await withOff(10_000);
+    await minute();
+    const [first] = await offsOf(id);
+    const failed = mine.invoice(0, "subscription_cycle", {
+      status: "open",
+      amountDue: 0,
+      charges: [{ ref: first.provider_ref, chargeId: first.id, amount: -6200 }],
+    } as Any);
+    // As owed.ts marks one that an open invoice carries.
+    await rawSql.run(
+      "UPDATE core_payment_off SET invoice_ref = ? WHERE id = ?",
+      failed.ref,
+      first.id,
+    );
+    await minute();
+    expect(await offsOf(id)).toMatchObject([
+      { state: "waiting", invoice_ref: failed.ref },
+      { state: "waiting", invoice_ref: null, amount: expect.anything() },
+    ]);
+    expect((await refusal(staff("reward.takeBack", { id, why: "x" }))).details.reason).toBe("used");
+    // Over, and staff have stopped asking for the payment: it goes back.
+    await rawSql.run(
+      "INSERT INTO core_owed_payment (id, provider, invoice_ref, subscription_id, amount, currency, title, owed_since, observed_at, settled_at, settled_how) VALUES (?, 'fake', ?, ?, 6200, ?, 'x', ?, ?, ?, 'written_off')",
+      unique("owe"),
+      failed.ref,
+      mine.id,
+      CURRENCY,
+      clock.now,
+      clock.now,
+      clock.now,
+    );
+    await minute();
+    expect((await offsOf(id))[0].state).toBe("waiting");
+    await strand(mine.id, "state = 'ended', ended_at = current_period_end");
+    forward(1);
+    await minute();
+    expect((await offsOf(id)).map((o) => o.state)).toEqual(["removed", "removed"]);
   });
 });
 

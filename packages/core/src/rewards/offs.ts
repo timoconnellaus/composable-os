@@ -18,6 +18,8 @@ export interface Asks {
 
 /** A row given with no answer is given again after this long. */
 const CLAIM_MS = 5 * 60_000;
+/** One that can't be taken off a plan that is over is tried again after this long. */
+const LOOK_AGAIN_MS = 60 * 60_000;
 const BATCH = 20;
 const COMING = ["trialing", "active", "past_due"] as const;
 
@@ -102,30 +104,59 @@ export async function giveOffs({ db, integrations, now }: Asks): Promise<{ given
   return out;
 }
 
-/** Those on a plan with no payment coming any more. */
-export const strandedOffs = (db: Db) =>
+/** A plan that is over: nothing more is charged on it. An unpaid one may still be paid. */
+const OVER = ["ended", "expired"] as const;
+
+/**
+ * Those on a plan with no payment coming any more. One the provider never answered for waits while its
+ * plan is unpaid: it may be on it. One on an invoice belongs to that payment for as long as it may be
+ * made: it goes back once the plan is over and staff have stopped asking for it. One that can't be
+ * taken off yet is tried again in an hour, after the others.
+ */
+export const strandedOffs = (db: Db, now: string) =>
   db
     .selectFrom("core_payment_off as o")
     .leftJoin("core_subscription as s", "s.id", "o.subscription_id")
     .selectAll("o")
     .where("o.state", "=", "waiting")
     .where((eb) => eb.or([eb("s.id", "is", null), eb("s.state", "not in", [...COMING, "paused"])]))
-    .orderBy("o.created_at")
+    .where(({ and, eb, exists, or, selectFrom }) => {
+      const over = or([eb("s.id", "is", null), eb("s.state", "in", [...OVER])]);
+      const answered = or([eb("o.claimed_at", "is", null), eb("o.provider_ref", "is not", null)]);
+      const forgone = exists(
+        selectFrom("core_owed_payment as w")
+          .select("w.id")
+          .whereRef("w.invoice_ref", "=", "o.invoice_ref")
+          .whereRef("w.subscription_id", "=", "o.subscription_id")
+          .where("w.settled_how", "=", "written_off"),
+      );
+      return or([
+        and([eb("o.invoice_ref", "is", null), or([over, answered])]),
+        and([eb("o.invoice_ref", "is not", null), over, forgone]),
+      ]);
+    })
+    .where((eb) =>
+      eb.or([
+        eb("o.looked_at", "is", null),
+        eb("o.looked_at", "<=", new Date(Date.parse(now) - LOOK_AGAIN_MS).toISOString()),
+      ]),
+    )
+    .orderBy((eb) => eb.fn.coalesce("o.looked_at", "o.created_at"))
     .limit(BATCH);
 
 /**
- * Takes one off the payment again and puts it back on its reward, in the calling batch. False when it
- * is on a payment already, or may be: one being given right now is known in a minute.
+ * Takes one off the payment again and puts it back on its reward, in the calling batch: both, or
+ * neither where it was given or taken since it was read. `on_payment`: it is on one already.
  */
 export async function takeOffPayment(
   ctx: HandlerContext,
   row: PaymentOff,
-  /** Its plan is over: what was never answered is never used there. */
-  over = false,
+  /** One of `strandedOffs`: what was never answered, or never paid, is not used there. */
+  stranded = false,
 ): Promise<"off" | "on_payment" | "busy"> {
-  if (row.invoice_ref) return "on_payment";
-  if (!row.provider_ref && row.claimed_at && !over) return "busy";
-  if (row.provider_ref) {
+  if (row.invoice_ref && !stranded) return "on_payment";
+  if (!row.provider_ref && row.claimed_at && !stranded) return "busy";
+  if (row.provider_ref && !row.invoice_ref) {
     const target = await paymentsTarget(ctx.db);
     const { value } = await callSubscriptionGatekeeper(ctx.integrations, target, "removeCharge", {
       chargeId: row.id,
@@ -134,13 +165,16 @@ export async function takeOffPayment(
     if ((value as { removed?: unknown } | null)?.removed !== true) return "on_payment";
   }
   ctx.write(
-    ctx.db
-      .updateTable("core_payment_off")
-      .set({ state: "removed", settled_at: ctx.now })
-      .where("id", "=", row.id)
-      .where("state", "=", "waiting"),
-    sql`UPDATE core_reward SET left_amount = left_amount + ${Number(row.amount)},
-      updated_at = CAST(${ctx.now} AS timestamptz) WHERE id = ${row.reward_id}`.compile(ctx.db),
+    sql`WITH gone AS (
+        UPDATE core_payment_off SET state = 'removed', settled_at = CAST(${ctx.now} AS timestamptz)
+        WHERE id = ${row.id} AND state = 'waiting'
+          AND claimed_at IS NOT DISTINCT FROM CAST(${row.claimed_at} AS timestamptz)
+          AND provider_ref IS NOT DISTINCT FROM CAST(${row.provider_ref} AS text)
+          AND invoice_ref IS NOT DISTINCT FROM CAST(${row.invoice_ref} AS text)
+        RETURNING reward_id, amount)
+      UPDATE core_reward r SET left_amount = r.left_amount + gone.amount,
+        updated_at = CAST(${ctx.now} AS timestamptz)
+      FROM gone WHERE r.id = gone.reward_id`.compile(ctx.db),
   );
   return "off";
 }

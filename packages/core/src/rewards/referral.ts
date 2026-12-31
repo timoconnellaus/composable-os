@@ -16,6 +16,7 @@ import {
   whoTyped,
 } from "./joined.ts";
 import type { Referral } from "./link.ts";
+import { tellPerson } from "./mail.ts";
 import type { FriendTerms } from "./settings.ts";
 
 const HOUR = 3_600_000;
@@ -31,7 +32,7 @@ export const counts = (
 /** What the next look finds. `wait`: nothing yet. */
 export type Step =
   | { to: "wait"; readyAt?: string | null }
-  | { to: "late" | "left" }
+  | { to: "late" | "left" | "second" }
   | { to: "not_new"; personId: string }
   | { to: "joined"; personId: string; held: Holding; since: string; readyAt: string | null }
   | { to: "given"; personId: string };
@@ -50,6 +51,37 @@ const isReady = (terms: FriendTerms, standing: Standing, now: string) => {
   return at !== null && at <= now;
 };
 
+/** Whether another link of the same friend's counts: it did already, or it was used before this one. */
+async function cameThroughAnother(
+  ctx: Pick<HandlerContext, "db" | "now" | "principal">,
+  row: Referral,
+  people: readonly string[],
+): Promise<boolean> {
+  const others = await ctx.db
+    .selectFrom("core_referral")
+    .selectAll()
+    .where("id", "!=", row.id)
+    .where((eb) =>
+      eb.or([
+        eb.and([eb("person_id", "in", [...people]), eb("state", "in", ["joined", "given"])]),
+        eb.and([
+          eb("state", "=", "invited"),
+          eb("used_at", "<", row.used_at),
+          eb(eb.fn("lower", ["first_name"]), "=", row.first_name.toLowerCase()),
+        ]),
+      ]),
+    )
+    .orderBy("used_at")
+    .limit(50)
+    .execute();
+  for (const other of others) {
+    if (other.state !== "invited") return true;
+    const step = await nextStep(ctx, other);
+    if (step.to === "joined" && people.includes(step.personId)) return true;
+  }
+  return false;
+}
+
 export async function nextStep(
   ctx: Pick<HandlerContext, "db" | "now" | "principal">,
   row: Referral,
@@ -65,6 +97,8 @@ export async function nextStep(
       (h) => h.live && h.from >= row.used_at && h.from < row.join_by && counts(terms, h),
     );
     if (held) {
+      // Their other link, used with another address.
+      if (await cameThroughAnother(ctx, row, people)) return { to: "second" };
       const standing = await standingOf(ctx, held);
       return {
         to: "joined",
@@ -140,6 +174,8 @@ export async function moveReferral(ctx: HandlerContext, row: Referral): Promise<
       settled_at: ctx.now,
       check_at: null,
     });
+    if (step.to === "second" && row.member_id)
+      await tellPerson(ctx, "second", row.id, row.member_id);
     return true;
   }
   const terms = jsonColumn<FriendTerms>(row.terms);

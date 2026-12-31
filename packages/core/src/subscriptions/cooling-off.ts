@@ -44,6 +44,7 @@ import {
 } from "@composable-os/db";
 import { type Kysely, type RawBuilder, type Selectable, sql } from "kysely";
 import { releaseAdult } from "../ages/adults.ts";
+import { rejectOnFacets } from "../approvals/facets.ts";
 import { DEFAULT_APPROVAL_EXPIRY_DAYS } from "../approvals/queue.ts";
 import type { EventSink } from "../automations/types.ts";
 import { ConflictError, NotFoundError, ValidationError } from "../errors.ts";
@@ -57,7 +58,6 @@ import { resolveChannelTarget } from "../notifications/channels.ts";
 import { loadDeliverySettings } from "../notifications/preferences.ts";
 import { notifyStatements } from "../notifications/send.ts";
 import { type AfterCommit, afterCommit, type HandlerContext } from "../operation.ts";
-import { rejectOnFacets } from "../operations/approval.ts";
 import { updateRecordAsHost } from "../operations/record.ts";
 import { loadRecord } from "../operations/record-shape.ts";
 import { callSubscriptionGatekeeper, paymentsTarget, sendHostEmail } from "../orders/gateway.ts";

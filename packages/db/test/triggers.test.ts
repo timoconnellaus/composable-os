@@ -49,6 +49,7 @@ const REPLACED: Record<string, string> = {
  * outside it is linked to its messages.
  * Migration 2570 (stage 177): a yes on a health question opens a check, and one is kept its time.
  * Migration 2580 (stage 178): the day a signature ends and an answer about photos are never changed.
+ * Migration 2690 (stage 189): a reward with the payment provider is not taken back, and its plan waits.
  */
 const ADDED = {
   functions: [
@@ -69,12 +70,14 @@ const ADDED = {
     "core_order_person_limits",
     "core_pending_charge_settles",
     "core_photo_consent_fixed",
+    "core_reward_take_back",
     "core_stock_level_guard",
     "core_stock_level_move",
     "core_stored_value_balance",
     "core_stored_value_entry_apply",
     "core_stored_value_entry_fixed",
     "core_stored_value_kept",
+    "core_subscription_change_free_time",
     "core_thing_share_check",
     "core_thing_time_shared",
   ],
@@ -101,6 +104,7 @@ const ADDED = {
     "core_order_person_others",
     "core_pending_charge_settled",
     "core_photo_consent_immutable",
+    "core_reward_in_use",
     "core_stock_level_derived",
     "core_stock_place_short",
     "core_stored_value_fixed",

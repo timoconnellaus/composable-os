@@ -4218,6 +4218,8 @@ core_reward	moved_to	-	timestamptz	judgment	migration 2690 (stage 189): no SQLit
 core_reward	approval_id	-	text	judgment	migration 2690 (stage 189): no SQLite column
 core_reward	asked_at	-	timestamptz	judgment	migration 2690 (stage 189): no SQLite column
 core_reward	asks	-	bigint	judgment	migration 2690 (stage 189): no SQLite column
+core_reward	asked_amount	-	bigint	judgment	migration 2690 (stage 189): no SQLite column
+core_reward	answer	-	text	judgment	migration 2690 (stage 189): no SQLite column
 core_reward	done_at	-	timestamptz	judgment	migration 2690 (stage 189): no SQLite column
 core_reward	taken_by	-	text	judgment	migration 2690 (stage 189): no SQLite column
 core_reward	taken_why	-	text	judgment	migration 2690 (stage 189): no SQLite column
@@ -4235,6 +4237,7 @@ core_payment_off	claimed_at	-	timestamptz	judgment	migration 2690 (stage 189): n
 core_payment_off	provider_ref	-	text	judgment	migration 2690 (stage 189): no SQLite column
 core_payment_off	invoice_ref	-	text	judgment	migration 2690 (stage 189): no SQLite column
 core_payment_off	order_id	-	text	judgment	migration 2690 (stage 189): no SQLite column
+core_payment_off	looked_at	-	timestamptz	judgment	migration 2690 (stage 189): no SQLite column
 core_payment_off	created_at	-	timestamptz	judgment	migration 2690 (stage 189): no SQLite column
 core_payment_off	settled_at	-	timestamptz	judgment	migration 2690 (stage 189): no SQLite column
 core_free_visit	id	-	text	judgment	migration 2690 (stage 189): no SQLite column

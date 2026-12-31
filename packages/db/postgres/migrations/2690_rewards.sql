@@ -106,6 +106,9 @@ CREATE TABLE core_reward (
   approval_id text COLLATE "C",
   asked_at timestamptz,
   asks bigint NOT NULL DEFAULT 0,
+  -- The price it was asked with, and what came of the last ask. Null after an ask: not known yet.
+  asked_amount bigint,
+  answer text COLLATE "C" CHECK (answer IN ('sent', 'pending', 'unknown', 'refused')),
   done_at timestamptz,
   taken_by text COLLATE "C",
   taken_why text COLLATE "C",
@@ -136,14 +139,48 @@ CREATE TABLE core_payment_off (
   state text COLLATE "C" NOT NULL CHECK (state IN ('waiting', 'taken', 'removed')),
   claimed_at timestamptz,
   provider_ref text COLLATE "C",
+  -- The invoice it is on, paid or not yet.
   invoice_ref text COLLATE "C",
   order_id text COLLATE "C",
+  -- On a plan that is over: when the host last tried to put it back on its reward.
+  looked_at timestamptz,
   created_at timestamptz NOT NULL,
   settled_at timestamptz,
   CHECK ((state = 'waiting') = (settled_at IS NULL))
 );
 CREATE INDEX core_payment_off_reward ON core_payment_off (reward_id);
-CREATE UNIQUE INDEX core_payment_off_open ON core_payment_off (subscription_id) WHERE state = 'waiting';
+-- One waits for each plan's next payment. One on an invoice that isn't paid holds nothing else up.
+CREATE UNIQUE INDEX core_payment_off_open ON core_payment_off (subscription_id)
+  WHERE state = 'waiting' AND invoice_ref IS NULL;
+
+-- A reward is taken back only once nothing of it is with the payment provider: the operation takes
+-- that off in the same batch, and does not where the minute's step took it up since it was read.
+CREATE FUNCTION core_reward_take_back() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  IF OLD.state = 'waiting' AND (OLD.moved_to IS NOT NULL OR EXISTS (
+      SELECT 1 FROM core_payment_off WHERE reward_id = OLD.id AND state = 'waiting')) THEN
+    RAISE EXCEPTION 'core_reward_in_use';
+  END IF;
+  RETURN NEW;
+END
+$$;
+CREATE TRIGGER core_reward_take_back BEFORE UPDATE OF state ON core_reward
+  FOR EACH ROW WHEN (NEW.state = 'taken_back')
+  EXECUTE FUNCTION core_reward_take_back();
+
+-- A plan doesn't change price or pause while free time is being added to it: the late answer would
+-- put the old price back.
+CREATE FUNCTION core_subscription_change_free_time() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM core_reward WHERE subscription_id = NEW.subscription_id
+      AND state = 'waiting' AND moved_to IS NOT NULL) THEN
+    RAISE EXCEPTION 'core_reward_in_use';
+  END IF;
+  RETURN NEW;
+END
+$$;
+CREATE TRIGGER core_subscription_change_free_time BEFORE INSERT ON core_subscription_change
+  FOR EACH ROW EXECUTE FUNCTION core_subscription_change_free_time();
 
 CREATE TABLE core_free_visit (
   id text COLLATE "C" PRIMARY KEY,

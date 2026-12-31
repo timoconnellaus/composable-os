@@ -45,6 +45,7 @@ import { grantFieldValue, readGrantItem } from "../orders/grants.ts";
 import { formatMoney, priceLines } from "../orders/orders.ts";
 import { letPast } from "../records/anyway.ts";
 import { callerOf } from "../records/transitions.ts";
+import { changeBeforeFreeTime, movingOn, standingOfMove } from "../rewards/moving.ts";
 import { loadGeneralSettings } from "../settings.ts";
 import { enforceWhoPurchase, WHO_RULES } from "../who-can/enforce.ts";
 import { changedDeal, writeNextDeal } from "./deals.ts";
@@ -263,10 +264,15 @@ function requestedBy(ctx: HandlerContext): string {
 }
 
 /** The subscription's one open change slot: refused when a change is open; a stale one is closed. */
-async function claimChangeSlot(ctx: HandlerContext, row: SubscriptionRow): Promise<void> {
+async function claimChangeSlot(
+  ctx: HandlerContext,
+  row: SubscriptionRow,
+): Promise<() => Promise<void>> {
   const { open, stale } = await openChange(ctx.db, row.id, ctx.now);
   closeStale(ctx, stale);
-  if (!open) return;
+  // Free time on its way to the plan waits for the change (ADR 2491). After the commit, what it
+  // answers withdraws the approval that one waited for.
+  if (!open) return changeBeforeFreeTime(ctx, row.id);
   throw new ConflictError(
     open.kind === "pause"
       ? "A pause is already asked for on this subscription: end or withdraw it first"
@@ -428,7 +434,7 @@ export async function requestPlanChange(
   // An offer on every payment goes with them when it is for the plan they change to; one on the
   // first payments ends (stage 170, ADR 2302).
   const deal = await changedDeal(ctx, row, plan);
-  await claimChangeSlot(ctx, row);
+  const letGo = await claimChangeSlot(ctx, row);
   const from = termsOf(row);
   const to: PriceTerms = {
     amount: deal.joined.price.amount,
@@ -512,8 +518,9 @@ export async function requestPlanChange(
     asked,
     requested: true,
   });
-  if (samePrice) return afterCommit(async () => out("not_needed"));
   return afterCommit(async () => {
+    await letGo();
+    if (samePrice) return out("not_needed");
     const asked = await askProvider(ctx, row, id, "call", "changeSubscription", {
       subscriptionId: row.id,
       subscriptionRef: row.provider_ref,
@@ -711,7 +718,10 @@ export async function whyNotPaused(
   if (flag(row.cancel_at_period_end) || row.cancel_at !== null) return "it is already ending";
   if (await heldUntil(ctx, row)) return "its regular payments haven't started";
   const { open } = await openChange(ctx.db, row.id, ctx.now);
-  return open ? "another change to it is waiting" : null;
+  if (open) return "another change to it is waiting";
+  const free = await movingOn(ctx.db, row.id);
+  const standing = free ? standingOfMove(free, ctx.now) : "no";
+  return standing === "maybe" || standing === "applying" ? "free time is being added to it" : null;
 }
 
 /**
@@ -753,7 +763,7 @@ export async function requestPause(
       { field: "until", rule: "pause_length", max: MAX_PAUSE_DAYS },
     );
   }
-  await claimChangeSlot(ctx, row);
+  const letGo = await claimChangeSlot(ctx, row);
   const id = newId("subscriptionChange");
   ctx.write(
     ctx.db.insertInto("core_subscription_change").values({
@@ -789,6 +799,7 @@ export async function requestPause(
     }),
   );
   return afterCommit(async () => {
+    await letGo();
     const asked = await askProvider(ctx, row, id, "call", "pauseSubscription", {
       subscriptionId: row.id,
       subscriptionRef: row.provider_ref,

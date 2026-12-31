@@ -95,7 +95,15 @@ export async function runRewardsDue(
   }
   await letShoutOutsGo(db, now);
 
-  for (const { id } of await strandedOffs(db).execute()) await step({ kind: "off", id });
+  for (const { id } of await strandedOffs(db, now).execute()) {
+    if (await step({ kind: "off", id })) continue;
+    await db
+      .updateTable("core_payment_off")
+      .set({ looked_at: now })
+      .where("id", "=", id)
+      .where("state", "=", "waiting")
+      .execute();
+  }
   const waiting = await db
     .selectFrom("core_reward")
     .select("id")

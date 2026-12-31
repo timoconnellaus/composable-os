@@ -382,6 +382,11 @@ one on a 4-week plan each bring a friend who joins and pays.
    Record whether Stripe makes a $0 invoice for the day it moved.
 4. **Asked twice.** Stop the host between the call and its answer (or send the call again with its key).
    **Check 85:** the amount is on once, and the day has moved once.
+5. **More off than a part payment.** With $100.00 off waiting on the monthly plan, move the member to a dearer plan in
+   the middle of the month. Then do the same with a pause that ends early. **Check 86:** record which invoice takes
+   the money off. The pretend provider keeps it for the renewal. Stripe may put it on the smaller invoice and keep the
+   rest as customer balance, so a later payment would read as paid less. If it does, the host has to hold the
+   amount back until the renewal, before a gym turns this on.
 
 ## Afterwards
 Cancel the test subscriptions, delete the test clock if you made one, set customer sign-up back to

@@ -12,10 +12,16 @@ import { z } from "zod";
 import { planKey, planSources } from "../door/settings.ts";
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "../errors.ts";
 import { listObjects } from "../fields/index.ts";
-import { defineOperation, type HandlerContext, recordHostChange } from "../operation.ts";
+import {
+  afterCommit,
+  defineOperation,
+  type HandlerContext,
+  recordHostChange,
+} from "../operation.ts";
 import { loadOrderCurrency } from "../orders/settings.ts";
 import { carryOn, type Reward } from "../rewards/give.ts";
 import { nextShoutOut, reach } from "../rewards/milestones.ts";
+import { letGoOf, movingFor, movingReward, standingOfMove } from "../rewards/moving.ts";
 import { takeOffPayment } from "../rewards/offs.ts";
 import { moveReferral } from "../rewards/referral.ts";
 import {
@@ -322,6 +328,12 @@ export const rewardList = defineOperation({
         .limit(1)
         .executeTakeFirst(),
     ]);
+    // Free time the payment provider has, or may have.
+    const withProvider = new Set(
+      (await movingFor(db, input.personId))
+        .filter((one) => ["maybe", "applying"].includes(standingOfMove(one, ctx.now)))
+        .map((one) => one.id),
+    );
     // Who a friend turned out to be is staff's to open.
     const found = friends.length
       ? await db
@@ -348,16 +360,15 @@ export const rewardList = defineOperation({
       })),
       rewards: rewards.map((one) => ({
         ...one,
-        mayTakeBack: mayTakeBack({ what: one.what, state: one.state, moved_to: one.movedTo }),
+        mayTakeBack: mayTakeBack(one) && !withProvider.has(one.id),
       })),
     };
   },
 });
 
-const mayTakeBack = (row: Pick<Reward, "what" | "state" | "moved_to">) =>
-  row.what === "credit"
-    ? row.state === "done"
-    : row.state === "waiting" && !(row.what === "free" && row.moved_to !== null);
+/** Free time that the payment provider has, or may have, is asked about apart (rewards/moving.ts). */
+const mayTakeBack = (row: Pick<Reward, "what" | "state">) =>
+  row.state === (row.what === "credit" ? "done" : "waiting");
 
 async function openReward(ctx: HandlerContext, id: string): Promise<Reward> {
   const row = await ctx.db
@@ -390,12 +401,7 @@ export const rewardTakeBack = defineOperation({
       new ConflictError(words, { rule: "reward_back", reason });
     if (row.state === "taken_back") throw refuse("taken", "It was taken back already.");
     if (!mayTakeBack(row)) {
-      throw refuse(
-        "used",
-        row.what === "free" && row.state === "waiting"
-          ? "The free time is being added to their plan. Change their next payment on the plan instead."
-          : "It has been used, so it can't be taken back.",
-      );
+      throw refuse("used", "It has been used, so it can't be taken back.");
     }
     if (row.what === "credit" && row.entry_id) await voidLot(ctx, row.entry_id, input.why);
     if (row.what === "off") {
@@ -404,8 +410,11 @@ export const rewardTakeBack = defineOperation({
         .selectAll()
         .where("reward_id", "=", row.id)
         .where("state", "=", "waiting")
-        .executeTakeFirst();
-      const got = open ? await takeOffPayment(ctx, open) : "off";
+        // One on an invoice refuses it before the other is touched.
+        .orderBy((eb) => eb("invoice_ref", "is", null))
+        .execute();
+      let got: Awaited<ReturnType<typeof takeOffPayment>> = "off";
+      for (const one of open) if (got === "off") got = await takeOffPayment(ctx, one);
       if (got === "on_payment") {
         throw refuse("used", "It is on a payment already, so it can't be taken back.");
       }
@@ -416,10 +425,13 @@ export const rewardTakeBack = defineOperation({
         );
       }
     }
+    const free = row.what === "free" ? await movingReward(ctx.db, row.id) : undefined;
+    const letGo = free ? letGoOf(ctx, free, "Withdrawn: the reward was taken back") : null;
     ctx.write(
       ctx.db
         .updateTable("core_reward")
         .set({
+          // The database refuses it while any of it is still with the payment provider.
           state: "taken_back",
           taken_by: ctx.user.id,
           taken_why: input.why,
@@ -429,7 +441,10 @@ export const rewardTakeBack = defineOperation({
         .where("state", "=", row.state),
     );
     changed(ctx, row, "taken_back");
-    return { id: row.id };
+    return afterCommit(async () => {
+      await letGo?.();
+      return { id: row.id };
+    });
   },
 });
 

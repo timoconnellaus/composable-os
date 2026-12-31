@@ -2533,6 +2533,8 @@ export interface CoreRewardTable {
   approval_id: Defaulted<string | null>;
   asked_at: Defaulted<Timestamp | null>;
   asks: Defaulted<number>;
+  asked_amount: Defaulted<number | null>;
+  answer: Defaulted<"sent" | "pending" | "unknown" | "refused" | null>;
   done_at: Defaulted<Timestamp | null>;
   taken_by: Defaulted<string | null>;
   taken_why: Defaulted<string | null>;
@@ -2554,6 +2556,7 @@ export interface CorePaymentOffTable {
   provider_ref: Defaulted<string | null>;
   invoice_ref: Defaulted<string | null>;
   order_id: Defaulted<string | null>;
+  looked_at: Defaulted<Timestamp | null>;
   created_at: Timestamp;
   settled_at: Defaulted<Timestamp | null>;
 }

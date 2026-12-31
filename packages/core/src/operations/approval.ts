@@ -26,6 +26,7 @@ import {
   othersPersonalDraft,
 } from "../approvals/approvers.ts";
 import { actionTitle, outboundTitle, verbOf } from "../approvals/describe.ts";
+import { rejectOnFacets } from "../approvals/facets.ts";
 import { combinedStep, DEFAULT_PHRASE_THRESHOLD } from "../approvals/high-risk.ts";
 import { withRecordNames } from "../approvals/names.ts";
 import { ApprovalStateError, objectOfId } from "../approvals/queue.ts";
@@ -1564,34 +1565,6 @@ export const approvalApprove = defineOperation({
     return approveActions(ctx, input, { via: "tap" });
   },
 });
-
-/**
- * Tells each outbound item's facet to drop its action (rejected, skipped or expired). Best
- * effort: the CRM's decision is already committed; a facet that cannot be reached keeps the
- * action journalled until its own expiry.
- */
-export async function rejectOnFacets(
-  integrations: IntegrationRuntime | undefined,
-  rows: readonly {
-    connection_id: string | null;
-    facet_key: string | null;
-    gk_action: number | null;
-  }[],
-): Promise<void> {
-  if (!integrations) return;
-  for (const row of rows) {
-    if (row.connection_id === null) continue;
-    try {
-      await integrations.rejectOutbound({
-        connectionId: row.connection_id,
-        facetKey: row.facet_key ?? "",
-        action: row.gk_action ?? 0,
-      });
-    } catch (error) {
-      console.error("could not reject an outbound action on its facet", error);
-    }
-  }
-}
 
 /** Rejects actions: the body of `approval.reject` and `approval.decide`. */
 async function rejectActions(

@@ -67,6 +67,12 @@ Small choices, each one the owner can change:
 - Money off is never more than the payment, and what is left goes to the next one. A payment too small to
   charge for (under $1.00) is made nothing, or left at $1.00. When no payment is coming it becomes credit.
 - Free time waits while a payment is owed, during a pause, or while another change to the plan is under way.
+- A change of plan or a pause waits a few minutes while free time is being added to that plan. One that only waits
+  for approval gives way, and is worked out again after the change.
+- Money off on a payment that failed stays with that payment. If the plan ends and staff write the payment off, it
+  goes back to the person.
+- A friend who used two links with two addresses counts for the link they used first. The other member is told that it
+  was another link.
 - "$25 off with an end date" is credit that runs out: credit already pays in the shop and for bookings.
 - A child's own link counts for the child; the money is on whoever pays for them.
 - Whoever is over the most in a year is told so, and the friend still gets theirs.

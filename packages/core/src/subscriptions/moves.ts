@@ -174,6 +174,18 @@ async function dueAsks(db: Kysely<CoreDatabase>, now: string): Promise<DueAsk[]>
         ),
       ),
     )
+    // Free time is being added to it, at the price it has: rewards/free.ts lets go of it first.
+    .where(({ not, exists, selectFrom }) =>
+      not(
+        exists(
+          selectFrom("core_reward as r")
+            .select("r.id")
+            .whereRef("r.subscription_id", "=", "core_subscription.id")
+            .where("r.state", "=", "waiting")
+            .where("r.moved_to", "is not", null),
+        ),
+      ),
+    )
     .orderBy("moves_at")
     .orderBy("id")
     .limit(MOVES_A_TICK)

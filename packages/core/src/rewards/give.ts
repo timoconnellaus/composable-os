@@ -12,6 +12,7 @@ import { ensureCredit, issue } from "../stored-value/ledger.ts";
 import type { SubscriptionRow } from "../subscriptions/events.ts";
 import { addPeriods } from "../subscriptions/terms.ts";
 import { tellPerson } from "./mail.ts";
+import { movingOn } from "./moving.ts";
 import type { Give, Milestone } from "./settings.ts";
 
 export type Reward = Selectable<CoreRewardTable>;
@@ -61,6 +62,8 @@ export async function addReward(
     approval_id: null,
     asked_at: null,
     asks: 0,
+    asked_amount: null,
+    answer: null,
     done_at: null,
     taken_by: null,
     taken_why: null,
@@ -154,6 +157,8 @@ export async function carryOn(ctx: HandlerContext, row: Reward): Promise<boolean
       .select("id")
       .where("reward_id", "=", row.id)
       .where("state", "=", "waiting")
+      // One on a payment that wasn't made waits for that one.
+      .where("invoice_ref", "is", null)
       .executeTakeFirst();
     if (open) return false;
     const plans = (await plansOf(db, row.person_id)).filter((s) => s.currency === row.currency);
@@ -166,6 +171,7 @@ export async function carryOn(ctx: HandlerContext, row: Reward): Promise<boolean
         .select("id")
         .where("subscription_id", "=", sub.id)
         .where("state", "=", "waiting")
+        .where("invoice_ref", "is", null)
         .executeTakeFirst();
       if (taken) continue;
       const part = partOff(left, await nextAmount(db, sub));
@@ -230,6 +236,8 @@ export async function carryOn(ctx: HandlerContext, row: Reward): Promise<boolean
       asked_at: null,
       asks: 0,
       approval_id: null,
+      asked_amount: null,
+      answer: null,
       updated_at: ctx.now,
     }),
   );
@@ -237,20 +245,17 @@ export async function carryOn(ctx: HandlerContext, row: Reward): Promise<boolean
 }
 
 /** Something else is changing about the plan, or another reward is moving its payment. */
-async function busy(db: Db, subscriptionId: string): Promise<boolean> {
-  const [change, reward, waits] = await Promise.all([
+const busy = async (db: Db, subscriptionId: string): Promise<boolean> =>
+  Boolean(await movingOn(db, subscriptionId)) || otherChange(db, subscriptionId);
+
+/** A change or a pause asked for, or a first payment that waits for a health answer. */
+export async function otherChange(db: Db, subscriptionId: string): Promise<boolean> {
+  const [change, waits] = await Promise.all([
     db
       .selectFrom("core_subscription_change")
       .select("id")
       .where("subscription_id", "=", subscriptionId)
       .where("state", "in", ["requested", "waiting"])
-      .executeTakeFirst(),
-    db
-      .selectFrom("core_reward")
-      .select("id")
-      .where("subscription_id", "=", subscriptionId)
-      .where("state", "=", "waiting")
-      .where("moved_to", "is not", null)
       .executeTakeFirst(),
     db
       .selectFrom("core_health_wait")
@@ -259,5 +264,5 @@ async function busy(db: Db, subscriptionId: string): Promise<boolean> {
       .where("state", "=", "waiting")
       .executeTakeFirst(),
   ]);
-  return Boolean(change ?? reward ?? waits);
+  return Boolean(change ?? waits);
 }

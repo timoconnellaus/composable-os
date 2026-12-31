@@ -2508,7 +2508,7 @@ payment (`owing/`). Who is the same Person is `customers/same-person.ts`, shared
 under a lock and a unique index, so one friend has one live or given referral. The app's minute step (`runRewardsDue`)
 moves one thing on at a time through `reward.step`: a referral that joined, stayed or left; a reward
 (`core_reward`) to carry out; a milestone reached (`core_milestone`), found by counting visits. Money off is an
-amount below zero through `addCharge` (`owing/`); free time moves the next payment by `changeSubscription` and is
+amount below zero through `addCharge` (`owing/`); free time moves the next payment by `changeSubscription` (`rewards/moving.ts` lets go of it before the plan changes) and is
 done when the provider's event says so. Community's `shoutOut` automation asks `reward.shoutOut` for a name it
 may post: the visibility seam says who. `perksFor` judges a perk each time it is listed or its code is asked for.
 
