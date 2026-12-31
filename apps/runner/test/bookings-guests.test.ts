@@ -192,8 +192,9 @@ const confirm = (url: string, birthDate: string, more: Record<string, unknown> =
   );
 /** Born so many years ago today. */
 const aged = (years: number) => {
-  const now = new Date();
-  return `${now.getUTCFullYear() - years}-01-01`;
+  const born = new Date();
+  born.setUTCFullYear(born.getUTCFullYear() - years);
+  return born.toISOString().slice(0, 10);
 };
 const mayCome = (personId: string, now: string) =>
   staff("door.may", { personId, asked: "desk" }, now);
