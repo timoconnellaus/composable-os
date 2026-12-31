@@ -47,6 +47,7 @@ export function Program({
   onTitle,
   actions = [],
   from,
+  spans,
   week: startAt = 0,
   workout: seekAt,
   turns,
@@ -64,6 +65,8 @@ export function Program({
   actions?: CardAction[];
   /** The Monday it starts, where it is on the calendar. */
   from?: string;
+  /** The weeks after that which each week is done in, where they aren't one for one. */
+  spans?: [first: number, last: number][];
   /** How many weeks in to open it. */
   week?: number;
   /** The workout to open it at. */
@@ -210,6 +213,7 @@ export function Program({
         ]
       : []),
   ];
+  const [startsIn, endsIn] = spans?.[number - 1] ?? [number - 1, number - 1];
   return (
     <Tabs value={view} onValueChange={setView} className="gap-6">
       <div className="flex flex-wrap items-center gap-x-6 gap-y-2 phone:gap-x-3">
@@ -274,8 +278,8 @@ export function Program({
               </h2>
               {from ? (
                 <p className="text-muted-foreground tabular-nums">
-                  {shortDate(addDays(from, 7 * (number - 1)))} to{" "}
-                  {shortDate(addDays(from, 7 * number - 1))}
+                  {shortDate(addDays(from, 7 * startsIn))} to{" "}
+                  {shortDate(addDays(from, 7 * endsIn + 6))}
                   {repeatedIn.length > 0 ? `, repeats in ${weeksText(repeatedIn)}` : null}
                 </p>
               ) : null}

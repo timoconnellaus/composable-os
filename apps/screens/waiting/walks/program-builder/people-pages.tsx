@@ -27,6 +27,7 @@ import {
   type PersonProgram,
   programsOf,
   type Standing,
+  spansOf,
   standings,
   timesLine,
   weekAt,
@@ -165,8 +166,9 @@ export function PeoplePages({
       </Button>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-muted-foreground">
         <p>
-          <span className="font-medium text-foreground">{person.name}</span>, {days(program)},{" "}
-          {timesLine(program.times)}
+          <span className="font-medium text-foreground">{person.name}</span>, {days(program)}
+          {/* On set days, the days say it. */}
+          {turns ? `, ${timesLine(program.times)}` : null}
         </p>
         {its.length > 1 ? (
           <DropdownMenu>
@@ -201,14 +203,23 @@ export function PeoplePages({
           title={program.name}
           onTitle={(name) => setPrograms(put(id, (p) => ({ ...p, name })))}
           from={program.from}
+          spans={spansOf(program)}
           week={weekAt(program, TODAY)}
           actions={[
             saveAction(phases),
             newFor(person.name),
-            {
-              label: program.from > TODAY ? "Change start or times a week" : "Change times a week",
-              onSelect: () => setTimeout(() => setEditing(true)),
-            },
+            ...(turns || program.from > TODAY
+              ? [
+                  {
+                    label: !turns
+                      ? "Change when it starts"
+                      : program.from > TODAY
+                        ? "Change start or times a week"
+                        : "Change times a week",
+                    onSelect: () => setTimeout(() => setEditing(true)),
+                  },
+                ]
+              : []),
             {
               label: "Remove program",
               onSelect: () => {
@@ -240,7 +251,7 @@ export function PeoplePages({
       {dialog}
       {editing ? (
         <TimesDialog
-          program={program}
+          {...{ program, programs }}
           taken={its.filter((p) => p !== program).map((p) => p.from)}
           onClose={() => setEditing(false)}
           onSave={(change) => {

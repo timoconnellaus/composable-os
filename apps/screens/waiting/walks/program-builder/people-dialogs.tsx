@@ -6,8 +6,17 @@ import { SearchSelect } from "@composable-os/ui/components/search-select";
 import { useId, useState } from "react";
 import { addDays, dateLine } from "../model.ts";
 import { Form } from "./class-dialogs.tsx";
-import { daysBetween, lengthOf, mostWorkouts, weeksLine } from "./class-plan.ts";
-import { freeFrom, type PersonProgram, programsOf, stopOf, timesLine } from "./people.ts";
+import { daysBetween, lengthOf, mostWorkouts, weeksLine, withWeeks } from "./class-plan.ts";
+import {
+  blankPhases,
+  freeFrom,
+  lastDayOf,
+  type PersonProgram,
+  programsOf,
+  stopOf,
+  takes,
+  timesLine,
+} from "./people.ts";
 import { MOST_WEEKS } from "./phases.ts";
 import { type Source, StartFrom, Stepper } from "./plan-dialog.tsx";
 import { TODAY } from "./when.ts";
@@ -62,10 +71,15 @@ export function NewProgramDialog({
   const cut = its.find((p) => p.from < from && stopOf(programs, p) > from);
   const same = its.find((p) => p.from === from);
   const past = from < TODAY;
+  const made: PersonProgram = {
+    ...{ id, person: person ?? "", name: "", from, times },
+    turns: source?.turns ?? true,
+    phases: withWeeks(source?.phases ?? blankPhases(times), weeks),
+  };
   return (
     <Form
       title={person ? `New program for ${person}` : "New program"}
-      line={`${dateLine(from)} to ${dateLine(addDays(from, 7 * weeks - 1))}, ${timesLine(times)}`}
+      line={`${dateLine(from)} to ${dateLine(lastDayOf([...programs, made], made))}, ${timesLine(times)}`}
       onClose={onClose}
       onSubmit={() => {
         setSent(true);
@@ -129,6 +143,7 @@ export function NewProgramDialog({
           says={["One week less", "One week more"]}
         />
         <Times times={times} onTimes={setOften} />
+        <CarriedOver program={made} />
       </div>
       <StartFrom
         {...{ sources, start }}
@@ -162,14 +177,28 @@ const Times = ({ times, onTimes }: { times: number; onTimes: (times: number) => 
   />
 );
 
+/** Said when it takes longer than it is, as they train less than its weeks ask for. */
+function CarriedOver({ program }: { program: PersonProgram }) {
+  const weeks = lengthOf(program.phases);
+  const all = takes(program);
+  return all > weeks ? (
+    <p aria-live="polite" className="col-span-2 text-sm text-muted-foreground">
+      Some weeks have {mostWorkouts(program.phases)} workouts. The rest carry over, so it will take{" "}
+      {weeksLine(all)}.
+    </p>
+  ) : null;
+}
+
 /** When it starts, while it hasn't, and how many times a week they train. */
 export function TimesDialog({
   program,
+  programs,
   taken,
   onClose,
   onSave,
 }: {
   program: PersonProgram;
+  programs: PersonProgram[];
   /** Days another of their programs starts on. */
   taken: string[];
   onClose: () => void;
@@ -179,6 +208,8 @@ export function TimesDialog({
   const [from, setFrom] = useState(program.from);
   const [times, setTimes] = useState(program.times);
   const started = program.from <= TODAY;
+  const now = { ...program, from, times };
+  const all = programs.map((p) => (p === program ? now : p));
   const problem = started
     ? ""
     : from < TODAY
@@ -189,7 +220,7 @@ export function TimesDialog({
   return (
     <Form
       title={`Edit ${program.name || "program"}`}
-      line={`${program.person}, ${timesLine(times)}`}
+      line={`${dateLine(from)} to ${dateLine(lastDayOf(all, now))}${program.turns ? `, ${timesLine(times)}` : ""}`}
       onClose={onClose}
       onSubmit={() => !problem && onSave({ from, times })}
       footer={<Button type="submit">Save</Button>}
@@ -212,7 +243,8 @@ export function TimesDialog({
           ) : null}
         </div>
       )}
-      <Times times={times} onTimes={setTimes} />
+      {program.turns ? <Times times={times} onTimes={setTimes} /> : null}
+      <CarriedOver program={now} />
     </Form>
   );
 }

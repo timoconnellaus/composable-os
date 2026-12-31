@@ -131,7 +131,7 @@ const given = (
   from: addDays(TODAY, 7 * starts),
 });
 export const PROGRAMS: PersonProgram[] = [
-  given("Sam", "Strength and skills", -2, 3, START),
+  given("Sam", "Strength and skills", -2, 2, START),
   given("Alex", "12-week strength", -11, 2),
   given("Jo", "Four weeks at home", -5, 1),
   given("Morgan", "Four weeks at home", -1, 1),

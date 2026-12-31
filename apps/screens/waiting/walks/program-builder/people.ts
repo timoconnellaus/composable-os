@@ -2,7 +2,7 @@
 import { addDays } from "../model.ts";
 import { withoutDays } from "./class-days.ts";
 import { blankOn, daysBetween, laterOf, lengthOf } from "./class-plan.ts";
-import { newPhase, type Phase } from "./phases.ts";
+import { newPhase, type Phase, weeksOf } from "./phases.ts";
 import { TODAY } from "./when.ts";
 
 export interface PersonProgram {
@@ -21,16 +21,43 @@ export interface PersonProgram {
 
 export const programsOf = (all: PersonProgram[], person: string) =>
   all.filter((p) => p.person === person).toSorted((a, b) => a.from.localeCompare(b.from));
+/** The first and last week, counted from its start, that each week's workouts are done in. */
+export type Spans = [first: number, last: number][];
+/**
+ * In order they do the next workout each time, so what doesn't fit in a week carries over to the
+ * next. A week with fewer workouts than they train doesn't bring the one after it forward.
+ */
+export function spansOf({ phases, times, turns }: PersonProgram): Spans {
+  let at = 0;
+  let done = 0;
+  return weeksOf(phases).map(({ week }, n): Spans[number] => {
+    if (!turns) return [n, n];
+    if (at < n) [at, done] = [n, 0];
+    if (done === times) [at, done] = [at + 1, 0];
+    const first = at;
+    for (const _ of week.workouts) {
+      if (done === times) [at, done] = [at + 1, 0];
+      done += 1;
+    }
+    return [first, at];
+  });
+}
+/** How many weeks it takes. */
+export const takes = (p: PersonProgram) => (spansOf(p).at(-1)?.[1] ?? 0) + 1;
+
 /** The day after its last. A program ends early where the next one starts. */
 export function stopOf(all: PersonProgram[], p: PersonProgram): string {
-  const own = addDays(p.from, 7 * lengthOf(p.phases));
+  const own = addDays(p.from, 7 * takes(p));
   const next = programsOf(all, p.person).find((x) => x.from > p.from)?.from;
   return next && next < own ? next : own;
 }
 export const lastDayOf = (all: PersonProgram[], p: PersonProgram) => addDays(stopOf(all, p), -1);
-/** How many weeks in a date is, from 0. */
-export const weekAt = (p: PersonProgram, date: string) =>
-  Math.min(lengthOf(p.phases) - 1, Math.max(0, Math.floor(daysBetween(p.from, date) / 7)));
+/** The program's week they are up to on a date, from 0: the first with workouts left. */
+export function weekAt(p: PersonProgram, date: string): number {
+  const now = Math.floor(daysBetween(p.from, date) / 7);
+  const at = spansOf(p).findIndex(([, last]) => last >= now);
+  return at < 0 ? lengthOf(p.phases) - 1 : at;
+}
 
 export interface Standing {
   person: string;
