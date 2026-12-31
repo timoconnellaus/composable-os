@@ -6,6 +6,7 @@ import { THINGS } from "./library-samples.ts";
 import { EXERCISES, type ProgramExercise } from "./model.ts";
 import type { PersonProgram } from "./people.ts";
 import type { Phase } from "./phases.ts";
+import { planOf } from "./publish.ts";
 import { phasesFrom, SAMPLES, WORKOUTS } from "./samples.ts";
 import { single, superset } from "./supersets.ts";
 import { TODAY } from "./when.ts";
@@ -34,6 +35,26 @@ const WEEK = inOrder({
 });
 
 const START = phasesFrom(WEEK);
+/** Before Tess made Week 5's squats heavier, and added a plank and put the rows up. */
+const SEEN = START.map((p) => ({
+  ...p,
+  weeks: p.weeks.map((w) => ({
+    ...w,
+    own: w.own && {
+      ...w.own,
+      groups: w.own.groups
+        .filter((g) => w.id !== "w1" || g.exercises[0]?.name !== "Plank")
+        .map((g) => ({
+          ...g,
+          exercises: g.exercises.map((x) => {
+            const less = w.id === "w5" && x.name === "Back squat" ? "72.5" : undefined;
+            const row = w.id === "w8" && x.name === "Seated row" ? "27.5" : less;
+            return row ? { ...x, sets: x.sets.map((s) => ({ ...s, weight: row })) } : x;
+          }),
+        })),
+    },
+  })),
+}));
 
 type Done = [on: string, amounts: string, weight?: string];
 /** Made-up times, oldest first: ["2026-12-21", "8 8 6", "57.5"]. */
@@ -126,12 +147,18 @@ const given = (
   starts: number,
   times: number,
   phases = saved(name),
-): PersonProgram => ({
-  ...{ id: `${person} ${name}`, person, name, times, phases, turns: true },
-  from: addDays(TODAY, 7 * starts),
-});
+  /** What they see, where some of it has changed since. */
+  seen = phases,
+): PersonProgram => {
+  const its = {
+    ...{ id: `${person} ${name}`, person, name, times, phases, turns: true },
+    from: addDays(TODAY, 7 * starts),
+  };
+  // One that is still to come hasn't been published.
+  return starts > 0 ? its : { ...its, given: { ...planOf(its), phases: seen } };
+};
 export const PROGRAMS: PersonProgram[] = [
-  given("Sam", "Strength and skills", -2, 2, START),
+  given("Sam", "Strength and skills", -2, 2, START, SEEN),
   given("Alex", "12-week strength", -11, 2),
   given("Jo", "Four weeks at home", -5, 1),
   given("Morgan", "Four weeks at home", -1, 1),

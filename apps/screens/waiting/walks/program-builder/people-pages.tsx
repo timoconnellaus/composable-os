@@ -37,6 +37,8 @@ import { PEOPLE, PROGRAMS } from "./people-samples.ts";
 import type { Phase, PhaseLabel } from "./phases.ts";
 import { fromLibrary, type Source } from "./plan-dialog.tsx";
 import { Program } from "./program.tsx";
+import { isPublished, planOf } from "./publish.ts";
+import type { Publishing } from "./publish-program.tsx";
 import type { Thing } from "./shelf.ts";
 import { TODAY } from "./when.ts";
 
@@ -195,6 +197,11 @@ export function PeoplePages({
       </div>
     </div>
   );
+  const publish: Publishing = {
+    ...{ now: planOf(program), given: program.given, to: person.name, labels },
+    nameOf: turns ? undefined : ANY_DAY.nameOf,
+    onPublish: (given) => setPrograms(put(id, (p) => ({ ...p, given }))),
+  };
   return (
     <PersonContext value={{ person, onCurrent }}>
       {header}
@@ -202,6 +209,7 @@ export function PeoplePages({
         <Program
           title={program.name}
           onTitle={(name) => setPrograms(put(id, (p) => ({ ...p, name })))}
+          publish={publish}
           from={program.from}
           spans={spansOf(program)}
           week={weekAt(program, TODAY)}
@@ -364,6 +372,11 @@ function Row({
   actions: CardAction[];
   onOpen: () => void;
 }) {
+  const unpublished = !program.given
+    ? "Not published"
+    : isPublished(planOf(program), program.given)
+      ? ""
+      : "Changes not published";
   const week =
     state === "on"
       ? `Week ${weekAt(program, TODAY) + 1} of ${lengthOf(program.phases)}`
@@ -380,7 +393,12 @@ function Row({
         >
           {person}
         </button>
-        <span className="min-w-0 truncate phone:order-3">{called(program)}</span>
+        <span className="min-w-0 phone:order-3">
+          <span className="block truncate">{called(program)}</span>
+          {unpublished ? (
+            <span className="block text-sm text-muted-foreground">{unpublished}</span>
+          ) : null}
+        </span>
         <span className="text-muted-foreground tabular-nums phone:order-4 phone:text-right phone:text-sm">
           {week}
         </span>

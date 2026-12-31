@@ -12,6 +12,7 @@ import {
   THIS_WEEK,
 } from "./class-plan.ts";
 import type { Phase } from "./phases.ts";
+import { planOf } from "./publish.ts";
 import { workoutToSave } from "./saved.ts";
 import { block, workout } from "./saved-samples.ts";
 
@@ -174,17 +175,21 @@ const cls = (
   own: Record<string, Week>[] = [],
 ): GymClass => ({
   ...{ id: name, name, stream, days: on, own: Object.assign({}, ...own), filled: {} },
-  programs: programs.map((p) => ({
-    ...p,
-    phases: p.turns
-      ? p.phases
-      : eachWeek(p.phases, (own) =>
-          onDays(
-            own,
-            on.map((d) => d.day),
+  programs: programs.map((p) => {
+    const its = {
+      ...p,
+      phases: p.turns
+        ? p.phases
+        : eachWeek(p.phases, (own) =>
+            onDays(
+              own,
+              on.map((d) => d.day),
+            ),
           ),
-        ),
-  })),
+    };
+    // One that is still to come hasn't been published.
+    return p.from > THIS_WEEK ? its : { ...its, given: planOf(its) };
+  }),
 });
 
 /** With this block written for one of its classes. */

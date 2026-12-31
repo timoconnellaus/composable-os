@@ -3,10 +3,13 @@ import { addDays } from "../model.ts";
 import { withoutDays } from "./class-days.ts";
 import { blankOn, daysBetween, laterOf, lengthOf } from "./class-plan.ts";
 import { newPhase, type Phase, weeksOf } from "./phases.ts";
+import type { Plan } from "./publish.ts";
 import { TODAY } from "./when.ts";
 
 export interface PersonProgram {
   id: string;
+  /** As they see it. None until some of it is published. */
+  given?: Plan;
   /** Whose. */
   person: string;
   name: string;

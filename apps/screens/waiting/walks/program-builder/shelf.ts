@@ -173,7 +173,7 @@ const flat = (x: ProgramExercise, within = ""): { x: ProgramExercise; name: stri
   return x.parts ? x.parts.exercises.flatMap((p) => flat(p, within)) : [{ x, name }];
 };
 
-function weekChanges(was: Week, now: Week, unit: WeightUnit): Change[] {
+export function weekChanges(was: Week, now: Week, unit: WeightUnit): Change[] {
   const changes: Change[] = [];
   const say = (id: string, name: string, before = "", after = "", what?: string) => {
     if (before !== after)
@@ -208,6 +208,15 @@ function weekChanges(was: Week, now: Week, unit: WeightUnit): Change[] {
   for (const b of was.blocks)
     if (!now.blocks.some((x) => x.id === b.id))
       changes.push({ id: b.id, name: b.name || "Block", how: "out" });
+  // The level a coach picked for the person.
+  const picks = (week: Week) =>
+    week.groups
+      .flatMap((g) => g.exercises)
+      .map((x) => ({ x, level: x.levels?.find((l) => l.key === x.pick)?.name }));
+  for (const { x, level } of picks(now)) {
+    const old = picks(was).find((o) => o.x.key === x.key);
+    if (old) say(`${x.key} level`, `${x.name} level`, old.level, level);
+  }
   const all = (week: Week) => week.groups.flatMap((g) => g.exercises.flatMap((x) => flat(x)));
   const [before, after] = [all(was), all(now)];
   for (const { x, name } of after) {

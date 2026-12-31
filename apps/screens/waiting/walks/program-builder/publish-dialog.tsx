@@ -145,7 +145,8 @@ function UseRow({
   );
 }
 
-function Changes({ changes, own = {} }: { changes: Change[]; own?: Use["own"] }) {
+/** Each thing that is different, with what it was. */
+export function Changes({ changes, own = {} }: { changes: Change[]; own?: Use["own"] }) {
   return (
     <ul className="flex flex-col gap-2 text-sm">
       {changes.map((c) => (

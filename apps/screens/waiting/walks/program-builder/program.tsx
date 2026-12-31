@@ -35,6 +35,7 @@ import {
   withWeeksAt,
 } from "./phases.ts";
 import { followKeyboard } from "./phone.ts";
+import { type Publishing, PublishProgram } from "./publish-program.tsx";
 import { ReadWeek } from "./read-week.tsx";
 import { type Replaced, ReplacedContext, ReplacedLines } from "./replaced.tsx";
 import { WeekBar } from "./week-bar.tsx";
@@ -46,6 +47,7 @@ export function Program({
   title,
   onTitle,
   actions = [],
+  publish,
   from,
   spans,
   week: startAt = 0,
@@ -63,6 +65,8 @@ export function Program({
   /** To rename it where it says its name. */
   onTitle?: (name: string) => void;
   actions?: CardAction[];
+  /** Not in the library, where the page has its own. */
+  publish?: Publishing;
   /** The Monday it starts, where it is on the calendar. */
   from?: string;
   /** The weeks after that which each week is done in, where they aren't one for one. */
@@ -235,7 +239,12 @@ export function Program({
           <TabsTrigger value="whole">Whole program</TabsTrigger>
         </TabsList>
         {onTurns ? <OrderMenu turns={!!turns} onTurns={onTurns} /> : null}
-        <CardMenu actions={actions} label="Program options" className="ml-auto" />
+        {publish ? <PublishProgram {...publish} /> : null}
+        <CardMenu
+          actions={actions}
+          label="Program options"
+          className="ml-auto [[data-publish]+&]:ml-0 phone:[[data-publish]+&]:ml-auto"
+        />
       </div>
       <TabsContent value="whole">
         <WholeProgram

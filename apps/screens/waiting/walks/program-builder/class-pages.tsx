@@ -52,6 +52,7 @@ import { leaveToast } from "./notes.tsx";
 import { newPhase, type Phase, type PhaseLabel } from "./phases.ts";
 import { fromLibrary, PlanDialog, type Source } from "./plan-dialog.tsx";
 import { Program } from "./program.tsx";
+import { planOf } from "./publish.ts";
 import type { Thing } from "./shelf.ts";
 import { TODAY } from "./when.ts";
 
@@ -289,6 +290,15 @@ export function ClassPages({
                 putProgram(program.id, (p) => ({ ...p, name })),
               )
             }
+            publish={{
+              ...{ now: planOf(program), given: program.given, to: open.name, labels },
+              nameOf: namesIn(open, program).nameOf,
+              onPublish: (given) =>
+                put(
+                  open.id,
+                  putProgram(program.id, (p) => ({ ...p, given })),
+                ),
+            }}
             from={program.from}
             week={at.week ?? weeksBetween(program.from, THIS_WEEK)}
             workout={at.workout}
