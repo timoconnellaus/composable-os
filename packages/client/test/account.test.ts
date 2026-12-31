@@ -120,10 +120,10 @@ describe("sections", () => {
       "guests",
       "credit",
       "warnings",
-      "changes",
       "calendar",
       "calendarLink",
       "care",
+      "changes",
     ]);
   });
 });
