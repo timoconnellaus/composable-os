@@ -51,3 +51,8 @@ moment it was missed ([ADR 2242](2242-settled-once-and-taken-back-whole.md)).
 ## Amended 2026-12-27 (stage 162)
 A pause's fee waits on a subscription that is paused, and is given to the provider before it starts
 again ([ADR 2222](2222-a-pauses-fee.md)).
+
+## Amended 2026-12-31 (stage 189)
+An amount can also come off the next payment: `addCharge` takes `off`, for a reward
+([ADR 2491](2491-a-reward-on-a-next-payment.md)). It is kept in `core_payment_off`, never here, and staff
+can't add one by hand.
