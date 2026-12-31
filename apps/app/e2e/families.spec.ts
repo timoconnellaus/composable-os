@@ -5,7 +5,7 @@
 // the page it opens. The blocks are the ones a client app copies, mounted at `/blocks` (development
 // only), signed in as a member by the host's code.
 import { type APIRequestContext, type Browser, expect, type Page, test } from "@playwright/test";
-import { choose, open, unique } from "./helpers.ts";
+import { bornYearsAgo, choose, chooseBirthDate, open, unique } from "./helpers.ts";
 import {
   addFakeResource,
   connectFake,
@@ -35,20 +35,6 @@ const block = (name: string, component: string, props: Record<string, unknown> =
   `/blocks?block=${name}&component=${component}&props=${encodeURIComponent(JSON.stringify(props))}`;
 
 const HOUR = 3_600_000;
-const MONTHS =
-  "January February March April May June July August September October November December".split(
-    " ",
-  );
-
-/** A birthday that makes someone `age` today, their last one two months ago. */
-function bornYearsAgo(age: number) {
-  const day = new Date(Date.now() - 60 * 24 * HOUR);
-  return {
-    day: Math.min(day.getUTCDate(), 28),
-    month: day.getUTCMonth(),
-    year: day.getUTCFullYear() - age,
-  };
-}
 
 /** Bookings and Memberships on, the pretend payment provider bound, and the host's mail going out. */
 async function setUp(page: Page, origin: string): Promise<string> {
@@ -204,10 +190,7 @@ test("a parent adds their child, signs, joins them and books, and another parent
     const form = tab.getByRole("form", { name: "Add a child" });
     await form.getByLabel("First name").fill(child);
     await form.getByLabel("Last name").fill("Nair");
-    const born = bornYearsAgo(9);
-    await choose(form.getByLabel("Day", { exact: true }), String(born.day), { exact: true });
-    await choose(form.getByLabel("Month", { exact: true }), MONTHS[born.month] ?? "");
-    await choose(form.getByLabel("Year", { exact: true }), String(born.year));
+    await chooseBirthDate(form, bornYearsAgo(9));
     await form.getByLabel(/Anything we should know/).fill("Shy with new people.");
     await form.getByRole("button", { name: "Add them" }).click();
     await expect(tab.getByText(`${child} is on your account.`)).toBeVisible();
@@ -280,12 +263,9 @@ test("a parent adds their child, signs, joins them and books, and another parent
       givenName: teen,
       familyName: "Nair",
     });
-    const avaBorn = bornYearsAgo(15);
     await op(page.request, "person.birthDate.set", {
       personId: ava.id,
-      birthDate: [avaBorn.year, avaBorn.month + 1, avaBorn.day]
-        .map((n) => String(n).padStart(2, "0"))
-        .join("-"),
+      birthDate: bornYearsAgo(15).iso,
     });
     await open(page, `/people/${ava.id}`);
     await expect(card.getByText(/hasn't signed yet/)).toBeVisible();

@@ -16,7 +16,9 @@ import {
   test,
 } from "@playwright/test";
 import {
+  bornYearsAgo,
   choose,
+  chooseBirthDate,
   daytimeZone,
   onItsDay,
   open,
@@ -227,14 +229,6 @@ test("a class for 16 and over asks a member their date of birth once, and the de
 }) => {
   test.setTimeout(180_000);
   await setUp(page);
-  const bornYearsAgo = (years: number) => {
-    const day = new Date(Date.now() - 60 * 24 * HOUR);
-    return { day: day.getUTCDate(), month: day.getUTCMonth(), year: day.getUTCFullYear() - years };
-  };
-  const MONTHS = [
-    ...["January", "February", "March", "April", "May", "June", "July", "August"],
-    ...["September", "October", "November", "December"],
-  ];
   const email = `${unique("member")}@members.test`.toLowerCase();
   const adult = await op<{ id: string }>(page.request, "person.create", {
     givenName: unique("Priya"),
@@ -252,11 +246,8 @@ test("a class for 16 and over asks a member their date of birth once, and the de
     const row = timetable.getByRole("button", { name: `Book ${klass.name}` });
     await row.click();
     // Asked in place, once; then the booking goes on.
-    const born = bornYearsAgo(38);
     await expect(memberPage.getByText(`${klass.name} is for 16 and over.`)).toBeVisible();
-    await choose(memberPage.getByLabel("Day", { exact: true }), String(born.day), { exact: true });
-    await choose(memberPage.getByLabel("Month", { exact: true }), MONTHS[born.month] ?? "");
-    await choose(memberPage.getByLabel("Year", { exact: true }), String(born.year));
+    await chooseBirthDate(memberPage, bornYearsAgo(38));
     await memberPage.getByRole("button", { name: "Continue" }).click();
     await expect(timetable.getByRole("status")).toContainText(`Booked: ${klass.name}`);
     await member.close();
@@ -273,10 +264,9 @@ test("a class for 16 and over asks a member their date of birth once, and the de
   // The desk: the host's sentence in orange, then "Book anyway".
   const zoe = unique("Zoe");
   const teen = await op<{ id: string }>(page.request, "person.create", { givenName: zoe });
-  const at15 = bornYearsAgo(15);
   await op(page.request, "person.birthDate.set", {
     personId: teen.id,
-    birthDate: `${at15.year}-${String(at15.month + 1).padStart(2, "0")}-${String(at15.day).padStart(2, "0")}`,
+    birthDate: bornYearsAgo(15).iso,
   });
   await open(page, "/s/bookings/desk");
   const zone = await page.evaluate(() => Intl.DateTimeFormat().resolvedOptions().timeZone);

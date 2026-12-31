@@ -14,6 +14,7 @@ import { flag } from "@composable-os/db";
 import { jobScopeOf } from "@composable-os/db/job-scopes";
 import { env } from "@composable-os/db/testing/env";
 import { afterAll, beforeAll, expect } from "vitest";
+import { runMomentDateRelative } from "../src/automations/schedule.ts";
 import { integrationRuntime } from "../src/integrations/runtime.ts";
 import { setPreset } from "./automation-fixture.ts";
 import { rawSql } from "./database.ts";
@@ -153,6 +154,28 @@ export async function klass(extra: Record<string, unknown> = {}): Promise<string
     places: 10,
     ...extra,
   });
+}
+
+let ownDay = 5;
+/**
+ * A class on a day no other class here is on, for a test that runs the clock to its reminder:
+ * `klass` puts every test's class two days ahead, and a clock run there reminds them all.
+ * Each is a day later than the last, from five: members book seven days ahead, so three a file.
+ */
+export const klassOnItsOwn = (extra: Record<string, unknown> = {}) => {
+  const startsAt = Date.now() + ownDay++ * DAY;
+  return klass({
+    startsAt: new Date(startsAt).toISOString(),
+    endsAt: new Date(startsAt + HOUR).toISOString(),
+    ...extra,
+  });
+};
+
+/** Runs the clock at the reminder of a class on its own (3 hours before): one run, its own. */
+export async function remind(classId: string): Promise<void> {
+  const startsAt = Date.parse(String((await get(CLASS, classId)).startsAt));
+  const started = await runMomentDateRelative(env, new Date(startsAt - 3 * HOUR));
+  expect(started?.runIds).toHaveLength(1);
 }
 
 export type Out = Record<string, unknown> & { result: string; bookingId?: string };
