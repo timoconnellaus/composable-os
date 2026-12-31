@@ -200,8 +200,9 @@ jobs:
       # Every stage spec's Status section in the format `pnpm stage:status` reads.
       - run: node scripts/stage-status.mjs --check
       - run: node scripts/check-skills-version.mjs
-      # The decision records, the UI rules' numbers, the owner's corrections and the skills' table.
-      - run: node scripts/check-rules.mjs records
+      # The decision records, the UI rules' numbers, the owner's corrections and the skills' table;
+      # and that a spec marked ready to build names its agreed PRD and screens (ADR 2910).
+      - run: node scripts/check-rules.mjs records process
       # The docs site's pages made from Markdown alone (guides, overviews, the glossary): current,
       # and their links whole (ADR 0930). Node alone, like the checks above.
       - run: node apps/docs/scripts/generate.mjs --check --markdown-only
@@ -287,6 +288,13 @@ jobs:
           ALL: ${{ needs.changes.outputs.typecheck_all }}
           TURBO_SCM_BASE: ${{ needs.changes.outputs.base }}
           TURBO_SCM_HEAD: ${{ needs.changes.outputs.head }}
+          # What fits in the runner's memory (16 GB on GitHub's): three packages at once, each with
+          # one checker. By default turbo runs up to ten and each compiler uses four checkers, 5 to
+          # 8 GB for each of the largest packages, and those all come last: together they took the
+          # whole machine, and the job hung or lost its runner (28 Dec 2026). One checker needs half
+          # that and half the processor time.
+          TURBO_CONCURRENCY: "3"
+          COS_TSGO_CHECKERS: "1"
         run: |
           if [ "$ALL" = true ] || [ -z "$TURBO_SCM_BASE" ]; then
             pnpm typecheck

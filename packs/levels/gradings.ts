@@ -515,6 +515,7 @@ async function listed(
 interface OwnRule {
   match?: "all" | "any";
   under?: number | null;
+  since?: string;
   items?: { of: string; id: string }[];
 }
 
@@ -524,14 +525,15 @@ const ownItems = (event: Event) =>
 
 /**
  * Why an invitation cannot be asked for beside what the event needs already: it needs any one of
- * several things, or asks only people under an age. An invitation is asked of everybody, so either
- * rule would have to be changed for good, and that is for the staff who set it.
+ * several things, or asks only people under an age or new since a day. An invitation is asked of
+ * everybody, so any of these would have to be changed for good, and that is for the staff who set it.
  */
-function inTheWay(event: Event): "any" | "age" | null {
+function inTheWay(event: Event): "any" | "age" | "new" | null {
   const items = ownItems(event);
   const rule = event.needs as OwnRule | null;
   if (items.length > 1 && rule?.match === "any") return "any";
-  return items.length && rule?.under ? "age" : null;
+  if (!items.length) return null;
+  return rule?.under ? "age" : rule?.since ? "new" : null;
 }
 
 /** What the event needs first, with this grading's invitation in it or not. */
@@ -548,7 +550,7 @@ export const setGrading = defineTool({
     "Only the invited can then book it, unless `everybody` is true. When the set invites people by " +
     "itself, whoever is ready is invited at once. Turning it off keeps every result. Refused with " +
     "`own_rule` when the event already needs any one of several things, or asks only people under " +
-    "an age: change that first, or set `everybody`.",
+    "an age or new since a day: change that first, or set `everybody`.",
   input: z.object({
     eventId: id,
     setId: id.nullable(),
@@ -558,7 +560,7 @@ export const setGrading = defineTool({
   output: z.union([
     z.object({ result: z.literal("saved"), gradingId: z.string(), invited: z.number() }),
     z.object({ result: z.enum(["off", "not_found"]) }),
-    z.object({ result: z.literal("own_rule"), rule: z.enum(["any", "age"]) }),
+    z.object({ result: z.literal("own_rule"), rule: z.enum(["any", "age", "new"]) }),
   ]),
   risk: "write",
   // Who can book is a person's to decide: an AI's call waits for one.

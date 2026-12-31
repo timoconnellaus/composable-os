@@ -1837,6 +1837,7 @@ docs/
   architecture.md      this file
   roadmap.md           stage order and status
   adr/                 one record per significant decision
+  prds/                what people need from each feature, agreed before its screens (ADR 2910)
   stages/              per-stage agreed spec + acceptance criteria
   domains/             a brief per kind of business (trades, insurance, law): who uses it, its words,
                        objects and roles, journeys, and each need met by a pack, the platform, the

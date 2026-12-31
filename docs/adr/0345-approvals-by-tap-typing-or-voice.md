@@ -72,3 +72,12 @@ for deleting repositories, slows the person down at the right moment.
 - **The execution id is per action**, not per change set, because a person can approve one row of a set. An approval claims its actions (`execution_id`, in the batch that commits before anything applies) and applies only what it claimed; a second one gets the first's outcome from `approval.decide`. A claim expires after five minutes. The adjudicator takes the same claim.
 - **The person's words are not stored** beyond their thread: `decided_via` is kept, and `words` is redacted from the audit row, so an erase gains no new store.
 - `approval.intent` sends record names (the pending items' titles), so it counts as record content: on by default when self-hosted, forced off on hosted, where typed and spoken approval are then off, as with the judge off.
+
+## Amendment, 2026-12-29 (issue #1448: who may reject)
+- **Rejecting needs what approving needs.** The approver rules (`packages/core/src/approvals/approvers.ts`
+  and the roster's) hold for `approval.reject` and for a rejection by `approval.decide`: for each action
+  rejected, and for each that depends on one and goes with it. If one is refused, nothing is rejected.
+- **Whoever asked for a change may always take it back**, whatever the rules say of approving it.
+- **The rules ask about the person, not how the answer arrived.** The assistant may pass on a person's
+  "no" where it may not pass on their "yes" (a refund), and a setup change can be rejected from a phone,
+  though it is approved on a computer (ADR 0872).

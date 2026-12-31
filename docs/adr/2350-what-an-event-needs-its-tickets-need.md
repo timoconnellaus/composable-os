@@ -25,7 +25,9 @@ their press must not wait for a second person.
    waiting for approval when all of this is so (`onlyOwnNeeds`, `packages/core/src/needs/write.ts`):
    - the write is `record.update` of that one field and nothing else;
    - every item of every other pack is there as it was;
-   - what is left asks for all of its items, not any one, and of nobody fewer than before.
+   - an item of its own is added only where all are asked, not any one;
+   - who is asked for the others (under an age, new since a day), and whether all are asked or any one,
+     stay as the business set them. With no others, its item is asked of nobody fewer (2026-12-29).
 
    An AI's call, a pack's automation and a write of anything else still wait for a person.
 
@@ -40,7 +42,7 @@ their press must not wait for a second person.
 - Every ticket type of an invited-only event needs the invitation, one for spectators included. The
   business opens the event to everybody, or staff book the spectator anyway.
 - An invitation is asked of everybody, beside all else the event needs. So a grading is not turned on
-  for an event that needs any one of several things, or asks only people under an age: staff are told
-  which, and change that rule themselves or let anyone book. The event's own rule is never rewritten, and
-  is as it was when the grading is off again.
+  for an event that needs any one of several things, or asks only people under an age or new since a day
+  (2026-12-29, ADR 2473): staff are told which, and change that rule themselves or let anyone book. The
+  event's own rule is never rewritten, and is as it was when the grading is off again.
 - Any pack can keep a guest list the same way, with no change to the host.

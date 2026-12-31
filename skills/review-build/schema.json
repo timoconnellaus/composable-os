@@ -1,0 +1,49 @@
+{
+  "type": "object",
+  "required": ["summary", "lines", "findings"],
+  "properties": {
+    "summary": { "type": "string" },
+    "lines": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["line", "verdict", "where"],
+        "properties": {
+          "line": { "type": "string" },
+          "verdict": { "type": "string", "enum": ["built", "missing", "cant-tell"] },
+          "where": { "type": "string" },
+          "finding": { "type": "string" }
+        }
+      }
+    },
+    "findings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["title", "file", "line", "kind", "severity", "what", "see"],
+        "properties": {
+          "title": { "type": "string" },
+          "file": { "type": "string" },
+          "line": { "type": "integer" },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "missed",
+              "corner-cut",
+              "empty-test",
+              "check-off",
+              "claimed",
+              "bug",
+              "security",
+              "privacy",
+              "money"
+            ]
+          },
+          "severity": { "type": "string", "enum": ["serious", "minor"] },
+          "what": { "type": "string" },
+          "see": { "type": "string" }
+        }
+      }
+    }
+  }
+}

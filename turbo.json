@@ -13,7 +13,8 @@
     "SCREEN_CHECKS",
     "COS_POSTGRES_URL",
     "COS_POSTGRES_WORKERS",
-    "COS_RUNNER_SHARDS"
+    "COS_RUNNER_SHARDS",
+    "COS_TSGO_CHECKERS"
   ],
   "tasks": {
     "build": {

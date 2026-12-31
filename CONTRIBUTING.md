@@ -9,6 +9,9 @@ Thanks for helping. This page is for people; coding agents also follow [`AGENTS.
 - For anything bigger than a small fix, open an issue first so we can agree on the approach.
 - Every piece of work has an issue ([ADR 1950](docs/adr/1950-every-piece-of-work-has-an-issue.md)).
   Label it `building` when you start.
+- Anything that gives people something new to do starts with a PRD, then its screens, then the code
+  ([`AGENTS.md`](AGENTS.md), How a feature is built, which also says what needs no PRD). It has an
+  epic, and each piece of work is a sub-issue of that epic.
 
 ## Licence and the CLA
 
@@ -161,7 +164,9 @@ document checks, plus lint and the docs site's check, tests and build when it to
 Namespace, see below); the e2e shards wait for Lint, so a change that fails it does not hold four
 fast-lane runners:
 
-- **Lint** and **Typecheck** (the typecheck job also builds the landing page).
+- **Lint** and **Typecheck** (the typecheck job also builds the landing page). Typecheck runs three
+  packages at once with one checker each (`TURBO_CONCURRENCY` and `COS_TSGO_CHECKERS` in the job),
+  so the largest packages fit in the runner's memory together.
 - **Unit tests**, in shards, each against a throwaway Postgres (`node scripts/postgres.mjs
   --throwaway`, each test file in its own copy of the run's template database, ADR 1190): core in
   four (vitest `--shard`, three files at once; one more when a shard passes
@@ -245,6 +250,21 @@ edits. Do not edit:
   reads the catalogue once (the schema cache), which the meter also counts as `schemaScans`. Warm the cache
   unmetered first (`refreshSchemaRegistry`). A budget that fails after you add a migration is
   measuring the schema: fix the test, don't raise the number.
+
+A stage spec has these lines above its first section, and `pnpm lint` reads them
+(`scripts/rules/process.mjs`):
+
+```markdown
+PRD: epic #12
+
+Screens: .kim/mockups/gym/bookings.html, agreed (owner, 2027-01-12)
+
+Status: **spec agreed (owner, 2027-01-14)**
+```
+
+Until it is agreed the status says so (`proposed`). Work that needs no PRD or changes no screen
+says `PRD: not needed: <why>` or `Screens: not needed: <why>`. PRDs are not public
+yet, so a spec names its epic; once they are, `PRD: [Class bookings](../prds/class-bookings.md)`.
 
 Progress is recorded in the stage spec (`docs/stages/NN-*.md`), in its `## Status` section, and
 read with `pnpm stage:status` (`--next` lists every step whose needs are all built, `--json` the

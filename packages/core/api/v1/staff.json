@@ -21163,7 +21163,7 @@
     },
     {
       "name": "approval.reject",
-      "description": "Reject pending actions: a whole change set, or chosen actions. Nothing is applied. Every pending action that depends on a rejected one (e.g. an activity logged on a person whose creation is rejected) is rejected with it. People only.",
+      "description": "Reject pending actions: a whole change set, or chosen actions. Nothing is applied. Every pending action that depends on a rejected one (e.g. an activity logged on a person whose creation is rejected) is rejected with it. Rejecting needs what approving needs, for all of them; whoever asked for a change may always take it back. People only.",
       "risk": "write",
       "audiences": [
         "staff"
@@ -208766,7 +208766,7 @@
     },
     {
       "name": "x.levels.setGrading",
-      "description": "Say what an event grades people for: a set of levels and which of them, or null for nothing. Only the invited can then book it, unless `everybody` is true. When the set invites people by itself, whoever is ready is invited at once. Turning it off keeps every result. Refused with `own_rule` when the event already needs any one of several things, or asks only people under an age: change that first, or set `everybody`. (Extension tool from Levels and skills 0.1.0.)",
+      "description": "Say what an event grades people for: a set of levels and which of them, or null for nothing. Only the invited can then book it, unless `everybody` is true. When the set invites people by itself, whoever is ready is invited at once. Turning it off keeps every result. Refused with `own_rule` when the event already needs any one of several things, or asks only people under an age or new since a day: change that first, or set `everybody`. (Extension tool from Levels and skills 0.1.0.)",
       "risk": "write",
       "audiences": [
         "staff"
@@ -208865,7 +208865,8 @@
                 "type": "string",
                 "enum": [
                   "any",
-                  "age"
+                  "age",
+                  "new"
                 ]
               }
             },
