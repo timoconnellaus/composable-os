@@ -101,3 +101,17 @@ The release lists a second pack as proved, Leads. Its files needed no change to 
 check, and its runner tests (tools, both automations, parties) pass in the sandbox and in the host.
 Its `convert` tool still saves in separate operations and finishes when it is run again; it does not
 use a unit ([ADR 2601](2601-several-saves-as-one-unit.md)), so it runs the same in both places.
+
+## Amendment (2026-12-27): more packs
+
+These are proved too. Each pack's runner tests pass in the sandbox and in the host, and none uses a
+unit. Only Knowledge's own code changed: how it reads a heading, a bullet or a step in notes took over
+a second on a line made to be slow, which in the host would hold up every client. A client on an
+earlier version of Knowledge runs it in the sandbox until it is updated.
+
+- Lifecycle: its one automation.
+- Knowledge: its tools, the public's help pages and the review reminder.
+- Feedback: its tools, on a test environment and refused on a live one.
+- Forms: its tools for staff, members and visitors, and both automations; the low rating message gets its
+  first runner test.
+- Offers: its tools and the approvals they wait for.

@@ -7,7 +7,8 @@
 // on this runner their answers are refused and the admins told (criterion 8); staff enter answers
 // (certainty staff) and cannot say yes to "keep me updated" for someone (criterion 16); the inbox moves;
 // spam is markSpam's and notSpam's, which the assistant may only ask for (ADR 0552); opening a form
-// is a person's; a pack-role account reads no form or submission (criterion 17, record reads).
+// is a person's; a low rating tells the admins; a pack-role account reads no form or submission
+// (criterion 17, record reads).
 import {
   type ActingUser,
   type CustomerPrincipal,
@@ -19,7 +20,7 @@ import {
   refreshSchemaRegistry,
 } from "@composable-os/core";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { setPreset } from "./automation-fixture.ts";
+import { dispatch, runWorkflows, setPreset, withEvents } from "./automation-fixture.ts";
 import { rawSql } from "./database.ts";
 import { createAdmin, db, host, unique } from "./helpers.ts";
 
@@ -443,6 +444,42 @@ describe("staff and the inbox", () => {
     } finally {
       await setPreset("balanced");
     }
+  });
+});
+
+describe("a low rating", () => {
+  it("tells the admins at or under the form's level, and nobody above it or as spam", async () => {
+    const form = await makeForm({ answeredBy: "staff", lowRating: 2 });
+    /** Enters answers with this rating and runs what they set off; what the admin was then told. */
+    const rated = async (score: number, spam = false) => {
+      const before = new Set((await submissionsOf(form.id)).map((s) => s.id));
+      const { messages } = await withEvents(
+        admin,
+        "x.forms.enter",
+        { formId: form.id, answers: { email: `${unique("r")}@example.com`, score } },
+        { extensionHost: shippedHost },
+      );
+      const submission = (await submissionsOf(form.id)).find((s) => !before.has(s.id));
+      if (spam) {
+        await run("x.forms.markSpam", { submissionId: submission?.id }, staff(admin));
+      }
+      await runWorkflows(() => dispatch(messages));
+      return rawSql.all<{ user_id: string; title: string; body: string }>(
+        `SELECT n.user_id, n.title, n.body FROM core_notifications n
+         JOIN core_automation_runs r ON r.id = n.source ->> 'runId'
+         WHERE r.automation_id = 'forms.lowRating' AND r.record_id = ?`,
+        submission?.id,
+      );
+    };
+    const [told, ...more] = await rated(2);
+    expect(more).toEqual([]);
+    expect(told).toMatchObject({
+      user_id: admin.id,
+      title: expect.stringMatching(/^A low rating: /),
+      body: "Rated 2. Open the answers to see why.",
+    });
+    expect(await rated(3)).toEqual([]);
+    expect(await rated(1, true)).toEqual([]);
   });
 });
 
