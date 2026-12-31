@@ -1810,10 +1810,15 @@
             "maxLength": 40,
             "description": "The code in the link"
           },
-          "name": {
+          "firstName": {
             "type": "string",
             "minLength": 1,
-            "maxLength": 120
+            "maxLength": 60
+          },
+          "lastName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60
           },
           "email": {
             "type": "string",
@@ -1830,7 +1835,7 @@
             "description": "A date of birth, YYYY-MM-DD"
           }
         },
-        "required": ["code", "name", "email", "mobile", "birthDate"],
+        "required": ["code", "firstName", "lastName", "email", "mobile", "birthDate"],
         "additionalProperties": false
       },
       "output": {

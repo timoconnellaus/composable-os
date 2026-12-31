@@ -165,7 +165,8 @@ const firstVisitOnly = () =>
   );
 
 export interface TakeVisit {
-  name: string;
+  firstName: string;
+  lastName: string;
   email: string;
   mobile: string;
   birthDate: string;
@@ -199,11 +200,12 @@ export async function takeVisit(
       "birthDate",
     );
   }
-  const matched = await peopleTyped(db, { ...typed, email });
+  const name = `${typed.firstName} ${typed.lastName}`;
+  const matched = await peopleTyped(db, { ...typed, name, email });
   const codes = await codesOf(CODES, {
     emails: [email],
     mobiles: [typed.mobile],
-    name: typed.name,
+    name,
     birthDate,
   });
   const had = sql<boolean>`(f.person_id IN (${matched.length ? jsonList(matched) : sql`NULL`})
@@ -225,7 +227,11 @@ export async function takeVisit(
         `${count} people have ${address}. Merge them, then give it by hand.`,
       dedupeKey: `free_visit.several_people:${email}`,
     },
-    create: { displayName: typed.name.slice(0, 200), phone: typed.mobile.slice(0, 50) },
+    create: {
+      givenName: typed.firstName,
+      familyName: typed.lastName,
+      phone: typed.mobile.slice(0, 50),
+    },
   });
   if (!found.personId) throw firstVisitOnly();
   if (!found.created) {
@@ -250,7 +256,7 @@ export async function takeVisit(
   });
   if (!granted) throw refuse("over", "This visit isn't given any more. Ask us at the desk.");
   const held = planSources().find((s) => !s.recurring && s.plan.name === pass.object)?.held;
-  const firstName = typed.name.trim().split(/\s+/)[0]?.slice(0, 60) || "A friend";
+  const { firstName } = typed;
   ctx.write(
     sql`SELECT pg_advisory_xact_lock(hashtextextended('free_visit', 0))`.compile(db),
     // Two at once with one link, or one friend with two: the second finds it used, and nothing is kept.

@@ -85,7 +85,8 @@ Take the free visit a customer's link gives, for somebody who has not been befor
 | Field | Type | Required | Limits | Description |
 | --- | --- | --- | --- | --- |
 | `code` | string | yes | min length 1, max length 40 | The code in the link |
-| `name` | string | yes | min length 1, max length 120 |   |
+| `firstName` | string | yes | min length 1, max length 60 |   |
+| `lastName` | string | yes | min length 1, max length 60 |   |
 | `email` | string | yes | min length 3, max length 200 |   |
 | `mobile` | string | yes | max length 40, pattern `^\+?[\d\s().-]{6,}$` |   |
 | `birthDate` | string | yes |   | A date of birth, YYYY-MM-DD |

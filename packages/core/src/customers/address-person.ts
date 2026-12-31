@@ -29,7 +29,12 @@ export interface AddressPersonOptions {
   /** The notice admins get when several People have the address (`{n}` and `{email}` filled). */
   several: { title: string; body: (count: number, email: string) => string; dedupeKey: string };
   /** What a Person created for the address starts with besides it (a name, a phone). */
-  create?: { displayName?: string | undefined; phone?: string | undefined };
+  create?: {
+    displayName?: string | undefined;
+    givenName?: string | undefined;
+    familyName?: string | undefined;
+    phone?: string | undefined;
+  };
 }
 
 /** The address normalised, or the refusal: not an address, or an erased person's. */
@@ -99,10 +104,12 @@ export async function personForAddress(
   const asCreator = await asPersonCreator(ctx, email);
   // Loaded lazily: operations/person.ts is reachable from the modules that import this one.
   const { personCreate } = await import("../operations/person.ts");
-  const { displayName, phone } = options.create ?? {};
+  const { displayName, givenName, familyName, phone } = options.create ?? {};
   const input = personCreate.input.parse({
     emails: [{ email, primary: true }],
     ...(displayName ? { displayName } : {}),
+    ...(givenName ? { givenName } : {}),
+    ...(familyName ? { familyName } : {}),
     ...(phone ? { phones: [{ number: phone, primary: true }] } : {}),
   });
   const person = (await personCreate.handler(input, asCreator)) as { id: string };

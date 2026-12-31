@@ -120,7 +120,7 @@ function ForAVisit({
   member: string;
 }) {
   const { business } = page;
-  const [typed, setTyped] = useState({ name: "", email: "", mobile: "" });
+  const [typed, setTyped] = useState({ firstName: "", lastName: "", email: "", mobile: "" });
   const [birthDate, setBirthDate] = useState<string | null>(null);
   const [given, setGiven] = useState(false);
   const { problem, sending, send, say } = useSend();
@@ -164,7 +164,8 @@ function ForAVisit({
             const done = await friendVisit({
               data: {
                 code,
-                name: typed.name.trim(),
+                firstName: typed.firstName.trim(),
+                lastName: typed.lastName.trim(),
                 email: typed.email.trim(),
                 mobile: typed.mobile.trim(),
                 birthDate,
@@ -176,11 +177,18 @@ function ForAVisit({
         }}
       >
         <Text
-          label="Name"
-          missing="Add your name"
-          autoComplete="name"
-          value={typed.name}
-          onChange={(name) => type({ name })}
+          label="First name"
+          missing="Add your first name"
+          autoComplete="given-name"
+          value={typed.firstName}
+          onChange={(firstName) => type({ firstName })}
+        />
+        <Text
+          label="Last name"
+          missing="Add your last name"
+          autoComplete="family-name"
+          value={typed.lastName}
+          onChange={(lastName) => type({ lastName })}
         />
         <Text
           label="Email"

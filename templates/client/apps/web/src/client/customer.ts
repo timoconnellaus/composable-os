@@ -209,7 +209,7 @@ export type Operations = {
    */
   "friend.visit": {
     kind: "mutation";
-    input: { code: string; name: string; email: string; mobile: string; birthDate: string };
+    input: { code: string; firstName: string; lastName: string; email: string; mobile: string; birthDate: string };
     output: { given: true };
   };
   /**

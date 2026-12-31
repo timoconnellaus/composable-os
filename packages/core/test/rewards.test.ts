@@ -511,7 +511,8 @@ describe("bring a friend", () => {
 
 describe("a visit to give away", () => {
   const typed = (more: Record<string, unknown> = {}) => ({
-    name: `Tom ${unique("Fixture")}`,
+    firstName: "Tom",
+    lastName: unique("Fixture"),
     email: `${unique("tom").toLowerCase()}@friends.example`,
     mobile: `+614${String(Math.floor(Math.random() * 1e8)).padStart(8, "0")}`,
     birthDate: "1990-02-03",

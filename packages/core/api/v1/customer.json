@@ -3160,10 +3160,15 @@
             "maxLength": 40,
             "description": "The code in the link"
           },
-          "name": {
+          "firstName": {
             "type": "string",
             "minLength": 1,
-            "maxLength": 120
+            "maxLength": 60
+          },
+          "lastName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60
           },
           "email": {
             "type": "string",
@@ -3182,7 +3187,8 @@
         },
         "required": [
           "code",
-          "name",
+          "firstName",
+          "lastName",
           "email",
           "mobile",
           "birthDate"

@@ -46,7 +46,7 @@ const MINE = {
 };
 const code = z.string().min(1).max(40).describe("The code in the link");
 /** What a friend typed is on their row, never in the audit. */
-const TYPED = ["code", "firstName", "name", "email", "mobile", "birthDate"];
+const TYPED = ["code", "firstName", "lastName", "email", "mobile", "birthDate"];
 /** A milestone's card is on Home for this long. */
 const CARD_MS = 14 * 24 * 3_600_000;
 
@@ -460,7 +460,8 @@ export const friendVisit = defineOperation({
   input: z
     .object({
       code,
-      name: z.string().trim().min(1).max(120),
+      firstName: z.string().trim().min(1).max(60),
+      lastName: z.string().trim().min(1).max(60),
       email: z.string().trim().min(3).max(200),
       mobile,
       birthDate: birthDateSchema,
@@ -475,7 +476,11 @@ export const friendVisit = defineOperation({
     const visit = await visitByCode(ctx, input.code);
     if (!visit) throw await wrong(ctx);
     const { code: _, ...typed } = input;
-    await takeVisit(ctx, visit, { ...typed, name: plainName(typed.name, "name") });
+    await takeVisit(ctx, visit, {
+      ...typed,
+      firstName: plainName(typed.firstName, "firstName"),
+      lastName: plainName(typed.lastName, "lastName"),
+    });
     return { given: true as const };
   },
 });
