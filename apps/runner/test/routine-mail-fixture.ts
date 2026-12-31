@@ -160,6 +160,7 @@ let ownDay = 5;
 /**
  * A class on a day no other class here is on, for a test that runs the clock to its reminder:
  * `klass` puts every test's class two days ahead, and a clock run there reminds them all.
+ * Each is a day later than the last, from five: members book seven days ahead, so three a file.
  */
 export const klassOnItsOwn = (extra: Record<string, unknown> = {}) => {
   const startsAt = Date.now() + ownDay++ * DAY;
