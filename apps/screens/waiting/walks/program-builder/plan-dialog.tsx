@@ -16,6 +16,7 @@ import { useId, useState } from "react";
 import { addDays, dateLine } from "../model.ts";
 import { lengthOf, weeksLine } from "./class-plan.ts";
 import { MOST_WEEKS, type Phase } from "./phases.ts";
+import type { Thing } from "./shelf.ts";
 
 export interface Source {
   id: string;
@@ -25,6 +26,21 @@ export interface Source {
   phases: Phase[];
   turns?: boolean | undefined;
 }
+
+/** The saved programs. */
+export const fromLibrary = (things: Thing[]): Source[] =>
+  things.flatMap(({ id, kind, given }) =>
+    kind === "program" && given?.phases
+      ? [
+          {
+            id,
+            name: given.name,
+            detail: `Library, ${weeksLine(lengthOf(given.phases))}`,
+            phases: given.phases,
+          },
+        ]
+      : [],
+  );
 
 export function PlanDialog({
   name: cls,
@@ -96,32 +112,7 @@ export function PlanDialog({
               says={["One week less", "One week more"]}
             />
           </div>
-          <div className="flex flex-col gap-2">
-            <Label id={`${id}-start`}>Start from</Label>
-            <RadioGroup
-              aria-labelledby={`${id}-start`}
-              value={start}
-              onValueChange={pick}
-              className="max-h-64 auto-rows-max gap-0 overflow-y-auto rounded-lg border border-border"
-            >
-              {[{ id: "blank", name: "Blank", detail: "" }, ...sources].map((s) => (
-                <Label
-                  key={s.id}
-                  className="flex min-h-11 cursor-pointer items-center gap-3 border-b border-border px-3 py-2 text-base last:border-b-0 hover:bg-accent"
-                >
-                  <RadioGroupItem value={s.id} />
-                  <span className="min-w-0">
-                    <span className="block font-medium">{s.name}</span>
-                    {s.detail ? (
-                      <span className="block text-sm font-normal text-muted-foreground">
-                        {s.detail}
-                      </span>
-                    ) : null}
-                  </span>
-                </Label>
-              ))}
-            </RadioGroup>
-          </div>
+          <StartFrom sources={sources} start={start} onStart={pick} />
           <div className="flex flex-col gap-2">
             <Label htmlFor={`${id}-name`}>Name (optional)</Label>
             <Input
@@ -185,5 +176,44 @@ export function Stepper({
         </Button>
       </div>
     </fieldset>
+  );
+}
+
+/** Blank, or a copy of one of these. */
+export function StartFrom({
+  sources,
+  start,
+  onStart,
+}: {
+  sources: Source[];
+  start: string;
+  onStart: (id: string) => void;
+}) {
+  const id = useId();
+  return (
+    <div className="flex flex-col gap-2">
+      <Label id={id}>Start from</Label>
+      <RadioGroup
+        aria-labelledby={id}
+        value={start}
+        onValueChange={onStart}
+        className="max-h-64 auto-rows-max gap-0 overflow-y-auto rounded-lg border border-border"
+      >
+        {[{ id: "blank", name: "Blank", detail: "" }, ...sources].map((s) => (
+          <Label
+            key={s.id}
+            className="flex min-h-11 cursor-pointer items-center gap-3 border-b border-border px-3 py-2 text-base last:border-b-0 hover:bg-accent"
+          >
+            <RadioGroupItem value={s.id} />
+            <span className="min-w-0">
+              <span className="block font-medium">{s.name}</span>
+              {s.detail ? (
+                <span className="block text-sm font-normal text-muted-foreground">{s.detail}</span>
+              ) : null}
+            </span>
+          </Label>
+        ))}
+      </RadioGroup>
+    </div>
   );
 }

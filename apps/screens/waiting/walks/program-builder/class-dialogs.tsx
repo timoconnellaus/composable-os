@@ -54,7 +54,8 @@ const daysFrom = (rows: Row[]): GymClass["days"] =>
         .toSorted(),
     }));
 
-function Form({
+/** A short form that opens over the page. */
+export function Form({
   title,
   line,
   children,

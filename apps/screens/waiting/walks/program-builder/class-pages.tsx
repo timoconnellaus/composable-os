@@ -50,7 +50,7 @@ import { type DayNames, DayNamesContext } from "./day-names.ts";
 import type { CardAction } from "./exercise-card.tsx";
 import { leaveToast } from "./notes.tsx";
 import { newPhase, type Phase, type PhaseLabel } from "./phases.ts";
-import { PlanDialog, type Source } from "./plan-dialog.tsx";
+import { fromLibrary, PlanDialog, type Source } from "./plan-dialog.tsx";
 import { Program } from "./program.tsx";
 import type { Thing } from "./shelf.ts";
 import { TODAY } from "./when.ts";
@@ -107,7 +107,7 @@ function namesIn(c: GymClass, p: ClassProgram): DayNames {
   };
 }
 
-const copyOf = (phases: Phase[]): Phase[] =>
+export const copyOf = (phases: Phase[]): Phase[] =>
   phases.map((p) => ({
     ...p,
     id: crypto.randomUUID(),
@@ -363,18 +363,7 @@ export function ClassPages({
               turns: p.turns,
             })),
         ),
-        ...things.flatMap(({ id, kind, given }) =>
-          kind === "program" && given?.phases
-            ? [
-                {
-                  id,
-                  name: given.name,
-                  detail: `Library, ${weeksLine(lengthOf(given.phases))}`,
-                  phases: given.phases,
-                },
-              ]
-            : [],
-        ),
+        ...fromLibrary(things),
       ]
     : [];
   return (
