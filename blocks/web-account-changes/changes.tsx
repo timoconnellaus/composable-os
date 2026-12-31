@@ -11,6 +11,7 @@ import {
 import { useEffect, useRef, useState } from "react";
 import { Button } from "../ui-button/button.tsx";
 import { FieldError } from "../ui-field/field.tsx";
+import { PageSkeleton } from "../ui-page-skeleton/page-skeleton.tsx";
 
 type Hooks = Pick<AccountHooks, "useNotices" | "useOpenNotice">;
 
@@ -51,7 +52,7 @@ export function WhatsChanged({
     show(wanted);
   });
 
-  if (notices.isPending) return <p aria-busy="true">Loading what's changed…</p>;
+  if (notices.isPending) return <PageSkeleton inPage shape="list" label="what's changed" />;
   if (notices.error || !items) {
     return <FieldError>We could not load what's changed. Try again in a minute.</FieldError>;
   }

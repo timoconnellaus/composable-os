@@ -392,6 +392,7 @@ What leaving a subscription takes, before anybody asks: the notice and fee agree
 | `items[].terms.early.amount` | number |   |   | Minor units, or what is left if that is less |
 | `items[].terms.early.percent` | number |   |   | Of what is left to pay |
 | `items[].terms.reasons` | array of string | yes |   | What makes it free, with proof |
+| `items[].freeBefore` | string or null | yes |   | They were told of a new price: before this day they leave with no notice and no fee, whatever the terms say |
 | `items[].committedUntil` | string or null | yes |   | The contract's last moment; null when it is over or there is none |
 | `items[].stopsAt` | string or null | yes |   | It stops by itself then |
 | `items[].startsAt` | string or null | yes |   | It starts then: nothing is given or taken before |

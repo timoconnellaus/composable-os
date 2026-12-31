@@ -10,10 +10,11 @@ import {
   formatDay,
 } from "@composable-os/client";
 import { useEffect, useRef, useState } from "react";
-import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 import { Button } from "../native-base/button.tsx";
 import { ItemRow } from "../native-base/item-row.tsx";
 import { List } from "../native-base/list.tsx";
+import { PageSkeleton } from "../native-base/page-skeleton.tsx";
 import { theme } from "../native-base/theme.ts";
 import { useBack } from "../native-base/use-back.ts";
 
@@ -58,7 +59,7 @@ export function WhatsChanged({
   const shown = items?.find((n) => keyOf(n) === open);
   useBack(shown ? () => setOpen(null) : null);
 
-  if (notices.isPending) return <ActivityIndicator color={theme.color.muted} />;
+  if (notices.isPending) return <PageSkeleton shape="list" label="what's changed" />;
   if (notices.error || !items) {
     return (
       <Text style={styles.body} accessibilityRole="alert">
