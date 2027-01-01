@@ -5348,6 +5348,95 @@ export interface CoreOwingMailTable {
   created_at: Timestamp;
 }
 
+/** Migration 2680 (stage 188): one thing a business tells people. */
+export interface CoreNoticeTable {
+  id: string;
+  what: "hours" | "rules" | "price" | "class" | "other";
+  title: string;
+  words: string;
+  starts_on: Defaulted<string | null>;
+  channels: JsonText;
+  audience: JsonText;
+  audience_label: string;
+  send_at: Timestamp;
+  state: "scheduled" | "sent" | "stopped";
+  sent_at: Defaulted<Timestamp | null>;
+  stopped_at: Defaulted<Timestamp | null>;
+  again_at: Defaulted<Timestamp | null>;
+  sent_by: Defaulted<string | null>;
+  created_at: Timestamp;
+}
+
+/** Migration 2680 (stage 188): one person told, or why not. */
+export interface CoreNoticePersonTable {
+  id: string;
+  notice_id: string;
+  person_id: string;
+  about_id: Defaulted<string | null>;
+  subscription_id: Defaulted<string | null>;
+  /** A guest, by this visit: told by email alone. */
+  visit_id: Defaulted<string | null>;
+  state: "queued" | "waiting" | "told" | "not_told" | "left_out" | "stopped";
+  reason: Defaulted<string | null>;
+  facts: Defaulted<JsonText | null>;
+  app_state: Defaulted<"queued" | "sent" | "skipped" | "failed" | null>;
+  text_state: Defaulted<"queued" | "sending" | "sent" | "skipped" | "failed" | null>;
+  sends: Defaulted<number>;
+  next_at: Defaulted<Timestamp | null>;
+  told_at: Defaulted<Timestamp | null>;
+  opened_at: Defaulted<Timestamp | null>;
+  created_at: Timestamp;
+}
+
+/** Migration 2680 (stage 188): one email of a notice. */
+export interface CoreNoticeMailTable {
+  id: string;
+  recipient_id: string;
+  to_address: string;
+  state: "queued" | "sending" | "sent" | "waiting" | "failed" | "cancelled";
+  send_key: string;
+  attempts: Defaulted<number>;
+  next_at: Defaulted<Timestamp | null>;
+  claimed_at: Defaulted<Timestamp | null>;
+  sent_at: Defaulted<Timestamp | null>;
+  pending_action_id: Defaulted<string | null>;
+  error: Defaulted<string | null>;
+  created_at: Timestamp;
+}
+
+/** Migration 2680 (stage 188): the new price a notice tells of. */
+export interface CorePriceRiseTable {
+  notice_id: string;
+  plan_object: string;
+  plan_id: string;
+  plan_title: string;
+  price_id: string;
+  location_id: Defaulted<string | null>;
+  from_amount: number;
+  to_amount: number;
+  currency: string;
+  starts_at: Timestamp;
+  skip_contracts: boolean;
+  joined_months: Defaulted<number>;
+  notice_days: number;
+  leave_days: number;
+  applied_at: Defaulted<Timestamp | null>;
+}
+
+/** Migration 2680 (stage 188): a pack's setting that changes on a day. */
+export interface CoreRuleChangeTable {
+  id: string;
+  notice_id: Defaulted<string | null>;
+  extension_id: string;
+  setting: string;
+  was: Defaulted<JsonText | null>;
+  value: JsonText;
+  starts_at: Timestamp;
+  applied_at: Defaulted<Timestamp | null>;
+  stopped_at: Defaulted<Timestamp | null>;
+  created_at: Timestamp;
+}
+
 /** Migration 0530: a subscription checkout the host opened. */
 export interface CoreSubscriptionCheckoutTable {
   id: string;
@@ -7042,6 +7131,11 @@ export interface CoreDatabase {
   core_subscription: CoreSubscriptionTable;
   core_owed_payment: CoreOwedPaymentTable;
   core_owing_mail: CoreOwingMailTable;
+  core_notice: CoreNoticeTable;
+  core_notice_person: CoreNoticePersonTable;
+  core_notice_mail: CoreNoticeMailTable;
+  core_price_rise: CorePriceRiseTable;
+  core_rule_change: CoreRuleChangeTable;
   core_pending_charge: CorePendingChargeTable;
   core_subscription_checkout: CoreSubscriptionCheckoutTable;
   core_subscription_trial: CoreSubscriptionTrialTable;

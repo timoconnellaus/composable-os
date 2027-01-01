@@ -135,6 +135,9 @@ export type Role = (typeof ROLES)[number];
  *   Admins by default, grantable as `orders:refund` is. An AI acting for an account that holds it
  *   may draft one; its write always waits for a person who holds it too, so a checklist staff are
  *   asked to follow is always one a person approved.
+ * - `notices:send` tell members about a change and change someone's price with it (stage 188, ADR
+ *   2480): everyone it is for hears at once. Admins only by default, grantable, and a person only
+ *   whatever is granted.
  * - `invoices:write` draft quotes, invoices and credit notes (stage 35, ADR 0730). Admins by
  *   default, grantable. The assistant may draft for an account that holds it, through the gate.
  * - `invoices:send` send a quote, issue and send an invoice, and change an issued invoice's due
@@ -262,6 +265,7 @@ export const PERMISSIONS = [
   "screens:upload",
   "screens:control",
   "photos:check",
+  "notices:send",
 ] as const;
 export type Permission = (typeof PERMISSIONS)[number];
 
@@ -333,6 +337,7 @@ export const GRANTABLE_PERMISSIONS = [
   "screens:upload",
   "screens:control",
   "photos:check",
+  "notices:send",
 ] as const;
 
 /**

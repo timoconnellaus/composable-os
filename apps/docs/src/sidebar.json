@@ -1028,6 +1028,30 @@
         ]
       },
       {
+        "label": "Telling members about a change",
+        "collapsed": true,
+        "items": [
+          {
+            "slug": "capabilities/telling-members"
+          },
+          {
+            "slug": "capabilities/telling-members/operations"
+          },
+          {
+            "slug": "capabilities/telling-members/permissions"
+          },
+          {
+            "slug": "capabilities/telling-members/behaviours"
+          },
+          {
+            "slug": "capabilities/telling-members/screens"
+          },
+          {
+            "slug": "capabilities/telling-members/decisions"
+          }
+        ]
+      },
+      {
         "label": "Booking system copy",
         "collapsed": true,
         "items": [
@@ -1531,6 +1555,9 @@
           },
           {
             "slug": "reference/operations/note"
+          },
+          {
+            "slug": "reference/operations/notice"
           },
           {
             "slug": "reference/operations/notification"

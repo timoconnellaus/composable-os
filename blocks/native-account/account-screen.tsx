@@ -39,6 +39,7 @@ import {
   type GuestsHooks,
   healthPeople,
   healthStatus,
+  noticeSection,
   portalSections,
   type WarningsHooks,
 } from "@composable-os/client";
@@ -46,6 +47,7 @@ import { type ComponentType, createElement, type ReactNode, useMemo, useState } 
 import { Linking, SafeAreaView, StyleSheet, Text, View } from "react-native";
 import { NeedsAttention } from "../native-account-attention/attention.tsx";
 import { YourCare } from "../native-account-care/care.tsx";
+import { WhatsChanged } from "../native-account-changes/changes.tsx";
 import { type AlertsOff, ContactPreferences } from "../native-account-contact/contact.tsx";
 import { YourCredit } from "../native-account-credit/credit.tsx";
 import { DeleteAccount } from "../native-account-delete/delete.tsx";
@@ -77,6 +79,8 @@ import { MyAgreementsScreen } from "../native-my-agreements/my-agreements-screen
 /** What the shell gives a pack's screen: "Manage on the website" opens the website account page. */
 export interface ShellProps {
   onManage: () => void;
+  /** The plan a new price sent them here to cancel, by its subscription. */
+  cancelOf?: { subscription: string } | undefined;
 }
 
 /** A pack's section: its key, label and order, and the screen it opens (the pack's block). */
@@ -146,7 +150,9 @@ type Hooks = Pick<
   | "useConfirmEmail"
   | "useDeleteAccount"
 > &
-  Partial<FamilyHooks & CareHooks & Pick<AccountHooks, "useOwing">>;
+  Partial<
+    FamilyHooks & CareHooks & Pick<AccountHooks, "useOwing" | "useNotices" | "useOpenNotice">
+  >;
 
 export function AccountScreen({
   title = "My account",
@@ -170,6 +176,7 @@ export function AccountScreen({
   onDownload,
   childAgreed,
   alerts,
+  at,
 }: {
   /** The screen's title, which its sections' way back names. */
   title?: string;
@@ -228,18 +235,27 @@ export function AccountScreen({
   childAgreed?: (firstName: string) => string;
   /** Given while the business's alerts are off on this phone: Contact preferences says how to turn them on. */
   alerts?: AlertsOff | undefined;
+  /** What to open first: `changes:<id>`, what the business said has changed (a pressed alert). */
+  at?: string | undefined;
 }) {
   const me = account.useMe();
   const { useCare, useUpdateCare } = account;
   const portal = account.usePortal();
   const asked = healthPeople(health?.health.useHealth().data);
   const family = useFamilyOf(account);
-  const [open, setOpen] = useState<string | null>(null);
+  const { useNotices, useOpenNotice } = account;
+  const told = at?.startsWith("changes:") ? at.slice("changes:".length) : undefined;
+  const [open, setOpen] = useState<string | null>(told ? "changes" : null);
   // Where Family opens: its own page, a child, Add a child.
   const [familyAt, setFamilyAt] = useState<FamilyAt>("list");
   const [signingOut, setSigningOut] = useState(false);
   const [stillIn, setStillIn] = useState(false);
-  const toList = () => setOpen(null);
+  // The plan a new price sent them to cancel, until they are back at the list.
+  const [cancelOf, setCancelOf] = useState<{ subscription: string } | undefined>(undefined);
+  const toList = () => {
+    setCancelOf(undefined);
+    setOpen(null);
+  };
   useBack(open === null ? null : toList);
   useWholeScreen(open !== null);
   const packs = new Map(sections.map((s) => [s.key, s]));
@@ -269,6 +285,25 @@ export function AccountScreen({
     ...(calendarLink ? { calendarLink: () => <CalendarLink {...calendarLink} /> } : {}),
     orders: () => <YourOrders account={account} openUrl={openUrl} onManage={manage} />,
     ...(credit ? { credit: () => <YourCredit credit={credit} /> } : {}),
+    ...(useNotices && useOpenNotice
+      ? {
+          changes: () => (
+            <WhatsChanged
+              account={{ useNotices, useOpenNotice }}
+              at={told}
+              onPlan={(notice) => {
+                const key = noticeSection(notice, shown);
+                if (!key || !notice.price) return undefined;
+                const { subscriptionId } = notice.price;
+                return () => {
+                  setCancelOf({ subscription: subscriptionId });
+                  setOpen(key);
+                };
+              }}
+            />
+          ),
+        }
+      : {}),
     ...(useCare && useUpdateCare
       ? { care: () => <YourCare account={{ useCare, useUpdateCare }} /> }
       : {}),
@@ -353,7 +388,7 @@ export function AccountScreen({
         {content ? (
           <Screen title={section.label}>{content()}</Screen>
         ) : (
-          packs.get(section.key)?.render({ onManage: manage })
+          packs.get(section.key)?.render({ onManage: manage, cancelOf })
         )}
       </View>
     );

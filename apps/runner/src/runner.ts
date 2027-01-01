@@ -40,6 +40,7 @@ import {
   runKeepsDue,
   runLendsDue,
   runMissesDue,
+  runNoticesDue,
   runOutsideListsDue,
   runOwingDue,
   runPayoutsDue,
@@ -624,6 +625,7 @@ export async function minuteTick(env: Env, at: Date) {
       owing: null,
       warningMail: null,
       subscriptionMail: null,
+      notices: null,
       quotes: null,
       customerSignup: null,
       deferredRuns: null,
@@ -852,6 +854,19 @@ export async function minuteTick(env: Env, at: Date) {
       { waiting: hostMail?.owing },
     ),
   );
+  // Telling people about a change (stage 188, ADRs 2480 to 2482): the emails, alerts and texts, and
+  // a price or a rule on its day.
+  const notices = await minuteStep("notices", () =>
+    runNoticesDue(
+      {
+        crm: env.DB,
+        integrations: integrationRuntime(env),
+        floor: parseFloor(env.APPROVAL_FLOOR),
+        clock: () => at,
+      },
+      { waiting: hostMail?.notices },
+    ),
+  );
   // The emails about warnings and set fees (stage 180, ADR 2400).
   const warningMail = await minuteStep("warning emails", () =>
     sendWarningMail(
@@ -967,6 +982,7 @@ export async function minuteTick(env: Env, at: Date) {
     owing,
     warningMail,
     subscriptionMail,
+    notices,
     quotes,
     customerSignup,
 

@@ -1,0 +1,11 @@
+{
+  "name": "web-account-changes",
+  "pack": null,
+  "skin": "web",
+  "operations": ["me.notices.list", "me.notices.open"],
+  "files": ["changes.tsx", "LICENSE"],
+  "dependsOn": ["ui-button", "ui-field", "ui-page-skeleton"],
+  "packages": {
+    "@composable-os/client": "*"
+  }
+}

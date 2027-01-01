@@ -90,6 +90,7 @@ export async function leavingAnswer(
   return {
     id: row.id,
     terms: termsTold(picture.terms),
+    freeBefore: picture.freeBefore,
     committedUntil: picture.committedUntil,
     stopsAt: row.stops_at,
     startsAt: row.starts_at && row.starts_at > ctx.now ? row.starts_at : null,

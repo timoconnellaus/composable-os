@@ -15,6 +15,7 @@ import { queueEraseMeasures } from "../journeys/measures.ts";
 import { queueEraseSignals } from "../journeys/signals.ts";
 import { decodeCursor, encodeCursor } from "../list.ts";
 import { queueEraseHome } from "../locations/home.ts";
+import { queueEraseNotices } from "../notices/people.ts";
 import { defineOperation } from "../operation.ts";
 import { queuePurgeOutside } from "../outside/erase.ts";
 import { queueEraseOwing } from "../owing/people.ts";
@@ -314,6 +315,11 @@ export const trashPurge = defineOperation({
       purged.filter((r) => r.object === "person").map((r) => r.id),
     );
     queueEraseWarnings(
+      ctx,
+      purged.filter((r) => r.object === "person").map((r) => r.id),
+    );
+    // And what they were told (stage 188, ADR 2480).
+    queueEraseNotices(
       ctx,
       purged.filter((r) => r.object === "person").map((r) => r.id),
     );

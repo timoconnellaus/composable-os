@@ -28,8 +28,9 @@ import { byLocationFields, largestAt, recordAt, valuesAt } from "../locations/va
 import type { HandlerContext } from "../operation.ts";
 import { loadGeneralSettings } from "../settings.ts";
 import { localDaysBefore, localParts } from "../time/local.ts";
-import { type Reader, visibleSource } from "../visibility/index.ts";
+import { orgReader, type Reader, visibleSource } from "../visibility/index.ts";
 import { viewColumnOf } from "./columns.ts";
+import { type RuleChange, rulesChanged, ruleWhenMade } from "./rule-changes.ts";
 
 /**
  * Reads the values a record's paths name: its own fields, or through up to two relations
@@ -57,11 +58,13 @@ export interface ReadCache {
   readonly records: Map<string, Promise<Record<string, unknown> | null>>;
   /** Each extension's settings, by extension and location. */
   readonly settings: Map<string, Promise<Record<string, unknown>>>;
+  /** Each extension's settings that changed on a day (ADR 2482). */
+  readonly changes: Map<string, Promise<RuleChange[]>>;
   readonly held: HeldCache;
 }
 
 export function readCache(): ReadCache {
-  return { records: new Map(), settings: new Map(), held: heldCache() };
+  return { records: new Map(), settings: new Map(), changes: new Map(), held: heldCache() };
 }
 
 /**
@@ -77,6 +80,8 @@ export function pathReader(
   object: ObjectDefinition,
   after: Record<string, unknown>,
   cache: ReadCache = readCache(),
+  /** The stored record's id, when it is one: its rules are those it was made under (ADR 2482). */
+  stored: string | null = null,
 ): PathReader {
   const ext = object.extension;
   const { records } = cache;
@@ -132,6 +137,21 @@ export function pathReader(
     });
     return settings;
   };
+  let made: Promise<string | null> | undefined;
+  /** A setting as it was when a stored record was made, where it has changed on a day since. */
+  const whenMade = async (name: string): Promise<unknown> => {
+    if (!ext || !stored) return null;
+    const known = cache.changes.get(ext) ?? rulesChanged(ctx.db, ext);
+    cache.changes.set(ext, known);
+    const changes = (await known).filter((c) => c.setting === name);
+    if (!changes.length) return null;
+    // A location with its own number was not changed by it.
+    const where = await location();
+    if (where && name in (await valuesAt(ctx.db, { owner: ext, record: "" }, where))) return null;
+    made ??= madeAt(ctx.db, object, stored);
+    const at = await made;
+    return at ? (ruleWhenMade(changes, name, at)?.was ?? null) : null;
+  };
   return {
     async read(path) {
       const parts = path.split(".");
@@ -153,13 +173,28 @@ export function pathReader(
       return null;
     },
     async setting(name) {
-      return (await loadSettings())[name] ?? null;
+      return (await whenMade(name)) ?? (await loadSettings())[name] ?? null;
     },
     location,
     held(term) {
       return heldTerms(ctx, object, after, term, cache.held);
     },
   };
+}
+
+/** When a stored record was made, read as the host. */
+async function madeAt(
+  db: Kysely<CoreDatabase>,
+  object: ObjectDefinition,
+  id: string,
+): Promise<string | null> {
+  // biome-ignore lint/suspicious/noExplicitAny: extension views are not in the typed schema.
+  const row = (await (db as Kysely<any>)
+    .selectFrom(visibleSource(orgReader(db), object))
+    .select("created_at")
+    .where("id", "=", id)
+    .executeTakeFirst()) as { created_at: string } | undefined;
+  return row ? new Date(row.created_at).toISOString() : null;
 }
 
 /** The object the relation at the end of `path` points to, by registry name; null when it is none. */

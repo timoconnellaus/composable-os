@@ -54,7 +54,7 @@ import {
   worksWhere,
 } from "@composable-os/pack-memberships/client";
 import { t } from "@composable-os/pack-memberships/messages";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "../ui-button/button.tsx";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../ui-card/card.tsx";
 import { Field, FieldError, FieldLabel, Form } from "../ui-field/field.tsx";
@@ -94,12 +94,15 @@ export function MyMemberships({
   memberships,
   oneToOnesHref,
   returnUrl,
+  cancelOf,
 }: {
   memberships: Hooks;
   /** Where one to ones are booked, for "Book your free assessment" on a pass for one. */
   oneToOnesHref?: string;
   /** The page's own address: where paying what is owed comes back to. Left out, no Pay button. */
   returnUrl?: string;
+  /** Opens the Cancel screen of this one: a new one each time they are sent here. */
+  cancelOf?: { subscription: string } | undefined;
 }) {
   const mine = memberships.useMine();
   const subs = memberships.useMySubscriptions();
@@ -122,6 +125,14 @@ export function MyMemberships({
   const portal = memberships.useBillingPortal?.();
   const [pauseStep, setPauseStep] = useState<{ id: string; step: PauseStep } | null>(null);
   const [cancelling, setCancelling] = useState<string | null>(null);
+  // Sent here to cancel one of them (a new price, on What's changed): once it is known that they can.
+  const sentFor = useRef<{ subscription: string } | undefined>(undefined);
+  useEffect(() => {
+    if (!cancelOf || sentFor.current === cancelOf || !leaving?.data) return;
+    sentFor.current = cancelOf;
+    const item = leaving.data.items.find((i) => i.id === cancelOf.subscription);
+    if (item?.options.length) setCancelling(item.id);
+  });
   const [choosing, setChoosing] = useState<string | null>(null);
   // The price chosen to move to; each belongs to one plan.
   const [priceId, setPriceId] = useState("");

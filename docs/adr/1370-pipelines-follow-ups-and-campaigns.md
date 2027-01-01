@@ -293,6 +293,11 @@ Decision 1 said the card is written by hand, because the staged archetype requir
 archetype may now leave that out ([ADR 1920](1920-one-kind-of-board.md)), so the card takes it. A card
 still moves to "Not now" with no reason given, and nothing stored changes.
 
+## Amended 2026-12-26 (stage 188)
+
+A campaign stays the way to send news and offers. Telling people about a change is not a campaign and
+needs no yes (ADR [2480](2480-telling-people-about-a-change-is-a-purpose-of-its-own.md)).
+
 ## Amended 2026-12-27: enquiries by themselves, and waits up to 90 days
 
 [ADR 2472](2472-an-enquiry-and-a-first-chat-are-signals.md): an enquiry form and a first chat put a card on the

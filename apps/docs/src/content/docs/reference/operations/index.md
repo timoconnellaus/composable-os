@@ -89,6 +89,7 @@ Every operation in the core registry, grouped by the first part of its name. Any
 - [`my`](/reference/operations/my/)
 - [`needs`](/reference/operations/needs/)
 - [`note`](/reference/operations/note/)
+- [`notice`](/reference/operations/notice/)
 - [`notification`](/reference/operations/notification/)
 - [`openingHours`](/reference/operations/openinghours/)
 - [`order`](/reference/operations/order/)

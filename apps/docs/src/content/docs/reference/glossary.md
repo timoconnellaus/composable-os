@@ -4956,6 +4956,24 @@ order nobody has paid that is owed. "Owes money" lists it, and after the days a 
 bookings **on hold** (ADR 2202).
 _Avoid_: debt, arrears, overdue (an invoice past its due date), delinquent
 
+### Notice
+
+(stage 188)
+
+What a business tells its people about a change: new hours, a rule, a class or their price
+(`core_notice`, ADR 2480). Not news and offers: a no to those never stops it. On screen: "message", and
+"What's changed" for the member.
+_Avoid_: announcement, broadcast, campaign (news and offers to many); notification (staff's own bell);
+notice to leave (how long before a plan ends)
+
+### Told later
+
+, **left out** (stage 188)
+
+Of a new price for people who have joined: someone in a contract, on a pause, suspended, not started
+yet or with another change under way is told when that is over; someone leaving or paying a price of their own keeps it (ADR 2481).
+_Avoid_: excluded, exempt, grandfathered
+
 ### Free trial
 
 (of a subscription plan)

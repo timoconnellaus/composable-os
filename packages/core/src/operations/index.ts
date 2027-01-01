@@ -99,6 +99,7 @@ import { meCalendarOperations } from "./me-calendar.ts";
 import { meCalendarFeedOperations } from "./me-calendar-feed.ts";
 import { meDocumentsOperations } from "./me-documents.ts";
 import { meHealthOperations } from "./me-health.ts";
+import { meNoticesOperations } from "./me-notices.ts";
 import { mePhoneOperations } from "./me-phone.ts";
 import { mePortalOperations } from "./me-portal.ts";
 import { meWarningsOperations } from "./me-warnings.ts";
@@ -111,6 +112,7 @@ import { myWriteOperations } from "./my-write.ts";
 import { needsOperations } from "./needs.ts";
 import { noteOperations } from "./note.ts";
 import { noteKindOperations } from "./note-kind.ts";
+import { noticeOperations } from "./notice.ts";
 import { notificationOperations } from "./notification.ts";
 import { notificationDeliveryOperations } from "./notification-delivery.ts";
 import { openingHoursOperations } from "./opening-hours.ts";
@@ -317,6 +319,8 @@ export const coreOperations = [
   ...guestOperations,
   ...careOperations,
   ...owingOperations,
+  ...noticeOperations,
+  ...meNoticesOperations,
   ...personHoldOperations,
   ...warningOperations,
   ...warningGiveOperations,

@@ -1,6 +1,7 @@
 // Which sections of My account a signed-in customer has (stage 48 step 5, ADR 0710). The base
 // sections always (Payment method only for someone who pays a subscription, credit only for someone
-// who has some or where there are gift cards, warnings only for someone who was given one, guests only for someone whose plan lets them bring one);
+// who has some or where there are gift cards, warnings only for someone who was given one, guests only for someone
+// whose plan lets them bring one, What's changed only once they were told something);
 // a shipped pack's
 // section when the pack is installed and active and the caller, or a child linked to them where
 // the object opens to guardians, holds a record of one of the objects its `portal` declaration
@@ -25,6 +26,7 @@ import { OperationError } from "../errors.ts";
 import { getObject } from "../fields/index.ts";
 import { mayBring } from "../guests/plans.ts";
 import { accountForms } from "../intake/forms.ts";
+import { toldSince } from "../notices/send.ts";
 import type { HandlerContext } from "../operation.ts";
 import { inProductWords } from "../product.ts";
 import { giftCardsExist } from "../stored-value/gift-cards.ts";
@@ -51,6 +53,8 @@ export const BASE_PORTAL_SECTIONS = [
   // Only where the business asks about photos or whom to call (stage 178).
   { key: "care", label: "Photos and emergencies", order: 75 },
   { key: "family", label: "Family", order: 80 },
+  // What the business told them (stage 188): only once there is something to read.
+  { key: "changes", label: "What's changed", order: 82 },
   { key: "payment", label: "Payment method", order: 85 },
   { key: "details", label: "Your details", order: 90 },
   { key: "calendarLink", label: "Keep my phone calendar up to date", order: 91 },
@@ -160,6 +164,15 @@ export async function portalOf(
       OR ${giftCardsExist})`,
   });
   checks.push({
+    name: "changes",
+    query: sql`EXISTS (SELECT 1 FROM core_notice n
+      WHERE n.state = 'sent' AND n.sent_at > ${toldSince(ctx.now)}
+        AND ((n.what <> 'price' AND n.audience ->> 'kind' = 'everyone') OR EXISTS (
+          SELECT 1 FROM core_notice_person p WHERE p.notice_id = n.id AND p.person_id = ${me}
+            AND (CASE WHEN p.facts IS NULL THEN p.state IN ('queued', 'told', 'not_told')
+              ELSE p.state = 'told' AND p.reason IS NULL END))))`,
+  });
+  checks.push({
     name: "warnings",
     query: sql`EXISTS (SELECT 1 FROM core_warning
       WHERE does != 'note' AND (person_id = ${me} OR person_id IN (${dependantsSql(me)})))`,
@@ -172,6 +185,7 @@ export async function portalOf(
     if (intake?.role !== "form" || !intake.account) continue;
     if ((await accountForms(ctx, name)).length) held.add(name);
   }
+  let hasChanges = false;
   let hasCredit = false;
   let hasWarnings = false;
   let paysSubscription = false;
@@ -187,6 +201,7 @@ export async function portalOf(
       if (!row?.[`c${i}`]) return;
       if (check.name === "") paysSubscription = true;
       else if (check.name === "credit") hasCredit = true;
+      else if (check.name === "changes") hasChanges = true;
       else if (check.name === "warnings") hasWarnings = true;
       else held.add(check.name);
     });
@@ -206,11 +221,13 @@ export async function portalOf(
         ? books
         : s.key === "care"
           ? care !== null
-          : s.key === "warnings"
-            ? hasWarnings
-            : s.key === "guests"
-              ? brings
-              : s.key !== "credit" || hasCredit,
+          : s.key === "changes"
+            ? hasChanges
+            : s.key === "warnings"
+              ? hasWarnings
+              : s.key === "guests"
+                ? brings
+                : s.key !== "credit" || hasCredit,
   ).map((s) => ({
     ...s,
     label: s.key === "care" && care ? care : inProductWords(s.label),

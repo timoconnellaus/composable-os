@@ -327,6 +327,12 @@
 - [Screen versions: operations](https://docs.composableos.dev/capabilities/screen-versions/operations/)
 - [Screen versions: permissions](https://docs.composableos.dev/capabilities/screen-versions/permissions/)
 - [Screen versions: screens](https://docs.composableos.dev/capabilities/screen-versions/screens/)
+- [Telling members about a change: behaviours](https://docs.composableos.dev/capabilities/telling-members/behaviours/)
+- [Telling members about a change: decisions](https://docs.composableos.dev/capabilities/telling-members/decisions/)
+- [Telling members about a change](https://docs.composableos.dev/capabilities/telling-members/): One message to the right people about new hours, a rule, a class or a price, who opened it, and a new price for people who have already joined.
+- [Telling members about a change: operations](https://docs.composableos.dev/capabilities/telling-members/operations/)
+- [Telling members about a change: permissions](https://docs.composableos.dev/capabilities/telling-members/permissions/)
+- [Telling members about a change: screens](https://docs.composableos.dev/capabilities/telling-members/screens/)
 - [Today: behaviours](https://docs.composableos.dev/capabilities/today/behaviours/)
 - [Today: decisions](https://docs.composableos.dev/capabilities/today/decisions/)
 - [Today](https://docs.composableos.dev/capabilities/today/): The day at a glance for one person, in the business's own time zone. The host's numbers (takings, changes waiting, shifts with nobody on them, checklists missed, unread notices) and the numbers installed packs declare, each shown only to someone who could already read it, with the rows behind each.
@@ -461,6 +467,7 @@
 - [memberships-staff-holdings](https://docs.composableos.dev/reference/blocks/memberships-staff-holdings/): For staff (stage 32b): one person's memberships and passes, with what each allows and what is left, as the host counts it; giving a pass by hand or voiding one given by hand, with a reason; and pausing their membership for a set time or ending a pause (stages 32b and 162: the host holds the plan's rules and asks the provider; the membership shows paused once the provider confirms).
 - [native-account-attention](https://docs.composableos.dev/reference/blocks/native-account-attention/): Needs your attention (stage 48), for the mobile app: the top of the Account tab.
 - [native-account-care](https://docs.composableos.dev/reference/blocks/native-account-care/): Photos and emergencies (stage 178, ADRs 2382 and 2383), for the mobile app's Account: whether photos of the member may be used, in the app and in ads, each its own yes or no and never part of a waiver; whom to call in an emergency; and, for a child, what a coach needs to know.
+- [native-account-changes](https://docs.composableos.dev/reference/blocks/native-account-changes/): What's changed (stage 188, ADR 2480), for the mobile app: what the business told the signed-in customer in the last year, the newest first, each opening on its words.
 - [native-account-contact](https://docs.composableos.dev/reference/blocks/native-account-contact/): Contact preferences (stage 30, ADR 0675), for the mobile app: each kind of message the signed-in customer may get, on each channel it goes by, and the same for each child they act for.
 - [native-account-credit](https://docs.composableos.dev/reference/blocks/native-account-credit/): Credit (stage 155), for the mobile app: what the signed-in customer has to spend with the business, what is kept for an order they haven't paid yet, what runs out next, and what went in and out, newest first, in plain words.
 - [native-account-delete](https://docs.composableos.dev/reference/blocks/native-account-delete/): Delete my account (stage 48), for the mobile app: the same two steps as the web's (`web-account-delete`), in the app (ADR 0714: deleting is not money, so it works here).
@@ -660,6 +667,7 @@
 - [ui-who-pick](https://docs.composableos.dev/reference/blocks/ui-who-pick/): Who can have something, as staff tick it (stage 170, ADR 2300; agreed mock-up: .kim/mockups/gym/offers/gym.html, \"New offer\"): anyone, or any of six kinds of people, and under them what each ticked one needs: how long away, which postcodes, which proof, which plans.
 - [web-account-attention](https://docs.composableos.dev/reference/blocks/web-account-attention/): Needs your attention (stage 48), for the web: the top of My account.
 - [web-account-care](https://docs.composableos.dev/reference/blocks/web-account-care/): Photos and emergencies (stage 178, ADRs 2382 and 2383), for the web's My account: whether photos of the customer may be used, in the app and in ads, each its own yes or no and never part of a waiver; whom to call in an emergency; and, for a child, what a coach needs to know.
+- [web-account-changes](https://docs.composableos.dev/reference/blocks/web-account-changes/): What's changed (stage 188, ADR 2480), for the web: what the business told the signed-in customer in the last year, the newest first.
 - [web-account-contact](https://docs.composableos.dev/reference/blocks/web-account-contact/): Contact preferences (stage 30, ADR 0675), for the web: each kind of message the signed-in customer may get, on each channel it goes by, and the same for each child they act for.
 - [web-account-credit](https://docs.composableos.dev/reference/blocks/web-account-credit/): Credit (stage 155), for the web: what the signed-in customer has to spend with the business, what is kept for an order they haven't paid yet, what runs out next, and what went in and out, newest first, in plain words.
 - [web-account-delete](https://docs.composableos.dev/reference/blocks/web-account-delete/): Delete my account (stage 48), for the web.
@@ -782,6 +790,7 @@
 - [my.* operations](https://docs.composableos.dev/reference/operations/my/): The core operations named my.*
 - [needs.* operations](https://docs.composableos.dev/reference/operations/needs/): The core operations named needs.*
 - [note.* operations](https://docs.composableos.dev/reference/operations/note/): The core operations named note.*
+- [notice.* operations](https://docs.composableos.dev/reference/operations/notice/): The core operations named notice.*
 - [notification.* operations](https://docs.composableos.dev/reference/operations/notification/): The core operations named notification.*
 - [openingHours.* operations](https://docs.composableos.dev/reference/operations/openinghours/): The core operations named openingHours.*
 - [order.* operations](https://docs.composableos.dev/reference/operations/order/): The core operations named order.*

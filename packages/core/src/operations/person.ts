@@ -46,6 +46,7 @@ import { queueMergeMeasures } from "../journeys/measures.ts";
 import { queueMergeSignals } from "../journeys/signals.ts";
 import { listInputSchema, pageSchema, runListQuery, selectFields } from "../list.ts";
 import { queueEraseHome, queueMergeHome } from "../locations/home.ts";
+import { queueEraseNotices, queueMergeNotices } from "../notices/people.ts";
 import { defineOperation, type HandlerContext } from "../operation.ts";
 import { queueMergeOrders } from "../orders/merge.ts";
 import { queueMergeOutside } from "../outside/erase.ts";
@@ -1277,6 +1278,7 @@ export const personMerge = defineOperation({
     queueMergeWaivers(ctx, survivor.id, merged.id);
     queueMergeOwing(ctx, survivor.id, merged.id);
     queueMergeWarnings(ctx, survivor.id, merged.id);
+    queueMergeNotices(ctx, survivor.id, merged.id);
     queueMergeVisits(ctx, survivor.id, merged.id);
     queueMergeGuests(ctx, survivor.id, merged.id);
     const familyLinks = {
@@ -1617,6 +1619,7 @@ export const personErase = defineOperation({
     queueEraseWaivers(ctx, ids, subject.addresses);
     queueEraseOwing(ctx, ids);
     queueEraseWarnings(ctx, ids);
+    queueEraseNotices(ctx, ids);
     queueEraseVisits(ctx, ids);
     queueEraseGuests(ctx, ids, subject.addresses);
     const counts = await queueErase(ctx, {

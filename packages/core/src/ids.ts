@@ -139,6 +139,11 @@ export const ID_PREFIXES = {
   pendingCharge: "pch",
   owedPayment: "owp",
   owingMail: "owm",
+  /** Something a business tells its people, one person told, an email of it, and a rule that changes on a day (stage 188). */
+  notice: "ntc",
+  noticePerson: "ntp",
+  noticeMail: "ntm",
+  ruleChange: "rlc",
   /** A time a Person came in, and what happened at the door (stage 169, ADR 2290). */
   visit: "vis",
   doorEvent: "dre",

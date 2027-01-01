@@ -24,6 +24,7 @@ import {
   loadRecord,
   requireExtensionObject,
   resolveStateRequest,
+  runNoticesDue,
   updateRecordAsHost,
 } from "../src/index.ts";
 import { FOLLOWER_QUERIES_MAX, FOLLOWERS_MAX } from "../src/records/follows.ts";
@@ -46,7 +47,13 @@ const lateFrom = {
 const fixture = (id: string) =>
   manifest(id, {
     settings: {
-      lateMinutes: { type: "number", label: "Late from", default: 60, personApproves: true },
+      lateMinutes: {
+        type: "number",
+        label: "Late from",
+        default: 60,
+        personApproves: true,
+        says: { name: "free cancel time", as: "minutes" },
+      },
     },
     objects: {
       kind: {
@@ -230,6 +237,7 @@ const preview = defineOperation({
       record?.values ?? null,
       { state: "cancel" },
       "customer",
+      input.id,
     );
     return { state: values.state };
   },
@@ -719,6 +727,75 @@ describe("a spender paid another way (waived)", () => {
     // Cancelled in time, a desk booking gives nothing back, as it took nothing.
     await invoke("record.update", { object: BOOKING, id, values: { state: "cancelled" } }, at(T));
     expect(await loadPassLeft()).toBe(before - 1);
+  });
+});
+
+describe("a rule that changes on a day people were told of (stage 188, ADR 2482)", () => {
+  const HOUR = 60 * MINUTE;
+  const steps = (now: number) => runNoticesDue({ crm: db, clock: () => new Date(now) });
+  const send = (value: number, startsOn: string, name = "New cancel time") =>
+    invoke(
+      "notice.send",
+      {
+        what: "rules",
+        title: name,
+        words: "Cancel two hours before, from {starts on}.",
+        startsOn,
+        audience: { kind: "people", people: [personId] },
+        rule: { extension: ext, setting: "lateMinutes", value },
+        sendAt: null,
+        channels: ["app"],
+      },
+      at(T),
+    ) as Promise<{ id: string }>;
+  /** A class at `starts` and a booking on it made at `made`. */
+  async function bookedAt(starts: number, made: number) {
+    const id = await deskBooking(await klass(starts - T));
+    await rawSql.run(
+      `UPDATE x_${ext}_booking SET created_at = ? WHERE id = ?`,
+      new Date(made).toISOString(),
+      id,
+    );
+    return id;
+  }
+
+  it("holds a booking made before the day to the old rule, and one made after to the new", async () => {
+    await setting(null);
+    const day = Date.parse("2026-12-10T00:00:00.000Z");
+    const starts = day + 12 * HOUR;
+    const before = await bookedAt(starts, T);
+    const after = await bookedAt(starts, day + HOUR);
+    expect(await refused(send(60, "2026-12-10"))).toMatchObject({ details: { rule: "same_rule" } });
+    await send(120, "2026-12-10");
+    expect(await refused(send(180, "2026-12-12"))).toMatchObject({
+      details: { rule: "rule_changing" },
+    });
+    // Nothing changes before the day.
+    await steps(day - MINUTE);
+    expect(await previewAt(after, starts - 90 * MINUTE)).toBe("cancelled");
+    await steps(day);
+    // 90 minutes before: free under 60 minutes, late under 120.
+    expect(await previewAt(before, starts - 90 * MINUTE)).toBe("cancelled");
+    expect(await previewAt(after, starts - 90 * MINUTE)).toBe("late_cancelled");
+    expect(await previewAt(before, starts - 30 * MINUTE)).toBe("late_cancelled");
+    const now = await rawSql.first<{ late: string }>(
+      "SELECT value ->> 'lateMinutes' AS late FROM core_extension_settings WHERE extension_id = ?",
+      ext,
+    );
+    expect(now?.late).toBe("120");
+    await setting(null);
+  });
+
+  it("does not change when it is stopped first", async () => {
+    await setting(null);
+    const { id } = await send(150, "2026-12-20", "Another cancel time");
+    await invoke("notice.stop", { id, reason: "Changed our mind" }, at(T));
+    await steps(Date.parse("2026-12-20T00:00:00.000Z"));
+    const row = await rawSql.first(
+      "SELECT 1 FROM core_extension_settings WHERE extension_id = ?",
+      ext,
+    );
+    expect(row ?? null).toBeNull();
   });
 });
 

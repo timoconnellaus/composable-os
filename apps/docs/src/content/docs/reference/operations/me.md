@@ -1917,6 +1917,80 @@ Whether you may book and come in right now, as a signed-in customer, or a child 
 | `limitMessage` | string or null | yes |   | Said of what a limit keeps from them |
 | `someMessage` | string or null | yes |   | Said of what a health answer keeps from them, when it is only some things |
 
+## me.notices.list
+
+What the business told you has changed in the last year, the newest first: hours, rules, your price. Read-only.
+
+|  |  |
+| --- | --- |
+| Permission | `records:read` |
+| Risk | `read` |
+| Audiences | `customer` |
+| Also | host-internal (`hostInternal`); not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+No fields.
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `items` | array of object | yes |   |   |
+| `items[].id` | string | yes |   |   |
+| `items[].title` | string | yes |   |   |
+| `items[].words` | string | yes |   |   |
+| `items[].at` | string | yes |   | When you were told |
+| `items[].startsOn` | string or null | yes |   |   |
+| `items[].isNew` | boolean | yes |   | Sent to you and not opened yet |
+| `items[].price` | object or null | yes |   |   |
+| `items[].price.subscriptionId` | string | yes |   | The membership it is about, for the cancel screen |
+| `items[].price.planObject` | string or null | yes |   | What kind of plan it is on (memberships.plan) |
+| `items[].price.lines` | array of string | yes |   | Your price now, the new one, and by when to leave |
+| `items[].price.from` | number | yes |   |   |
+| `items[].price.to` | number | yes |   |   |
+| `items[].price.currency` | string | yes |   |   |
+| `items[].price.on` | string | yes |   | The first payment at the new price |
+| `items[].price.leaveBefore` | string | yes |   |   |
+
+## me.notices.open
+
+Read one thing the business told you has changed. Opening it is remembered, so the business does not send it to you again.
+
+|  |  |
+| --- | --- |
+| Permission | `records:read` |
+| Risk | `write` |
+| Audiences | `customer` |
+| Also | host-internal (`hostInternal`); bookkeeping, never queued for review; not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `id` | string (starts_with) | yes | max length 64, pattern `^ntc_.*` |   |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `items` | array of object | yes |   | One for each membership it is about |
+| `items[].id` | string | yes |   |   |
+| `items[].title` | string | yes |   |   |
+| `items[].words` | string | yes |   |   |
+| `items[].at` | string | yes |   | When you were told |
+| `items[].startsOn` | string or null | yes |   |   |
+| `items[].isNew` | boolean | yes |   | Sent to you and not opened yet |
+| `items[].price` | object or null | yes |   |   |
+| `items[].price.subscriptionId` | string | yes |   | The membership it is about, for the cancel screen |
+| `items[].price.planObject` | string or null | yes |   | What kind of plan it is on (memberships.plan) |
+| `items[].price.lines` | array of string | yes |   | Your price now, the new one, and by when to leave |
+| `items[].price.from` | number | yes |   |   |
+| `items[].price.to` | number | yes |   |   |
+| `items[].price.currency` | string | yes |   |   |
+| `items[].price.on` | string | yes |   | The first payment at the new price |
+| `items[].price.leaveBefore` | string | yes |   |   |
+
 ## me.phone.alerts
 
 Whether the business sends alerts to its app, and whether they can reach the phone this call was made from, as a signed-in customer. Read-only.

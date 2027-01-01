@@ -46,6 +46,8 @@
     "order.toPay",
     "order.applyGiftCard",
     "order.removeGiftCard",
+    "me.notices.list",
+    "me.notices.open",
     "me.guests",
     "me.guests.check",
     "me.guests.bring",
@@ -56,6 +58,7 @@
   "dependsOn": [
     "web-account-attention",
     "web-account-care",
+    "web-account-changes",
     "web-account-contact",
     "web-account-credit",
     "web-account-delete",

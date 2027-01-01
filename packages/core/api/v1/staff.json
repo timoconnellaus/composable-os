@@ -83522,6 +83522,2146 @@
       ]
     },
     {
+      "name": "notice.again",
+      "description": "Send a notice again to the people who have not opened it, the same way as before, at most once a day. Someone no way reached is tried again; for a new price they get the whole notice from then.",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "count": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "count"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "notice.check",
+        "notice.get",
+        "notice.list",
+        "notice.options",
+        "notice.settings.get"
+      ]
+    },
+    {
+      "name": "notice.check",
+      "description": "Who a notice would reach and what it would say, before it is sent: how many people and their names, who is told later or left out and why, and for a new price the soonest day it can start. Read-only: nothing is sent.",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "what": {
+            "type": "string",
+            "enum": [
+              "hours",
+              "rules",
+              "price",
+              "class",
+              "other"
+            ],
+            "description": "What is changing"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60
+          },
+          "words": {
+            "type": "string",
+            "maxLength": 2000,
+            "description": "May hold {first name}, {business name} and {starts on}"
+          },
+          "startsOn": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The day it changes, in the business's time zone"
+          },
+          "audience": {
+            "anyOf": [
+              {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "const": "everyone"
+                      }
+                    },
+                    "required": [
+                      "kind"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "const": "plan"
+                      },
+                      "plan": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 64
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "plan"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "const": "location"
+                      },
+                      "location": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 64
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "location"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "const": "booked"
+                      },
+                      "object": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 120,
+                        "description": "What was booked, from notice.options"
+                      },
+                      "id": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 64,
+                        "description": "The class, from notice.options"
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "object",
+                      "id"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "const": "people"
+                      },
+                      "people": {
+                        "minItems": 1,
+                        "maxItems": 500,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 64
+                        }
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "people"
+                    ],
+                    "additionalProperties": false
+                  }
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Who hears; null for a new price, which goes to the people who pay it"
+          },
+          "price": {
+            "default": null,
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "price": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64
+                  },
+                  "location": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 64
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "to": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 100000000,
+                    "description": "The new amount, in minor units"
+                  },
+                  "joinedMonths": {
+                    "default": 0,
+                    "description": "People who joined less than this many months ago keep the price they joined at",
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 24
+                  }
+                },
+                "required": [
+                  "price",
+                  "location",
+                  "to"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "rule": {
+            "default": null,
+            "description": "A booking rule to change on that day; bookings made before it keep the old one",
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "extension": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 40
+                  },
+                  "setting": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 40
+                  },
+                  "value": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "extension",
+                  "setting",
+                  "value"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "sendAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When to send it; null: now"
+          }
+        },
+        "required": [
+          "what",
+          "title",
+          "words",
+          "startsOn",
+          "audience",
+          "sendAt"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string"
+          },
+          "count": {
+            "type": "number"
+          },
+          "people": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "personId": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "about": {
+                  "description": "The child it is about, when a parent hears",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "personId",
+                "name",
+                "about"
+              ],
+              "additionalProperties": false
+            },
+            "description": "The first 500"
+          },
+          "later": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "personId": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "about": {
+                  "description": "The child it is about, when a parent hears",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "reason": {
+                  "type": "string",
+                  "enum": [
+                    "contract",
+                    "changing",
+                    "paused",
+                    "suspended",
+                    "not_started",
+                    "leaving",
+                    "own_price",
+                    "joined_lately",
+                    "no_one",
+                    "child",
+                    "no_way",
+                    "changed_since",
+                    "kept",
+                    "no_parent",
+                    "alert_only",
+                    "late"
+                  ]
+                },
+                "again": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "personId",
+                "name",
+                "about",
+                "reason",
+                "again"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "leftOut": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "personId": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "about": {
+                  "description": "The child it is about, when a parent hears",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "reason": {
+                  "type": "string",
+                  "enum": [
+                    "contract",
+                    "changing",
+                    "paused",
+                    "suspended",
+                    "not_started",
+                    "leaving",
+                    "own_price",
+                    "joined_lately",
+                    "no_one",
+                    "child",
+                    "no_way",
+                    "changed_since",
+                    "kept",
+                    "no_parent",
+                    "alert_only",
+                    "late"
+                  ]
+                }
+              },
+              "required": [
+                "personId",
+                "name",
+                "about",
+                "reason"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "soonest": {
+            "description": "The first day a new price can start",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "tooSoon": {
+            "type": "boolean",
+            "description": "The day picked is before that"
+          },
+          "message": {
+            "type": "object",
+            "properties": {
+              "title": {
+                "type": "string"
+              },
+              "email": {
+                "type": "string"
+              },
+              "text": {
+                "type": "string"
+              },
+              "lines": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "What the host says about a new price, after your words"
+              }
+            },
+            "required": [
+              "title",
+              "email",
+              "text",
+              "lines"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "label",
+          "count",
+          "people",
+          "later",
+          "leftOut",
+          "soonest",
+          "tooSoon",
+          "message"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
+      "name": "notice.follow",
+      "description": "Record who a notice reached, write the new price of those who were told, and look again at those told later. The host's own cron; never called by an account.",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "told": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "told"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "notice.check",
+        "notice.get",
+        "notice.list",
+        "notice.options",
+        "notice.settings.get"
+      ]
+    },
+    {
+      "name": "notice.get",
+      "description": "One notice with everyone it is for: who was told and opened it, who is told later or left out and why, and for a new price each person's first payment at it and whether it has changed. Read-only.",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "what": {
+            "type": "string",
+            "enum": [
+              "hours",
+              "rules",
+              "price",
+              "class",
+              "other"
+            ]
+          },
+          "title": {
+            "type": "string"
+          },
+          "words": {
+            "type": "string"
+          },
+          "startsOn": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "channels": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "app",
+                "email",
+                "text"
+              ]
+            }
+          },
+          "who": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "scheduled",
+              "sent",
+              "stopped"
+            ]
+          },
+          "sendAt": {
+            "type": "string"
+          },
+          "sentAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sentBy": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "told": {
+            "type": "number"
+          },
+          "sending": {
+            "type": "number",
+            "description": "On their way now"
+          },
+          "opened": {
+            "type": "number",
+            "description": "Opened it signed in, in the app or on the website"
+          },
+          "later": {
+            "type": "number"
+          },
+          "notTold": {
+            "type": "number",
+            "description": "No way of reaching them worked"
+          },
+          "leftOut": {
+            "type": "number"
+          },
+          "price": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "plan": {
+                    "type": "string"
+                  },
+                  "from": {
+                    "type": "number"
+                  },
+                  "to": {
+                    "type": "number"
+                  },
+                  "currency": {
+                    "type": "string"
+                  },
+                  "started": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "plan",
+                  "from",
+                  "to",
+                  "currency",
+                  "started"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "rest": {
+            "type": "number",
+            "description": "Those who would get it if it were sent again"
+          },
+          "calledOff": {
+            "type": "boolean",
+            "description": "Its new price or rule was stopped before its day"
+          },
+          "againAt": {
+            "description": "When it can be sent again; null: now",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "canStop": {
+            "type": "boolean"
+          },
+          "people": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "personId": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "about": {
+                  "description": "The child it is about, when a parent hears",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "id": {
+                  "type": "string"
+                },
+                "state": {
+                  "type": "string",
+                  "enum": [
+                    "queued",
+                    "waiting",
+                    "told",
+                    "not_told",
+                    "left_out",
+                    "stopped"
+                  ]
+                },
+                "reason": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "contract",
+                        "changing",
+                        "paused",
+                        "suspended",
+                        "not_started",
+                        "leaving",
+                        "own_price",
+                        "joined_lately",
+                        "no_one",
+                        "child",
+                        "no_way",
+                        "changed_since",
+                        "kept",
+                        "no_parent",
+                        "alert_only",
+                        "late"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "toldAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "openedAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "again": {
+                  "description": "When someone told later is looked at again",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "price": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "from": {
+                          "type": "number"
+                        },
+                        "to": {
+                          "type": "number"
+                        },
+                        "on": {
+                          "type": "string",
+                          "description": "Their first payment at the new price"
+                        },
+                        "leaveBefore": {
+                          "type": "string"
+                        },
+                        "now": {
+                          "type": "string",
+                          "enum": [
+                            "coming",
+                            "changed",
+                            "leaving",
+                            "kept"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "from",
+                        "to",
+                        "on",
+                        "leaveBefore",
+                        "now"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "personId",
+                "name",
+                "about",
+                "id",
+                "state",
+                "reason",
+                "toldAt",
+                "openedAt",
+                "again",
+                "price"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "id",
+          "what",
+          "title",
+          "words",
+          "startsOn",
+          "channels",
+          "who",
+          "state",
+          "sendAt",
+          "sentAt",
+          "sentBy",
+          "told",
+          "sending",
+          "opened",
+          "later",
+          "notTold",
+          "leftOut",
+          "price",
+          "rest",
+          "calledOff",
+          "againAt",
+          "canStop",
+          "people"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
+      "name": "notice.keepPrice",
+      "description": "Let one person keep the price they pay, though they were or would be told of a new one, with a reason that is recorded. Someone already told gets a message that theirs stays. Not once they have paid the new price.",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "Their row in notice.get"
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300,
+            "description": "Kept in the history"
+          }
+        },
+        "required": [
+          "id",
+          "reason"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "told": {
+            "type": "boolean",
+            "description": "They were sent a message that it stays"
+          }
+        },
+        "required": [
+          "told"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "notice.check",
+        "notice.get",
+        "notice.list",
+        "notice.options",
+        "notice.settings.get"
+      ]
+    },
+    {
+      "name": "notice.list",
+      "description": "What customers were told, the newest first: when, how, how many heard and how many opened it. Read-only.",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "what": {
+                  "type": "string",
+                  "enum": [
+                    "hours",
+                    "rules",
+                    "price",
+                    "class",
+                    "other"
+                  ]
+                },
+                "title": {
+                  "type": "string"
+                },
+                "words": {
+                  "type": "string"
+                },
+                "startsOn": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "channels": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "app",
+                      "email",
+                      "text"
+                    ]
+                  }
+                },
+                "who": {
+                  "type": "string"
+                },
+                "state": {
+                  "type": "string",
+                  "enum": [
+                    "scheduled",
+                    "sent",
+                    "stopped"
+                  ]
+                },
+                "sendAt": {
+                  "type": "string"
+                },
+                "sentAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "sentBy": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "told": {
+                  "type": "number"
+                },
+                "sending": {
+                  "type": "number",
+                  "description": "On their way now"
+                },
+                "opened": {
+                  "type": "number",
+                  "description": "Opened it signed in, in the app or on the website"
+                },
+                "later": {
+                  "type": "number"
+                },
+                "notTold": {
+                  "type": "number",
+                  "description": "No way of reaching them worked"
+                },
+                "leftOut": {
+                  "type": "number"
+                },
+                "price": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "plan": {
+                          "type": "string"
+                        },
+                        "from": {
+                          "type": "number"
+                        },
+                        "to": {
+                          "type": "number"
+                        },
+                        "currency": {
+                          "type": "string"
+                        },
+                        "started": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "plan",
+                        "from",
+                        "to",
+                        "currency",
+                        "started"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "rest": {
+                  "type": "number",
+                  "description": "Those who would get it if it were sent again"
+                },
+                "calledOff": {
+                  "type": "boolean",
+                  "description": "Its new price or rule was stopped before its day"
+                },
+                "againAt": {
+                  "description": "When it can be sent again; null: now",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "canStop": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "id",
+                "what",
+                "title",
+                "words",
+                "startsOn",
+                "channels",
+                "who",
+                "state",
+                "sendAt",
+                "sentAt",
+                "sentBy",
+                "told",
+                "sending",
+                "opened",
+                "later",
+                "notTold",
+                "leftOut",
+                "price",
+                "rest",
+                "calledOff",
+                "againAt",
+                "canStop"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
+      "name": "notice.options",
+      "description": "What a notice to customers can be about and who it can go to: the prices paid each period, the booking rules that can change on a day, plans, locations and coming classes, and which ways of sending are set up. Read-only.",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "settings": {
+            "type": "object",
+            "properties": {
+              "noticeDays": {
+                "type": "number",
+                "description": "Days between telling someone and the first day of a new price"
+              },
+              "leaveDays": {
+                "type": "number",
+                "description": "Days after being told that they can leave with no fee"
+              },
+              "skipContracts": {
+                "type": "boolean",
+                "description": "People in a contract keep their price until it ends"
+              },
+              "riseOn": {
+                "type": "boolean",
+                "description": "Whether a new price can go to people who have already joined"
+              }
+            },
+            "required": [
+              "noticeDays",
+              "leaveDays",
+              "skipContracts",
+              "riseOn"
+            ],
+            "additionalProperties": false
+          },
+          "prices": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "price": {
+                  "type": "string"
+                },
+                "location": {
+                  "description": "The location whose own price it is; null: the usual",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "planId": {
+                  "type": "string"
+                },
+                "plan": {
+                  "type": "string"
+                },
+                "amount": {
+                  "type": "number",
+                  "description": "In minor units"
+                },
+                "currency": {
+                  "type": "string"
+                },
+                "every": {
+                  "type": "object",
+                  "properties": {
+                    "interval": {
+                      "type": "string",
+                      "enum": [
+                        "week",
+                        "month",
+                        "year"
+                      ]
+                    },
+                    "count": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "interval",
+                    "count"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "price",
+                "location",
+                "planId",
+                "plan",
+                "amount",
+                "currency",
+                "every"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "rules": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "extension": {
+                  "type": "string"
+                },
+                "setting": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "as": {
+                  "type": "string",
+                  "enum": [
+                    "minutes",
+                    "days"
+                  ]
+                },
+                "value": {
+                  "type": "number"
+                },
+                "min": {
+                  "type": "number"
+                },
+                "max": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "extension",
+                "setting",
+                "name",
+                "as",
+                "value",
+                "min",
+                "max"
+              ],
+              "additionalProperties": false
+            },
+            "description": "Empty for an account that cannot change them"
+          },
+          "plans": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "title"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "locations": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "name"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "classes": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "object": {
+                  "type": "string"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "startsAt": {
+                  "type": "string"
+                },
+                "booked": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "object",
+                "id",
+                "title",
+                "startsAt",
+                "booked"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "ready": {
+            "type": "object",
+            "properties": {
+              "app": {
+                "type": "boolean"
+              },
+              "email": {
+                "type": "boolean"
+              },
+              "text": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "app",
+              "email",
+              "text"
+            ],
+            "additionalProperties": false
+          },
+          "today": {
+            "type": "string",
+            "description": "The business's own date"
+          }
+        },
+        "required": [
+          "settings",
+          "prices",
+          "rules",
+          "plans",
+          "locations",
+          "classes",
+          "ready",
+          "today"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
+      "name": "notice.send",
+      "description": "Tell people about a change, now or at a time you pick: new hours, a rule, a class, or a new price for people who have already joined. It is not marketing, so someone who turned off news and offers still hears; never put an offer in it. A new price needs the business's days of notice, and each person's own first payment at it is worked out and told. A person sends it.",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "what": {
+            "type": "string",
+            "enum": [
+              "hours",
+              "rules",
+              "price",
+              "class",
+              "other"
+            ],
+            "description": "What is changing"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60
+          },
+          "words": {
+            "type": "string",
+            "maxLength": 2000,
+            "description": "May hold {first name}, {business name} and {starts on}"
+          },
+          "startsOn": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The day it changes, in the business's time zone"
+          },
+          "audience": {
+            "anyOf": [
+              {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "const": "everyone"
+                      }
+                    },
+                    "required": [
+                      "kind"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "const": "plan"
+                      },
+                      "plan": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 64
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "plan"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "const": "location"
+                      },
+                      "location": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 64
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "location"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "const": "booked"
+                      },
+                      "object": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 120,
+                        "description": "What was booked, from notice.options"
+                      },
+                      "id": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 64,
+                        "description": "The class, from notice.options"
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "object",
+                      "id"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "const": "people"
+                      },
+                      "people": {
+                        "minItems": 1,
+                        "maxItems": 500,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 64
+                        }
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "people"
+                    ],
+                    "additionalProperties": false
+                  }
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Who hears; null for a new price, which goes to the people who pay it"
+          },
+          "price": {
+            "default": null,
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "price": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64
+                  },
+                  "location": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 64
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "to": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 100000000,
+                    "description": "The new amount, in minor units"
+                  },
+                  "joinedMonths": {
+                    "default": 0,
+                    "description": "People who joined less than this many months ago keep the price they joined at",
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 24
+                  }
+                },
+                "required": [
+                  "price",
+                  "location",
+                  "to"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "rule": {
+            "default": null,
+            "description": "A booking rule to change on that day; bookings made before it keep the old one",
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "extension": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 40
+                  },
+                  "setting": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 40
+                  },
+                  "value": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "extension",
+                  "setting",
+                  "value"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "sendAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When to send it; null: now"
+          },
+          "channels": {
+            "minItems": 1,
+            "maxItems": 3,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "app",
+                "email",
+                "text"
+              ]
+            },
+            "description": "A new price always goes by email too"
+          }
+        },
+        "required": [
+          "what",
+          "title",
+          "words",
+          "startsOn",
+          "audience",
+          "sendAt",
+          "channels"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "scheduled",
+              "sent"
+            ]
+          },
+          "count": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "state",
+          "count"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "notice.check",
+        "notice.get",
+        "notice.list",
+        "notice.options",
+        "notice.settings.get"
+      ]
+    },
+    {
+      "name": "notice.settings.get",
+      "description": "How a new price is told to people who have already joined: days of notice, days they can leave with no fee, whether people in a contract keep theirs until it ends, and whether it can be done at all. Read-only.",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "noticeDays": {
+            "type": "number",
+            "description": "Days between telling someone and the first day of a new price"
+          },
+          "leaveDays": {
+            "type": "number",
+            "description": "Days after being told that they can leave with no fee"
+          },
+          "skipContracts": {
+            "type": "boolean",
+            "description": "People in a contract keep their price until it ends"
+          },
+          "riseOn": {
+            "type": "boolean",
+            "description": "Whether a new price can go to people who have already joined"
+          }
+        },
+        "required": [
+          "noticeDays",
+          "leaveDays",
+          "skipContracts",
+          "riseOn"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
+      "name": "notice.settings.update",
+      "description": "Change how a new price is told to people who have already joined, or turn it on. A notice already sent keeps what it was sent with. Admins only, and only a human can call it.",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "noticeDays": {
+            "type": "integer",
+            "minimum": 7,
+            "maximum": 365
+          },
+          "leaveDays": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 365
+          },
+          "skipContracts": {
+            "type": "boolean"
+          },
+          "riseOn": {
+            "type": "boolean"
+          }
+        }
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "noticeDays": {
+            "type": "number",
+            "description": "Days between telling someone and the first day of a new price"
+          },
+          "leaveDays": {
+            "type": "number",
+            "description": "Days after being told that they can leave with no fee"
+          },
+          "skipContracts": {
+            "type": "boolean",
+            "description": "People in a contract keep their price until it ends"
+          },
+          "riseOn": {
+            "type": "boolean",
+            "description": "Whether a new price can go to people who have already joined"
+          }
+        },
+        "required": [
+          "noticeDays",
+          "leaveDays",
+          "skipContracts",
+          "riseOn"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "notice.check",
+        "notice.get",
+        "notice.list",
+        "notice.options",
+        "notice.settings.get"
+      ]
+    },
+    {
+      "name": "notice.start",
+      "description": "Send the notices whose time has come, and change the rules whose day it is. The host's own cron; never called by an account.",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "told": {
+            "type": "number"
+          },
+          "rules": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "told",
+          "rules"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "notice.check",
+        "notice.get",
+        "notice.list",
+        "notice.options",
+        "notice.settings.get"
+      ]
+    },
+    {
+      "name": "notice.stop",
+      "description": "Stop a notice that has not been sent, or a new price or rule before its day. Everyone keeps the price they pay, and people already told of a new one get a message that it stays.",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300,
+            "description": "Kept in the history"
+          }
+        },
+        "required": [
+          "id",
+          "reason"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "told": {
+            "type": "number",
+            "description": "People sent a message that their price stays"
+          }
+        },
+        "required": [
+          "told"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "notice.check",
+        "notice.get",
+        "notice.list",
+        "notice.options",
+        "notice.settings.get"
+      ]
+    },
+    {
+      "name": "notice.test",
+      "description": "Email yourself what a notice would say, with your own name in it, before sending it. For a new price the amounts are the plan's and the day is the one picked.",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "what": {
+            "type": "string",
+            "enum": [
+              "hours",
+              "rules",
+              "price",
+              "class",
+              "other"
+            ],
+            "description": "What is changing"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60
+          },
+          "words": {
+            "type": "string",
+            "maxLength": 2000,
+            "description": "May hold {first name}, {business name} and {starts on}"
+          },
+          "startsOn": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The day it changes, in the business's time zone"
+          },
+          "audience": {
+            "anyOf": [
+              {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "const": "everyone"
+                      }
+                    },
+                    "required": [
+                      "kind"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "const": "plan"
+                      },
+                      "plan": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 64
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "plan"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "const": "location"
+                      },
+                      "location": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 64
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "location"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "const": "booked"
+                      },
+                      "object": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 120,
+                        "description": "What was booked, from notice.options"
+                      },
+                      "id": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 64,
+                        "description": "The class, from notice.options"
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "object",
+                      "id"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "const": "people"
+                      },
+                      "people": {
+                        "minItems": 1,
+                        "maxItems": 500,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 64
+                        }
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "people"
+                    ],
+                    "additionalProperties": false
+                  }
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Who hears; null for a new price, which goes to the people who pay it"
+          },
+          "price": {
+            "default": null,
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "price": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64
+                  },
+                  "location": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 64
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "to": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 100000000,
+                    "description": "The new amount, in minor units"
+                  },
+                  "joinedMonths": {
+                    "default": 0,
+                    "description": "People who joined less than this many months ago keep the price they joined at",
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 24
+                  }
+                },
+                "required": [
+                  "price",
+                  "location",
+                  "to"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "rule": {
+            "default": null,
+            "description": "A booking rule to change on that day; bookings made before it keep the old one",
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "extension": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 40
+                  },
+                  "setting": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 40
+                  },
+                  "value": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "extension",
+                  "setting",
+                  "value"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "sendAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When to send it; null: now"
+          }
+        },
+        "required": [
+          "what",
+          "title",
+          "words",
+          "startsOn",
+          "audience",
+          "sendAt"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "to": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "to"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "notice.check",
+        "notice.get",
+        "notice.list",
+        "notice.options",
+        "notice.settings.get"
+      ]
+    },
+    {
       "name": "notification.deliverySettings",
       "description": "The org's notification delivery settings (admins): the org connection email notifications and digests go out through (`email`, an Email sending connection) and the one Slack DMs and channel posts go out through (`slack`), how many minutes an unread 'Approvals waiting' notice waits before it escalates (0: never) and on which channels, and the local hour of the daily digest. `problems` lists set connections that cannot be used, and why. Read-only.",
       "risk": "read",
@@ -135676,6 +137816,19 @@
                   ],
                   "description": "What they agreed to when they joined, whatever the plan says now"
                 },
+                "freeBefore": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                      "description": "The last day, in the business's calendar"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "They were told of a new price: before this day they leave with no notice and no fee, whatever the terms say"
+                },
                 "committedUntil": {
                   "description": "The contract's last moment; null when it is over or there is none",
                   "type": [
@@ -136001,6 +138154,7 @@
               "required": [
                 "id",
                 "terms",
+                "freeBefore",
                 "committedUntil",
                 "stopsAt",
                 "startsAt",

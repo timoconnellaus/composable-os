@@ -202,6 +202,16 @@ describe("a pressed alert", () => {
     }
   });
 
+  it("opens what the business said has changed, in Account", () => {
+    const request = {
+      content: { data: { open: { screen: "notice", object: "notice", id: "ntc_1" } } },
+    };
+    expect(alertLink(openOf(pressed(request)), tabs)).toEqual({
+      tab: "account",
+      at: "changes:ntc_1",
+    });
+  });
+
   it("opens Training for an invitation to a grading and how it went", () => {
     for (const object of ["levels.invitation", "levels.result"]) {
       expect(alertLink({ ...open, object }, ["home", "training"] as const)).toEqual({

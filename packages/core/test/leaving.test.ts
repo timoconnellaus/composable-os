@@ -16,6 +16,7 @@ import {
   type ActingUser,
   memoryEventSink,
   newId,
+  runNoticesDue,
   runOwingDue,
   runPlanPriceSweep,
   sendSubscriptionMail,
@@ -142,6 +143,7 @@ interface Option {
   needsStaff: boolean;
 }
 interface Leaving {
+  freeBefore: string | null;
   options: Option[];
   left: { payments: number; of: number | null } | null;
   terms: { notice: { unit: string; count: number } | null; reasons: string[] } | null;
@@ -970,6 +972,101 @@ describe("deleting the account", () => {
 });
 
 // Last here: the document it publishes is asked of everybody who joins after it.
+describe("leaving after a new price they were told of (ADR 2481)", () => {
+  /** Sends a new price for this plan to everyone on it, those in a contract too. */
+  async function raise(bought: Bought): Promise<string> {
+    await run(
+      "notice.settings.update",
+      { riseOn: true, noticeDays: 30, leaveDays: 14, skipContracts: false },
+      staff(),
+    );
+    const { id } = await run<{ id: string }>(
+      "notice.send",
+      {
+        what: "price",
+        title: "Your price is changing",
+        words: "Our costs have gone up.",
+        startsOn: plusDays(now, 40).slice(0, 10),
+        audience: null,
+        sendAt: null,
+        price: { price: bought.price, location: null, to: 6400 },
+        channels: ["email"],
+      },
+      staff(),
+    );
+    return id;
+  }
+  const told = async () => {
+    await runNoticesDue(deps());
+    await runNoticesDue(deps());
+  };
+
+  it("costs nothing before their day, whatever they agreed to, and the usual after it", async () => {
+    const plan = await newPlan(TWO_AND_200);
+    const { id, schedule } = await join(priya, plan);
+    now = plusDays(now, 8);
+    const before = option(await read(priya, id));
+    expect(before.fee).toBe(20_000);
+    await raise(plan);
+    // Not told yet: as it was.
+    expect(await read(priya, id)).toMatchObject({
+      freeBefore: null,
+      options: [{ fee: 20_000 }, {}],
+    });
+    await told();
+    const seen = await read(priya, id);
+    expect(seen).toMatchObject({ freeBefore: "2027-02-25" });
+    expect(seen.options).toEqual([
+      expect.objectContaining({
+        how: "notice",
+        lastDay: "2027-03-02",
+        payments: [],
+        fee: 0,
+        total: 0,
+        needsStaff: false,
+      }),
+    ]);
+    const today = now;
+    now = "2027-02-25T09:00:00.000Z";
+    expect(await read(priya, id)).toMatchObject({
+      freeBefore: null,
+      options: [{ fee: 20_000 }, {}],
+    });
+    now = "2027-02-24T09:00:00.000Z";
+    expect((await read(priya, id)).freeBefore).toBe("2027-02-25");
+    now = today;
+    const { lastDay, total } = option(seen);
+    expect(await cancel(priya, id, { seen: { lastDay, total } })).toMatchObject({
+      state: "leaving",
+      lastDay: "2027-03-02",
+      fee: 0,
+    });
+    expect(await schedule.hear()).toMatchObject([{ when: "period_end" }]);
+    expect(await schedule.renew()).toBe(false);
+    expect(schedule.taken).toHaveLength(1);
+  });
+
+  it("asks nobody first, and not once the price is called off", async () => {
+    const plan = await newPlan({ leaveEarly: "staff", noticeCount: 14, noticeUnit: "days" });
+    const { id } = await join(priya, plan);
+    const ava = await createBuyer(admin, unique("ava"));
+    const other = await join(ava, plan);
+    now = plusDays(now, 8);
+    const notice = await raise(plan);
+    await told();
+    expect(await cancel(priya, id)).toMatchObject({ state: "leaving", fee: 0 });
+    const { people } = await run<{ people: { personId: string; price: { now: string } }[] }>(
+      "notice.get",
+      { id: notice },
+      staff(),
+    );
+    expect(people.find((p) => p.personId === priya.principal.personId)?.price.now).toBe("leaving");
+    await run("notice.stop", { id: notice, reason: "Not this year" }, staff());
+    expect(await read(ava, other.id)).toMatchObject({ freeBefore: null });
+    expect(await cancel(ava, other.id)).toMatchObject({ state: "asked" });
+  });
+});
+
 describe("a plan that waits for health answers", () => {
   it("has taken nothing, so leaving is free and at once, whatever its terms", async () => {
     const form = await publishAgreement((name, input) => run(name, input, staff()), "health", {

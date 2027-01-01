@@ -897,6 +897,18 @@
       "hostInternal": true
     },
     {
+      "name": "me.notices.list",
+      "audiences": ["customer"],
+      "risk": "read",
+      "hostInternal": true
+    },
+    {
+      "name": "me.notices.open",
+      "audiences": ["customer"],
+      "risk": "write",
+      "hostInternal": true
+    },
+    {
       "name": "me.phone.alerts",
       "audiences": ["customer"],
       "risk": "read",

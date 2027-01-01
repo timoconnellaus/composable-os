@@ -72,3 +72,8 @@ that day.
 
 [ADR 2373](2373-the-first-payment-waits-for-the-day-they-can-train.md) uses the same ask to start a
 membership whose holder could not train when they joined, and counts everything agreed from that day.
+
+## Amended 2026-12-26 (stage 188)
+
+The price kept on a subscription can now change without the member choosing it, only through a new price
+they were told of first (ADR [2481](2481-a-new-price-for-people-who-have-joined.md)).

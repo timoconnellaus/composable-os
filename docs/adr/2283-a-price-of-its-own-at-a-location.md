@@ -46,3 +46,8 @@ A joining fee may differ at a location, and it is the home location's that is as
 An offer, or a price for some people, comes off the location's own price wherever it is quoted or
 charged. When a member moves home, an offer that is running goes on, off the new location's price;
 one on the first payments keeps the price it was agreed on.
+
+## Amended 2026-12-26 (stage 188)
+
+A location's own price is raised by itself: the people whose home it is are told, and nobody else (ADR
+[2481](2481-a-new-price-for-people-who-have-joined.md)).

@@ -115,6 +115,9 @@ const OPENED = [
   "me.location.set",
   // Whether the caller may book and come in (stage 146, ADR 2060).
   "me.may",
+  // Stage 188 (ADR 2483): what the caller was told about a change, and that they opened it.
+  "me.notices.list",
+  "me.notices.open",
   // Stage 148 (ADR 2080): alerts on the phone the caller's own app is on.
   "me.phone.alerts",
   // Stage 30 step 3 (ADR 0673): checking one of the caller's own numbers by code.
@@ -215,6 +218,8 @@ describe("what this step opens", () => {
           "me.location.get",
           "me.location.set",
           "me.may",
+          "me.notices.list",
+          "me.notices.open",
           "me.phone.alerts",
           "me.phone.check",
           "me.phone.register",

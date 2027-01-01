@@ -83,6 +83,7 @@ import { Route as AppSettingsHealthRouteImport } from './routes/_app/settings/he
 import { Route as AppSettingsInboxRouteImport } from './routes/_app/settings/inbox'
 import { Route as AppSettingsIntegrationsRouteImport } from './routes/_app/settings/integrations'
 import { Route as AppSettingsNotesRouteImport } from './routes/_app/settings/notes'
+import { Route as AppSettingsNoticesRouteImport } from './routes/_app/settings/notices'
 import { Route as AppSettingsNotificationDeliveryRouteImport } from './routes/_app/settings/notification-delivery'
 import { Route as AppSettingsNotificationRoutesRouteImport } from './routes/_app/settings/notification-routes'
 import { Route as AppSettingsNotificationsRouteImport } from './routes/_app/settings/notifications'
@@ -99,6 +100,9 @@ import { Route as AppSettingsWaiversRouteImport } from './routes/_app/settings/w
 import { Route as AppSettingsWarningsRouteImport } from './routes/_app/settings/warnings'
 import { Route as AppSubscriptionsIndexRouteImport } from './routes/_app/subscriptions/index'
 import { Route as AppSubscriptionsIdRouteImport } from './routes/_app/subscriptions/$id'
+import { Route as AppTellIndexRouteImport } from './routes/_app/tell/index'
+import { Route as AppTellIdRouteImport } from './routes/_app/tell/$id'
+import { Route as AppTellNewRouteImport } from './routes/_app/tell/new'
 import { Route as ApiAssistantThreadRouteImport } from './routes/api/assistant/thread'
 import { Route as ApiAssistantTurnRouteImport } from './routes/api/assistant/turn'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
@@ -504,6 +508,11 @@ const AppSettingsNotesRoute = AppSettingsNotesRouteImport.update({
   path: '/settings/notes',
   getParentRoute: () => AppRoute,
 } as any)
+const AppSettingsNoticesRoute = AppSettingsNoticesRouteImport.update({
+  id: '/settings/notices',
+  path: '/settings/notices',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppSettingsNotificationDeliveryRoute =
   AppSettingsNotificationDeliveryRouteImport.update({
     id: '/settings/notification-delivery',
@@ -586,6 +595,21 @@ const AppSubscriptionsIndexRoute = AppSubscriptionsIndexRouteImport.update({
 const AppSubscriptionsIdRoute = AppSubscriptionsIdRouteImport.update({
   id: '/subscriptions/$id',
   path: '/subscriptions/$id',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppTellIndexRoute = AppTellIndexRouteImport.update({
+  id: '/tell/',
+  path: '/tell/',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppTellIdRoute = AppTellIdRouteImport.update({
+  id: '/tell/$id',
+  path: '/tell/$id',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppTellNewRoute = AppTellNewRouteImport.update({
+  id: '/tell/new',
+  path: '/tell/new',
   getParentRoute: () => AppRoute,
 } as any)
 const ApiAssistantThreadRoute = ApiAssistantThreadRouteImport.update({
@@ -817,6 +841,7 @@ export interface FileRoutesByFullPath {
   '/settings/inbox': typeof AppSettingsInboxRoute
   '/settings/integrations': typeof AppSettingsIntegrationsRoute
   '/settings/notes': typeof AppSettingsNotesRoute
+  '/settings/notices': typeof AppSettingsNoticesRoute
   '/settings/notification-delivery': typeof AppSettingsNotificationDeliveryRoute
   '/settings/notification-routes': typeof AppSettingsNotificationRoutesRoute
   '/settings/notifications': typeof AppSettingsNotificationsRoute
@@ -832,6 +857,8 @@ export interface FileRoutesByFullPath {
   '/settings/waivers': typeof AppSettingsWaiversRoute
   '/settings/warnings': typeof AppSettingsWarningsRoute
   '/subscriptions/$id': typeof AppSubscriptionsIdRoute
+  '/tell/$id': typeof AppTellIdRoute
+  '/tell/new': typeof AppTellNewRoute
   '/api/assistant/thread': typeof ApiAssistantThreadRouteWithChildren
   '/api/assistant/turn': typeof ApiAssistantTurnRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
@@ -845,6 +872,7 @@ export interface FileRoutesByFullPath {
   '/people/': typeof AppPeopleIndexRoute
   '/settings/': typeof AppSettingsIndexRoute
   '/subscriptions/': typeof AppSubscriptionsIndexRoute
+  '/tell/': typeof AppTellIndexRoute
   '/people/$id/accident': typeof AppPeopleIdAccidentRoute
   '/people/$id/hold': typeof AppPeopleIdHoldRoute
   '/people/$id/hurt': typeof AppPeopleIdHurtRoute
@@ -938,6 +966,7 @@ export interface FileRoutesByTo {
   '/settings/inbox': typeof AppSettingsInboxRoute
   '/settings/integrations': typeof AppSettingsIntegrationsRoute
   '/settings/notes': typeof AppSettingsNotesRoute
+  '/settings/notices': typeof AppSettingsNoticesRoute
   '/settings/notification-delivery': typeof AppSettingsNotificationDeliveryRoute
   '/settings/notification-routes': typeof AppSettingsNotificationRoutesRoute
   '/settings/notifications': typeof AppSettingsNotificationsRoute
@@ -953,6 +982,8 @@ export interface FileRoutesByTo {
   '/settings/waivers': typeof AppSettingsWaiversRoute
   '/settings/warnings': typeof AppSettingsWarningsRoute
   '/subscriptions/$id': typeof AppSubscriptionsIdRoute
+  '/tell/$id': typeof AppTellIdRoute
+  '/tell/new': typeof AppTellNewRoute
   '/api/assistant/thread': typeof ApiAssistantThreadRouteWithChildren
   '/api/assistant/turn': typeof ApiAssistantTurnRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
@@ -966,6 +997,7 @@ export interface FileRoutesByTo {
   '/people': typeof AppPeopleIndexRoute
   '/settings': typeof AppSettingsIndexRoute
   '/subscriptions': typeof AppSubscriptionsIndexRoute
+  '/tell': typeof AppTellIndexRoute
   '/people/$id/accident': typeof AppPeopleIdAccidentRoute
   '/people/$id/hold': typeof AppPeopleIdHoldRoute
   '/people/$id/hurt': typeof AppPeopleIdHurtRoute
@@ -1061,6 +1093,7 @@ export interface FileRoutesById {
   '/_app/settings/inbox': typeof AppSettingsInboxRoute
   '/_app/settings/integrations': typeof AppSettingsIntegrationsRoute
   '/_app/settings/notes': typeof AppSettingsNotesRoute
+  '/_app/settings/notices': typeof AppSettingsNoticesRoute
   '/_app/settings/notification-delivery': typeof AppSettingsNotificationDeliveryRoute
   '/_app/settings/notification-routes': typeof AppSettingsNotificationRoutesRoute
   '/_app/settings/notifications': typeof AppSettingsNotificationsRoute
@@ -1076,6 +1109,8 @@ export interface FileRoutesById {
   '/_app/settings/waivers': typeof AppSettingsWaiversRoute
   '/_app/settings/warnings': typeof AppSettingsWarningsRoute
   '/_app/subscriptions/$id': typeof AppSubscriptionsIdRoute
+  '/_app/tell/$id': typeof AppTellIdRoute
+  '/_app/tell/new': typeof AppTellNewRoute
   '/api/assistant/thread': typeof ApiAssistantThreadRouteWithChildren
   '/api/assistant/turn': typeof ApiAssistantTurnRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
@@ -1089,6 +1124,7 @@ export interface FileRoutesById {
   '/_app/people/': typeof AppPeopleIndexRoute
   '/_app/settings/': typeof AppSettingsIndexRoute
   '/_app/subscriptions/': typeof AppSubscriptionsIndexRoute
+  '/_app/tell/': typeof AppTellIndexRoute
   '/_app/people/$id_/accident': typeof AppPeopleIdAccidentRoute
   '/_app/people/$id_/hold': typeof AppPeopleIdHoldRoute
   '/_app/people/$id_/hurt': typeof AppPeopleIdHurtRoute
@@ -1184,6 +1220,7 @@ export interface FileRouteTypes {
     | '/settings/inbox'
     | '/settings/integrations'
     | '/settings/notes'
+    | '/settings/notices'
     | '/settings/notification-delivery'
     | '/settings/notification-routes'
     | '/settings/notifications'
@@ -1199,6 +1236,8 @@ export interface FileRouteTypes {
     | '/settings/waivers'
     | '/settings/warnings'
     | '/subscriptions/$id'
+    | '/tell/$id'
+    | '/tell/new'
     | '/api/assistant/thread'
     | '/api/assistant/turn'
     | '/api/auth/$'
@@ -1212,6 +1251,7 @@ export interface FileRouteTypes {
     | '/people/'
     | '/settings/'
     | '/subscriptions/'
+    | '/tell/'
     | '/people/$id/accident'
     | '/people/$id/hold'
     | '/people/$id/hurt'
@@ -1305,6 +1345,7 @@ export interface FileRouteTypes {
     | '/settings/inbox'
     | '/settings/integrations'
     | '/settings/notes'
+    | '/settings/notices'
     | '/settings/notification-delivery'
     | '/settings/notification-routes'
     | '/settings/notifications'
@@ -1320,6 +1361,8 @@ export interface FileRouteTypes {
     | '/settings/waivers'
     | '/settings/warnings'
     | '/subscriptions/$id'
+    | '/tell/$id'
+    | '/tell/new'
     | '/api/assistant/thread'
     | '/api/assistant/turn'
     | '/api/auth/$'
@@ -1333,6 +1376,7 @@ export interface FileRouteTypes {
     | '/people'
     | '/settings'
     | '/subscriptions'
+    | '/tell'
     | '/people/$id/accident'
     | '/people/$id/hold'
     | '/people/$id/hurt'
@@ -1427,6 +1471,7 @@ export interface FileRouteTypes {
     | '/_app/settings/inbox'
     | '/_app/settings/integrations'
     | '/_app/settings/notes'
+    | '/_app/settings/notices'
     | '/_app/settings/notification-delivery'
     | '/_app/settings/notification-routes'
     | '/_app/settings/notifications'
@@ -1442,6 +1487,8 @@ export interface FileRouteTypes {
     | '/_app/settings/waivers'
     | '/_app/settings/warnings'
     | '/_app/subscriptions/$id'
+    | '/_app/tell/$id'
+    | '/_app/tell/new'
     | '/api/assistant/thread'
     | '/api/assistant/turn'
     | '/api/auth/$'
@@ -1455,6 +1502,7 @@ export interface FileRouteTypes {
     | '/_app/people/'
     | '/_app/settings/'
     | '/_app/subscriptions/'
+    | '/_app/tell/'
     | '/_app/people/$id_/accident'
     | '/_app/people/$id_/hold'
     | '/_app/people/$id_/hurt'
@@ -2028,6 +2076,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppSettingsNotesRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/settings/notices': {
+      id: '/_app/settings/notices'
+      path: '/settings/notices'
+      fullPath: '/settings/notices'
+      preLoaderRoute: typeof AppSettingsNoticesRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/settings/notification-delivery': {
       id: '/_app/settings/notification-delivery'
       path: '/settings/notification-delivery'
@@ -2138,6 +2193,27 @@ declare module '@tanstack/react-router' {
       path: '/subscriptions/$id'
       fullPath: '/subscriptions/$id'
       preLoaderRoute: typeof AppSubscriptionsIdRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/tell/': {
+      id: '/_app/tell/'
+      path: '/tell'
+      fullPath: '/tell/'
+      preLoaderRoute: typeof AppTellIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/tell/$id': {
+      id: '/_app/tell/$id'
+      path: '/tell/$id'
+      fullPath: '/tell/$id'
+      preLoaderRoute: typeof AppTellIdRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/tell/new': {
+      id: '/_app/tell/new'
+      path: '/tell/new'
+      fullPath: '/tell/new'
+      preLoaderRoute: typeof AppTellNewRouteImport
       parentRoute: typeof AppRoute
     }
     '/api/assistant/thread': {
@@ -2403,6 +2479,7 @@ interface AppRouteChildren {
   AppSettingsInboxRoute: typeof AppSettingsInboxRoute
   AppSettingsIntegrationsRoute: typeof AppSettingsIntegrationsRoute
   AppSettingsNotesRoute: typeof AppSettingsNotesRoute
+  AppSettingsNoticesRoute: typeof AppSettingsNoticesRoute
   AppSettingsNotificationDeliveryRoute: typeof AppSettingsNotificationDeliveryRoute
   AppSettingsNotificationRoutesRoute: typeof AppSettingsNotificationRoutesRoute
   AppSettingsNotificationsRoute: typeof AppSettingsNotificationsRoute
@@ -2418,6 +2495,8 @@ interface AppRouteChildren {
   AppSettingsWaiversRoute: typeof AppSettingsWaiversRoute
   AppSettingsWarningsRoute: typeof AppSettingsWarningsRoute
   AppSubscriptionsIdRoute: typeof AppSubscriptionsIdRoute
+  AppTellIdRoute: typeof AppTellIdRoute
+  AppTellNewRoute: typeof AppTellNewRoute
   AppAutomationsIndexRoute: typeof AppAutomationsIndexRoute
   AppDashboardsIndexRoute: typeof AppDashboardsIndexRoute
   AppInboxIndexRoute: typeof AppInboxIndexRoute
@@ -2426,6 +2505,7 @@ interface AppRouteChildren {
   AppPeopleIndexRoute: typeof AppPeopleIndexRoute
   AppSettingsIndexRoute: typeof AppSettingsIndexRoute
   AppSubscriptionsIndexRoute: typeof AppSubscriptionsIndexRoute
+  AppTellIndexRoute: typeof AppTellIndexRoute
   AppPeopleIdAccidentRoute: typeof AppPeopleIdAccidentRoute
   AppPeopleIdHoldRoute: typeof AppPeopleIdHoldRoute
   AppPeopleIdHurtRoute: typeof AppPeopleIdHurtRoute
@@ -2499,6 +2579,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppSettingsInboxRoute: AppSettingsInboxRoute,
   AppSettingsIntegrationsRoute: AppSettingsIntegrationsRoute,
   AppSettingsNotesRoute: AppSettingsNotesRoute,
+  AppSettingsNoticesRoute: AppSettingsNoticesRoute,
   AppSettingsNotificationDeliveryRoute: AppSettingsNotificationDeliveryRoute,
   AppSettingsNotificationRoutesRoute: AppSettingsNotificationRoutesRoute,
   AppSettingsNotificationsRoute: AppSettingsNotificationsRoute,
@@ -2514,6 +2595,8 @@ const AppRouteChildren: AppRouteChildren = {
   AppSettingsWaiversRoute: AppSettingsWaiversRoute,
   AppSettingsWarningsRoute: AppSettingsWarningsRoute,
   AppSubscriptionsIdRoute: AppSubscriptionsIdRoute,
+  AppTellIdRoute: AppTellIdRoute,
+  AppTellNewRoute: AppTellNewRoute,
   AppAutomationsIndexRoute: AppAutomationsIndexRoute,
   AppDashboardsIndexRoute: AppDashboardsIndexRoute,
   AppInboxIndexRoute: AppInboxIndexRoute,
@@ -2522,6 +2605,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppPeopleIndexRoute: AppPeopleIndexRoute,
   AppSettingsIndexRoute: AppSettingsIndexRoute,
   AppSubscriptionsIndexRoute: AppSubscriptionsIndexRoute,
+  AppTellIndexRoute: AppTellIndexRoute,
   AppPeopleIdAccidentRoute: AppPeopleIdAccidentRoute,
   AppPeopleIdHoldRoute: AppPeopleIdHoldRoute,
   AppPeopleIdHurtRoute: AppPeopleIdHurtRoute,
