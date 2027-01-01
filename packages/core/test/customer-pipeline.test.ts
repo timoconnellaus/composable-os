@@ -223,6 +223,10 @@ describe("default closed (criterion 1)", () => {
       "me.location.set",
       // On hold (stage 146, ADR 2060): may they, or a live dependant, book now, from core tables.
       "me.may",
+      // Stage 188 (ADR 2480): what the business told the caller has changed, from the host's own
+      // rows for them; opening one is remembered on the caller's row alone.
+      "me.notices.list",
+      "me.notices.open",
       "me.perks",
       "me.perks.code",
       "me.phone.alerts",
@@ -903,6 +907,10 @@ describe("the closed handler context (ADR 0413)", () => {
       "me.location.set",
       // On hold (stage 146, ADR 2060): may they, or a live dependant, book now, from core tables.
       "me.may",
+      // Stage 188 (ADR 2480): what the business told the caller has changed, from the host's own
+      // rows for them; opening one is remembered on the caller's row alone.
+      "me.notices.list",
+      "me.notices.open",
       "me.perks",
       "me.perks.code",
       "me.phone.alerts",

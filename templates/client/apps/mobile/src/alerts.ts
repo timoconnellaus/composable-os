@@ -192,6 +192,8 @@ const TAB_OF: Readonly<Record<string, { tab: string; at: (id: string) => string 
   "bookings.placebell": { tab: "book", at: (id) => id },
   // The update a coach asks for is at the top of Training.
   "programs.updatedue": { tab: "training", at: (id) => id },
+  // What the business told them has changed (stage 188), which Account keeps.
+  notice: { tab: "account", at: (id) => `changes:${id}` },
   "bookings.roombooking": { tab: "calendar", at: (id) => `bookings.roombooking:${id}` },
   "levels.invitation": { tab: "training", at: (id) => id },
   "levels.result": { tab: "training", at: (id) => id },

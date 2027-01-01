@@ -24,6 +24,9 @@ what gyms promise.
    **The plan is looked at again before each ask.** While another change to it is open, or its price is about
    to move, nothing is asked, and an approval still waiting is withdrawn once the plan has changed or renewed.
    A change of plan or a pause waits a few minutes (`reward_busy`) while the provider may have the free time.
+   **A new price somebody is told of (ADR 2481) and free time take turns**, as the message names a payment and
+   free time moves them all. From the moment the message is on its way, free time waits until the new price has
+   started. While free time is being added, they are told of the price the day after it is done.
 5. **No payment coming: it becomes credit.** Free time with no membership to add it to is let go, and staff see
    that.
 6. **Taking it back** is a person's act with a reason. Money off comes off until it is on a payment, and credit

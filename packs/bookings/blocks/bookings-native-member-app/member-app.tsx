@@ -298,10 +298,11 @@ export function memberTabs({
       label: t("gym.app.tab.account"),
       icon: UserRound,
       ownScreen: true,
-      render: ({ signOut, open }) => {
+      render: ({ signOut, open, at }) => {
         const screen = (own: AccountRow[]) => (
           <Account
             {...account}
+            at={at}
             guests={guests}
             onBook={{ label: bookLabel, onPress: () => open("book") }}
             bookings={bookings}

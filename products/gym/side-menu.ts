@@ -173,6 +173,7 @@ export const sideMenu: SideMenu = {
           holds: [
             { screen: "community/challenges" },
             { screen: "community/posts" },
+            { core: "tell", label: "Tell members" },
             { list: "community.post", label: "Posts" },
             { list: "community.group", label: "Groups" },
             { screen: "community/chats", label: "Chats" },

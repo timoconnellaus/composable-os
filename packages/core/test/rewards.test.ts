@@ -9,6 +9,8 @@ import {
   createInvoker,
   createRegistry,
   memoryEventSink,
+  runNoticesDue,
+  runPlanPriceSweep,
   runRewardsDue,
   sendRewardMail,
 } from "../src/index.ts";
@@ -180,6 +182,20 @@ const shoutOuts = async () => {
   }
 };
 
+const newPlan = async (title: string, amount: number, unit = "week", count = 2) => {
+  const id = await create("plan", { title, status: "on_sale" });
+  const price = await create("price", {
+    title: `${amount}`,
+    plan: id,
+    amount,
+    unit,
+    count,
+    lengthUnit: "none",
+    shown: "shown",
+  });
+  return { plan: id, price };
+};
+
 beforeAll(async () => {
   admin = await createUser("admin");
   const when = new Date().toISOString();
@@ -201,19 +217,6 @@ beforeAll(async () => {
   });
   await payments.connect(admin.id);
   await connectMail(admin);
-  const newPlan = async (title: string, amount: number, unit = "week", count = 2) => {
-    const id = await create("plan", { title, status: "on_sale" });
-    const price = await create("price", {
-      title: `${amount}`,
-      plan: id,
-      amount,
-      unit,
-      count,
-      lengthUnit: "none",
-      shown: "shown",
-    });
-    return { plan: id, price };
-  };
   plan = await newPlan("Unlimited", 62);
   trialPlan = (await newPlan("Starter", 20)).plan;
   monthly = await newPlan("Monthly", 120, "month", 1);
@@ -698,6 +701,132 @@ describe("free time and money off, when the payment provider doesn't have them",
     await mine.moved();
     await minute();
     expect((await row(id)).state).toBe("done");
+  });
+
+  /** A minute of the host's cron: notices, the prices due to move, then rewards. */
+  async function cron(n = 1) {
+    for (let i = 0; i < n; i += 1) {
+      const host = { integrations: integrations as Any, events, clock: () => new Date(clock.now) };
+      await runNoticesDue({ crm: db, ...host });
+      await runPlanPriceSweep(db, host);
+      await minute();
+      hours(1 / 60);
+    }
+  }
+  /** Tells everyone on a new plan of $62.00 that it goes to $68.00 from 10 March. */
+  async function rise(price: string) {
+    await staff("notice.settings.update", { riseOn: true, noticeDays: 30, leaveDays: 14 });
+    const { id } = await staff("notice.send", {
+      what: "price",
+      title: "Your price is changing",
+      words: "Our costs have gone up this year.",
+      startsOn: "2027-03-10",
+      audience: null,
+      sendAt: null,
+      price: { price, location: null, to: 6800 },
+      channels: ["email"],
+    });
+    return async () =>
+      (await rawSql.first<Any>(
+        "SELECT state, reason, facts FROM core_notice_person WHERE notice_id = ?",
+        id,
+      )) as Any;
+  }
+  const told = (person: Any) => jsonColumn(person.facts) as Any;
+  const movesAt = async (mine: Schedule) =>
+    (await rawSql.first<Any>("SELECT moves_at FROM core_subscription WHERE id = ?", mine.id))
+      ?.moves_at;
+  /** Every payment until the new price shows, at the price the provider was last asked for. */
+  async function untilRaised(mine: Schedule) {
+    const paid: { at: string; amount: number }[] = [];
+    while (paid.length < 8 && paid.at(-1)?.amount !== 6800) {
+      const asked = payments.gw.changes
+        .filter((c) => c.request.subscriptionRef === mine.sub.ref)
+        .at(-1)?.request.amount as number | undefined;
+      mine.sub = { ...mine.sub, amount: asked ?? mine.sub.amount };
+      const { amountPaid } = await mine.renew();
+      paid.push({ at: clock.now, amount: amountPaid });
+      await cron();
+    }
+    return paid;
+  }
+
+  it("told of a new price first: it starts on the day they were told, and the free week comes after", async () => {
+    const bought = await newPlan("Rising", 62);
+    const { mine, id } = await withFree(1, "week", bought);
+    const person = await rise(bought.price);
+    // The message is on its way, and no price is written yet: the day it names must stay a payment.
+    await minute();
+    expect(await row(id)).toMatchObject({ state: "waiting", moved_to: null });
+    await cron(3);
+    const { on, to } = told(await person());
+    expect(await person()).toMatchObject({ state: "told", reason: null });
+    expect(await movesAt(mine)).toBe(on);
+    expect(asksFor(mine)).toHaveLength(0);
+    const paid = await untilRaised(mine);
+    expect(paid.at(-1)).toEqual({ at: on, amount: to });
+    expect(paid.slice(0, -1).every((p) => p.amount === 6200)).toBe(true);
+    // Then the free week, at the price they pay now.
+    await cron(2);
+    const end = mine.sub.currentPeriodEnd as string;
+    expect(asksFor(mine).map((a) => a.request.amount)).toEqual([6800]);
+    const { to: moved } = await mine.moved();
+    await cron();
+    expect(Date.parse(moved) - Date.parse(end)).toBe(7 * DAY);
+    expect((await row(id)).state).toBe("done");
+  });
+
+  it("free time being added first: they are told after it, of a day they really pay on", async () => {
+    const bought = await newPlan("Rising", 62);
+    const { mine, id } = await withFree(1, "week", bought);
+    payments.gw.nextChange = "unknown";
+    await minute();
+    const person = await rise(bought.price);
+    await cron(2);
+    expect(await person()).toMatchObject({ state: "waiting", reason: "changing" });
+    await mine.moved();
+    await cron();
+    expect((await row(id)).state).toBe("done");
+    expect(await movesAt(mine)).toBeNull();
+    forward(1);
+    await cron(3);
+    expect(await person()).toMatchObject({ state: "told", reason: null });
+    const { on, to } = told(await person());
+    expect(await movesAt(mine)).toBe(on);
+    const paid = await untilRaised(mine);
+    // No part of a period is charged, and nothing at the new price before its day.
+    expect(paid.at(-1)).toEqual({ at: on, amount: to });
+    expect(paid.slice(0, -1).every((p) => p.amount === 6200)).toBe(true);
+  });
+
+  it("free time asked for as the message went: no price is written for a day they don't pay on", async () => {
+    const bought = await newPlan("Rising", 62);
+    const { mine, id } = await withFree(1, "week", bought);
+    payments.gw.nextChange = "unknown";
+    await minute();
+    const free = await row(id);
+    // As if the two had crossed: the message was made before the free time was asked for.
+    await rawSql.run(
+      "UPDATE core_reward SET moved_from = NULL, moved_to = NULL, asks = 0 WHERE id = ?",
+      id,
+    );
+    const person = await rise(bought.price);
+    await rawSql.run(
+      "UPDATE core_reward SET moved_from = ?, moved_to = ?, asks = 1, asked_at = ? WHERE id = ?",
+      free.moved_from,
+      free.moved_to,
+      clock.now,
+      id,
+    );
+    await cron(3);
+    expect((await person()).state).toBe("queued");
+    expect(await movesAt(mine)).toBeNull();
+    await mine.moved();
+    await cron(3);
+    expect((await row(id)).state).toBe("done");
+    // Staff see it, and can send it again with the day it now is.
+    expect(await person()).toMatchObject({ state: "not_told", reason: "changed_since" });
+    expect(await movesAt(mine)).toBeNull();
   });
 
   /** Money off a member's next payment, not yet given to the provider. */

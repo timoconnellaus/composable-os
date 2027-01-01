@@ -54,6 +54,7 @@ import {
 import { endPause, feeToday } from "./pausing.ts";
 import { askToEndOrKeep } from "./subscriptions.ts";
 import { addPeriods } from "./terms.ts";
+import { freeUntil } from "./told-rise.ts";
 
 export type LeavingRow = Selectable<CoreSubscriptionLeavingTable>;
 type Db = Kysely<CoreDatabase>;
@@ -90,6 +91,11 @@ export interface LeavingOption {
 /** What somebody would be shown before they leave. */
 export interface LeavingPicture {
   terms: LeaveTerms | null;
+  /**
+   * They were told of a new price and can leave free before this day (YYYY-MM-DD), whatever the
+   * terms ask (ADR 2481); null: nothing of the kind.
+   */
+  freeBefore: string | null;
   committedUntil: string | null;
   /** Payments left on the contract, and how many it had. */
   left: { payments: number; of: number | null } | null;
@@ -267,6 +273,8 @@ async function pictureOf(
 ): Promise<{ picture: LeavingPicture; standing: Standing; stopped: boolean; zone: string }> {
   const zone = await zoneOf(db);
   const terms = storedLeaveTerms(row.leave_terms);
+  const freeBefore = await freeUntil(db, row.id, given, zone);
+  const asks = freeBefore ? null : terms;
   const standing = await standingOf(db, row, now);
   const { schedule, before } = standing;
   const charges: { title: string; amount: number }[] = await waitingCharges(db, row.id, null);
@@ -283,7 +291,7 @@ async function pictureOf(
     // From the end of what is paid at the soonest: what is left of a contract starts there.
     const counted = at(endsAt) < at(schedule.end) ? schedule.end : endsAt;
     const early = !before && how === "notice" && insideContract(counted, contract);
-    const fee = early ? leavingFee(schedule, terms, counted, contract) : 0;
+    const fee = early ? leavingFee(schedule, asks, counted, contract) : 0;
     return {
       how,
       endsAt,
@@ -291,7 +299,7 @@ async function pictureOf(
       payments,
       fee,
       total: totalOf(payments) + totalOf(charges) + fee,
-      needsStaff: early && terms?.early?.how === "staff",
+      needsStaff: early && asks?.early?.how === "staff",
     };
   };
   const paused = row.state === "paused";
@@ -299,15 +307,15 @@ async function pictureOf(
   const open = await openLeaving(db, row.id);
   const last = open?.ends_at ?? row.cancel_at;
   const taken =
-    terms?.notice?.unit === "payments" && at(given) < at(now)
+    asks?.notice?.unit === "payments" && at(given) < at(now)
       ? await paymentsSince(db, row, standing, given)
       : 0;
   const after =
-    row.state === "unpaid" || stopped || (paused && !terms?.notice)
+    row.state === "unpaid" || stopped || (paused && !asks?.notice)
       ? now
       : before
         ? schedule.end
-        : lastDayAfterNotice(schedule, terms?.notice ?? null, given, zone, taken);
+        : lastDayAfterNotice(schedule, asks?.notice ?? null, given, zone, taken);
   const options = [option("notice", after)];
   const [first] = options;
   // Waiting for the contract to end costs nothing more than its payments: offered when leaving now
@@ -318,6 +326,7 @@ async function pictureOf(
   return {
     picture: {
       terms,
+      freeBefore,
       committedUntil: contract,
       left: contract
         ? { payments: paymentsLeft(schedule, contract), of: terms?.payments ?? null }
@@ -542,9 +551,10 @@ export async function leave(
       ...option,
       endsAt,
       lastDay: localParts(endsAt, zone).date,
-      fee: standing.before
-        ? 0
-        : leavingFee(standing.schedule, picture.terms, endsAt, picture.committedUntil),
+      fee:
+        standing.before || picture.freeBefore
+          ? 0
+          : leavingFee(standing.schedule, picture.terms, endsAt, picture.committedUntil),
     };
   }
   const reasons = picture.terms?.reasons ?? [];

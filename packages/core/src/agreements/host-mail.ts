@@ -41,6 +41,8 @@ export interface HostMailWaiting {
   guests: boolean;
   /** An email about a reward is due, or a friend, a reward or a milestone may move on (stage 189). */
   rewards: boolean;
+  /** A notice is due, someone is still to be told, or a change it told of starts (ADR 2480). */
+  notices: boolean;
 }
 
 /**
@@ -94,7 +96,18 @@ export async function hostMailWaiting(
       OR EXISTS (SELECT 1 FROM core_milestone WHERE shout = 'waiting')
       OR EXISTS (SELECT 1 FROM core_settings
         WHERE key = 'rewards' AND CAST(value AS jsonb) ->> 'milestonesOn' = 'true'))
-      AS rewards`.execute(db);
+      AS rewards,
+    (EXISTS (SELECT 1 FROM core_notice
+        WHERE state = 'scheduled' AND send_at <= CAST(${at} AS timestamptz))
+      OR EXISTS (SELECT 1 FROM core_notice_mail
+        WHERE state IN ('queued', 'sending', 'waiting') AND next_at <= CAST(${at} AS timestamptz))
+      OR EXISTS (SELECT 1 FROM core_notice_person
+        WHERE next_at IS NOT NULL AND next_at <= CAST(${at} AS timestamptz))
+      OR EXISTS (SELECT 1 FROM core_price_rise
+        WHERE applied_at IS NULL AND starts_at <= CAST(${at} AS timestamptz))
+      OR EXISTS (SELECT 1 FROM core_rule_change WHERE applied_at IS NULL
+        AND stopped_at IS NULL AND starts_at <= CAST(${at} AS timestamptz)))
+      AS notices`.execute(db);
   return {
     asks: Boolean(rows[0]?.asks),
     holds: Boolean(rows[0]?.holds),
@@ -107,6 +120,7 @@ export async function hostMailWaiting(
     subscriptions: Boolean(rows[0]?.subscriptions),
     guests: Boolean(rows[0]?.guests),
     rewards: Boolean(rows[0]?.rewards),
+    notices: Boolean(rows[0]?.notices),
   };
 }
 

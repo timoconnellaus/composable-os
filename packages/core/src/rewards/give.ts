@@ -11,6 +11,7 @@ import { creditExpiry, endOfDayAfter } from "../stored-value/expiry.ts";
 import { ensureCredit, issue } from "../stored-value/ledger.ts";
 import type { SubscriptionRow } from "../subscriptions/events.ts";
 import { addPeriods } from "../subscriptions/terms.ts";
+import { beingTold } from "../subscriptions/told-rise.ts";
 import { tellPerson } from "./mail.ts";
 import { movingOn } from "./moving.ts";
 import type { Give, Milestone } from "./settings.ts";
@@ -248,9 +249,12 @@ export async function carryOn(ctx: HandlerContext, row: Reward): Promise<boolean
 const busy = async (db: Db, subscriptionId: string): Promise<boolean> =>
   Boolean(await movingOn(db, subscriptionId)) || otherChange(db, subscriptionId);
 
-/** A change or a pause asked for, or a first payment that waits for a health answer. */
+/**
+ * A change or a pause asked for, a first payment that waits for a health answer, or a message on its
+ * way that says which payment is the first at a new price.
+ */
 export async function otherChange(db: Db, subscriptionId: string): Promise<boolean> {
-  const [change, waits] = await Promise.all([
+  const [change, waits, told] = await Promise.all([
     db
       .selectFrom("core_subscription_change")
       .select("id")
@@ -263,6 +267,7 @@ export async function otherChange(db: Db, subscriptionId: string): Promise<boole
       .where("subscription_id", "=", subscriptionId)
       .where("state", "=", "waiting")
       .executeTakeFirst(),
+    beingTold(db, subscriptionId),
   ]);
-  return Boolean(change ?? waits);
+  return Boolean(change ?? waits) || told;
 }

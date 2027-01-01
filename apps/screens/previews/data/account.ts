@@ -248,6 +248,7 @@ export const portal: AccountPortal = {
       native: null,
     },
     { key: "family", pack: null, label: "Family", order: 80, web: null, native: null },
+    { key: "changes", pack: null, label: "What's changed", order: 82, web: null, native: null },
     { key: "payment", pack: null, label: "Payment method", order: 85, web: null, native: null },
     { key: "details", pack: null, label: "Your details", order: 90, web: null, native: null },
     {
@@ -275,6 +276,43 @@ export const portal: AccountPortal = {
       native: null,
     },
     { key: "delete", pack: null, label: "Delete my account", order: 99, web: null, native: null },
+  ],
+};
+
+// --- What's changed (stage 188): `me.notices.list` ---------------------------------------------
+
+export const notices: Out<"me.notices.list"> = {
+  items: [
+    {
+      id: "ntc_price",
+      title: "Your price is changing",
+      words: "Our prices are changing, and we want you to know well before yours does.",
+      at: at("08:10"),
+      startsOn: null,
+      isNew: true,
+      price: {
+        subscriptionId: "sub_unlimited",
+        planObject: "memberships.plan",
+        lines: [
+          "Your Unlimited price goes from £64.00 to £68.00 every month on Thu 1 Apr. That is the first payment at the new price.",
+          "You can leave before Mon 15 Mar with no fee.",
+        ],
+        from: 6400,
+        to: 6800,
+        currency: "GBP",
+        on: "2027-04-01T00:00:00.000Z",
+        leaveBefore: "2027-03-15",
+      },
+    },
+    {
+      id: "ntc_hours",
+      title: "New opening hours",
+      words: "We open at 6 am on weekdays from Mon 4 Jan.",
+      at: at("08:10"),
+      startsOn: "2027-01-04",
+      isNew: false,
+      price: null,
+    },
   ],
 };
 
@@ -335,7 +373,8 @@ export const contactChoices: Out<"me.contact.choices"> = {
         {
           scope: "news_and_offers",
           label: "News and offers",
-          description: "News, offers and promotions. Only with your yes.",
+          description:
+            "News, offers and promotions. Only with your yes. A no never stops your reminders, or news of a change to your plan.",
           purpose: "news_and_offers",
           essential: false,
           channels: [channel("email", "yes"), channel("text", "no"), channel("push", "no")],
@@ -974,6 +1013,8 @@ export function accountHooks(current: "browser" | "device") {
       "me.get": me,
       "me.birthday.get": birthday,
       "me.sessions.list": sessions(current),
+      "me.notices.list": notices,
+      "me.notices.open": { items: [] },
       "me.contact.choices": contactChoices,
       "me.family": family,
       "me.family.view": familyView,

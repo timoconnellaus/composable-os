@@ -351,6 +351,17 @@ the class's card, this one only or every week. Say "place", never "spot"; "give 
 off", "walk-in", "Let in". A gym already running connects the "Place given away" message before it turns
 that on.
 
+**Telling members about a change** (stage 188, ADRs 2480 to 2483): "Tell members" (`/tell`, a tab of
+Community, for `notices:send`) sends new hours, a rule, a class or a price to everyone, a plan, a location,
+a class or picked people, by app, email and text, whatever they said to news and offers. It lists who
+opened it and sends again to the rest. A price goes up for people who have joined only once an admin turns
+that on in Settings → Telling people (off, and it waits for a lawyer): each is told their own first
+payment at it, contracts wait until they end, and nobody is charged a price they weren't told. Until the day in their message
+they cancel with no notice and no fee, whatever their plan says. Guests hear of a change to a class by
+email, or whoever brings them does. A booking
+rule can change on a day; earlier bookings keep the old one. A pack never sends such a message itself.
+Members find it under "What's changed" in Account. Not run against a real Stripe account.
+
 The members' phone app opens on **Home** and has five tabs along the foot, always these (ADR 2010),
 on the platform's app shell (ADR 1790): **Home** (the next booking, pressed to open it, then the
 three newest posts in the News category; "Nothing booked" with "Book a class" when there is none),

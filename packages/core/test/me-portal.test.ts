@@ -180,13 +180,14 @@ async function subscription(payer: Buyer, state: string): Promise<string> {
   return id;
 }
 
-/** The base sections every customer has: Payment method, credit, warnings, the calendar's, guests, perks and photos wait for a reason. */
+/** The base sections every customer has: Payment method, credit, warnings, What's changed, the calendar's, guests, perks and photos wait for a reason. */
 const BASE = BASE_PORTAL_SECTIONS.map((s) => s.key as string).filter(
   (key) =>
     ![
       "payment",
       "credit",
       "warnings",
+      "changes",
       "calendar",
       "calendarLink",
       "care",

@@ -138,6 +138,8 @@ and nothing stronger than the repository shows:
 - Contracts, notice and leaving (stage 161, ADRs 2210 to 2215): built, and off until a lawyer has read
   the notice and leaving fees, so the page doesn't mention them. G4's My account line says
   a member cancels in the app, which is on for everybody. Run on the pretend payment provider only.
+- Telling members about a change (stage 188, ADRs 2480 to 2483): not on the page. Raising the price for
+  people who have joined is off until a lawyer has looked, so it is not claimed.
 - Online programs (stage 93 step 19, ADR 1280): row 5's and G4's Programs, Courses and Memberships
   lines say a program can be sold online as a course, each person picking their own starting
   level, and that a plan can include online courses. The online set-up screen and the member's

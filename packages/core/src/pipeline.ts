@@ -101,6 +101,7 @@ import {
   announcedTopics,
   isDealTaken,
   isLimitPassed,
+  isMovedMeanwhile,
   markedChange,
   operationObject,
   timelineActivity,
@@ -120,7 +121,7 @@ import {
   runsOnApprovalNote,
   simulateWrite,
 } from "./pipeline/dry-run.ts";
-import { invokeOutside, isOutside } from "./pipeline/outside.ts";
+import { invokeOutside, isOutside, READ_AGAIN_TRIES } from "./pipeline/outside.ts";
 import { auditedDiff, isPrivateChange, PRIVATE_DIFF } from "./pipeline/private-changes.ts";
 import { ACTORS, staffPrincipal } from "./principals.ts";
 import { BUILD_OFF_MESSAGE, productHasBuild } from "./product.ts";
@@ -1225,6 +1226,10 @@ async function invokeOnce<O extends AnyOperation>(
       if (isDealTaken(error) && !ctx.db.unit && attempt < 1) throw new AssignmentRetry();
       // A limit someone passed a moment before (ADR 2131): read again once, the refusal says which.
       if (isLimitPassed(error) && !ctx.db.unit && attempt < 1) throw new AssignmentRetry();
+      // A row it judged was written a moment before (ADR 2481): it runs again on what is there now.
+      if (op.readAgain && !ctx.db.unit && attempt < READ_AGAIN_TRIES && isMovedMeanwhile(error)) {
+        throw new AssignmentRetry();
+      }
       // A race the database decided: the operation may read again and say what happened.
       if (op.explainFailure) {
         const explained = await op

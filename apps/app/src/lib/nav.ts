@@ -18,6 +18,7 @@ import {
   LayoutDashboardIcon,
   type LucideIcon,
   MapPinIcon,
+  MegaphoneIcon,
   MessagesSquareIcon,
   OctagonXIcon,
   PlugIcon,
@@ -50,6 +51,7 @@ export interface NavItem {
     | "/orders"
     | "/subscriptions"
     | "/owing"
+    | "/tell"
     | "/tasks"
     | "/automations"
     | "/notifications"
@@ -77,6 +79,7 @@ export interface NavItem {
     | "/settings/guests"
     | "/settings/rewards"
     | "/settings/health"
+    | "/settings/notices"
     | "/settings/orders"
     | "/settings/inbox"
     | "/status";
@@ -170,6 +173,22 @@ export const MAIN_NAV: NavItem[] = [
     icon: IdCardIcon,
     keywords: ["proof", "student", "senior", "concession", "price", "verify"],
     permission: "proof:check",
+  },
+  {
+    to: "/tell",
+    label: "Tell people",
+    icon: MegaphoneIcon,
+    // No "new": "new customer" is typed to add one, and would find this page first.
+    keywords: [
+      "announce",
+      "notice",
+      "hours change",
+      "price rise",
+      "raise price",
+      "rules",
+      "message",
+    ],
+    permission: "notices:send",
   },
   { to: "/activity", label: "Activity", icon: ActivityIcon, keywords: ["timeline", "notes"] },
   { to: "/trash", label: "Trash", icon: Trash2Icon, keywords: ["deleted", "restore"] },
@@ -311,6 +330,13 @@ export const SETTINGS_NAV: NavItem[] = [
     label: "Health and waivers",
     icon: HeartPulseIcon,
     keywords: ["health questions", "doctor's letter", "medical", "injury", "pregnant", "settings"],
+  },
+  {
+    to: "/settings/notices",
+    label: "Telling people",
+    icon: MegaphoneIcon,
+    keywords: ["price rise", "notice", "price change", "leave with no fee", "settings"],
+    adminOnly: true,
   },
   {
     to: "/settings/orders",

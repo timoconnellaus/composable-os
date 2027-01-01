@@ -22,7 +22,8 @@ export type MailQueueTable =
   | "core_warning_mail"
   | "core_health_mail"
   | "core_reward_mail"
-  | "core_subscription_mail";
+  | "core_subscription_mail"
+  | "core_notice_mail";
 
 export interface MailQueue {
   table: MailQueueTable;

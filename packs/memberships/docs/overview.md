@@ -42,7 +42,8 @@ Bookings'. It needs no Programs.
   share of what is left, or nothing) and the reasons that make it free, with proof. What a member agreed
   when they joined is kept on their membership, whatever the plan says later. Notice and leaving fees are off
   until an admin turns them on in the pack's settings (`leavingOn`), and the setting says a lawyer should
-  read them first.
+  read them first. Someone told of a new price leaves with no notice and no fee until the day their
+  message gives, whatever they agreed to.
 - **Pausing**: a plan says who starts a pause (members, members who ask staff, only for a special reason,
   or staff), the shortest and longest, how much of a calendar year or of any 12 months it may take, the
   notice, what it costs, and whether it is added to a contract. A price may have limits of its own. What a

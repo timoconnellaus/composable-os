@@ -101,7 +101,8 @@ const PURPOSE_LINES = [
   {
     scope: "news_and_offers",
     label: "News and offers",
-    description: "News, offers and promotions. Only with your yes.",
+    description:
+      "News, offers and promotions. Only with your yes. A no never stops your reminders, or news of a change to your plan.",
     purpose: "news_and_offers" as const,
   },
 ];

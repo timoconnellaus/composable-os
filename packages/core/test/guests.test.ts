@@ -1068,3 +1068,89 @@ describe("what staff and the member are shown", () => {
     expect((await staff("guest.options", { memberId: personOf(who) })).to).toEqual([]);
   });
 });
+
+describe("a change to a class they are brought to (stage 188)", () => {
+  const tell = async (k: string, channels = ["app", "text"]) => {
+    const { id } = await staff("notice.send", {
+      what: "class",
+      title: "A change to your class",
+      words: "Boxing is in the big room.",
+      startsOn: null,
+      audience: { kind: "booked", object: BOOKING, id: k },
+      sendAt: null,
+      channels,
+    });
+    return rawSql.all<Any>(
+      `SELECT p.id, p.person_id AS person, p.about_id AS about, p.app_state AS app, p.text_state AS text, m.to_address AS email
+       FROM core_notice_person p LEFT JOIN core_notice_mail m ON m.recipient_id = p.id
+       WHERE p.notice_id = ?`,
+      id,
+    );
+  };
+  const rowFor = (rows: Any[], person: string) => rows.find((r) => r.person === person);
+
+  it("tells a guest by email alone, and who brings them when they gave none", async () => {
+    await rules({ atOnce: 3 });
+    const who = await member();
+    const k = await klass(later(NOW, DAY));
+    const email = `${unique("nia").toLowerCase()}@guests.example`;
+    const [nia, tom] = [
+      await bring(who, toClass(k), friend({ firstName: "Nia", email })),
+      await bring(who, toClass(k), friend()),
+    ];
+    const rows = await tell(k);
+    expect(rowFor(rows, (await visitRow(nia.id)).person_id)).toMatchObject({
+      app: null,
+      text: null,
+      email,
+    });
+    // Tom gave a mobile only. The member hears once, for themselves.
+    expect(rowFor(rows, (await visitRow(tom.id)).person_id)).toBeUndefined();
+    expect(rowFor(rows, personOf(who))).toMatchObject({
+      about: null,
+      app: "queued",
+      text: "queued",
+      email: null,
+    });
+    expect(rows).toHaveLength(2);
+  });
+
+  it("tells who brings a child, about them, and never the child", async () => {
+    await rules({ youngest: null });
+    const who = await member();
+    const k = await klass(later(NOW, DAY));
+    const email = `${unique("leo").toLowerCase()}@guests.example`;
+    const done = await bring(who, toClass(k), friend({ firstName: "Leo", email }));
+    const leo = (await visitRow(done.id)).person_id as string;
+    await staff("person.birthDate.set", { personId: leo, birthDate: "2016-05-01" });
+    // The member's own place is gone; the guest's was kept by the desk.
+    await rawSql.run(
+      `UPDATE x_${EXT}_booking SET state = 'cancelled' WHERE klass = ? AND person = ?`,
+      k,
+      personOf(who),
+    );
+    const rows = await tell(k, ["email"]);
+    expect(rows).toHaveLength(1);
+    expect(rowFor(rows, personOf(who))).toMatchObject({ about: leo });
+  });
+
+  it("tells the adult who comes with a child", async () => {
+    const [dana, sam] = [await member(), await member()];
+    const { id: ava } = await staff("person.create", {
+      givenName: "Ava",
+      familyName: unique("Whitlock"),
+    });
+    await staff("person.birthDate.set", { personId: ava, birthDate: "2017-05-01" });
+    const k = await klass(later(NOW, DAY));
+    const booking = await create(BOOKING, { person: personOf(sam), klass: k, state: "booked" });
+    await rawSql.run(
+      `UPDATE x_${EXT}_booking SET person = ?, adult = ? WHERE id = ?`,
+      ava,
+      personOf(dana),
+      booking,
+    );
+    const rows = await tell(k, ["email"]);
+    expect(rowFor(rows, personOf(dana))).toMatchObject({ about: null });
+    expect(rowFor(rows, ava)).not.toMatchObject({ email: expect.any(String) });
+  });
+});

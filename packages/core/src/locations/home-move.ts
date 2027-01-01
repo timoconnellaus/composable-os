@@ -1,12 +1,10 @@
 // Moving a Person's home location, and what they pay with it (stage 168, ADRs 2282 and 2283). Apart
 // from home.ts, which rules and prices read: this one changes subscriptions.
-import { sql } from "kysely";
 import { ConflictError, ForbiddenError, ValidationError } from "../errors.ts";
 import { getObject } from "../fields/index.ts";
 import { type HandlerContext, recordHostChange } from "../operation.ts";
-import { NO_MOVE } from "../subscriptions/changes.ts";
 import { type DealWithHome, dealWithHome, onFirstPayments } from "../subscriptions/deals.ts";
-import { MOVE_ASK_AGAIN_MS } from "../subscriptions/moves.ts";
+import { moveUnderWay, writeMove } from "../subscriptions/plan-move.ts";
 import { priceAt, pricesOf } from "../subscriptions/prices.ts";
 import { addPeriods } from "../subscriptions/terms.ts";
 import { rowUserId } from "../users.ts";
@@ -134,19 +132,11 @@ async function planWithHome(
 /** Sets the moves `pricesWithHome` planned: the host asks the provider for each when it is due. */
 async function movePrices(ctx: HandlerContext, planned: readonly PlannedPrice[]): Promise<void> {
   for (const p of planned) {
-    // The provider may have been asked for the last move already: ask it again, for this one.
-    const open = await ctx.db
-      .selectFrom("core_subscription_change")
-      .select(["id", "kind"])
-      .where("subscription_id", "=", p.subscriptionId)
-      .where("state", "in", ["requested", "waiting"])
-      .executeTakeFirst();
-    if (open && open.kind !== "move") {
-      throw new ConflictError(
-        `${p.title} has a change under way: move the home location when it is done.`,
-        { rule: "home_change_open", subscriptionId: p.subscriptionId },
-      );
-    }
+    // The provider may have been asked for the last move already: it is asked again, for this one.
+    const open = await moveUnderWay(ctx, p.subscriptionId, {
+      message: `${p.title} has a change under way: move the home location when it is done.`,
+      rule: "home_change_open",
+    });
     if (p.deal) {
       ctx.write(
         ctx.db
@@ -155,47 +145,7 @@ async function movePrices(ctx: HandlerContext, planned: readonly PlannedPrice[])
           .where("subscription_id", "=", p.subscriptionId),
       );
     }
-    if (p.same) continue;
-    ctx.write(
-      ctx.db
-        .updateTable("core_subscription")
-        .set({
-          ...(p.joining
-            ? { then_amount: p.amount }
-            : // Back to what they pay already, before anybody was asked: nothing moves.
-              p.amount === p.was && !open
-              ? NO_MOVE
-              : {
-                  moves_at: p.from,
-                  then_price_id: p.priceId,
-                  then_amount: p.amount,
-                  then_interval: p.every.interval,
-                  then_interval_count: p.every.count,
-                }),
-          version: sql<number>`version + 1`,
-          updated_at: ctx.now,
-        })
-        .where("id", "=", p.subscriptionId),
-    );
-    if (open) {
-      ctx.write(
-        ctx.db
-          .updateTable("core_subscription_change")
-          .set({
-            to_amount: p.amount,
-            call_outcome: null,
-            updated_at: new Date(Date.parse(ctx.now) - MOVE_ASK_AGAIN_MS).toISOString(),
-          })
-          .where("id", "=", open.id),
-      );
-    }
-    recordHostChange(ctx, {
-      object: "subscription",
-      id: p.subscriptionId,
-      action: "update",
-      before: { amount: p.was },
-      after: { movesAt: p.from, thenAmount: p.amount, why: "home_location" },
-    });
+    if (!p.same) writeMove(ctx, { ...p, keepsDay: p.joining }, open, "home_location");
   }
 }
 

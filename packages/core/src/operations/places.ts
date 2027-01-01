@@ -47,6 +47,7 @@ import { inboxList } from "./inbox.ts";
 import { inboxSettingsGet, inboxSettingsUpdate } from "./inbox-settings.ts";
 import { locationCreate, locationList } from "./location.ts";
 import { noteKindsList, noteKindsSave } from "./note-kind.ts";
+import { noticeList, noticeSettingsGet, noticeSettingsUpdate } from "./notice.ts";
 import { openingHoursGet, openingHoursSet } from "./opening-hours.ts";
 import { orderList, orderSettingsGet, orderSettingsUpdate } from "./order.ts";
 import { organisationCreate, organisationList } from "./organisation.ts";
@@ -272,6 +273,7 @@ const CORE_PAGE_GATES: Readonly<Record<CorePageId, AnyOperation | "staff" | null
   orders: orderList as AnyOperation,
   subscriptions: subscriptionList as AnyOperation,
   owing: owingList as AnyOperation,
+  tell: noticeList as AnyOperation,
   dashboards: dashboardList as AnyOperation,
   // Settings is for someone with something to change there (step 11, U15): every staff account
   // but a pack role's passes here, and the handler then keeps it only for an admin or a person
@@ -300,6 +302,10 @@ const CORE_SETTINGS_GATES: Readonly<Record<string, { reads: AnyOperation; writes
     routineEmail: {
       reads: routineMailGet as AnyOperation,
       writes: routineMailSettingsUpdate as AnyOperation,
+    },
+    notices: {
+      reads: noticeSettingsGet as AnyOperation,
+      writes: noticeSettingsUpdate as AnyOperation,
     },
     agreements: { reads: agreementList as AnyOperation, writes: agreementCreate as AnyOperation },
     health: {
@@ -418,6 +424,7 @@ function offersOf(
   let anyWho = false;
   let anyDoor = false;
   let anyRules = false;
+  let anyJoined = false;
   for (const row of rows) {
     let manifest: ExtensionManifest;
     try {
@@ -432,6 +439,7 @@ function offersOf(
       if (object.houseRules) anyRules = true;
       if (object.whoCan) anyWho = true;
       if (hasDoor(object)) anyDoor = true;
+      if (object.joined) anyJoined = true;
       if (object.navigation === "settings") {
         if (!isPackRole && mayList(ref)) {
           settings.push({
@@ -513,6 +521,8 @@ function offersOf(
   // (ADR 2410), and rewards for one with plans to join on (stage 189). A trades business has none of
   // them.
   if (!anyWho) offers.delete("proofs");
+  // Telling members is for a business people join (ADR 2480).
+  if (!anyJoined) offers.delete("tell");
   const none = new Set([
     ...(anyAges ? [] : ["ages"]),
     ...(anyRules ? [] : ["warnings"]),
@@ -520,6 +530,7 @@ function offersOf(
     ...(guestObjects().length ? [] : ["guests"]),
     ...(planSources().length ? [] : ["rewards"]),
     ...(anyDoor ? [] : ["gettingIn", "health"]),
+    ...(anyJoined ? [] : ["notices"]),
   ]);
   return {
     offers,

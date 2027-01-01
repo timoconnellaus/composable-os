@@ -82,6 +82,8 @@ Small choices, each one the owner can change:
 - Community posts a shout-out in the hour, between 6 in the morning and 11 at night.
 - The member never reads that a friend was a member before: a link could be used to ask who is one.
 - A plan at a special price that is about to end waits for that before it gets free time.
+- Somebody told of a new price (stage 188) gets their free time once that price has started, so the day their message
+  said stays true. One whose free time is being added is told of the price a day later.
 - Free weeks don't make a contract longer, and move somebody off a shared payment day.
 - For years, somebody brought in from an old system counts from the day their membership says it began.
 - Nobody is texted. Emails go to the member, and for somebody under 18 to their parents.

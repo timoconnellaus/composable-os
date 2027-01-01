@@ -119,6 +119,8 @@ describe("core registry", () => {
             "policy:manage",
             "extensions:manage",
             "settings:manage",
+            // Who a notice would reach, and who opened it (stage 188, ADR 2480).
+            "notices:send",
           ]).toContain(op.permission);
         }
       });

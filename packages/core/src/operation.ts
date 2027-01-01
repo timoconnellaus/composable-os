@@ -797,7 +797,8 @@ export interface OperationDefinition<
   /**
    * For a customer's or the public's call that also moves staff's records (a quote accepted moves
    * its job's lines, ADR 1850): when one of them moved a moment before, nothing was written and
-   * the call runs again from the start, a few times, rather than asking the customer to.
+   * the call runs again from the start, a few times, rather than asking the customer to. A staff
+   * call and a host's own step that say so do the same (calling off a new price, ADR 2481).
    */
   readAgain?: true;
   mcp?: McpOptions;

@@ -177,7 +177,7 @@ export async function updateRecord(
     ctx,
     object,
     before.values,
-    await resolveStateRequest(ctx, object, before.values, values, by),
+    await resolveStateRequest(ctx, object, before.values, values, by, id),
   );
   if (options.from !== undefined) assertMovesFrom(object, before.values, asked, options.from);
   if (options.while !== undefined)

@@ -26,7 +26,7 @@ export const guestGym = (id: string, granted = false): Any => {
   Object.assign(klass, {
     capacity: { places: "places" },
     states: { field: "state", initial: "on", moves: [{ from: "on", to: "off", by: ["staff"] }] },
-    public: { read: ["name", "startsAt", "kind"] },
+    public: { read: ["name", "startsAt", "endsAt", "kind"] },
   });
   Object.assign(booking.fields, {
     state: {
@@ -65,6 +65,12 @@ export const guestGym = (id: string, granted = false): Any => {
   booking.claims = { on: "klass", confirmed: ["booked", "attended", "no_show"] };
   booking.unique = [{ fields: ["person", "klass"], states: ["booked", "attended"] }];
   booking.customer = { field: "person", read: ["klass", "state"], write: ["klass", "state"] };
+  booking.calendarEntry = {
+    starts: "klass.startsAt",
+    ends: "klass.endsAt",
+    title: "klass.name",
+    live: ["booked", "attended"],
+  };
   booking.guests = { place: "own", mark: "guestOf" };
   hire.fields.people = { type: "number", label: "People", default: 1, min: 1 };
   hire.states.requests = { cancel: ["cancelled"] };

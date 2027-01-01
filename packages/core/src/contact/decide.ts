@@ -135,6 +135,8 @@ export function choiceRefusal(
   mine: ReadonlyMap<string, ContactChoice> | undefined,
   q: Pick<ContactQuestion, "channel" | "purpose" | "kind" | "essential">,
 ): ContactDecision | null {
+  // About what they already have: no choice about other messages stops it (ADR 2480).
+  if (q.purpose === "service") return null;
   const kindChoice = q.kind ? mine?.get(choiceKey(q.channel, q.kind)) : undefined;
   if (q.purpose === "account") {
     // An essential kind's email is never turned off; its text and push may be.

@@ -75,7 +75,8 @@ type PeopleIds = ReturnType<typeof samePeople> | string[];
 async function joinedOf(
   db: Db,
   object: ObjectDefinition,
-  people: PeopleIds,
+  /** Null: everyone who is here with one now. */
+  people: PeopleIds | null,
   now: string,
 ): Promise<JoinedRow[]> {
   const spec = object.joined;
@@ -101,7 +102,9 @@ async function joinedOf(
       sql<string | null>`${orNull(until)}`.as("until"),
       sql<string | null>`${orNull(plan)}`.as("plan"),
     ])
-    .where(person, "in", people);
+    .where(person, "is not", null);
+  if (people) query = query.where(person, "in", people);
+  else if (state && spec.live) query = query.where(state, "in", [...spec.live]);
   if (state && spec.states) query = query.where(state, "in", [...spec.states]);
   // Somebody's guest has not been here on their own account: they are still new (ADR 2411).
   const guest = object.guests?.place === "own" ? column(object.guests.mark) : null;
@@ -148,6 +151,29 @@ async function joinedOf(
       plan: row.plan,
     };
   });
+}
+
+/** Everyone who is here now, once for each thing they hold, with the plan it is of. */
+export async function hereNow(
+  db: Db,
+  now: string,
+): Promise<{ personId: string; plan: string | null }[]> {
+  const declared = listObjects().filter((object) => object.joined);
+  const [records, subscriptions] = await Promise.all([
+    Promise.all(declared.map((object) => joinedOf(db, object, null, now))),
+    db
+      .selectFrom("core_subscription")
+      .select(["holder_person_id", "plan_id"])
+      .where("holder_person_id", "is not", null)
+      .where("state", "in", [...ON_PLAN_STATES])
+      .execute(),
+  ]);
+  return [
+    ...records.flat().flatMap((r) => (r.live ? [{ personId: r.personId, plan: r.plan }] : [])),
+    ...subscriptions.flatMap((r) =>
+      r.holder_person_id ? [{ personId: r.holder_person_id, plan: r.plan_id }] : [],
+    ),
+  ];
 }
 
 /**

@@ -100,16 +100,28 @@ export async function askFree({
             .select("id")
             .where("id", "=", sub.id)
             .where("version", "=", sub.version),
-        ).and(
-          not(
-            exists(
-              selectFrom("core_subscription_change")
-                .select("id")
-                .where("subscription_id", "=", sub.id)
-                .where("state", "in", ["requested", "waiting"]),
+        )
+          .and(
+            not(
+              exists(
+                selectFrom("core_subscription_change")
+                  .select("id")
+                  .where("subscription_id", "=", sub.id)
+                  .where("state", "in", ["requested", "waiting"]),
+              ),
+            ),
+          )
+          .and(
+            not(
+              exists(
+                selectFrom("core_notice_person")
+                  .select("id")
+                  .where("subscription_id", "=", sub.id)
+                  .where("state", "=", "queued")
+                  .where("facts", "is not", null),
+              ),
             ),
           ),
-        ),
       )
       .returning("asks")
       .executeTakeFirst();
