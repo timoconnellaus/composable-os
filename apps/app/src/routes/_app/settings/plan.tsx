@@ -75,7 +75,7 @@ function Usage({ label, used, max }: { label: string; used: number; max: number 
           aria-valuenow={used}
         >
           <div
-            className={percent >= 100 ? "h-full bg-destructive" : "h-full bg-primary"}
+            className={percent >= 100 ? "h-full bg-destructive" : "h-full bg-mark"}
             style={{ width: `${percent}%` }}
           />
         </div>

@@ -173,7 +173,7 @@ export function RadioCards({ value, options, onChange, compact }: RadioCardsProp
               compact
                 ? "min-w-0 items-center gap-3 px-3 py-2"
                 : "items-start gap-3 rounded-md border p-3 transition-colors hover:bg-accent/50",
-              !compact && checked && "border-primary bg-accent/40",
+              !compact && checked && "border-mark bg-accent/40",
               compact && checked && "bg-accent/40",
             )}
           >

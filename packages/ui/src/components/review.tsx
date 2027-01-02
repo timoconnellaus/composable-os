@@ -150,7 +150,7 @@ export function ReviewPin({
     >
       {n}
       {waiting && (
-        <span className="absolute -top-1 -right-1 size-2.5 rounded-full bg-primary ring-2 ring-background" />
+        <span className="absolute -top-1 -right-1 size-2.5 rounded-full bg-mark ring-2 ring-background" />
       )}
     </span>
   );

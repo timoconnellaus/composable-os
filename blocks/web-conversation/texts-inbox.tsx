@@ -172,7 +172,7 @@ function People({
             <span className="flex shrink-0 flex-col items-end gap-1 text-muted-foreground text-xs">
               {textWhenWords(last.occurredAt)}
               {needsReply && (
-                <span className="size-2 rounded-full bg-primary">
+                <span className="size-2 rounded-full bg-mark">
                   <span className="sr-only">Needs a reply</span>
                 </span>
               )}

@@ -121,7 +121,7 @@ export function CalendarView({
         {names ? (
           <p className="text-muted-foreground flex flex-wrap gap-x-4 gap-y-1 py-1 text-sm sm:px-2">
             <span className="flex items-center gap-1.5">
-              <span className="bg-primary-ink size-2 rounded-full" aria-hidden />
+              <span className="bg-mark-ink size-2 rounded-full" aria-hidden />
               {CALENDAR_SAYS.you}
             </span>
             <span className="flex min-w-0 items-center gap-1.5">
@@ -204,7 +204,7 @@ function DayButton({ cell, onPress }: { cell: CalendarCell; onPress: () => void 
           <span
             className={cn(
               "size-1.5 rounded-full",
-              cell.picked ? "bg-primary-foreground" : "bg-primary-ink",
+              cell.picked ? "bg-primary-foreground" : "bg-mark-ink",
             )}
           />
         ) : null}

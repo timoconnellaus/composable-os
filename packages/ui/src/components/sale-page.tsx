@@ -87,7 +87,7 @@ export function SalePageStars({ stars, label }: { stars: number; label: string }
         <StarIcon
           key={n}
           aria-hidden
-          className={cn("size-4", n <= stars ? "fill-primary text-primary" : "text-border")}
+          className={cn("size-4", n <= stars ? "fill-mark text-mark" : "text-border")}
         />
       ))}
     </span>
@@ -124,7 +124,7 @@ export function SalePage({
       <header
         data-slot="sale-page-banner"
         className={cn(
-          "relative flex min-h-56 flex-col justify-end overflow-hidden rounded-xl bg-primary p-8 text-primary-foreground phone:min-h-48 phone:rounded-none phone:p-5",
+          "relative flex min-h-56 flex-col justify-end overflow-hidden rounded-xl bg-hero p-8 text-hero-foreground phone:min-h-48 phone:rounded-none phone:p-5",
           cover && "min-h-80 bg-cover bg-center phone:min-h-64",
         )}
         style={cover ? { backgroundImage: `url(${cover})` } : undefined}
@@ -136,7 +136,11 @@ export function SalePage({
           />
         ) : null}
         <div className={cn("relative flex flex-col gap-2", cover && "text-white")}>
-          {kicker ? <span className="text-sm font-medium opacity-90">{kicker}</span> : null}
+          {kicker ? (
+            <span className={cn("text-sm font-medium opacity-90", !cover && "text-hero-mark")}>
+              {kicker}
+            </span>
+          ) : null}
           <h1 id="sale-page-title" className="text-4xl font-bold phone:text-3xl">
             {title}
           </h1>

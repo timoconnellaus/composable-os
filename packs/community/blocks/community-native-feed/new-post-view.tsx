@@ -237,6 +237,6 @@ const styles = StyleSheet.create({
     borderColor: theme.color.surface,
     backgroundColor: theme.color.surface,
   },
-  choiceOn: { borderColor: theme.color.primary },
+  choiceOn: { borderColor: theme.color.mark },
   choiceWords: { flex: 1, minWidth: 0, gap: 2 },
 });

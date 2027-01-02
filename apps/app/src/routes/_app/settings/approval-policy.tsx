@@ -150,7 +150,7 @@ function ApprovalPolicyPage() {
                 <FieldLabel
                   key={preset}
                   htmlFor={`preset-${preset}`}
-                  className="flex cursor-pointer items-start gap-3 rounded-md border p-3 font-normal has-[[data-state=checked]]:border-primary has-[[data-state=checked]]:bg-accent/50"
+                  className="flex cursor-pointer items-start gap-3 rounded-md border p-3 font-normal has-[[data-state=checked]]:border-mark has-[[data-state=checked]]:bg-accent/50"
                 >
                   <RadioGroupItem id={`preset-${preset}`} value={preset} className="mt-0.5" />
                   <span className="grid gap-1">

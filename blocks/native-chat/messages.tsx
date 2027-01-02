@@ -165,8 +165,8 @@ function Message({
             <Heart
               size={13}
               strokeWidth={2}
-              color={theme.color.primaryText}
-              fill={theme.color.primaryText}
+              color={theme.color.markInk}
+              fill={theme.color.markInk}
             />
             <Text size="small">{String(likes.count)}</Text>
           </View>
@@ -285,7 +285,7 @@ export const whenOf = (iso: string | null, where: Where = {}): string =>
 
 const styles = StyleSheet.create({
   day: { textAlign: "center", paddingVertical: theme.space.xs, lineHeight: 18 },
-  new: { alignItems: "center", borderTopWidth: 1, borderTopColor: theme.color.primary },
+  new: { alignItems: "center", borderTopWidth: 1, borderTopColor: theme.color.mark },
   newWords: { paddingTop: theme.space.xs, color: theme.color.primaryText },
   message: { flexDirection: "row", alignItems: "flex-end", gap: theme.space.sm },
   messageMine: { justifyContent: "flex-end" },
@@ -317,7 +317,7 @@ const styles = StyleSheet.create({
     marginTop: 10,
     paddingLeft: theme.space.sm,
     borderLeftWidth: 2,
-    borderLeftColor: theme.color.primary,
+    borderLeftColor: theme.color.mark,
   },
   quotedMine: { borderLeftColor: theme.color.onPrimary },
   quotedWords: { color: theme.color.muted },

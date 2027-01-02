@@ -168,7 +168,7 @@ function ClassBlock({
       {/* One to look at says so even where only one line fits: its time is where it stands. */}
       {height >= 56 || (height >= 40 && wantsALook(klass)) ? (
         <span
-          className={wantsALook(klass) ? "font-medium text-attention" : "text-muted-foreground"}
+          className={wantsALook(klass) ? "font-medium text-attention-ink" : "text-muted-foreground"}
         >
           {off ? "Cancelled" : takenLabel(klass)}
         </span>

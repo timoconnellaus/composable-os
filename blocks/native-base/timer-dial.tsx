@@ -67,7 +67,7 @@ export function TimerDial({
           cy={size / 2}
           r={radius}
           fill="none"
-          stroke={theme.color.primary}
+          stroke={theme.color.mark}
           strokeWidth={STROKE}
           strokeLinecap="round"
           strokeDasharray={length}

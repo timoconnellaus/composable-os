@@ -460,7 +460,7 @@ function LevelBars({ count, library }: { count: number; library: boolean }) {
           key={n}
           className={cn(
             "h-1 w-3.5 rounded-full",
-            library ? "bg-primary-ink" : "border border-muted-foreground",
+            library ? "bg-mark-ink" : "border border-muted-foreground",
           )}
         />
       ))}

@@ -13,7 +13,7 @@ import type { ComponentProps, ReactNode } from "react";
 
 /** The ring on the bar's colour: seen over the menu, the bar and the foot alike. */
 const RING =
-  "outline-none focus-visible:ring-2 focus-visible:ring-slice-current focus-visible:ring-offset-1 focus-visible:ring-offset-topbar";
+  "outline-none focus-visible:ring-2 focus-visible:ring-topbar-ring focus-visible:ring-offset-1 focus-visible:ring-offset-topbar";
 /** Where you are: a bar at the left in the accent, the words bold. */
 const HERE =
   "aria-[current=page]:bg-topbar-foreground/12 aria-[current=page]:font-semibold aria-[current=page]:text-topbar-foreground aria-[current=page]:shadow-[inset_3px_0_0_var(--slice-current)]";
@@ -172,7 +172,7 @@ export function SideCount({ className, ...props }: ComponentProps<"span">) {
     <span
       data-slot="side-count"
       className={cn(
-        "min-w-5 shrink-0 rounded-full bg-topbar-foreground px-1.5 text-center text-xs font-semibold text-topbar tabular-nums",
+        "min-w-5 shrink-0 rounded-full bg-side-count px-1.5 text-center text-xs font-semibold text-side-count-foreground tabular-nums",
         className,
       )}
       {...props}

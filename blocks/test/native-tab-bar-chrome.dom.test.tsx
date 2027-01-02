@@ -38,7 +38,7 @@ it("draws the bar and its tabs in the chrome's colours, the open tab in the chro
   expect(host.querySelector<HTMLElement>("[data-ground]")?.dataset.ground).toBe(look.chrome);
   const ink = (label: string) =>
     host.querySelector<HTMLElement>(`[data-label="${label}"] rn-text`)?.dataset.ink ?? "";
-  expect(ink("My day")).toBe(look.chromeCurrent);
+  expect(ink("My day")).toBe(look.chromeCurrentText);
   expect(ink("Van stock")).toBe(look.chromeMuted);
   expect(readsOn(ink("My day"), look.chrome)).toBe(true);
   expect(readsOn(ink("Van stock"), look.chrome)).toBe(true);

@@ -271,7 +271,7 @@ export function ProgressComponent({ props }: RendererProps<"progress">) {
           <div
             className={cn(
               "h-full rounded-full",
-              props.status === "failed" ? "bg-destructive" : "bg-primary",
+              props.status === "failed" ? "bg-destructive" : "bg-mark",
             )}
             style={{ width: `${percent}%` }}
           />

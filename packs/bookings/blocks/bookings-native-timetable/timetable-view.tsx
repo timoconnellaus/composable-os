@@ -300,7 +300,7 @@ const styles = StyleSheet.create({
   },
   numberEmpty: { fontWeight: "400", color: theme.color.muted },
   dot: { width: 5, height: 5, borderRadius: 3 },
-  dotMine: { backgroundColor: theme.color.primaryText },
+  dotMine: { backgroundColor: theme.color.markInk },
   dotMineOn: { backgroundColor: theme.color.onPrimary },
   chips: { flexDirection: "row", flexWrap: "wrap", gap: theme.space.sm },
   chip: {

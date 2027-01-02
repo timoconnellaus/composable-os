@@ -425,7 +425,7 @@ or a one to one at the gym, each set on its own; a class has no such choice. A c
 in it, is bought on the website. Tried only with the pretend payment provider.
 
 The member's **Calendar** (stage 142, ADR 2020) is everything booked for them and their children: classes,
-one to ones, rooms and event tickets, in one month and one list, the children's dots and names in lavender. A row
+one to ones, rooms and event tickets, in one month and one list, the children's dots and names in purple. A row
 opens the booking, to cancel it or add it to the phone's calendar. The website's account shows the same.
 Account has "Keep my phone calendar up to date", the private link. In the demo, open it as Priya Nair
 (priya.nair@example.com), with Leo and Ava.
@@ -520,8 +520,9 @@ The members' app is light or dark as the gym picks, in Settings, General: "The m
 shows the second time the app is opened.
 
 The staff app wears the `Gym` brand, on the web and the phone: `theme: "Gym"` in `product.ts`
-(the navy frame, the lime main action, round buttons, bold capital headings; light and dark, as
-each person chooses). The colours are in `design/tokens/tokens.css` (`[data-brand="Gym"]`); change
+(near black and off-white; buttons, counts and the "Next" card are near black with white words, and
+orange is only for small marks with no words: the open place, progress, focus, dots and icons; light
+and dark, as each person chooses). The colours are in `design/tokens/tokens.css` (`[data-brand="Gym"]`); change
 them there, then run `node design/tools/native-brands.mjs` for the phone, never in the app. A gym's own brand
 (`Ghetto Movement`) is its member app's and website's; the staff app never takes it, only its
 logo and accent ([ADR 1041](../../docs/adr/1041-a-clients-brand-and-the-pages-it-hosts-for-buyers.md),

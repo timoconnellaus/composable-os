@@ -346,5 +346,5 @@ const styles = StyleSheet.create({
     overflow: "hidden",
     backgroundColor: theme.color.surface,
   },
-  bar: { height: 6, borderRadius: 3, backgroundColor: theme.color.primary },
+  bar: { height: 6, borderRadius: 3, backgroundColor: theme.color.mark },
 });

@@ -28,6 +28,12 @@ const ROLES = {
   primary: "native-primary",
   onPrimary: "native-onprimary",
   primaryText: "native-primarytext",
+  mark: "mark",
+  markInk: "native-markink",
+  chart: "native-chart",
+  hero: "hero",
+  onHero: "hero-foreground",
+  heroMark: "hero-mark",
   child: "native-child",
   border: "native-border",
   buttonBorder: "native-buttonborder",
@@ -44,6 +50,7 @@ const ROLES = {
   chromeMuted: "native-chromemuted",
   chromeBorder: "native-chromeborder",
   chromeCurrent: "native-chromecurrent",
+  chromeCurrentText: "native-chromecurrenttext",
 };
 
 /** The rules of tokens.css in order: each selector with its declarations. */

@@ -30,7 +30,7 @@ export function Icon({
         tone === "muted"
           ? theme.color.muted
           : tone === "primary"
-            ? theme.color.primary
+            ? theme.color.mark
             : tone === "onPrimary"
               ? theme.color.onPrimary
               : tone === "danger"

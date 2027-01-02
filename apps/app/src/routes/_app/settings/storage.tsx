@@ -208,7 +208,7 @@ function SizeCard() {
                       ? "h-full bg-destructive"
                       : data.level === "warning"
                         ? "h-full bg-amber-500"
-                        : "h-full bg-primary"
+                        : "h-full bg-mark"
                   }
                   style={{ width: `${percent}%` }}
                 />
@@ -314,7 +314,7 @@ function RetentionCard({ form }: { form: ReturnType<typeof useRetentionForm> }) 
               <FieldLabel
                 key={c.value}
                 htmlFor={`retention-${c.value}`}
-                className="flex cursor-pointer items-start gap-3 rounded-md border p-3 font-normal has-[[data-state=checked]]:border-primary has-[[data-state=checked]]:bg-accent/50"
+                className="flex cursor-pointer items-start gap-3 rounded-md border p-3 font-normal has-[[data-state=checked]]:border-mark has-[[data-state=checked]]:bg-accent/50"
               >
                 <RadioGroupItem id={`retention-${c.value}`} value={c.value} className="mt-0.5" />
                 <span className="grid gap-1">
