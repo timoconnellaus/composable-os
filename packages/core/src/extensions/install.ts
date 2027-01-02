@@ -1231,6 +1231,7 @@ export async function installExtension(
     declared?.parts && Object.keys(declared.parts).length ? JSON.stringify(declared) : null;
   const partsJson = {
     declared: declaredJson,
+    declared_as_written: declaredJson,
     features: JSON.stringify(features),
     parts_on: JSON.stringify(on),
   };
@@ -1362,7 +1363,15 @@ export async function reconcileWaiting(
 ): Promise<void> {
   const rows = await ctx.db
     .selectFrom("core_extensions")
-    .select(["id", "source", "commit_oid", "declared", "features", "parts_on"])
+    .select([
+      "id",
+      "source",
+      "commit_oid",
+      "declared",
+      "declared_as_written",
+      "features",
+      "parts_on",
+    ])
     .where((eb) =>
       input.itself
         ? eb.or([eb("status", "=", "active"), eb("id", "=", input.pack)])
@@ -1375,7 +1384,9 @@ export async function reconcileWaiting(
   for (const row of rows) {
     let declared: ExtensionManifest;
     try {
-      declared = jsonColumn(row.declared as string) as ExtensionManifest;
+      declared = jsonColumn(
+        (row.declared_as_written ?? row.declared) as string,
+      ) as ExtensionManifest;
     } catch {
       continue;
     }

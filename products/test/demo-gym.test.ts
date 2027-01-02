@@ -3,6 +3,9 @@
 
 import { DEMO_SEED, demoSetupKeys, isFind, isRef } from "@composable-os/demo-data";
 import { describe, expect, it } from "vitest";
+import { JUNIORS } from "../gym/demo/family.ts";
+import { NEEDING } from "../gym/demo/needs.ts";
+import { AGED_SERIES, SERIES } from "../gym/demo/timetable.ts";
 import { DEMO_DATASETS, demoDataset } from "../src/built.ts";
 
 const options = {
@@ -69,6 +72,21 @@ describe("the demo gym", () => {
     for (const setUp of ["knowledge.section", "knowledge.helptopic", "content.category"]) {
       expect(objects).not.toContain(setUp);
     }
+  });
+
+  it("has no coach teaching two classes at once", () => {
+    // A coach's record could not be given their sign-in: the host refuses an account two shifts.
+    const weekly = [...SERIES, ...AGED_SERIES, ...NEEDING, JUNIORS].flatMap((c) =>
+      c.days.map((day) => {
+        const [hours = 0, minutes = 0] = c.time.split(":").map(Number);
+        const from = (day * 24 + hours) * 60 + minutes;
+        return { key: c.key, coach: c.coach, from, until: from + c.length };
+      }),
+    );
+    for (const a of weekly)
+      for (const b of weekly)
+        if (a !== b && a.coach === b.coach && a.from <= b.from)
+          expect(b.from, `${a.key} and ${b.key}, by ${a.coach}`).toBeGreaterThanOrEqual(a.until);
   });
 
   it("uses only fictional addresses", () => {

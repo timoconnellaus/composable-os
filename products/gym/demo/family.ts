@@ -26,7 +26,7 @@ export const LEO = "family:leo";
 export const AVA = "family:ava";
 
 /** The juniors' class, on its own: the rest of the demo's members are adults. */
-const JUNIORS = {
+export const JUNIORS = {
   key: "sat-juniors",
   days: [5],
   time: "09:30",
