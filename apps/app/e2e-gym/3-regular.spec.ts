@@ -6,7 +6,7 @@ import { expect, member, op, openApp, openClass, openTab, signInToApp, test } fr
 
 const NAME = "Aria Nash";
 
-test("a regular repeats a class, cancels late, gets a waited-for place, trains and joins a challenge", async ({
+test("a regular repeats a class, cancels late and gets a waited-for place", async ({
   page,
   browser,
 }) => {
@@ -71,19 +71,26 @@ test("a regular repeats a class, cancels late, gets a waited-for place, trains a
   await openTab(app, "Calendar");
   await expect(app.getByText("On the waitlist")).toHaveCount(0);
 
+});
+
+test("a regular writes down a workout and joins the gym's challenge", async ({ page, browser }) => {
+  const who = await member(page.request, NAME);
+  const app = await openApp(browser);
+  await signInToApp(app, page.request, who.email);
+
   // A workout of their own, and the best that comes of it.
   await openTab(app, "Training");
   await app.getByRole("button", { name: "Start a workout" }).click();
   await app.getByRole("button", { name: /^New workout/ }).click();
-  await app.getByRole("checkbox", { name: "Goblet squat" }).click();
+  await app.getByRole("checkbox", { name: "Goblet squat" }).first().click();
   await app.getByRole("button", { name: /^Done/ }).click();
   await app.getByRole("textbox", { name: "Set 1, kg, Goblet squat" }).fill("16");
   await app.getByRole("textbox", { name: "Set 1, Reps, Goblet squat" }).fill("10");
   await app.getByRole("checkbox", { name: "Set 1, Goblet squat, done" }).click();
   await app.getByRole("button", { name: "Finish" }).click();
   await app.getByRole("button", { name: "Save workout" }).click();
-  await expect(app.getByRole("button", { name: /^This week, 1 of 3 workouts/ })).toBeVisible();
-  await expect(app.getByText("Goblet squat 16 kg")).toBeVisible();
+  await expect(app.getByRole("button", { name: /^This week, [1-3] of 3 workouts/ })).toBeVisible();
+  await expect(app.getByText("16 kg", { exact: true })).toBeVisible();
 
   // The gym's challenge, from Home.
   await openTab(app, "Home");

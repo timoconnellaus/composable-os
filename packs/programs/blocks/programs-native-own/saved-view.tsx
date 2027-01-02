@@ -1,7 +1,7 @@
 // One of a member's workouts, before it is started (stage 143): one they keep to do again, or one
 // set up for a day. Its exercises, then Start, Change and Delete. Built from the shared phone
 // parts in the look of the agreed mock-up (.kim/mockups/gym/own-workouts, the Training screen's
-// "Your workouts"; ADR 1770). It holds no state: own-flow.tsx gives it its data.
+// "Kept to do again"; ADR 1770). It holds no state: own-flow.tsx gives it its data.
 import { t } from "@composable-os/pack-programs/messages";
 import { StyleSheet, View } from "react-native";
 import { ActionBar } from "../native-base/action-bar.tsx";
