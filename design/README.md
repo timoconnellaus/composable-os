@@ -127,12 +127,16 @@ Some phone roles have a value of their own, each for a reason:
   not for Tradies.
 - `dangerText`, `dangerSurface`, `successSurface`, `info`, `warning`: the web has no role for these.
   They are the same in every brand.
-- `child`: what is a child's in a parent's calendar: a dot and their name. Gym's dark one is lavender.
+- `chromeCurrentText`: the open tab's label. It is `slice-current`, except for Gym, whose orange is
+  too light for words on its white bar: there it is the words' own colour.
+- `child`: what is a child's in a parent's calendar: a dot and their name.
   The web's is `kind-violet`.
 - `scrim`: behind a phone sheet, 30% in light and 60% in dark. The web's `overlay` is 50%.
 
 What a customer's theme cannot change: the map's colours apart from the route, the status colours
-(`destructive`, `success`, the `kind-*` colours), and a logo, which is a picture.
+(`destructive`, `success`, the `kind-*` colours), and a logo, which is a picture. One exception: a
+brand whose own colour is close to the dark red sets `dark-destructive` and its three tints, so an
+error is never read as the brand. Gym does; every other brand keeps the default's.
 
 ## A product's theme
 
@@ -156,6 +160,9 @@ the default.
 - **The frame of the app** has its own roles, so a theme can darken it and leave the page light:
   `sidebar-*` and `sidebar-current` (the bar beside the open place), `topbar-*` and `slice-current`
   (the line under the open slice), and in the phone apps the `chrome` roles for the tab bar.
+- **The open place and what waits** have roles too: `tab-current` is the line under an open tab,
+  `side-count` and `side-count-foreground` the count beside an area of the side menu, and
+  `topbar-ring` the focus ring on the frame's colour.
 - **The dot beside a slice** is `attention`: the slice has something waiting. The warning box takes
   `warning-bg`, `warning-border` and `warning-foreground`. A screen has one warning colour (U49),
   the `destructive` red, and it marks one fact once: the row that needs the person. The dot is a
@@ -164,9 +171,12 @@ the default.
 - **A theme is more than colours.** It also sets the face, weight and case of a title and the
   corners: `heading-family`, `heading-weight`, `heading-case`, `button-radius` and `brand-radius-*`,
   for the web and the phone apps alike.
-- **The gym product's staff theme** is the `Gym` brand: a deep navy frame (`#0b1437`), acid lime
-  (`#c4f23a`, words on it navy) for the main action, and lavender (`#b8b5ff`) as the second colour.
-  Its `attention` is the lavender.
+- **The gym product's theme** is the `Gym` brand: near black (`#141414`), white and off-white
+  (`#f5f5f3`), with orange (`#ff6a33`, words on it near black) as the one accent. Orange fills the
+  main action, marks the open place, counts what waits and shows progress, and nothing else. On a
+  light ground it is never words (2.9 to 1 on white) or the focus ring, and never the only sign that
+  something is chosen. Warnings stay amber and errors red; the dark red is pinker than the other
+  brands', to stay clear of the orange.
 - **A client's brand** is named for the client: `Ghetto Movement` is the first gym's, used by its
   member app and website. The staff app never takes a client's brand. The gym themes are described
   in [`apps/gym/README.md`](apps/gym/README.md).

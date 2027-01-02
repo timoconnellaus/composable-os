@@ -80,7 +80,7 @@ describe("the tab bar's colours", () => {
   it("every brand's open tab and its other tabs read on that brand's bar, light and dark", () => {
     for (const [name, modes] of Object.entries(brands)) {
       for (const [mode, look] of Object.entries(modes)) {
-        expect(readsOn(look.chromeCurrent, look.chrome), `${name} ${mode} open tab`).toBe(true);
+        expect(readsOn(look.chromeCurrentText, look.chrome), `${name} ${mode} open tab`).toBe(true);
         expect(readsOn(look.chromeMuted, look.chrome), `${name} ${mode} other tabs`).toBe(true);
       }
     }

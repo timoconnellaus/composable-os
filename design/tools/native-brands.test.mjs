@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { productThemesOf } from "./native-brands.mjs";
+import { productThemesOf, resolve, rulesOf } from "./native-brands.mjs";
 
 const css = (of) => `:root { --a: 1px; }
 [data-brand="Clinic"] { --brand-of: "product"; --a: 2px; }
@@ -17,4 +18,69 @@ test("a comment or a second rule that names a brand adds none", () => {
 
 test("a brand that does not say whose it is, is refused", () => {
   assert.throws(() => productThemesOf(css("")), /One Company .* does not say whose it is/);
+});
+
+/** A colour's red, green and blue as light, 0 to 1. */
+const light = (hex) =>
+  [1, 3, 5].map((i) => {
+    const c = Number.parseInt(hex.slice(i, i + 2), 16) / 255;
+    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  });
+const contrast = (a, b) => {
+  const [x, y] = [a, b]
+    .map((hex) => light(hex).reduce((sum, c, i) => sum + c * [0.2126, 0.7152, 0.0722][i], 0))
+    .sort((m, n) => n - m);
+  return (x + 0.05) / (y + 0.05);
+};
+/** How far apart two colours look (OKLab, times 100). */
+const apart = (a, b) => {
+  const lab = (hex) => {
+    const [r, g, bl] = light(hex);
+    const [l, m, s] = [
+      0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * bl,
+      0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * bl,
+      0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * bl,
+    ].map(Math.cbrt);
+    return [
+      0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s,
+      1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s,
+      0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s,
+    ];
+  };
+  const [p, q] = [lab(a), lab(b)];
+  return 100 * Math.hypot(...p.map((v, i) => v - q[i]));
+};
+
+// What a brand's colours must do wherever a part draws them (design/README.md, A product's theme).
+const WORDS = [
+  ["foreground", "background"],
+  ["muted-foreground", "background"],
+  ["muted-foreground", "muted"],
+  ["primary-foreground", "primary"],
+  ["primary-ink", "background"],
+  ["destructive", "background"],
+  ["topbar-foreground", "topbar"],
+  ["topbar-muted-foreground", "topbar"],
+  ["side-count-foreground", "side-count"],
+  ["native-chromecurrenttext", "native-chrome"],
+  ["native-primarytext", "native-background"],
+];
+const MARKS = [
+  ["ring", "background"],
+  ["topbar-ring", "topbar"],
+];
+
+test("the Gym theme's words and focus rings are seen, and an error is not its orange", () => {
+  const rules = rulesOf(readFileSync(new URL("../tokens/tokens.css", import.meta.url), "utf8"));
+  for (const dark of [false, true]) {
+    const at = resolve(rules, "Gym", dark);
+    const where = dark ? "dark" : "light";
+    for (const [ink, ground] of WORDS) {
+      assert.ok(contrast(at(ink), at(ground)) >= 4.5, `${where}: ${ink} on ${ground}`);
+    }
+    for (const [mark, ground] of MARKS) {
+      assert.ok(contrast(at(mark), at(ground)) >= 3, `${where}: ${mark} on ${ground}`);
+    }
+    assert.ok(apart(at("destructive"), at("primary")) >= 9, `${where}: destructive and primary`);
+  }
 });

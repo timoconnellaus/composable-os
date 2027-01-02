@@ -44,6 +44,7 @@ const ROLES = {
   chromeMuted: "native-chromemuted",
   chromeBorder: "native-chromeborder",
   chromeCurrent: "native-chromecurrent",
+  chromeCurrentText: "native-chromecurrenttext",
 };
 
 /** The rules of tokens.css in order: each selector with its declarations. */

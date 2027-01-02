@@ -124,7 +124,7 @@ function TabsTrigger({
         <span
           data-slot="tabs-trigger-line"
           aria-hidden
-          className="h-0.5 w-full shrink-0 bg-foreground opacity-0 transition-opacity group-data-[state=active]/tabs-trigger:opacity-100 group-data-[orientation=vertical]/tabs:h-auto group-data-[orientation=vertical]/tabs:w-0.5"
+          className="h-0.5 w-full shrink-0 bg-tab-current opacity-0 transition-opacity group-data-[state=active]/tabs-trigger:opacity-100 group-data-[orientation=vertical]/tabs:h-auto group-data-[orientation=vertical]/tabs:w-0.5"
         />
       </>
     );

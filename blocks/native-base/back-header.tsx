@@ -105,7 +105,7 @@ const styles = StyleSheet.create({
   actionLabel: {
     fontSize: theme.font.body,
     fontWeight: "600",
-    // The brand's colour for words: a lime main colour cannot be read on white.
+    // The brand's colour for words: an orange main colour is too light for words on white.
     color: theme.color.primaryText,
     fontFamily: theme.font.family,
   },

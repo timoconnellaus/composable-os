@@ -223,7 +223,7 @@ export function AssistantPanel({ canApprove }: { canApprove: boolean }) {
           data-testid="assistant-panel"
         >
           <SheetHeader className="flex-row items-center gap-2 border-b px-4 py-3 pr-12">
-            <SparklesIcon className="size-4 text-primary" />
+            <SparklesIcon className="size-4 text-primary-ink" />
             <SheetTitle className="flex-1 truncate">{name}</SheetTitle>
             <SheetDescription className="sr-only">
               Ask {name} about this page, or to change records, dashboards and automations.
@@ -243,7 +243,7 @@ export function AssistantPanel({ canApprove }: { canApprove: boolean }) {
         className={cn("flex shrink-0 items-center gap-1 border-b px-4", SHELL_HEADER_HEIGHT)}
         data-testid="assistant-header"
       >
-        <SparklesIcon className="mr-1 size-4 text-primary" />
+        <SparklesIcon className="mr-1 size-4 text-primary-ink" />
         <h2 id={`${PANEL_ID}-title`} className="flex-1 truncate font-semibold text-foreground">
           {name}
         </h2>

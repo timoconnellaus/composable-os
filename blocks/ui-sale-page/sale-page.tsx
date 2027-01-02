@@ -87,7 +87,7 @@ export function SalePageStars({ stars, label }: { stars: number; label: string }
         <StarIcon
           key={n}
           aria-hidden
-          className={cn("size-4", n <= stars ? "fill-primary text-primary" : "text-border")}
+          className={cn("size-4", n <= stars ? "fill-primary-ink text-primary-ink" : "text-border")}
         />
       ))}
     </span>
@@ -169,7 +169,7 @@ export function SalePage({
               <ul className="flex flex-col gap-2">
                 {byTheEnd.map((line) => (
                   <li key={line} className="flex items-start gap-2 text-base">
-                    <CheckIcon aria-hidden className="mt-0.5 size-5 shrink-0 text-primary" />
+                    <CheckIcon aria-hidden className="mt-0.5 size-5 shrink-0 text-primary-ink" />
                     {line}
                   </li>
                 ))}

@@ -79,11 +79,12 @@ The top of the website is the shared part `SiteHeader`, in the client's brand.
 
 ## The themes
 
-- **Staff: the Gym brand, light and dark.** Deep navy (`#0b1437`) for the frame of the app and for words.
-  Acid lime (`#c4f23a`) fills the main action and marks the open place. Words on lime are navy,
-  13.8 to 1. Lime is never words on white (1.3 to 1); links and ticks take navy. Lavender
-  (`#b8b5ff`) is the second colour: the dot beside a slice, and as a tint the chosen row and the
-  count beside a heading.
+- **Staff: the Gym brand, light and dark.** White and off-white (`#f5f5f3`) with near black
+  (`#141414`) for words; in dark, the same two change places. Orange (`#ff6a33`) is the one accent:
+  it fills the main action, marks the open place, counts what waits and shows progress. Words on
+  orange are near black, 6.5 to 1. Orange is never words on white (2.9 to 1); links, ticks and the
+  focus ring take near black, and off-white in dark. The members' phone app wears it too, until a
+  gym has a brand of its own. It was navy, lime and lavender until 2027-01-02.
 - **Member: the Ghetto Movement brand, light and dark.** Black (`#0b0b0b`) and off-white
   (`#f5f4f0`), with purple under the main action. The purple is `#7a3df5`, the gym's own darker
   purple, with white words at 5.5 to 1. The website's `#8c52ff` reaches 4.4 to 1 under white, short

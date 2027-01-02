@@ -108,12 +108,16 @@ const styles = StyleSheet.create({
     borderTopWidth: 3,
     borderTopColor: "transparent",
   },
-  /** The tab shown: a line over it in the chrome's own colour, which a brand's bar may change. */
+  /** The tab shown: a line over it, and its icon, in the brand's mark. Its label is in words' colour. */
   tabCurrent: { borderTopColor: theme.color.chromeCurrent },
   label: {
     fontSize: theme.font.small,
     color: theme.color.chromeMuted,
     fontFamily: theme.font.family,
   },
-  current: { color: theme.color.chromeCurrent, fontFamily: theme.font.family, fontWeight: "600" },
+  current: {
+    color: theme.color.chromeCurrentText,
+    fontFamily: theme.font.family,
+    fontWeight: "600",
+  },
 });

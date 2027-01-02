@@ -94,6 +94,10 @@
   --topbar-field: var(--background);
   --topbar-field-border: var(--input);
   --slice-current: var(--foreground);
+  --topbar-ring: var(--slice-current);
+  --tab-current: var(--foreground);
+  --side-count: var(--topbar-foreground);
+  --side-count-foreground: var(--topbar);
   --sidebar-current: transparent;
   --attention: oklch(0.666 0.157 58.318);
   /* Roles the library's parts bind to (stage 95): hover and focus fills, the switch and tabs
@@ -234,6 +238,10 @@
   --color-topbar-field: var(--topbar-field);
   --color-topbar-field-border: var(--topbar-field-border);
   --color-slice-current: var(--slice-current);
+  --color-topbar-ring: var(--topbar-ring);
+  --color-tab-current: var(--tab-current);
+  --color-side-count: var(--side-count);
+  --color-side-count-foreground: var(--side-count-foreground);
   --color-sidebar-current: var(--sidebar-current);
   --color-attention: var(--attention);
   --color-button-outline-hover-bg: var(--button-outline-hover-bg);

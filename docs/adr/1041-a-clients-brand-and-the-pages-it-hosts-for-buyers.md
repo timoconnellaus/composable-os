@@ -115,3 +115,19 @@ client's brand, is as before.
 The note of 2026-12-11 said the phone is light, "as the phone has no dark choice yet". It has one now
 ([ADR 2011](2011-light-or-dark-is-the-gyms-choice.md)): `mobile.app.mode` says the look an app with a
 product's `theme` is built with, and an admin's choice in Settings, General takes over from it.
+
+## Amended 2027-01-02: the Gym theme is near black, off-white and orange
+
+The owner chose new colours for the gym product. The `Gym` brand keeps its name and its place in
+`products/gym/product.ts`, and its values change: near black, white and off-white, with orange as
+the one accent, in place of the navy frame, the lime main action and lavender. Headings are in sentence case and buttons have the default corner.
+
+- **Where orange goes is a rule, not a choice per screen:** the main action, the open place, the
+  count of what waits, and progress. It is too light for words on white (2.9 to 1), so links, ticks,
+  the open tab's label and the focus ring take the words' colour on a light ground.
+- **Four parts of the frame got a role of their own,** because one brand's accent is another's
+  ink: `tab-current`, `side-count` (with its words), `topbar-ring`, and the phone's
+  `chromeCurrentText`. Every other brand's value is what the part drew before.
+- **Errors stay apart from the brand.** The default dark red is close to this orange, so a brand may
+  set its own dark red, and Gym's is pinker. Warnings are the default amber.
+- **A client's own brand is unchanged,** and so are Tradies and the default look.

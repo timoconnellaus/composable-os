@@ -38,7 +38,7 @@ function Checklist({ lines, stateOf }: { lines: ChecklistLine[]; stateOf: Change
             {state === "failed" ? (
               <CircleAlertIcon className="mt-0.5 size-4 shrink-0" aria-hidden />
             ) : (
-              <CheckIcon className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden />
+              <CheckIcon className="mt-0.5 size-4 shrink-0 text-primary-ink" aria-hidden />
             )}
             <span className={cn("flex-1", state === "gone" && "text-muted-foreground")}>
               {line.words}

@@ -164,6 +164,8 @@ export const theme = {
     chromeMuted: product?.chromeMuted ?? base.muted,
     chromeBorder: product?.chromeBorder ?? base.border,
     chromeCurrent: product?.chromeCurrent ?? own.text,
+    /** The open tab's label: the mark's colour, or the brand's words where the mark is too light. */
+    chromeCurrentText: product?.chromeCurrentText ?? own.text,
   },
   /** The map's colours: the pins and markers, the route and its casing, the card over the map. */
   map: {
