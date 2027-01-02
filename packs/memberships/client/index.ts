@@ -70,6 +70,7 @@ type Io<T extends { input: z.ZodType; output: z.ZodType }> = {
   output: z.output<T["output"]>;
 };
 
+export * from "./follow.ts";
 export * from "./leaving.ts";
 export * from "./needs.ts";
 export * from "./passes.ts";

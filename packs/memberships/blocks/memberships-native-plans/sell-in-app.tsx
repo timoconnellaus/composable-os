@@ -49,6 +49,8 @@ export interface ForSale {
   detail?: string;
   /** The child of theirs it is for; left out: themselves. */
   personId?: string;
+  /** That child's name, for what is said once it is theirs. */
+  personName?: string | null;
 }
 
 export interface SellProps {
@@ -95,10 +97,19 @@ export function SellInApp({
   const signing = signingHooksOf(memberships);
   const [order, setOrder] = useState<string | null>(null);
 
-  const paid = () =>
-    onSaid(
-      t(what.once ? "gym.memberships.app.paid" : "gym.memberships.app.joined", { name: what.name }),
-    );
+  const paid = () => {
+    const { name, personName: who } = what;
+    if (who) {
+      onSaid(
+        t(what.once ? "gym.memberships.app.paidThem" : "gym.memberships.app.joinedThem", {
+          name,
+          who,
+        }),
+      );
+    } else {
+      onSaid(t(what.once ? "gym.memberships.app.paid" : "gym.memberships.app.joined", { name }));
+    }
+  };
 
   async function press() {
     if (busy) return;

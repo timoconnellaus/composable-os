@@ -453,6 +453,32 @@ it("staff on a person's page are told the plan's rule, and go past it with why",
   says("A pause is 8 weeks at most.");
 });
 
+it("staff on a person's page see what they gave without opening it again", async () => {
+  const refetch = vi.fn();
+  await mount(
+    <PersonHoldings
+      memberships={
+        {
+          ...hooks(pausing()),
+          useHoldings: () => ({ ...answered({ holdings: [] }), refetch }),
+          useSubscriptionsOf: () => answered({ items: [] }),
+          useGivePass: does("give"),
+          useVoidPass: does("void"),
+          useMovePass: does("move"),
+          useAddBirthDate: does("birthDate"),
+        } as unknown as MembershipsHooks
+      }
+      personId="per_1"
+      passTypes={[{ id: "rec_1", title: "Day pass" }]}
+    />,
+  );
+  await type("#give-pass-reason", "A friend of the gym");
+  await press("Give pass");
+  says("The pass is given.");
+  await act(async () => void (await new Promise((done) => setTimeout(done, 5))));
+  expect(refetch).toHaveBeenCalled();
+});
+
 describe("the lines", () => {
   const lines = (item: SubscriptionPausing, of = figures(3), options = {}) =>
     pauseLines(item, of, "AUD", options).map((l) => [l.key, l.label, l.note, l.value]);

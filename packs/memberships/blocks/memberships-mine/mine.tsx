@@ -51,6 +51,7 @@ import {
   pauseOffer,
   pausingNow,
   subscriptionStatus,
+  useHoldingsFollow,
   worksWhere,
 } from "@composable-os/pack-memberships/client";
 import { t } from "@composable-os/pack-memberships/messages";
@@ -109,6 +110,7 @@ export function MyMemberships({
   const plans = memberships.usePlans();
   const change = memberships.useChangePlan();
   const coolOff = memberships.useCoolOff();
+  useHoldingsFollow({ useEffect }, mine, subs.data?.items);
   const all = subs.data?.items ?? [];
   // The host's answer for each: offered or not, and a cooling off asked for.
   const cooling = memberships.useCoolingOff(all.map((sub) => sub.id));
@@ -446,7 +448,7 @@ export function MyMemberships({
   }
 
   return (
-    <section className="grid gap-4" aria-label="My memberships">
+    <section className="grid gap-4" aria-label={t("gym.memberships.mine.title")}>
       {mine.data.holdings.length ? null : <p>You have no membership or pass yet.</p>}
       <Holdings holdings={mine.data.holdings} oneToOnesHref={oneToOnesHref} />
       <MySubscriptions<MembershipSubscription>

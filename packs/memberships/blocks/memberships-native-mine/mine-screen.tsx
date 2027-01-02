@@ -39,6 +39,7 @@ import {
   pauseOffer,
   pausingNow,
   subscriptionStatus,
+  useHoldingsFollow,
   worksWhere,
 } from "@composable-os/pack-memberships/client";
 import { t } from "@composable-os/pack-memberships/messages";
@@ -79,9 +80,11 @@ export function MyMembershipsScreen({
   /** Opens the Cancel screen of this one: a new one each time they are sent here. */
   cancelOf?: { subscription: string } | undefined;
 }) {
-  const { data, isPending, error } = memberships.useMine();
+  const mine = memberships.useMine();
+  const { data, isPending, error } = mine;
   const free = data?.holdings.find((h) => bookOneToOneWords(h) !== null);
   const subs = memberships.useMySubscriptions();
+  useHoldingsFollow({ useEffect }, mine, subs.data?.items);
   const all = subs.data?.items ?? [];
   const cooling = memberships.useCoolingOff(all.map((sub) => sub.id));
   const statusOf = (id: string) => cooling.data?.items.find((c) => c.subscriptionId === id);
@@ -224,7 +227,7 @@ export function MyMembershipsScreen({
     );
   };
   return (
-    <Screen title="My memberships">
+    <Screen title={t("gym.memberships.mine.title")}>
       {isPending ? <PageSkeleton shape="list" label="your memberships" /> : null}
       {error ? <Text accessibilityRole="alert">We could not load your memberships.</Text> : null}
       {data ? (

@@ -262,7 +262,7 @@ test("a new member ends their membership in the cooling-off period and sees a fu
     const id = await joined(memberPage, origin, title);
     // The provider's paid period arrives: the host offers cooling off, with its last day.
     const card = memberPage
-      .getByRole("region", { name: "My memberships" })
+      .getByRole("region", { name: "Memberships and passes" })
       .locator("[data-slot=card]", { hasText: title })
       .filter({ has: memberPage.getByTestId("subscription-status") });
     await expect
@@ -287,11 +287,11 @@ test("a new member ends their membership in the cooling-off period and sees a fu
     });
     await card.getByRole("button", { name: "Cancel for a full refund" }).click();
     await expect(
-      memberPage.getByRole("region", { name: "My memberships" }).getByRole("status"),
+      memberPage.getByRole("region", { name: "Memberships and passes" }).getByRole("status"),
     ).toContainText("A full refund of");
     // The fake provider ends it and says so: the host shows it ended, with the refund owed.
     const ended = memberPage
-      .getByRole("region", { name: "My memberships" })
+      .getByRole("region", { name: "Memberships and passes" })
       .locator("[data-kind=cooled-off]", { hasText: title });
     await expect
       .poll(
@@ -355,7 +355,7 @@ test("a member who cooled off once is refused the second time, and told why", as
     const again = await joined(memberPage, origin, second);
     // The host refuses it: the block offers no button and says why.
     const card = memberPage
-      .getByRole("region", { name: "My memberships" })
+      .getByRole("region", { name: "Memberships and passes" })
       .locator("[data-slot=card]", { hasText: second })
       .filter({ has: memberPage.getByTestId("subscription-status") });
     await expect

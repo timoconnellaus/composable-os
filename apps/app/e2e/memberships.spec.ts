@@ -181,7 +181,7 @@ test("a member subscribes to a membership on the fake provider and sees their cl
             block("memberships-mine", "MyMemberships", { returnUrl: `${origin}/blocks` }),
           );
           return memberPage
-            .getByRole("region", { name: "My memberships" })
+            .getByRole("region", { name: "Memberships and passes" })
             .getByTestId("holding-left")
             .first()
             .textContent({ timeout: 10_000 })
@@ -190,7 +190,7 @@ test("a member subscribes to a membership on the fake provider and sees their cl
         { timeout: 60_000 },
       )
       .toBe("3 of 3 left this week");
-    const mine = memberPage.getByRole("region", { name: "My memberships" });
+    const mine = memberPage.getByRole("region", { name: "Memberships and passes" });
     await expect(mine.getByText(title).first()).toBeVisible();
     await expect(mine.getByTestId("subscription-status").first()).toContainText("Free until");
     await member.close();
@@ -227,7 +227,7 @@ test("a member buys a class pack and sees what it gives", async ({ page, browser
             block("memberships-mine", "MyMemberships", { returnUrl: `${origin}/blocks` }),
           );
           return memberPage
-            .getByRole("region", { name: "My memberships" })
+            .getByRole("region", { name: "Memberships and passes" })
             .locator("[data-kind=pass]", { hasText: title })
             .getByTestId("holding-left")
             .textContent({ timeout: 10_000 })
@@ -238,7 +238,7 @@ test("a member buys a class pack and sees what it gives", async ({ page, browser
       .toBe("5 of 5 left");
     await expect(
       memberPage
-        .getByRole("region", { name: "My memberships" })
+        .getByRole("region", { name: "Memberships and passes" })
         .getByText(/^Use by /)
         .first(),
     ).toBeVisible();
@@ -463,7 +463,7 @@ test("a member upgrades their plan on the web and holds the new plan once the pr
     await memberPage.goto(
       block("memberships-mine", "MyMemberships", { returnUrl: `${origin}/blocks` }),
     );
-    const mine = memberPage.getByRole("region", { name: "My memberships" });
+    const mine = memberPage.getByRole("region", { name: "Memberships and passes" });
     await mine.getByRole("button", { name: "Change plan" }).first().click();
     await choose(mine.getByLabel("Move to"), new RegExp(unlimited));
     await mine.getByRole("button", { name: "Change plan" }).first().click();
@@ -567,7 +567,7 @@ test("a member pauses their own membership for 3 weeks, and comes back early", a
     const memberPage = await member.newPage();
     await joined(memberPage, origin, title);
     const card = memberPage
-      .getByRole("region", { name: "My memberships" })
+      .getByRole("region", { name: "Memberships and passes" })
       .locator("[data-slot=card]", { hasText: title })
       .filter({ has: memberPage.getByTestId("subscription-status") });
     const mine = block("memberships-mine", "MyMemberships", { returnUrl: `${origin}/blocks` });

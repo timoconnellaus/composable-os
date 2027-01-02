@@ -447,7 +447,9 @@ export function pausingNow(
 /** What is left of the yearly limit, on the membership itself: once they can pause, or have. */
 export function pauseLeftNow(item: SubscriptionPausing | undefined): string | null {
   if (!item || !(item.pause || item.can)) return null;
-  return pauseLeft(item.terms, item.left, item.pause ? "now" : "offer");
+  // A pause they are in, or have planned, is used already: what is left is beside it.
+  const left = item.pause?.atEnd ? item.pause.atEnd.left : item.left;
+  return pauseLeft(item.terms, left, item.pause ? "now" : "offer");
 }
 
 /** What a member reads after staff said no; null when there is nothing. */
