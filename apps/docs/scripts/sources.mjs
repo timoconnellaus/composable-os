@@ -87,7 +87,8 @@ export function guides(root) {
 /** products/<id>/help/*.md by product: how a business that runs it sets it up, in their `order`. */
 export function productHelp(root) {
   const out = {};
-  for (const id of readdirSync(join(root, "products")).sort()) {
+  const products = join(root, "products");
+  for (const id of isDir(products) ? readdirSync(products).sort() : []) {
     const pages = markdownIn(root, `products/${id}/help`);
     if (pages.length) out[id] = pages;
   }
