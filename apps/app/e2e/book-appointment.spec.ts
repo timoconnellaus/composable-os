@@ -44,8 +44,8 @@ test("staff book a personal-training session, paid at the desk", async ({
   await op(page, "person.create", { givenName: "Ada", familyName: family });
 
   await open(page, "/x/bookings.appointment");
-  await page.getByRole("button", { name: "Book an appointment" }).first().click();
-  const dialog = page.getByRole("dialog", { name: "Book an appointment" });
+  await page.getByRole("button", { name: "Book a one to one" }).first().click();
+  const dialog = page.getByRole("dialog", { name: "Book a one to one" });
   await expect(dialog.getByText(/uses a session of a pass or membership/)).toBeVisible();
   // Nothing the booking itself works out: its end, its state, who booked it.
   for (const absent of [/^Ends/, /^State/, /^Booked by/]) {
@@ -58,7 +58,7 @@ test("staff book a personal-training session, paid at the desk", async ({
   await dialog.getByLabel(/^Starts/).fill(tomorrowAtTen());
   await choose(dialog.getByLabel(/^Staff member/), coach);
   await dialog.getByLabel(/^Paid at the desk/).check();
-  await dialog.getByRole("button", { name: "Book an appointment" }).click();
+  await dialog.getByRole("button", { name: "Book a one to one" }).click();
 
   // Booked by the tool: named after its service, an hour long, paid at the desk.
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(service);
