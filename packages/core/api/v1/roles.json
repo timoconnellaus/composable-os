@@ -562,7 +562,7 @@
     {
       "permission": "bookings:appointments",
       "pack": "bookings",
-      "label": "Appointments: book one-to-one sessions for clients, move, cancel and mark them, give a session back, give a session to another {term:staffmember}, and see any {term:staffmember}'s day. For a {term:staffmember} who manages the others' sessions.",
+      "label": "One to ones: book sessions for clients, move, cancel and mark them, give a session back, give a session to another {term:staffmember}, and see any {term:staffmember}'s day. For a {term:staffmember} who manages the others' sessions.",
       "restricted": false,
       "operations": [
         "x.bookings.answerCoachAsk",

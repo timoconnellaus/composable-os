@@ -340,7 +340,7 @@ const BEFORE: Record<string, Record<string, unknown>> = {
     agreements: {
       enter: ["booked"],
       inlineStep: true,
-      label: "Before an appointment",
+      label: "Before a one to one",
       person: "person",
       point: "appointment",
       suggests: ["waiver", "health", "guardian"],
@@ -375,7 +375,7 @@ const BEFORE: Record<string, Record<string, unknown>> = {
     byHand: {
       fields: ["person", "service", "startsAt", "staffMember", "room", "paidOtherwise", "note"],
       help: "One session with a {term:staffmember} for a client. It uses a session of a pass or membership they hold, unless they paid at the desk.",
-      label: "Book an appointment",
+      label: "Book a one to one",
       tool: {
         input: {
           note: "note",

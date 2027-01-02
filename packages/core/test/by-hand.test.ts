@@ -29,7 +29,7 @@ const MADE_BY_HAND: Record<string, string | { none: string }> = {
   "community.log": { none: "logged by whoever is in it, or a count put right (putCountRight)" },
   "community.profile": { none: "kept by the host's tools: rules read, and a pause" },
   "bookings.appointment":
-    "Book an appointment | person, service, startsAt, staffMember, room, paidOtherwise, note",
+    "Book a one to one | person, service, startsAt, staffMember, room, paidOtherwise, note",
   "bookings.ask": { none: "asked by the member on the class, answered on Today" },
   "bookings.booking": { none: "booked on the desk or by the member, within the class's rules" },
   "bookings.class":

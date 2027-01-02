@@ -128,7 +128,7 @@ const MOVES: Row[] = [
 const SIGNAL_WORDS: Record<string, string> = {
   "bookings.booked": "Class booked",
   "bookings.attended": "Class attended",
-  "bookings.appointmentBooked": "Appointment booked",
+  "bookings.appointmentBooked": "One to one booked",
   "memberships.started": "Membership started",
   "memberships.passStarted": "Pass started",
   "memberships.ended": "Membership ended",
@@ -791,7 +791,7 @@ describe("pipelines automations (test host)", () => {
     const booked = await happened(h, "bookings.appointmentBooked");
     expect(booked.error).toBeNull();
     expect(booked.undeclared).toEqual([]);
-    expect(cards(h)[0]).toMatchObject({ movedWhy: "Appointment booked" });
+    expect(cards(h)[0]).toMatchObject({ movedWhy: "One to one booked" });
     const pass = await happened(h, "memberships.passStarted");
     expect(pass.error).toBeNull();
     expect(pass.undeclared).toEqual([]);

@@ -2646,7 +2646,7 @@ export default defineExtension({
       // Booked by hand from its list (ADR 1052): the form calls bookAppointment, so the coach and
       // room must be free and it spends what the client holds, as the desk's booking does.
       byHand: {
-        label: "Book an appointment",
+        label: "Book a one to one",
         help: "One session with a {term:staffmember} for a client. It uses a session of a pass or membership they hold, unless they paid at the desk.",
         fields: ["person", "service", "startsAt", "staffMember", "room", "paidOtherwise", "note"],
         tool: {
@@ -3198,7 +3198,7 @@ export default defineExtension({
       // due before the client's appointment is booked.
       agreements: {
         point: "appointment",
-        label: "Before an appointment",
+        label: "Before a one to one",
         suggests: ["waiver", "health", "guardian"],
         enter: ["booked"],
         person: "person",
@@ -3501,8 +3501,8 @@ export default defineExtension({
       day: "class.startsAt",
     },
     appointmentBooked: {
-      label: "Appointment booked",
-      description: "A one-to-one appointment is booked for the person.",
+      label: "One to one booked",
+      description: "A one to one is booked for the person.",
       object: "appointment",
       person: "person",
       enters: ["booked"],
@@ -3856,7 +3856,7 @@ export default defineExtension({
     // Appointments' booking rules (stage 49), which a service's own values override.
     appointmentOpensDays: {
       type: "number",
-      label: "Appointments: booking opens (days before)",
+      label: "One to ones: booking opens (days before)",
       description: "Clients may book a one-to-one session this many days ahead.",
       default: 28,
       min: 0,
@@ -3866,7 +3866,7 @@ export default defineExtension({
     },
     appointmentClosesMinutes: {
       type: "number",
-      label: "Appointments: booking closes (minutes before)",
+      label: "One to ones: booking closes (minutes before)",
       description: "Clients may book a session until this many minutes before it (720: 12 hours).",
       default: 720,
       min: 0,
@@ -3876,7 +3876,7 @@ export default defineExtension({
     },
     appointmentLateMinutes: {
       type: "number",
-      label: "Appointments: late cancel from (minutes before)",
+      label: "One to ones: late cancel from (minutes before)",
       description:
         "A cancel this close to a session's start is late: the session is used, with no fee " +
         "(1,440: 24 hours). Staff can give it back.",
@@ -3889,7 +3889,7 @@ export default defineExtension({
     },
     appointmentReminderMinutes: {
       type: "number",
-      label: "Appointments: reminder (minutes before)",
+      label: "One to ones: reminder (minutes before)",
       description:
         "When someone booked for a one to one is sent a reminder (1,440: 24 hours). At most two " +
         "days before.",
@@ -3985,7 +3985,7 @@ export default defineExtension({
       "anyone; give a use back; mark sessions; see any day's classes and lists and every " +
       "{term:staffmember}'s day with its clients. For a {term:staffmember} who also works the desk.",
     "bookings:appointments":
-      "Appointments: book one-to-one sessions for clients, move, cancel and mark them, give a " +
+      "One to ones: book sessions for clients, move, cancel and mark them, give a " +
       "session back, give a session to another {term:staffmember}, and see any {term:staffmember}'s day. For a {term:staffmember} who " +
       "manages the others' sessions.",
   },

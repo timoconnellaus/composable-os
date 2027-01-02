@@ -46,7 +46,7 @@ export const WORDS: Record<string, string> = {
   "gym.adult.tickMissing": "Tick this to book",
   "gym.adult.under": "Under {age}",
   "gym.adult.watching": "Watching",
-  "gym.adult.whatYouNeed": "What you need",
+  "gym.adult.whatYouNeed": "Gear",
   "gym.adult.whoComes": "Which adult is coming with {name}?",
   "gym.adult.whoStays": "Who is staying with {name}?",
   "gym.adult.with": "{name}, with {adult}",
