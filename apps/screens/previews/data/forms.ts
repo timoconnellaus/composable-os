@@ -8,13 +8,11 @@ export const trialForm: Opened = {
   id: "rec_trial",
   version: 3,
   title: "Ask about a free trial",
+  intro: "Tell us a little about you and we'll be in touch.",
+  picture: { id: "med_rack", alt: "" },
+  sendLabel: "Ask for a trial",
   questions: {
     items: [
-      {
-        kind: "paragraph",
-        key: "intro",
-        content: [{ type: "text", text: "Tell us a little about you and we will be in touch." }],
-      },
       {
         kind: "text",
         key: "name",
@@ -47,7 +45,8 @@ export const trialForm: Opened = {
       },
     ],
   },
-  thanks: "Thanks, we will be in touch within a day.",
+  thanks: "We'll be in touch within a day.",
+  nextStep: true,
   anonymous: false,
   turnstile: true,
   shown: "v1.0000000000000.preview",
@@ -57,6 +56,9 @@ export const feedbackForm: Opened = {
   id: "rec_feedback",
   version: 1,
   title: "How was Morning HIIT?",
+  intro: null,
+  picture: null,
+  sendLabel: null,
   questions: {
     items: [
       {
@@ -75,8 +77,63 @@ export const feedbackForm: Opened = {
       { kind: "text", key: "why", label: "Anything to tell the coach?", long: true },
     ],
   },
-  thanks: "Thank you: your coach will read it.",
+  thanks: "Your coach will read it.",
+  nextStep: false,
   anonymous: false,
   turnstile: false,
   shown: null,
+};
+
+/** A gym's "Ask us anything": what, who and how to answer them, and offers asked as yes or no. */
+export const questionForm: Opened = {
+  id: "rec_question",
+  version: 1,
+  title: "Ask us anything",
+  intro: "We'll text you back within a day.",
+  picture: { id: "med_rack", alt: "" },
+  questions: {
+    items: [
+      {
+        kind: "choice",
+        key: "about",
+        label: "What's it about?",
+        options: ["Classes", "Memberships", "Private coaching", "Something else"],
+      },
+      { kind: "text", key: "message", label: "Your question", long: true, required: true },
+      {
+        kind: "text",
+        key: "name",
+        label: "Your name",
+        required: true,
+        map: { to: "person", field: "name" },
+      },
+      {
+        kind: "phone",
+        key: "mobile",
+        label: "Mobile",
+        required: true,
+        map: { to: "person", field: "phone" },
+      },
+      {
+        kind: "email",
+        key: "email",
+        label: "Email",
+        required: true,
+        map: { to: "person", field: "email" },
+      },
+      {
+        kind: "yesNo",
+        key: "offers",
+        label: "Want free trials and offers by text?",
+        required: true,
+        offers: true,
+      },
+    ],
+  },
+  sendLabel: "Send question",
+  thanks: "We'll text you back within a day.",
+  nextStep: true,
+  anonymous: false,
+  turnstile: false,
+  shown: "v1.0000000000000.preview",
 };

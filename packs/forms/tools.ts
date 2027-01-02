@@ -51,7 +51,16 @@ const openOutput = z.object({
   questions: z
     .object({ items: z.array(z.record(z.string(), z.unknown())) })
     .describe("The questions, in the platform's question schema, in order"),
+  intro: z.string().nullable().describe("A line under the title"),
+  picture: z
+    .object({ id: z.string(), alt: z.string() })
+    .nullable()
+    .describe("The form's picture, a media id to ask the media route for, with its words"),
+  sendLabel: z.string().nullable().describe("The send button's words; null for Send"),
   thanks: z.string().nullable().describe("The words to show once the answers are sent"),
+  nextStep: z
+    .boolean()
+    .describe("Once sent, offer what the page has to offer next (a free class), if it has one"),
   anonymous: z.boolean().describe("Nothing kept says who answered"),
   turnstile: z.boolean().describe("A Turnstile token must be sent with the answers"),
   shown: z.string().nullable().describe("Send back as `shown` with the answers"),
@@ -59,8 +68,8 @@ const openOutput = z.object({
 
 export const form = defineTool({
   description:
-    "A form by its address, as the caller may answer it now: its version, title, questions and " +
-    "thank-you words, whether it is anonymous, whether a Turnstile token is needed, and the " +
+    "A form by its address, as the caller may answer it now: its version, title, line, picture, " +
+    "questions, button and thank-you words, whether it is anonymous, whether a Turnstile token is needed, and the " +
     "host's token of when it was shown (send it back with the answers). A form that is not " +
     "open to the caller now (a draft, closed, not published, out of its dates, for signed-in " +
     "customers only, or no such address) is not found, the same answer whatever the reason. " +
@@ -94,6 +103,16 @@ export const form = defineTool({
   },
 });
 
+/** A picture field as a client draws it, or null: a version published before it had one has none. */
+function pictureOf(value: unknown): { id: string; alt: string } | null {
+  const picture = value as { media?: unknown; alt?: unknown } | null | undefined;
+  const id = text(picture?.media);
+  return id ? { id, alt: text(picture?.alt) ?? "" } : null;
+}
+
+/** A yes or no as published: a boolean, or 1 and 0. */
+const isOn = (value: unknown): boolean => value === true || value === 1;
+
 /** What `form` and `linkedForm` give a client to draw. */
 function drawn(open: OpenForm) {
   const questions = open.content.questions as { items: Record<string, unknown>[] } | undefined;
@@ -102,7 +121,11 @@ function drawn(open: OpenForm) {
     version: open.version,
     title: text(open.content.title),
     questions: { items: Array.isArray(questions?.items) ? questions.items : [] },
+    intro: text(open.content.intro),
+    picture: pictureOf(open.content.picture),
+    sendLabel: text(open.content.sendLabel),
     thanks: text(open.content.thanks),
+    nextStep: isOn(open.content.nextStep),
     anonymous: open.anonymous,
     turnstile: open.turnstile,
     shown: open.shown,

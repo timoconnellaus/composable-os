@@ -108,12 +108,38 @@ describe("the Forms pack (test host)", () => {
       id: "frm_1",
       version: 2,
       title: "Ask about a trial",
+      intro: null,
+      picture: null,
+      sendLabel: null,
+      nextStep: false,
       questions: opened.content.questions,
       thanks: "Thanks, we will be in touch.",
       anonymous: false,
       turnstile: true,
       shown: "v1.token",
     });
+  });
+
+  it("form: gives its line, picture, button words and offer as published, and nothing else of them", async () => {
+    const content = {
+      ...opened.content,
+      intro: "We'll text you back within a day.",
+      picture: { media: "med_1", alt: "The rack", focal: { x: 0.5, y: 0.5 } },
+      sendLabel: "Send question",
+      nextStep: true,
+      destination: "crm.lead",
+    };
+    const host = createTestHost(extension, {
+      operations: { "intake.open": () => ({ ...opened, content }) },
+    });
+    const out = await host.runTool("form", { slug: "ask" }, { caller: { kind: "public" } });
+    expect(out).toMatchObject({
+      intro: "We'll text you back within a day.",
+      picture: { id: "med_1", alt: "The rack" },
+      sendLabel: "Send question",
+      nextStep: true,
+    });
+    expect(JSON.stringify(out)).not.toMatch(/focal|crm\.lead/);
   });
 
   it("submit: passes the answers and the spam checks' tokens to the door, nothing more", async () => {

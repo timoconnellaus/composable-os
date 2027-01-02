@@ -1,7 +1,7 @@
 // The Forms pack's headless entry (stage 29 step 4): its plain functions, and its hooks over a
 // stand-in client and stand-in React. apps/runner/test/forms-page.test.ts drives the form page,
 // built on the same functions, against the real host.
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   answersFrom,
   asksForName,
@@ -17,6 +17,7 @@ import {
   type Questions,
   ratingValues,
   refusalOf,
+  sentWords,
   shownItems,
   takeLinkToken,
   type UseMutation,
@@ -65,6 +66,10 @@ const opened = (extra: Partial<OpenedForm> = {}): OpenedForm => ({
   id: "rec_form",
   version: 3,
   title: "Ask about a trial",
+  intro: null,
+  picture: null,
+  sendLabel: null,
+  nextStep: false,
   questions: questions as unknown as OpenedForm["questions"],
   thanks: "We will be in touch.",
   anonymous: false,
@@ -441,5 +446,94 @@ describe("hooks", () => {
     filler = render();
     expect(filler.refused).toBe(2);
     expect(filler.status).toBe("sent");
+  });
+
+  /** Ada's answers typed in, ready to send. */
+  const typed = (h: ReturnType<typeof harness>, form: OpenedForm, reopen?: () => unknown) => {
+    const render = () => h.render(() => h.hooks.useAnswer(form, { via: "site", reopen }));
+    const filler = render();
+    filler.set("name", ["Ada", "Lovelace"]);
+    filler.set("email", "ada@example.com");
+    filler.set("phone", "0491 570 006");
+    filler.set("terms", true);
+    return render;
+  };
+
+  it("says back what was typed once sent, and nothing on an anonymous form", async () => {
+    const h = harness();
+    const render = typed(h, opened());
+    expect(render().sent).toBeNull();
+    await render().send({ turnstileToken: "tt" });
+    expect(render().sent).toEqual({
+      firstName: "Ada",
+      phone: { label: "Phone", value: "0491 570 006" },
+      message: null,
+    });
+    const quiet = harness();
+    const anonymous = typed(quiet, opened({ anonymous: true }));
+    await anonymous().send({ turnstileToken: "tt" });
+    expect(anonymous()).toMatchObject({ status: "sent", sent: null });
+  });
+
+  it("opens a changed form again in its place, keeps what was typed, and waits before it goes", async () => {
+    vi.useFakeTimers();
+    try {
+      const h = harness();
+      const reopen = vi.fn(async () => ({ data: {} }));
+      const render = typed(h, opened(), reopen);
+      h.answers(async () => {
+        throw Object.assign(new Error("Open the form again"), {
+          name: "ApiError",
+          code: "tool_failed",
+          details: { code: "invalid_input", details: { rule: "intake_reload" } },
+        });
+      });
+      expect(await render().send({ turnstileToken: "tt" })).toBe(false);
+      expect(reopen).toHaveBeenCalledTimes(1);
+      expect(render().problem?.message).toContain("Here is the latest version of the form.");
+      expect(render().draft).toMatchObject({ name: ["Ada", "Lovelace"], phone: "0491 570 006" });
+      // The host takes a send within three seconds of a form being shown as a bot's.
+      h.answers(async () => ({ received: true }));
+      const sending = render().send({ turnstileToken: "t2" });
+      await vi.advanceTimersByTimeAsync(3_000);
+      expect(h.calls).toHaveLength(1);
+      await vi.advanceTimersByTimeAsync(1_000);
+      expect(await sending).toBe(true);
+      expect(h.calls).toHaveLength(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("says why when the form cannot be opened again, with the answers still there", async () => {
+    const h = harness();
+    const fails = (code: string, rule: string) =>
+      Object.assign(new Error("This form is closed"), {
+        name: "ApiError",
+        code: "tool_failed",
+        details: { code, details: { rule } },
+      });
+    const render = typed(h, opened(), async () => ({ error: fails("not_found", "intake") }));
+    h.answers(async () => {
+      throw fails("invalid_input", "intake_reload");
+    });
+    await render().send({ turnstileToken: "tt" });
+    expect(render()).toMatchObject({
+      status: "filling",
+      problem: { kind: "gone" },
+      draft: { email: "ada@example.com" },
+    });
+  });
+});
+
+describe("what the thank-you says back", () => {
+  it("only what they were asked and typed: a question no longer shown is not there", () => {
+    const form = opened();
+    expect(sentWords(form, {})).toEqual({ firstName: null, phone: null, message: null });
+    expect(sentWords(form, { before: true, where: "Here" })?.message).toEqual({
+      label: "Where?",
+      value: "Here",
+    });
+    expect(sentWords(form, { before: false, where: "Here" })?.message).toBeNull();
   });
 });

@@ -13,6 +13,7 @@
   "dependsOn": ["native-base"],
   "packages": {
     "@composable-os/client": "*",
-    "@composable-os/pack-forms": "*"
+    "@composable-os/pack-forms": "*",
+    "lucide-react-native": "*"
   }
 }

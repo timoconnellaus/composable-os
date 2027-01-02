@@ -9,7 +9,7 @@
     "x.forms.linkedForm",
     "x.forms.submitLinked"
   ],
-  "files": ["form.tsx", "in-account.tsx", "LICENSE"],
+  "files": ["form.tsx", "choices.tsx", "look.tsx", "in-account.tsx", "LICENSE"],
   "dependsOn": [
     "ui-button",
     "ui-input",
@@ -23,6 +23,7 @@
   ],
   "packages": {
     "@composable-os/client": "*",
-    "@composable-os/pack-forms": "*"
+    "@composable-os/pack-forms": "*",
+    "lucide-react": "1.67.0"
   }
 }

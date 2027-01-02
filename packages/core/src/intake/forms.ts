@@ -248,3 +248,33 @@ export async function openForms(
   }
   return out;
 }
+
+/**
+ * Whether a form this caller may answer now shows the media item (a form's own picture, its
+ * published version's): `public` when anyone may answer one that does, `customer` when only a
+ * signed-in customer may, else null. A draft, a closed form, one out of its dates, one answered by
+ * personal link or by staff: null, as the door gives nobody the form.
+ */
+export async function onAnOpenForm(
+  ctx: Pick<HandlerContext, "db" | "now">,
+  mediaId: string,
+  signedIn: boolean,
+): Promise<Exclude<Asker, "staff"> | null> {
+  const shows = await ctx.db
+    .selectFrom("core_published_media")
+    .select(["object_type", "record_id"])
+    .distinct()
+    .where("media_id", "=", mediaId)
+    .execute();
+  const forms = new Map<string, string[]>();
+  for (const { object_type, record_id } of shows) {
+    if (!formObjectOf(getObject(object_type))) continue;
+    forms.set(object_type, [...(forms.get(object_type) ?? []), record_id]);
+  }
+  for (const asker of signedIn ? (["public", "customer"] as const) : (["public"] as const)) {
+    for (const [object, ids] of forms) {
+      if ((await openForms(ctx, object, ids, asker)).size) return asker;
+    }
+  }
+  return null;
+}

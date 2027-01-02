@@ -3348,7 +3348,10 @@ checks travel with the send: the honeypot field, the host's shown-time token, an
 Turnstile widget (cos-app's optional `TURNSTILE_SITE_KEY`). The blocks, `forms-form` (web) and
 `forms-native-form` (native), render every question kind from the same headless entry, by address,
 by a link's token, or by a signed-in member's link id from Needs your attention (`linkedForm`,
-`submitLinked`); the app passes its own Turnstile widget. Page and blocks check the answers first
+`submitLinked`); the app passes its own Turnstile widget, where its pictures are served from
+(`mediaUrl`) and, for a form whose `nextStep` is on, what to draw under the thank-you (`next`:
+another pack's block with that pack's hooks, so Forms depends on none). `media.serve` gives the
+public a form's picture only while the form is published and open to anyone. Page and blocks check the answers first
 with the SDK's `checkAnswers` (exported alone as `@composable-os/sdk/questions`) and show the
 host's answer.
 

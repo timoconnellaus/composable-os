@@ -208,6 +208,72 @@ describe("a form found by its address", () => {
   });
 });
 
+describe("a form's own picture (#1496)", () => {
+  let width = 80;
+  const upload = async () => {
+    width += 1;
+    const bytes = new Uint8Array(33);
+    bytes.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 73, 72, 68, 82]);
+    new DataView(bytes.buffer).setUint32(16, width);
+    new DataView(bytes.buffer).setUint32(20, 60);
+    const media = { put: async () => {}, get: async () => null, delete: async () => {} };
+    const ctx = context(admin, { media, upload: { bytes } } as never);
+    return (await invoke("media.upload", { name: "rack.png", alt: "The rack" }, ctx)).id;
+  };
+  const serve = (id: string, who: CustomerPrincipal | PublicPrincipal) =>
+    call("media.serve", { id }, outside(who, { clock: () => later(1) }));
+  const change = async (id: string, values: Record<string, unknown>) => {
+    await invoke("record.update", { object: FORM, id, values }, context(admin));
+  };
+
+  it("is served to whoever may answer the form now, and to nobody once it is closed", async () => {
+    const id = await upload();
+    const form = await makeForm();
+    expect(await serve(id, PUBLIC)).toMatchObject({ ok: false, error: { code: "not_found" } });
+    // On a draft only: nobody's yet.
+    await change(form.id, { picture: { media: id, alt: "The rack" } });
+    expect(await serve(id, PUBLIC)).toMatchObject({ ok: false, error: { code: "not_found" } });
+    await invoke("record.publish", { object: FORM, id: form.id }, context(admin));
+    expect(await serve(id, PUBLIC)).toMatchObject({ ok: true, value: { public: true } });
+    await change(form.id, { status: "closed" });
+    expect(await serve(id, PUBLIC)).toMatchObject({ ok: false, error: { code: "not_found" } });
+  });
+
+  it("of a form for signed-in customers is theirs, never the public's", async () => {
+    const id = await upload();
+    await makeForm({ answeredBy: "customers", picture: { media: id, alt: "" } });
+    expect(await serve(id, PUBLIC)).toMatchObject({ ok: false, error: { code: "not_found" } });
+    expect(await serve(id, member)).toMatchObject({ ok: true, value: { public: false } });
+  });
+
+  it("of a form answered by personal link or by staff is nobody's outside", async () => {
+    for (const answeredBy of ["links", "staff"]) {
+      const id = await upload();
+      await makeForm({ answeredBy, picture: { media: id, alt: "" } });
+      for (const who of [PUBLIC, member]) {
+        expect(await serve(id, who), answeredBy).toMatchObject({
+          ok: false,
+          error: { code: "not_found" },
+        });
+      }
+    }
+  });
+});
+
+describe("offers asked as yes or no (#1496)", () => {
+  it("left unanswered, nothing is sent: it is never kept as a no or a yes", async () => {
+    const items = [
+      ...questions().items,
+      { kind: "yesNo", key: "offers", label: "Offers by text?", required: true, offers: true },
+    ];
+    const { slug } = await makeForm({ questions: { items } });
+    const email = `${unique("visitor")}@example.com`;
+    const sent = await send(PUBLIC, slug, { email });
+    expect(sent).toMatchObject({ ok: false, error: { code: "invalid_input" } });
+    expect(JSON.stringify(sent)).toContain("offers");
+  });
+});
+
 describe("a submission to the Forms pack's form", () => {
   it("is titled after its form, keeps the rating and marks a ticked 'keep me updated'", async () => {
     const form = await makeForm({ title: unique("Trial") });

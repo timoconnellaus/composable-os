@@ -142,6 +142,50 @@ export function FreeClass({
   );
 }
 
+/**
+ * The free class as an offer on another page (under a form's thank-you): one button to the page
+ * that has `FreeClass`. Nothing at all unless a class can be had: free classes off, none with a
+ * place, someone who has had theirs, still loading or an answer that did not come.
+ */
+export function FreeClassOffer({
+  bookings,
+  url,
+  picture,
+}: {
+  bookings: Pick<Hooks, "useFreeClasses">;
+  /** Where `FreeClass` is. */
+  url: string;
+  /** Drawn on a phone; on a computer the page it is on already has its picture beside it. */
+  picture?: string | null;
+}) {
+  const { data } = bookings.useFreeClasses({});
+  if (!data?.on || !data.mine || !data.classes.length) return null;
+  return (
+    <section className="grid gap-4 rounded-2xl bg-muted p-5" aria-labelledby="free-class-offer">
+      <div className="grid gap-1">
+        <h2 id="free-class-offer" className="text-xl font-semibold">
+          Want to try a class first?
+        </h2>
+        {/* Kept to some postcodes, it may not be free for them: the free class's page asks. */}
+        {data.asks.postcode ? null : <p>Your first one is free. No card needed.</p>}
+      </div>
+      {picture ? (
+        <img
+          src={picture}
+          alt=""
+          className="aspect-3/2 w-full rounded-lg object-cover lg:hidden"
+          onError={(e) => {
+            e.currentTarget.style.display = "none";
+          }}
+        />
+      ) : null}
+      <Button asChild className="h-12 w-full text-base">
+        <a href={url}>Pick a free class</a>
+      </Button>
+    </section>
+  );
+}
+
 /** They have had theirs. */
 function Been({ plansUrl }: { plansUrl: string | undefined }) {
   return (

@@ -21,6 +21,10 @@ const form = (extra: Partial<OpenedForm> = {}): OpenedForm => ({
   id: "rec_form",
   version: 2,
   title: "Ask about a trial",
+  intro: null,
+  picture: null,
+  sendLabel: null,
+  nextStep: false,
   questions: {
     items: [
       { kind: "text", key: "name", label: "Your name", required: true },
@@ -136,6 +140,16 @@ describe("a form's own page", () => {
     expect(response.headers.get("x-frame-options")).toBe("DENY");
     expect(response.headers.get("cache-control")).toBe("no-store");
     expect(response.headers.get("set-cookie")).toBeNull();
+  });
+
+  it("shows the form's own line and button words, as text, else Send", async () => {
+    const own = client(form({ intro: "We reply <within> a day.", sendLabel: "Send question" }));
+    const html = await (await get("/f/ask-about-a-trial", own.api)).text();
+    expect(html).toContain("We reply &lt;within&gt; a day.");
+    expect(html).toContain(">Send question</button>");
+    const plain = await (await get("/f/ask-about-a-trial", client(form()).api)).text();
+    expect(plain).toContain(">Send</button>");
+    expect(plain).not.toContain('class="intro"');
   });
 
   it("says a form not open the same whatever the reason", async () => {

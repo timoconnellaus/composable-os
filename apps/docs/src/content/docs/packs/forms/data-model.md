@@ -28,10 +28,14 @@ Questions the business asks, published as versions: an enquiry, a sign-up, a sur
 | Field | Type | Label | Required | Details | Description |
 | --- | --- | --- | --- | --- | --- |
 | `title` | `text` | Title | yes |   |   |
+| `intro` | `text` | Line under the title |   |   | Shown before the questions, e.g. when you will reply. |
+| `picture` | `image` | Picture |   |   | Shown with the title on your website. A form needs none. |
 | `slug` | `slug` | Address |   | a person's to change | How a link or a QR code names the form. Made from the title. Changed after publishing, the old address still finds the form. |
 | `kind` | `select` | Kind |   | one of `enquiry`, `signup`, `survey`, `feedback`, `staff`; default `"enquiry"` | What the form is for. A staff form (an incident report) is answered by staff only: set who may answer to Staff. |
 | `questions` | `document` | Questions |   |   | What the form asks. No health questions, signatures or waivers: those are agreements. |
 | `thanks` | `longText` | Thank-you words |   |   | Shown once the answers are sent. |
+| `sendLabel` | `text` | Button words |   |   | On the button that sends the answers. Left empty, it says Send. |
+| `nextStep` | `boolean` | Offer something next |   |   | Under the thank-you words, your website offers what comes next, such as a free class. Nothing shows when you have none to offer. |
 | `answeredBy` | `select` | Who may answer |   | one of `public`, `customers`, `links`, `staff`; default `"public"` | Read from the version published: a change counts once it is published. |
 | `anonymous` | `boolean` | Anonymous |   |   | Keeps no link to whoever answers: no person, no account, no receipt and no record made elsewhere. It cannot ask for an email that fills in a person. |
 | `destination` | `text` | Also make |   |   | A record of another pack each answer also makes, named as &lt;pack&gt;.&lt;object&gt;. Only an installed pack whose record takes a form's answers can be named (a job: jobs.job); never on an anonymous form. |
@@ -89,8 +93,12 @@ Questions the business asks, published as versions: an enquiry, a sign-up, a sur
   "publishable": {
     "content": [
       "title",
+      "intro",
+      "picture",
       "questions",
+      "sendLabel",
       "thanks",
+      "nextStep",
       "answeredBy",
       "anonymous",
       "destination"

@@ -25,6 +25,7 @@ import { mediaObject } from "../fields/media.ts";
 import type { ObjectDefinition } from "../fields/types.ts";
 import { filterSchema } from "../filter.ts";
 import { newId } from "../ids.ts";
+import { onAnOpenForm } from "../intake/forms.ts";
 import { LIST_MAX_LIMIT, sortSchema } from "../list.ts";
 import { defineOperation, type HandlerContext } from "../operation.ts";
 import { MEDIA_PREFIX, mediaDimensions, servedWidth } from "../records/media.ts";
@@ -459,8 +460,9 @@ export const mediaServe = defineOperation({
   description:
     "Whether the caller may be served one picture or downloadable file, and at what width: " +
     "staff any live one; a customer or the public only one that a published record they may " +
-    "read shows in a part they may read. Anything else is not found, and so is a video (it " +
-    "plays with media.play). The media route (`/api/media/<id>`) streams it. Read-only.",
+    "read shows in a part they may read, or a form they may answer now. Anything else is not " +
+    "found, and so is a video (it plays with media.play). The media route (`/api/media/<id>`) " +
+    "streams it. Read-only.",
   input: z.object({
     id: mediaId,
     width: z.number().int().min(1).max(10_000).optional().describe("The width asked for"),
@@ -503,6 +505,10 @@ export const mediaServe = defineOperation({
     if (caller.kind === "customer" && (await onAPerk(ctx.db, caller.personId, input.id, ctx.now))) {
       return answer(false);
     }
+    // A form's own picture, while it takes answers from them (ADR 0728): nobody outside reads a
+    // form's record, so the door says whether they are given the form it is on.
+    const form = await onAnOpenForm(ctx, input.id, caller.kind === "customer");
+    if (form) return answer(form === "public");
     throw notServed();
   },
 });

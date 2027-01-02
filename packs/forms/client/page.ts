@@ -251,6 +251,8 @@ const STYLE = `
 body { margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.5 system-ui, sans-serif; }
 main { max-width: 40rem; margin: 0 auto; padding: 2rem 1rem 4rem; }
 h1 { font-size: 1.75rem; line-height: 1.25; margin: 0 0 1.5rem; }
+h1:has(+ .intro) { margin-bottom: 0.5rem; }
+.intro { margin: 0 0 1.5rem; }
 h2 { font-size: 1.25rem; margin: 1.5rem 0 0.5rem; }
 .q { margin: 0 0 1.5rem; border: 0; padding: 0; min-width: 0; }
 .q > label, .q > legend { display: block; font-weight: 600; margin-bottom: 0.25rem; padding: 0; }
@@ -610,7 +612,8 @@ function formPageOf(d: Drawn): Promise<Response> {
     turnstile && !canCheck
       ? `<p class="note" role="note">This form cannot be sent from this page just now. Please try again later.</p>`
       : "";
-  const body = `<h1>${esc(title)}</h1>
+  const intro = d.opened.intro ? `\n<p class="intro">${esc(d.opened.intro)}</p>` : "";
+  const body = `<h1>${esc(title)}</h1>${intro}
 ${summary}${cannotCheck}
 <form method="post" action="${esc(d.action)}" data-form>
 ${hidden}
@@ -622,7 +625,7 @@ ${
 <noscript><p class="note">This form needs JavaScript for its spam check.</p></noscript>`
     : ""
 }
-<p><button type="submit">Send</button></p>
+<p><button type="submit">${esc(d.opened.sendLabel ?? "Send")}</button></p>
 </form>`;
   return page(d.problem || faults.length ? 422 : 200, title, body, { turnstile: canCheck });
 }

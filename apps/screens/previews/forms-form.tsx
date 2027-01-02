@@ -5,6 +5,7 @@ import {
 } from "@composable-os/pack-forms/client";
 import { FormBlock } from "../../../packs/forms/blocks/forms-form/form.tsx";
 import { fakeClient, react } from "../src/fake.ts";
+import { pictureUrl } from "./data/content.ts";
 import { trialForm } from "./data/forms.ts";
 
 const forms = createFormsHooks(
@@ -22,10 +23,16 @@ function Turnstile() {
   );
 }
 
-export const width = 640;
-
 export default function Preview() {
-  return <FormBlock forms={forms} slug="ask-about-a-trial" Turnstile={Turnstile} />;
+  return (
+    <FormBlock
+      forms={forms}
+      slug="ask-about-a-trial"
+      business="Kestrel Lane Gym"
+      mediaUrl={pictureUrl}
+      Turnstile={Turnstile}
+    />
+  );
 }
 
 /** The visitor has started: their name and email typed. */

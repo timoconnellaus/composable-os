@@ -135,7 +135,12 @@ buttons, fields, lists, sheets, or a pack's screens. Blocks ship inside the plat
    useMutation, useState }, api)` from `@composable-os/pack-forms/client`; give `FormBlock` (or
    `FormScreen`) the form's address, and for a public form pass the app's Turnstile widget as
    `Turnstile` (for example `@marsidev/react-turnstile` with the site key of the app's hostname,
-   its `onSuccess` calling the block's `onToken`): the block loads no script of its own. A
+   its `onSuccess` calling the block's `onToken`): the block loads no script of its own. For a
+   form with a picture pass `mediaUrl` (on the web `(id, width) => "/api/media/" + id + "?w=" +
+   width`, through the same `mediaRoute`; in the app `mediaUrlFor({ hostUrl })`), and on the web
+   `business`, its name over the title. `next={() => …}` is drawn under the thank-you when the
+   form's `nextStep` is on: a site with Bookings passes `<FreeClassOffer bookings={bookings}
+   url="/free-class" />` from its `bookings-free-class` block. A
    member's form from Needs your attention (`form_to_fill`, whose `link` is the link's id) is
    `LinkedFormBlock` (`LinkedFormScreen` in the app) with that `linkId`: pass My account's shell
    (`web-account`, `native-account`) an `onFillForm(linkId)` that opens it. A page that shows

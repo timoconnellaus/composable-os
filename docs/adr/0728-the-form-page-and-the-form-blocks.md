@@ -132,3 +132,19 @@ that opens `LinkedFormBlock` with that id) was tried in the platform's own devel
 (`/blocks`): its `onFillForm` mounts the block that exports `LinkedFormBlock` with the link's id,
 found by its export so the page names no pack. It holds as written. Test:
 `apps/app/e2e/my-account.spec.ts` (a member fills in a form they were asked to).
+
+## Amended 2027-01-02: a picture, the business's words, and what comes next
+
+- A form has four more published fields: `intro` (a line under the title), `picture`, `sendLabel`
+  (the button's words) and `nextStep` (off by default). `intake.open`'s answer carries them.
+- **The picture's reach.** A form has no public half, so its picture was not served to a visitor.
+  `media.serve` now also serves a picture of the live version of a form that is published, open
+  and open to anyone. A closed, staff, customers-only or links-only form's picture is not served
+  to the public.
+- **The page stays plain.** `/f/<slug>` shows the line and the button's words. It loads no
+  picture, as its content policy allows none.
+- **`next`, a slot.** What to offer after a send is often another pack's (a free class). Forms
+  depends on no pack, so the page that mounts the block passes it, with the other pack's hooks.
+  The other block decides whether it has anything to show.
+- **A send that is not taken keeps what was typed.** When the form changed or its time ran out,
+  the block opens it again in place and keeps the answers.
