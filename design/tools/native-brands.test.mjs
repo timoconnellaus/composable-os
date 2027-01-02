@@ -91,6 +91,12 @@ test("the Gym theme's words and marks are seen, and no words sit on its orange",
       assert.ok(contrast(at(mark), at(ground)) >= 3, `${where}: ${mark} on ${ground}`);
     }
     assert.ok(apart(at("destructive"), at("mark")) >= 9, `${where}: destructive and mark`);
+    assert.ok(apart(at("chart-1"), at("mark")) >= 9, `${where}: chart and mark`);
+    // A bar's track and a pressed row are a step darker than the page. The bar's count or the
+    // row's name is always in words beside it, so the mark has a lower floor there.
+    for (const ground of ["border", "accent"]) {
+      assert.ok(contrast(at("mark"), at(ground)) >= 2.5, `${where}: mark on ${ground}`);
+    }
     // The owner's rule of 2027-01-02: what carries words is black, white or grey, never the orange.
     for (const fill of ["primary", "side-count", "hero", "sidebar-primary", "topbar-primary"]) {
       const [r, g, b] = [1, 3, 5].map((i) => Number.parseInt(at(fill).slice(i, i + 2), 16));
@@ -115,5 +121,16 @@ test("a brand that sets no mark or lead card keeps its own fill there", () => {
         assert.equal(at(role), at(was), `${brand}, ${dark ? "dark" : "light"}: ${role}`);
       }
     }
+  }
+});
+
+test("a client's own website has every mark and lead card colour the shared parts use", () => {
+  const css = readFileSync(
+    new URL("../../templates/client/apps/web/src/styles.css", import.meta.url),
+    "utf8",
+  );
+  for (const role of ["mark", "mark-ink", "tab-current", "hero", "hero-foreground", "hero-mark"]) {
+    assert.match(css, new RegExp(`^ {2}--${role}: `, "m"), role);
+    assert.ok(css.includes(`  --color-${role}: var(--${role});`), `--color-${role}`);
   }
 });

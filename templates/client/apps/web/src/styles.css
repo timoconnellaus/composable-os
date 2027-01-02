@@ -44,6 +44,16 @@
   /* The brand's colour as words: links. Give it a darker one when --primary is hard to read on
      the page (a lime, a yellow). */
   --primary-ink: var(--primary);
+  /* A small mark with no words on it: a progress bar, a dot, a chosen edge. --mark-ink is the same
+     where it must be seen on the page. Give both an accent when --primary is black or white. */
+  --mark: var(--primary);
+  --mark-ink: var(--primary-ink);
+  /* The line at the open tab. */
+  --tab-current: var(--foreground);
+  /* A banner that leads the page, its words, and the small words above its title. */
+  --hero: var(--primary);
+  --hero-foreground: var(--primary-foreground);
+  --hero-mark: var(--primary-foreground);
   --secondary: oklch(0.97 0 0);
   --secondary-foreground: oklch(0.205 0 0);
   --muted: oklch(0.97 0 0);
@@ -80,6 +90,12 @@
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
   --color-primary-ink: var(--primary-ink);
+  --color-mark: var(--mark);
+  --color-mark-ink: var(--mark-ink);
+  --color-tab-current: var(--tab-current);
+  --color-hero: var(--hero);
+  --color-hero-foreground: var(--hero-foreground);
+  --color-hero-mark: var(--hero-mark);
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);
   --color-muted: var(--muted);

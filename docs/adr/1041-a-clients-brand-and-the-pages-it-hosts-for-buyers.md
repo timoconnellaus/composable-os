@@ -126,7 +126,8 @@ a small accent, in place of the navy frame, the lime main action and lavender. H
   buttons and turned them down. So whatever carries a word, a number or a tick is near black with
   white on it (in dark, off-white with near black), and orange is for small marks with no words: the
   open place, progress, focus, a chosen edge, dots and icons. It is words only on the dark "Next"
-  card. On a light ground the marks are a slightly deeper orange, so they reach 3 to 1 on white.
+  card. On a light ground the marks are a slightly deeper orange, so they reach 3 to 1 on white
+  (2.5 to 1 on a progress bar's grey track, where the count is always in words beside it).
 - **The fill and the accent are two roles,** `primary` and `mark` (with `mark-ink`), and the lead card
   has its own, `hero`. Until now `primary` was both, which is right only for a brand whose fill is its
   accent. A theme that does not set them draws what it drew before.
@@ -135,4 +136,10 @@ a small accent, in place of the navy frame, the lime main action and lavender. H
   brand's value is what the part drew before.
 - **Errors stay apart from the brand.** The default dark red is close to this orange, so a brand may
   set its own dark red, and Gym's is pinker. Warnings are the default amber.
-- **A client's own brand is unchanged,** and so are Tradies and the default look.
+- **A client's own brand, Tradies and the default look keep their values.** Words that were drawn in a
+  fill or attention colour now take the word colour made for them, in every theme, because they
+  could not be read on a light ground: the attention lines on a class card, the assistant's sparkle
+  and links in rich text on the phone.
+- **A client's own website defines the new roles in its stylesheet** (`templates/client`), each equal
+  to its main colour. A site made earlier adds them when it updates its blocks (`add-block` skill).
+- **Charts are indigo, not orange,** so a bar of data is never taken for a mark.

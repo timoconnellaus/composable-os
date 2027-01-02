@@ -576,8 +576,8 @@
   --brand-radius-card: var(--corner-12);
   --section-head-size: var(--text-16);
   --brand-image: "none";
-  --light-chart-1: var(--orange-500);
-  --dark-chart-1: var(--orange-410);
+  --light-chart-1: var(--indigo-500);
+  --dark-chart-1: var(--indigo-400);
   --light-mark: var(--orange-420);
   --dark-mark: var(--orange-410);
   --light-mark-ink: var(--orange-420);

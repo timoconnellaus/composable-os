@@ -187,7 +187,7 @@ the default.
   with near black on it, and the lead card is a raised dark grey (`#2a2a28`). Orange is for marks with
   no words on them: the open place, progress, focus, a chosen edge, a dot, an icon. It is words only
   on the lead card, and there it is `#ff7a40`. On a light ground the marks are `#f85616`, because
-  `#ff6b2c` is 2.8 to 1 on white and a mark must reach 3. Warnings stay amber and errors red; the
+  `#ff6b2c` is 2.8 to 1 on white and a mark must reach 3 on the page (2.5 on a progress bar's grey track, where the count is in words beside it). Charts are indigo. Warnings stay amber and errors red; the
   dark red is pinker than the other brands', to stay clear of the orange.
 - **A client's brand** is named for the client: `Ghetto Movement` is the first gym's, used by its
   member app and website. The staff app never takes a client's brand. The gym themes are described

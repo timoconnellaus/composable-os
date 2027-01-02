@@ -48,7 +48,11 @@ buttons, fields, lists, sheets, or a pack's screens. Blocks ship inside the plat
    dev dependencies), or the list is drawn with no background. Links and
    link buttons take `--primary-ink`, the brand's colour as words (`--primary` unless that is hard to
    read on the page), with its `--color-primary-ink` line: an app made before 2026-12-25 adds both
-   from the template, or its links are drawn as plain text. The native blocks take their look from
+   from the template, or its links are drawn as plain text. Progress bars, dots, chosen edges, the
+   open tab's line and the sale page's banner take `--mark`, `--mark-ink`, `--tab-current`, `--hero`,
+   `--hero-foreground` and `--hero-mark`, each with its `--color-*` line: an app made before
+   2027-01-03 adds all six pairs from the template before it updates a block, or those parts are
+   drawn with no colour. The native blocks take their look from
    `native-base/theme.ts`: every text, spinner and surface reads its colours, and a dark brand
    background takes the base layer's dark set. When you change a copied native block, write its text with
    `native-base/text.tsx`'s `Text` (or a style with `color: theme.color.*`), never a bare React
