@@ -3,6 +3,7 @@
 //   - answers to an enquiry form make one card on a pipeline whose first step waits for them, and
 //     the same form sent again makes no second;
 //   - a survey, and answers kept as spam, make none; answers a person says aren't spam do;
+//   - a card's question (issue 1497) is their latest words, from the version they answered;
 //   - someone who hasn't joined and writes in the app for the first time gets a card too.
 import {
   type ActingUser,
@@ -140,6 +141,63 @@ describe("an enquiry puts itself on the board", () => {
     await run("x.forms.notSpam", { submissionId: sent });
     expect(await cards()).toHaveLength(before + 1);
   }, 60_000);
+
+  it("says what each person last asked, from the version of the form they answered", async () => {
+    const asks = {
+      items: [
+        ...questions.items,
+        { kind: "text", key: "ask", label: "Anything to ask?", long: true },
+      ],
+    };
+    const { id: formId } = await run<{ id: string }>("record.create", {
+      object: "forms.form",
+      values: { title: unique("Ask us"), kind: "enquiry", questions: asks, answeredBy: "staff" },
+    });
+    await run("record.update", { object: "forms.form", id: formId, values: { status: "open" } });
+    await run("record.publish", { object: "forms.form", id: formId });
+    const send = async (name: string, ask: string) => {
+      const email = `${unique(name)}@example.com`.toLowerCase();
+      const again = async (words: string) => {
+        await run("x.forms.enter", { formId, answers: { name, email, ask: words } });
+        const sent = await run<{ items: { id: string; values: { person: string } }[] }>(
+          "record.list",
+          {
+            object: "forms.submission",
+            filter: { field: "form", op: "eq", value: formId },
+            sort: { field: "createdAt", direction: "desc" },
+            limit: 1,
+          },
+        );
+        return sent.items[0] as { id: string; values: { person: string } };
+      };
+      return { ...(await again(ask)), again };
+    };
+    const ella = await send("Ella", "Do you have a beginners class?");
+    const latest = await ella.again("Is there parking?");
+    const sam = await send("Sam", "Can I bring my dog?");
+    // The form asks something else now: what they answered is still read from its own version.
+    await run("record.update", { object: "forms.form", id: formId, values: { questions } });
+    await run("record.publish", { object: "forms.form", id: formId });
+    const personIds = [ella.values.person, sam.values.person];
+    const read = async () =>
+      (
+        await run<{ items: { personId: string; words: string }[] }>("x.forms.lastAsked", {
+          personIds,
+        })
+      ).items;
+    const words = async () =>
+      Object.fromEntries((await read()).map((one) => [one.personId, one.words]));
+    expect(await words()).toEqual({
+      [ella.values.person]: "Is there parking?",
+      [sam.values.person]: "Can I bring my dog?",
+    });
+    // Kept as spam, the words are said no more: the ones before them are.
+    await run("x.forms.markSpam", { submissionId: latest.id });
+    await run("x.forms.markSpam", { submissionId: sam.id });
+    expect(await words()).toEqual({
+      [ella.values.person]: "Do you have a beginners class?",
+    });
+  }, 90_000);
 
   it("a first message in the app from someone who hasn't joined makes one", async () => {
     const before = (await cards()).length;

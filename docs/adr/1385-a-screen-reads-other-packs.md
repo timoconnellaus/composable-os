@@ -54,3 +54,12 @@ A screen is also given the words a product sets for each pack it names (`pipelin
 answers which of them are (`with`). Room settings uses it for Memberships: a business without plans
 has the same screen with nothing about plans in it. Every pack screen is also given `mediaUrl`, the
 address of one of the business's pictures at a width.
+
+## Amended 2027-01-02: the board's card says the next class and the question (issue 1497)
+
+The Pipelines board uses Bookings and Forms where they are installed (`usesIfInstalled`). Each answers
+one read for its card: `x.bookings.nextClasses`, the next class a person is booked into, and
+`x.forms.lastAsked`, the last question they sent on a form. Both take up to 100 people, so a list of
+cards asks once. Each needs the permission of its own pack (`bookings:desk`, `forms:answer`); the
+card leaves out what the host refuses. Pipelines holds no copy of either, and a product without these
+packs has the same card with nothing about a class or a form in it.

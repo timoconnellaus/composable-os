@@ -29,6 +29,9 @@ export const PIPELINES_WORDS = {
   termsCount: "Accepting the terms counts as a yes.",
   /** A step's follow-ups: who gets the text that answers a new card. */
   firstText: "For a new enquiry that starts here it goes without a yes to offers by text",
+  /** A card: the next class its person is booked into, and one that is their free first. */
+  nextClass: "Next class",
+  freeClass: "Free first class",
 } as const;
 
 export type PipelinesWords = { readonly [K in keyof typeof PIPELINES_WORDS]: string };

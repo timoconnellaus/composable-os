@@ -283,12 +283,17 @@ describe("a board with a card for each quote", () => {
       useStopFollowUps: () => sending(async () => ({})),
       useSendFollowUp: () => sending(async () => ({})),
       useRecordOffers: () => sending(async () => ({})),
+      useMoves: () => answered({ items: [] }),
     } as unknown as PipelinesHooks;
     await mount(
       <CardSheet
         words={TRADE}
         pipelines={card}
-        texts={{} as never}
+        texts={
+          {
+            useThread: () => ({ ...answered(undefined), error: { code: "forbidden" } }),
+          } as never
+        }
         links={{ record: (o: string, id: string) => `/x/${o}/${id}`, screen: () => "" } as never}
         cardId="crd_1"
         staff={[]}
@@ -300,9 +305,10 @@ describe("a board with a card for each quote", () => {
     expect(said()).toContain("Quote $890.00 including GST · sent");
     expect(said()).toContain("Job J-1884");
     expect(said()).toContain("Visit Mon 9 Mar, 8:00 am · Dale Nguyen");
-    expect(said()).toContain("Nothing coming up");
     const open = [...document.body.querySelectorAll("a")].find((a) => a.textContent === "Open job");
     expect(open?.getAttribute("href")).toBe("/x/jobs.job/job_1");
+    await press(button("Details"));
+    expect(said()).toContain("Nothing coming up");
     expect(said()).toContain("Marketing");
     await press(button("Record answer"));
     expect(button("Yes")).toBeTruthy();
@@ -350,6 +356,7 @@ describe("a follow-up's words and a reply on the board", () => {
       useStopFollowUps: () => sending(async () => ({})),
       useSendFollowUp: () => sending(async () => ({})),
       useRecordOffers: () => sending(async () => ({})),
+      useMoves: () => answered({ items: [] }),
     }) as unknown as PipelinesHooks;
 
   it("puts the person's first name in what is coming up, on the card and in the list", async () => {
@@ -357,7 +364,11 @@ describe("a follow-up's words and a reply on the board", () => {
       <CardSheet
         words={TRADE}
         pipelines={pipelines({})}
-        texts={{} as never}
+        texts={
+          {
+            useThread: () => ({ ...answered(undefined), error: { code: "forbidden" } }),
+          } as never
+        }
         cardId="crd_1"
         staff={[]}
         onClose={() => {}}
@@ -365,6 +376,7 @@ describe("a follow-up's words and a reply on the board", () => {
         onMoved={() => {}}
       />,
     );
+    await press(button("Details"));
     expect(said()).toContain("Hi Ruby, thanks for getting in touch");
     expect(said()).not.toContain("{first name}");
     act(() => root?.unmount());

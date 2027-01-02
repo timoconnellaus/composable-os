@@ -108,6 +108,7 @@ import {
 import { makeUpTools } from "./make-up-tools.ts";
 import { MAKE_UP_FIELDS, MAKE_UP_SPEC, makeUpObjects, makeUpSettings } from "./make-ups.ts";
 import { missTools } from "./misses.ts";
+import { nextClasses } from "./next-class.ts";
 import {
   callOff,
   checkInCloses,
@@ -4026,6 +4027,7 @@ export default defineExtension({
     markAll,
     // The day of a class (stage 173).
     ...onTheDayTools,
+    nextClasses,
     move,
     cancelClass,
     family,

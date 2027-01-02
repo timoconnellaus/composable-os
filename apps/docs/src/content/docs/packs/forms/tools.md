@@ -245,6 +245,33 @@ Take a submission out of Spam: it is back in the inbox as new. A person's act: t
 | `id` | string | yes |   |   |
 | `status` | string | yes |   |   |
 
+### lastAsked
+
+What each of these people last wrote on an enquiry form, in their own words, with where and when it came in. Someone who sent none, or wrote nothing on it, is left out, and so are answers kept as spam. Read-only.
+
+|  |  |
+| --- | --- |
+| Risk | `read` |
+| Audiences | `staff` |
+| Permission | `forms:answer` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `personIds` | array of string | yes | at least 1, at most 100 |   |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `items` | array of object | yes |   |   |
+| `items[].personId` | string | yes |   |   |
+| `items[].submissionId` | string | yes |   |   |
+| `items[].words` | string | yes |   | What they wrote, as they wrote it |
+| `items[].via` | `"site"`, `"app"`, `"page"`, `"link"`, `"staff"` or null | yes |   | Where it came in: the website, the app, the form's page, a link, or staff |
+| `items[].at` | string or null | yes |   | When it came in (ISO 8601, UTC) |
+
 ## Automations
 
 ### lowRating

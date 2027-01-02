@@ -12,7 +12,7 @@ A tool with no permission of its own is held by admins and members as any tool i
 
 | Permission | Tools | Restricted | Grantable | Roles holding it | What a grant gives |
 | --- | --- | --- | --- | --- | --- |
-| `forms:answer` | [enter](/packs/forms/tools/#enter), [move](/packs/forms/tools/#move), [markSpam](/packs/forms/tools/#markspam), [notSpam](/packs/forms/tools/#notspam) |   |   |   |   |
+| `forms:answer` | [enter](/packs/forms/tools/#enter), [move](/packs/forms/tools/#move), [markSpam](/packs/forms/tools/#markspam), [notSpam](/packs/forms/tools/#notspam), [lastAsked](/packs/forms/tools/#lastasked) |   |   |   |   |
 
 ## Roles
 

@@ -52,6 +52,14 @@ const files: Record<string, Record<string, string>> = {
       eager: true,
     }),
   ),
+  // What a card says somebody asked (issue 1497) is no part of a coach's work either.
+  forms: packFiles(
+    import.meta.glob<string>("../../../packs/forms/*.ts", {
+      query: "?raw",
+      import: "default",
+      eager: true,
+    }),
+  ),
   memberships: packFiles(
     import.meta.glob<string>("../../../packs/memberships/*.ts", {
       query: "?raw",
@@ -98,6 +106,7 @@ const shippedHost: ExtensionHost = {
     { id: "bookings", version: "0.1.0" },
     { id: "memberships", version: "0.1.0" },
     { id: "programs", version: "0.1.0" },
+    { id: "forms", version: "0.1.0" },
     { id: "deskrelay", version: "0.1.0" },
   ],
   commitShipped: (id) =>
@@ -278,6 +287,17 @@ async function deskWork(who: InvocationContext, label: string) {
     who,
   );
   expect(walkIn).toMatchObject({ result: "booked" });
+  const next = await run<{ items: { personId: string; classId: string }[] }>(
+    "x.bookings.nextClasses",
+    { personIds: [person.personId, walkIn.personId] },
+    who,
+  );
+  expect(next.items.map((n) => [n.personId, n.classId]).sort()).toEqual(
+    [
+      [person.personId, ahead],
+      [walkIn.personId, ahead],
+    ].sort(),
+  );
   const list = await run<{ bookings: { id: string }[] }>(
     "x.bookings.classList",
     { classId: ahead },
@@ -354,7 +374,7 @@ beforeAll(async () => {
   admin = await createAdmin();
   await setPreset("balanced");
   await refreshSchemaRegistry(db.query);
-  for (const id of ["bookings", "memberships", "deskrelay"]) {
+  for (const id of ["bookings", "memberships", "forms", "deskrelay"]) {
     await run("extension.install", { id, shipped: true }, staff());
   }
   await refreshSchemaRegistry(db.query);
@@ -503,6 +523,8 @@ describe("one person, the coach's work and the desk's (issue #258)", { timeout: 
       ["x.bookings.cancelFor", { bookingId: later }],
       ["x.bookings.move", { bookingId: later, toClassId: ahead }],
       ["x.bookings.returnUse", { bookingId: later, reason: "Was ill" }],
+      ["x.bookings.nextClasses", { personIds: [who.personId] }],
+      ["x.forms.lastAsked", { personIds: [who.personId] }],
     ] as const) {
       const error = await refusal(run(name, input, asUser(kim)));
       expect([name, error.code]).toEqual([name, "forbidden"]);
