@@ -205,7 +205,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: theme.color.border,
   },
-  levelChosen: { borderColor: theme.color.primary, backgroundColor: theme.color.surface },
+  levelChosen: { borderColor: theme.color.mark, backgroundColor: theme.color.surface },
   levelLabel: {
     fontSize: theme.font.body,
     fontWeight: "600",

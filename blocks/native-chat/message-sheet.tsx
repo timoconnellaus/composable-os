@@ -114,5 +114,5 @@ const styles = StyleSheet.create({
     borderTopColor: theme.color.border,
   },
   words: { flex: 1, minWidth: 0, gap: 2, paddingVertical: theme.space.sm },
-  dot: { width: 10, height: 10, borderRadius: 5, backgroundColor: theme.color.primary },
+  dot: { width: 10, height: 10, borderRadius: 5, backgroundColor: theme.color.mark },
 });

@@ -114,12 +114,12 @@ export function ClassCard({
                 : bookedLabel(klass)}
             </span>
             {klass.day.over > 0 && klass.day.limit !== null ? (
-              <span className="text-sm font-medium text-attention">
+              <span className="text-sm font-medium text-attention-ink">
                 {t("gym.staffClass.overLine", { count: klass.day.over, limit: klass.day.limit })}
               </span>
             ) : null}
             {klass.day.unstaffed && klass.state === "scheduled" ? (
-              <span className="text-sm font-medium text-attention">
+              <span className="text-sm font-medium text-attention-ink">
                 {t("gym.staffClass.nobodyYet")}
               </span>
             ) : null}
@@ -164,7 +164,7 @@ export function ClassCard({
             >
               <SelectTrigger
                 id={id}
-                className={cn("w-full", coach === NOBODY && "font-medium text-attention")}
+                className={cn("w-full", coach === NOBODY && "font-medium text-attention-ink")}
               >
                 <SelectValue />
               </SelectTrigger>

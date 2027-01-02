@@ -49,7 +49,7 @@ function StepLook({ state = "done" }: StepLookProps) {
 
 const stepLookStyles = StyleSheet.create({
   root: { height: 6, backgroundColor: theme.color.muted, borderRadius: 9999 },
-  root2: { backgroundColor: theme.color.primary },
+  root2: { backgroundColor: theme.color.mark },
   root3: { backgroundColor: theme.color.border },
 });
 

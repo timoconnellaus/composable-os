@@ -421,7 +421,7 @@ const styles = StyleSheet.create({
     borderColor: theme.color.border,
     borderRadius: theme.radius,
   },
-  optionOn: { borderColor: theme.color.primary, backgroundColor: theme.color.surface },
+  optionOn: { borderColor: theme.color.mark, backgroundColor: theme.color.surface },
   invalid: { borderColor: theme.color.danger },
   optionLabel: {
     fontSize: theme.font.body,

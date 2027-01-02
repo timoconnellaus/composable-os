@@ -20,7 +20,7 @@ const styles = StyleSheet.create({
     gap: theme.space.xs,
     padding: 14,
     borderWidth: 1,
-    borderColor: theme.color.primary,
+    borderColor: theme.color.mark,
     borderRadius: theme.radius,
     backgroundColor: theme.color.surface,
   },

@@ -255,7 +255,7 @@ function DayStrip({ days, picked, onDay }: Pick<TimetableViewProps, "days" | "pi
             <span
               className={cn(
                 "size-1.5 rounded-full",
-                day.mine && "bg-primary-ink group-data-[state=on]:bg-primary-foreground",
+                day.mine && "bg-mark-ink group-data-[state=on]:bg-primary-foreground",
               )}
             />
           </ToggleGroupItem>

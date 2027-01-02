@@ -131,6 +131,16 @@ export const theme = {
     /** The brand's colour for words: the brand colour where it reads on the background, else the text's. */
     primaryText:
       product?.primaryText ?? (readsOn(own.primary, own.background) ? own.primary : own.text),
+    /** A small mark with no words on it: a progress bar, a chosen edge. The brand colour unless a theme says. */
+    mark: product?.mark ?? own.primary,
+    /** The same for a dot or a heart on the page, where a brand's fill may be too light to be seen. */
+    markInk: product?.markInk ?? (readsOn(own.primary, own.background) ? own.primary : own.text),
+    /** A chart's line and its latest point. The brand colour unless a theme says. */
+    chart: product?.chart ?? own.primary,
+    /** The lead card on a home: its ground, its words, and its small label and arrow. */
+    hero: product?.hero ?? own.primary,
+    onHero: product?.onHero ?? own.onPrimary,
+    heroMark: product?.heroMark ?? own.onPrimary,
     border: base.border,
     /** A quiet button's edge (the design's native/buttonBorder): none until a brand gives it one. */
     buttonBorder: product?.buttonBorder ?? "transparent",
@@ -164,6 +174,8 @@ export const theme = {
     chromeMuted: product?.chromeMuted ?? base.muted,
     chromeBorder: product?.chromeBorder ?? base.border,
     chromeCurrent: product?.chromeCurrent ?? own.text,
+    /** The open tab's label: the mark's colour, or the brand's words where the mark is too light. */
+    chromeCurrentText: product?.chromeCurrentText ?? own.text,
   },
   /** The map's colours: the pins and markers, the route and its casing, the card over the map. */
   map: {

@@ -351,8 +351,8 @@ function AssistantDock({
         className={cn(
           "absolute inset-y-0 -left-1.5 z-10 w-3 cursor-col-resize touch-none outline-none",
           "after:absolute after:inset-y-0 after:left-1.5 after:w-px after:transition-colors",
-          "hover:after:w-0.5 hover:after:bg-primary/60 focus-visible:after:w-0.5 focus-visible:after:bg-ring",
-          dragging && "after:w-0.5 after:bg-primary",
+          "hover:after:w-0.5 hover:after:bg-mark/60 focus-visible:after:w-0.5 focus-visible:after:bg-ring",
+          dragging && "after:w-0.5 after:bg-mark",
         )}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}

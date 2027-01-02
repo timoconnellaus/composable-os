@@ -190,7 +190,7 @@ export function ImportWizard({ initialObject = "person" }: { initialObject?: Imp
                 className={cn(
                   "flex size-5 items-center justify-center rounded-full border text-xs",
                   i < step && "border-primary bg-primary text-primary-foreground",
-                  i === step && "border-primary",
+                  i === step && "border-mark",
                 )}
               >
                 {i + 1}
@@ -306,7 +306,7 @@ function SourceStep({
               onClick={() => onObjectChange(key)}
               className={cn(
                 "grid gap-0.5 p-3",
-                object === key && "border-primary ring-2 ring-primary/30",
+                object === key && "border-mark ring-2 ring-mark/30",
               )}
             >
               <span className="font-medium">{OBJECTS[key].label}</span>
@@ -735,7 +735,7 @@ function ReviewStep({
               Importing {writes} {noun}… all rows are written in one transaction.
             </span>
             <div className="h-1.5 overflow-hidden rounded-full bg-muted">
-              <div className="h-full w-1/3 animate-[import-progress_1.2s_ease-in-out_infinite] rounded-full bg-primary" />
+              <div className="h-full w-1/3 animate-[import-progress_1.2s_ease-in-out_infinite] rounded-full bg-mark" />
             </div>
             <style>
               {

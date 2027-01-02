@@ -194,7 +194,7 @@ const styles = StyleSheet.create({
   todayNumber: { fontWeight: "600" },
   pickedNumber: { color: theme.color.onPrimary, fontWeight: "600" },
   marks: { flexDirection: "row", gap: 3, height: 6 },
-  mark: { width: 6, height: 6, borderRadius: 3, backgroundColor: theme.color.primaryText },
+  mark: { width: 6, height: 6, borderRadius: 3, backgroundColor: theme.color.markInk },
   childMark: { backgroundColor: theme.color.child },
   pickedMark: { backgroundColor: theme.color.onPrimary },
   legend: {

@@ -323,7 +323,7 @@ export function ModeChoice({
           key={option.id}
           className={cn(
             "cursor-pointer rounded-md border p-3 text-sm",
-            value === option.id && "border-primary bg-primary/5",
+            value === option.id && "border-mark bg-mark/5",
           )}
         >
           <RadioGroupItem

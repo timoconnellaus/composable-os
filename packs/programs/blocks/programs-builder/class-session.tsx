@@ -552,7 +552,7 @@ export function SessionBody({
             >
               <section
                 data-block={b}
-                className="flex scroll-mt-88 flex-col gap-3 self-stretch rounded-lg data-lit:ring-2 data-lit:ring-primary data-lit:ring-offset-8 data-lit:ring-offset-background"
+                className="flex scroll-mt-88 flex-col gap-3 self-stretch rounded-lg data-lit:ring-2 data-lit:ring-mark data-lit:ring-offset-8 data-lit:ring-offset-background"
                 data-cos="part:programs.block"
                 data-letter={block.label}
                 data-lit={blockTools?.lit?.includes(b) || undefined}
@@ -571,7 +571,7 @@ export function SessionBody({
                 <div
                   className={cn(
                     "flex flex-col gap-3 self-stretch",
-                    together && "border-l-4 border-primary pl-4 phone:pl-3",
+                    together && "border-l-4 border-mark pl-4 phone:pl-3",
                   )}
                   data-together={together || undefined}
                 >

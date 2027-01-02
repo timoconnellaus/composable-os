@@ -329,7 +329,7 @@ function PickTime({ run, service }: { run: OneToOneBooking; service: OneToOneSer
                 key={d.date}
                 value={d.date}
                 aria-label={d.free ? d.label : `${d.label}, ${t("gym.oneToOne.noTimes")}`}
-                className={`h-auto min-h-11 min-w-13 flex-col gap-0 py-1.5 data-[state=on]:border-primary ${d.free ? "" : "text-muted-foreground"}`}
+                className={`h-auto min-h-11 min-w-13 flex-col gap-0 py-1.5 data-[state=on]:border-mark ${d.free ? "" : "text-muted-foreground"}`}
               >
                 <span className="font-normal text-xs">{d.weekday}</span>
                 {d.day}

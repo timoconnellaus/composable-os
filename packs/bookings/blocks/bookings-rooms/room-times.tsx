@@ -51,7 +51,7 @@ export function RoomTimes({ run, prices }: { run: Run; prices: boolean }) {
             key={d.date}
             value={d.date}
             aria-label={d.free ? d.label : `${d.label}, ${t("gym.oneToOne.noTimes")}`}
-            className={`h-auto min-h-11 min-w-13 flex-col gap-0 py-1.5 data-[state=on]:border-primary ${d.free ? "" : "text-muted-foreground"}`}
+            className={`h-auto min-h-11 min-w-13 flex-col gap-0 py-1.5 data-[state=on]:border-mark ${d.free ? "" : "text-muted-foreground"}`}
           >
             <span className="font-normal text-xs">{d.weekday}</span>
             {d.day}
@@ -75,7 +75,7 @@ export function RoomTimes({ run, prices }: { run: Run; prices: boolean }) {
                 <ToggleGroupItem
                   key={time.startsAt}
                   value={time.startsAt}
-                  className="h-auto min-h-11 flex-col gap-0 py-1.5 tabular-nums data-[state=on]:border-primary"
+                  className="h-auto min-h-11 flex-col gap-0 py-1.5 tabular-nums data-[state=on]:border-mark"
                 >
                   {formatClock(time.startsAt, zone)}
                   {prices && time.price !== null ? (

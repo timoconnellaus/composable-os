@@ -34,7 +34,7 @@ function MemberCard({
   const to = object === "person" ? ("/people/$id" as const) : ("/organisations/$id" as const);
   return (
     <div
-      className="grid min-w-0 content-start gap-2 rounded-lg border p-3 data-[survivor=true]:border-primary"
+      className="grid min-w-0 content-start gap-2 rounded-lg border p-3 data-[survivor=true]:border-mark"
       data-survivor={isSurvivor}
     >
       <div className="flex items-center gap-2">

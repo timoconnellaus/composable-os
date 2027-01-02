@@ -412,6 +412,6 @@ const styles = StyleSheet.create({
     overflow: "hidden",
     backgroundColor: theme.color.border,
   },
-  along: { height: 10, borderRadius: 5, backgroundColor: theme.color.primary },
+  along: { height: 10, borderRadius: 5, backgroundColor: theme.color.mark },
   group: { gap: theme.space.sm },
 });

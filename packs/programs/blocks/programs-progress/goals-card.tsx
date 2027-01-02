@@ -166,7 +166,7 @@ function GoalRow({
             className="h-2 w-full max-w-sm overflow-hidden rounded-full bg-muted"
           >
             <span
-              className="block h-full rounded-full bg-primary"
+              className="block h-full rounded-full bg-mark"
               style={{ width: `${goal.percent}%` }}
             />
           </span>
