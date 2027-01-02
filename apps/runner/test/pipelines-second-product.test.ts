@@ -232,7 +232,12 @@ beforeAll(async () => {
 
 describe("a second product sets up Pipelines its own way", () => {
   it("the pack as shipped names no product's packs, boards, sources or steps", () => {
-    const text = Object.values(packFiles("pipelines")).join("\n");
+    // The one place other packs are named: what the board's card also shows where they are
+    // installed (`usesIfInstalled`, ADR 1385). What moves a card, and every other line, names none.
+    const reads = 'usesIfInstalled: ["bookings", "forms"],';
+    const parts = Object.values(packFiles("pipelines")).join("\n").split(reads);
+    expect(parts).toHaveLength(2);
+    const text = parts.join("");
     for (const word of ["bookings", "memberships", "quotes.", "Free trial", "gym"]) {
       expect(text.toLowerCase()).not.toContain(word.toLowerCase());
     }

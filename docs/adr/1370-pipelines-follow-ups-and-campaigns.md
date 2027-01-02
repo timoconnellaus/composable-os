@@ -303,3 +303,10 @@ needs no yes (ADR [2480](2480-telling-people-about-a-change-is-a-purpose-of-its-
 [ADR 2472](2472-an-enquiry-and-a-first-chat-are-signals.md): an enquiry form and a first chat put a card on the
 board. [ADR 2475](2475-messages-for-the-first-weeks.md): a follow-up may wait up to 90 days (point 6 said a week).
 [ADR 2470](2470-a-free-first-one-booked-by-the-host.md) builds the free class page.
+
+## Amended 2027-01-02: the board's card names two packs it can do without
+
+The board's screen names Bookings and Forms in `usesIfInstalled`
+([ADR 1385](1385-a-screen-reads-other-packs.md)), to show a person's next class and what they asked. It is the
+one place the pack names another. What moves a card still names none, and a product without those
+packs has the same board.
