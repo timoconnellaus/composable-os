@@ -315,8 +315,8 @@ function PacksCard() {
       });
       toast.success(
         on
-          ? `${label}'s messages now go out on their own`
-          : `${label}'s messages wait for approval again`,
+          ? `Messages from ${label} now go out on their own`
+          : `Messages from ${label} wait for approval again`,
       );
     } catch (error) {
       toast.error(errorMessage(error));
@@ -350,7 +350,7 @@ function PacksCard() {
               checked={pack.on}
               disabled={update.isPending}
               onCheckedChange={(on) => void toggle(pack.id, pack.label, on)}
-              aria-label={`Send ${pack.label}'s messages without approval`}
+              aria-label={`Send messages from ${pack.label} without approval`}
             />
           </Field>
         ))}

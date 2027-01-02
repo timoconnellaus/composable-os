@@ -383,7 +383,8 @@ export const coverSave = defineTool({
       message: [
         covered ? `${covered} ${covered === 1 ? "booking has" : "bookings have"} a stand-in.` : "",
         asked ? `${asked} asked to pick another time.` : "",
-        people ? (people === 1 ? "They have been told." : "Everyone has been told.") : "",
+        // Sent at once or held for a person to send, as Settings, Messages says: never said as sent.
+        people ? "Any message to them that needs a yes is in Approvals." : "",
         left.length ? `${left.length} not changed.` : "",
       ]
         .filter(Boolean)

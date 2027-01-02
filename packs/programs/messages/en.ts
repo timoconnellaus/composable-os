@@ -1309,7 +1309,8 @@ export const WORDS: Record<string, string> = {
   "gym.updates.offTitle": "Weekly updates are off",
   "gym.updates.offLine": "Turn them on in Settings, under Programs.",
   "gym.updates.noneTitle": "No updates yet",
-  "gym.updates.noneLine": "Choose who to ask, what to ask them and the day it’s due.",
+  "gym.updates.noneLine":
+    "Choose who to ask, what to ask them and the day it’s due. What they send shows here.",
   "gym.updates.noClients":
     "Nobody is on a program with you yet. Give someone a program and they show here.",
   "gym.updates.missedTitle": "Missed a few",

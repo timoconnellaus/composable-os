@@ -1,4 +1,5 @@
 // Today's classes on the Today page, still to run and done, for the front desk or the owner.
+import { Pressable } from "../ui-pressable/pressable.tsx";
 import { QueueGroup, WorkRow } from "../ui-queue/queue.tsx";
 
 export interface TodayClassesViewWorkRow {
@@ -20,12 +21,15 @@ export interface TodayClassesViewProps {
   coach?: boolean;
   owner?: boolean;
   queueGroups: TodayClassesViewQueueGroup[];
+  /** Opens a class's list. Left out, the rows are only read. */
+  onOpen?: ((classId: string) => void) | undefined;
 }
 
 export function TodayClassesView({
   coach = false,
   owner = false,
   queueGroups,
+  onOpen,
 }: TodayClassesViewProps) {
   return (
     <div
@@ -41,25 +45,38 @@ export function TodayClassesView({
             tone="plain"
             hasNote={false}
             label={queueGroup.label}
-            rows={queueGroup.workRows.map((workRow) => (
-              <WorkRow
-                key={workRow.id}
-                className="self-stretch"
-                state="default"
-                divider={workRow.divider}
-                fact1={workRow.fact1}
-                hasAction={false}
-                hasAttention={false}
-                hasFact1
-                hasFact2={false}
-                hasFact3={false}
-                hasLine
-                hasName={false}
-                line={workRow.line}
-                strongFact2={false}
-                title={workRow.title}
-              />
-            ))}
+            rows={queueGroup.workRows.map((workRow) => {
+              const row = (
+                <WorkRow
+                  key={workRow.id}
+                  className="self-stretch"
+                  state="default"
+                  divider={workRow.divider}
+                  fact1={workRow.fact1}
+                  hasAction={false}
+                  hasAttention={false}
+                  hasFact1
+                  hasFact2={false}
+                  hasFact3={false}
+                  hasLine
+                  hasName={false}
+                  line={workRow.line}
+                  strongFact2={false}
+                  title={workRow.title}
+                />
+              );
+              return onOpen ? (
+                <Pressable
+                  key={workRow.id}
+                  className="self-stretch text-left"
+                  press={{ onClick: () => onOpen(workRow.id) }}
+                >
+                  {row}
+                </Pressable>
+              ) : (
+                row
+              );
+            })}
             count={queueGroup.count}
           />
         ))}
@@ -73,6 +90,7 @@ export function TodayClassesView({
 // run; the front desk sees still to run and done. A coach's Today (their own classes, today's and
 // tomorrow's) is the view's coach state, waiting for the host to say which classes are a coach's:
 // meanwhile a coach sees the desk's.
+import type { ScreenLinks } from "@composable-os/client";
 import { type BookingsHooks, todayIn, viewerTimeZone } from "@composable-os/pack-bookings/client";
 import { useState } from "react";
 import { FieldError } from "../ui-field/field.tsx";
@@ -95,9 +113,11 @@ const EVERYWHERE = "all";
 export function TodayClasses({
   bookings,
   viewer,
+  links,
 }: {
   bookings: Pick<BookingsHooks, "useDay" | "useDayLocations">;
   viewer?: TodayViewer;
+  links?: ScreenLinks;
 }) {
   const places = bookings.useDayLocations().data?.items ?? [];
   const [picked, setPicked] = useState(EVERYWHERE);
@@ -138,7 +158,11 @@ export function TodayClasses({
   return (
     <>
       {pick}
-      <TodayClassesView owner={owner} queueGroups={groups} />
+      <TodayClassesView
+        owner={owner}
+        queueGroups={groups}
+        onOpen={links ? (classId) => links.go(links.screen("classList", classId)) : undefined}
+      />
     </>
   );
 }

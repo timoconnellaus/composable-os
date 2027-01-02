@@ -820,7 +820,7 @@ export function appointmentSteps(o: DemoOptions, r: Random, list: Member[]): Dem
       },
     ]),
     ...imports("bookings.staffmember", [
-      { key: "coach:me", values: { name: "You (private coaching)", user: me, active: true } },
+      { key: "coach:me", values: { name: "Robin Vale", user: me, active: true } },
     ]),
     // Opened to members from their set-up screen, as a person does it.
     ...(

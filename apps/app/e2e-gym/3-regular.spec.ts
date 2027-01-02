@@ -70,7 +70,6 @@ test("a regular repeats a class, cancels late and gets a waited-for place", asyn
     .toBe("booked");
   await openTab(app, "Calendar");
   await expect(app.getByText("On the waitlist")).toHaveCount(0);
-
 });
 
 test("a regular writes down a workout and joins the gym's challenge", async ({ page, browser }) => {

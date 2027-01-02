@@ -654,12 +654,14 @@ export function trainingSteps(o: DemoOptions, r: Random, list: Member[]): DemoSt
     at: at(-35),
     makes: { object: "programs.assignment", idField: "assignmentId" },
   });
-  // Client programs to a dozen regulars, started two to four weeks ago.
+  // Client programs to a dozen regulars, two weeks long each: half began this week, half last week,
+  // so everyone's is under way when they open the app.
   const clients = list.filter((m) => m.habit === "regular").slice(0, 12);
   for (const [i, m] of clients.entries()) {
     const program = CLIENT_PROGRAMS[i % CLIENT_PROGRAMS.length];
     if (!program) continue;
-    const start = -r.int(10, 24);
+    // From a Monday, the day its first session is named for.
+    const start = -weekday(o.anchor) - (i % 2 === 0 ? 7 : 0);
     steps.push({
       key: `assign:${m.n}`,
       op: "x.programs.assign",

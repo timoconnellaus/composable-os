@@ -682,7 +682,7 @@ export const WORDS: Record<string, string> = {
   "gym.cover.save":
     "{count, plural, one {Cover # booking and tell them} other {Cover # and tell people}}",
   "gym.cover.saveSays":
-    "Each keeps its time and price, and people can cancel for free. Everybody gets one message.",
+    "Each keeps its time and price, and people can cancel for free. Everybody gets one message, at once or from Approvals, as Messages in Settings says.",
   "gym.cover.notSaved": "We could not finish. Look at what is left and try again.",
   "gym.cover.notRead": "We could not load the bookings. Try again.",
   "gym.cover.isAsked": "asked to pick another time",
