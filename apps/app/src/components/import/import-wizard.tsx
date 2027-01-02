@@ -791,7 +791,7 @@ function ResultStep({
     <Card data-testid="import-result">
       <CardHeader>
         <CardTitle className="flex items-center gap-2 text-base">
-          <CheckCircle2Icon className="size-5 text-primary-ink" aria-hidden />
+          <CheckCircle2Icon className="size-5 text-primary" aria-hidden />
           Import complete
         </CardTitle>
       </CardHeader>

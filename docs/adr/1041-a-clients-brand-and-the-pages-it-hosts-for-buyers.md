@@ -136,10 +136,9 @@ a small accent, in place of the navy frame, the lime main action and lavender. H
   brand's value is what the part drew before.
 - **Errors stay apart from the brand.** The default dark red is close to this orange, so a brand may
   set its own dark red, and Gym's is pinker. Warnings are the default amber.
-- **A client's own brand, Tradies and the default look keep their values.** Words that were drawn in a
-  fill or attention colour now take the word colour made for them, in every theme, because they
-  could not be read on a light ground: the attention lines on a class card, the assistant's sparkle
-  and links in rich text on the phone.
+- **A client's own brand, Tradies and the default look draw as before.** Where Gym needs another
+  colour, the part has a role whose value in every other brand is what it drew: `attention-ink` is
+  the attention colour for words on a page, and the phone's `chart` is a chart's line.
 - **A client's own website defines the new roles in its stylesheet** (`templates/client`), each equal
   to its main colour. A site made earlier adds them when it updates its blocks (`add-block` skill).
 - **Charts are indigo, not orange,** so a bar of data is never taken for a mark.

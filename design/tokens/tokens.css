@@ -380,6 +380,10 @@
   --dark-hero-mark: var(--dark-primary-foreground);
   --light-native-markink: var(--light-native-primarytext);
   --dark-native-markink: var(--dark-native-primarytext);
+  --light-native-chart: var(--light-primary);
+  --dark-native-chart: var(--dark-primary);
+  --light-attention-ink: var(--attention-2);
+  --dark-attention-ink: var(--attention-2);
 }
 /* Brand · Tradies */
 [data-brand="Tradies"] {
@@ -590,6 +594,10 @@
   --dark-hero-mark: var(--orange-405);
   --light-native-markink: var(--orange-420);
   --dark-native-markink: var(--orange-410);
+  --light-native-chart: var(--light-chart-1);
+  --dark-native-chart: var(--dark-chart-1);
+  --light-attention-ink: var(--light-warning-foreground);
+  --dark-attention-ink: var(--dark-warning-foreground);
 }
 /* Brand · Ghetto Movement */
 [data-brand="Ghetto Movement"] {
@@ -856,6 +864,8 @@
   --native-buttonborder: var(--light-native-buttonborder);
   --native-primarytext: var(--light-native-primarytext);
   --native-markink: var(--light-native-markink);
+  --native-chart: var(--light-native-chart);
+  --attention-ink: var(--light-attention-ink);
   --native-child: var(--light-native-child);
   --native-onimage: var(--white-2);
 }
@@ -1021,6 +1031,8 @@
   --native-buttonborder: var(--dark-native-buttonborder);
   --native-primarytext: var(--dark-native-primarytext);
   --native-markink: var(--dark-native-markink);
+  --native-chart: var(--dark-native-chart);
+  --attention-ink: var(--dark-attention-ink);
   --native-child: var(--dark-native-child);
   --native-onimage: var(--white-2);
 }

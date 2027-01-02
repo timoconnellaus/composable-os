@@ -284,7 +284,7 @@ const styles = StyleSheet.create({
   code: { fontFamily: "Courier", backgroundColor: theme.color.surface },
   link: {
     textDecorationLine: "underline",
-    color: theme.color.primaryText,
+    color: theme.color.primary,
     fontFamily: theme.font.family,
   },
   muted: { color: theme.color.muted, fontFamily: theme.font.family, fontSize: theme.font.small },

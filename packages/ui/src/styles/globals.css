@@ -107,6 +107,7 @@
   --side-count-foreground: var(--topbar);
   --sidebar-current: transparent;
   --attention: oklch(0.666 0.157 58.318);
+  --attention-ink: var(--attention);
   /* Roles the library's parts bind to (stage 95): hover and focus fills, the switch and tabs
      parts, the warning box, the overlay behind a dialog, and the kinds' colours (the same in
      every theme, ADR 1210). */
@@ -256,6 +257,7 @@
   --color-side-count-foreground: var(--side-count-foreground);
   --color-sidebar-current: var(--sidebar-current);
   --color-attention: var(--attention);
+  --color-attention-ink: var(--attention-ink);
   --color-button-outline-hover-bg: var(--button-outline-hover-bg);
   --color-ghost-hover-bg: var(--ghost-hover-bg);
   --color-destructive-focus-bg: var(--destructive-focus-bg);

@@ -131,6 +131,7 @@ Some phone roles have a value of their own, each for a reason:
   too light for words on its white bar: there it is the words' own colour.
 - `markInk`: the web's `mark-ink`. It is `primaryText` except for Gym, whose dots and hearts are
   orange and whose words are not.
+- `chart`: a chart's line on the phone. It is `primary`, except for Gym, where it is `chart-1`.
 - `child`: what is a child's in a parent's calendar: a dot and their name.
   The web's is `kind-violet`.
 - `scrim`: behind a phone sheet, 30% in light and 60% in dark. The web's `overlay` is 50%.
@@ -170,6 +171,8 @@ the default.
   a dot, a star or a heart on the page, where a fill may be too light to be seen. Anything with a
   word, a number or a tick on it is `primary`. A theme that sets neither gets its `primary` and
   `primary-ink`.
+- **Attention as words** on a page is `attention-ink`. It is `attention`, except for Gym, whose
+  attention colour is the orange: there it is the warning's.
 - **The lead card** of a home and the top of a sale page are `hero`, with `hero-foreground` for the
   words and `hero-mark` for the small label and the arrow. A theme that does not set them gets its
   `primary` pair.

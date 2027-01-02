@@ -66,6 +66,7 @@ const WORDS = [
   ["side-count-foreground", "side-count"],
   ["native-chromecurrenttext", "native-chrome"],
   ["native-primarytext", "native-background"],
+  ["attention-ink", "background"],
 ];
 const MARKS = [
   ["ring", "background"],
@@ -91,7 +92,9 @@ test("the Gym theme's words and marks are seen, and no words sit on its orange",
       assert.ok(contrast(at(mark), at(ground)) >= 3, `${where}: ${mark} on ${ground}`);
     }
     assert.ok(apart(at("destructive"), at("mark")) >= 9, `${where}: destructive and mark`);
-    assert.ok(apart(at("chart-1"), at("mark")) >= 9, `${where}: chart and mark`);
+    for (const chart of ["chart-1", "native-chart"]) {
+      assert.ok(apart(at(chart), at("mark")) >= 9, `${where}: ${chart} and mark`);
+    }
     // A bar's track and a pressed row are a step darker than the page. The bar's count or the
     // row's name is always in words beside it, so the mark has a lower floor there.
     for (const ground of ["border", "accent"]) {
@@ -117,6 +120,8 @@ test("a brand that sets no mark or lead card keeps its own fill there", () => {
         ["hero-foreground", "primary-foreground"],
         ["hero-mark", "primary-foreground"],
         ["native-markink", "native-primarytext"],
+        ["native-chart", "native-primary"],
+        ["attention-ink", "attention"],
       ]) {
         assert.equal(at(role), at(was), `${brand}, ${dark ? "dark" : "light"}: ${role}`);
       }

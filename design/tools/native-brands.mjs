@@ -30,6 +30,7 @@ const ROLES = {
   primaryText: "native-primarytext",
   mark: "mark",
   markInk: "native-markink",
+  chart: "native-chart",
   hero: "hero",
   onHero: "hero-foreground",
   heroMark: "hero-mark",

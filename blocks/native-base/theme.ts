@@ -135,6 +135,8 @@ export const theme = {
     mark: product?.mark ?? own.primary,
     /** The same for a dot or a heart on the page, where a brand's fill may be too light to be seen. */
     markInk: product?.markInk ?? (readsOn(own.primary, own.background) ? own.primary : own.text),
+    /** A chart's line and its latest point. The brand colour unless a theme says. */
+    chart: product?.chart ?? own.primary,
     /** The lead card on a home: its ground, its words, and its small label and arrow. */
     hero: product?.hero ?? own.primary,
     onHero: product?.onHero ?? own.onPrimary,

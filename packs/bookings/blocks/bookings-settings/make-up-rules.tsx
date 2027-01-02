@@ -152,7 +152,7 @@ function AlsoIn({
       {left.length > 0 && (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button variant="ghost" className="-ml-3 self-start text-primary-ink max-md:h-11">
+            <Button variant="ghost" className="-ml-3 self-start text-primary max-md:h-11">
               <PlusIcon />
               {t("gym.classSettings.makeUp.addAlso")}
             </Button>
