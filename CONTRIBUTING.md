@@ -110,6 +110,11 @@ pnpm --filter @composable-os/app exec playwright test people.spec.ts       # one
 pnpm --filter @composable-os/app exec playwright test deals --project=desktop
 ```
 
+The Gym product has a suite of its own, `apps/app/e2e-gym/`: eight days in the life of a gym on its
+full demo, through the website, the app and the admin (`pnpm --filter @composable-os/app
+test:e2e:gym`). It runs once a week and by hand (`.github/workflows/gym-days.yml`), in Sydney's
+daytime: the days need some of the day's classes behind them and some to come.
+
 - **The run starts its own dev server** (`e2e/dev-server.mjs`, on `E2E_PORT`, 5179 by default) and
   refuses to start if that port is taken, so two checkouts never share a database. Set
   `E2E_REUSE_SERVER=1` to run against your own `pnpm dev` instead. The shipped packs the specs use

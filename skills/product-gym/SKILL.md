@@ -9,7 +9,7 @@ Describes extension contract version 1.
 
 ## Who it is for
 
-An independent gym or studio that runs classes and appointments, has coaches on a roster, sells
+An independent gym or studio that runs classes and one to ones, has coaches on a roster, sells
 memberships, passes, programs, courses, event tickets and a small shop, and has a website. The
 owner runs it from the admin, coaches from their own cut-down menu, and members book and train in
 the member app. It is not for big chains or multi-site franchises.
@@ -766,7 +766,18 @@ it on, and a lawyer looks first: leave it off, and keep its warning wherever the
   `apps/app/src/components/setup/own-setup.tsx`; the list is
   `apps/app/src/components/today/get-started.tsx`; the rules are the host's (ADR 0167, amended
   2026-12-22).
+- `setupScreen.starts` in `product.ts` (stage 191, ADR 2513): a new gym picks **Classes** or **Open gym**, once, on
+  Your gym. Each sets ordinary settings, which the gym changes where they always are. Neither turns on anything
+  that waits for a lawyer: `apps/runner/test/gym-off-until-a-lawyer.test.ts` holds the list, and a new one is
+  added there.
+- `products/gym/help/`: the gym's help pages, published as a section of the docs site. A page names its settings
+  as the menu does, and its picture is taken from the demo gym (`apps/app/e2e-gym/help-pictures.mjs`). A change to
+  a screen changes its page and picture in the same PR.
+- `apps/app/e2e-gym/`: eight days in the life of the gym, through the website, the app and the admin (`pnpm
+  --filter @composable-os/app test:e2e:gym`), on a gym of their own made from the demo. `rush.mjs` there has a
+  hundred members book in a minute.
 - `products/gym/demo/`: the demo gym (its class program and client programs in `training.ts`).
+  `pnpm demo:load` makes it from nothing, the same every time: two locations, 200 members, six months of history.
   Its website's enquiry form keeps the name (asked as First name and Last name) and the email on
   the person who sends it: an enquiry makes a new person, or joins the one with that email.
 - `products/gym/scenarios/`: scenario tests.

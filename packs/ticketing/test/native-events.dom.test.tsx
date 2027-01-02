@@ -45,7 +45,7 @@ async function open({
   answers?: Answers<TicketingOperations>;
   pays?: Answers<PayInAppOperations>;
   onMessage?: () => void;
-  opensFor?: string;
+  opensFor?: string | null;
 } = {}) {
   const started: PayInAppOperations["order.startInApp"]["input"][] = [];
   const booked = { people: coming };

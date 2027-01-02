@@ -28,6 +28,10 @@ No fields.
 | `packs[].id` | string | yes |   |   |
 | `packs[].label` | string | yes |   |   |
 | `packs[].on` | boolean | yes |   | Turned on by a human admin: its kinds send without approval. Off (the default): each of its emails is an ordinary send the approval policy decides, as before routine mail |
+| `unconnected` | array of object | yes |   | The packs' automations that send email and have no connection to send it from yet: none of theirs goes out until an admin gives them one (automation.bindConnections) |
+| `unconnected[].id` | string | yes |   |   |
+| `unconnected[].label` | string | yes |   |   |
+| `unconnected[].extensionLabel` | string | yes |   |   |
 | `kinds` | array of object | yes |   |   |
 | `kinds[].id` | string | yes |   | The kind: &lt;extension&gt;.&lt;kind&gt;, e.g. bookings.reminder |
 | `kinds[].extension` | string | yes |   |   |

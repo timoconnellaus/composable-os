@@ -6,7 +6,7 @@ editUrl: false
 
 Plans and passes (stage 151): every membership plan with its price and how many hold it, and the passes under them. A plan opens in the plan editor at the screen's own address (`?record=`, `new` for a new one), a pass in the pass editor (`new-pass` for a new one). The list says a price as members see it. Drawn from the mock-up .kim/mockups/gym/plan-prices/gym.html, "Plans and passes".
 
-<img class="cos-screen" src="/screens/memberships-plan-editor.png" alt="memberships-plan-editor, drawn with dummy data" width="1280" height="2432" loading="lazy" decoding="async" />
+<img class="cos-screen" src="/screens/memberships-plan-editor.png" alt="memberships-plan-editor, drawn with dummy data" width="1280" height="2452" loading="lazy" decoding="async" />
 
 Drawn with dummy data.
 

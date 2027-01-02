@@ -189,7 +189,7 @@ No fields.
 
 ## user.list
 
-List the CRM's users (people who can sign in) with their role: admin, member or viewer. Use it to find a user id for an owner or assignee. Filter with structured filter JSON over id, name, email, role and createdAt; sort by any of them (default name). Read-only.
+List the CRM's users (people who can sign in) with their role: admin, member or viewer, and when their sign-in was turned off (deactivatedAt), for someone who left. Use it to find a user id for an owner or assignee. Filter with structured filter JSON over id, name, email, role and createdAt; sort by any of them (default name). Read-only.
 
 |  |  |
 | --- | --- |
@@ -222,6 +222,7 @@ List the CRM's users (people who can sign in) with their role: admin, member or 
 | `items[].permissions` | array of string |   |   |   |
 | `items[].image` | string or null |   |   |   |
 | `items[].createdAt` | string |   |   |   |
+| `items[].deactivatedAt` | string or null |   |   |   |
 | `nextCursor` | string or null | yes |   |   |
 
 ## user.me

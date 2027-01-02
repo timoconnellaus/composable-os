@@ -24,6 +24,111 @@
     ]
   },
   {
+    "label": "Running a gym",
+    "collapsed": true,
+    "items": [
+      {
+        "slug": "gym"
+      },
+      {
+        "slug": "gym/set-up-in-a-day"
+      },
+      {
+        "slug": "gym/gym-details"
+      },
+      {
+        "slug": "gym/opening-hours"
+      },
+      {
+        "slug": "gym/locations"
+      },
+      {
+        "slug": "gym/getting-in"
+      },
+      {
+        "slug": "gym/messages"
+      },
+      {
+        "slug": "gym/agreements"
+      },
+      {
+        "slug": "gym/waivers"
+      },
+      {
+        "slug": "gym/guests"
+      },
+      {
+        "slug": "gym/rewards"
+      },
+      {
+        "slug": "gym/health"
+      },
+      {
+        "slug": "gym/classes"
+      },
+      {
+        "slug": "gym/events"
+      },
+      {
+        "slug": "gym/members"
+      },
+      {
+        "slug": "gym/people"
+      },
+      {
+        "slug": "gym/ages"
+      },
+      {
+        "slug": "gym/proof"
+      },
+      {
+        "slug": "gym/warnings"
+      },
+      {
+        "slug": "gym/telling-people"
+      },
+      {
+        "slug": "gym/programs"
+      },
+      {
+        "slug": "gym/courses"
+      },
+      {
+        "slug": "gym/shop"
+      },
+      {
+        "slug": "gym/money"
+      },
+      {
+        "slug": "gym/team"
+      },
+      {
+        "slug": "gym/website"
+      },
+      {
+        "slug": "gym/tablets"
+      },
+      {
+        "slug": "gym/tv-screens"
+      },
+      {
+        "slug": "gym/users-and-roles"
+      },
+      {
+        "slug": "gym/features"
+      },
+      {
+        "slug": "gym/connections"
+      },
+      {
+        "slug": "gym/automations"
+      },
+      {
+        "slug": "gym/recent-activity"
+      }
+    ]
+  },
+  {
     "label": "Packs",
     "items": [
       {

@@ -12,7 +12,7 @@ A tool with no permission of its own is held by admins and members as any tool i
 
 | Permission | Tools | Restricted | Grantable | Roles holding it | What a grant gives |
 | --- | --- | --- | --- | --- | --- |
-| `courses:enrol` | [enrol](/packs/courses/tools/#enrol), [endEnrolment](/packs/courses/tools/#endenrolment) |   | yes |   |   |
+| `courses:enrol` | [enrol](/packs/courses/tools/#enrol), [endEnrolment](/packs/courses/tools/#endenrolment) |   | yes |   | Courses: give someone a course without paying, and end it. |
 
 ## Roles
 

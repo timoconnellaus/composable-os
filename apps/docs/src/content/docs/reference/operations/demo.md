@@ -41,6 +41,39 @@ Remove a demo dataset: every record it made (and nothing else), newest first, th
 | `failed` | array of string | yes |   |   |
 | `kept` | array of string | yes |   |   |
 
+## demo.records
+
+Platform use only: make or change many records of one extension object at once for a demo's history, as the host, by the object's own rules. One its rules refuse is left out and said. Refused on a live client.
+
+|  |  |
+| --- | --- |
+| Permission | `records:write` |
+| Risk | `bulk-write` |
+| Audiences | `staff` |
+| Actors | `automation` |
+| Also | a host step: never queued for review when the host itself calls it (`hostStep`); not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `object` | string | yes | min length 1, max length 80 |   |
+| `create` | array of object |   | at most 50, default `[]` |   |
+| `create[].key` | string | yes | max length 200 |   |
+| `create[].values` | map of any | yes |   |   |
+| `update` | array of object |   | at most 50, default `[]` |   |
+| `update[].id` | string | yes | max length 64 |   |
+| `update[].values` | map of any | yes |   |   |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `results` | array of object | yes |   |   |
+| `results[].key` | string | yes |   |   |
+| `results[].id` | string | yes |   |   |
+| `refused` | array of string | yes |   |   |
+
 ## demo.status
 
 The demo dataset this client can load (its product's demo business; none for a product without one) and how far it has got: none, loading (steps done of the total) or loaded, with how many records it made, and any other product's demo still loaded here (to clear). Also whether this client may load one: never on a live client, and only with confirm on a client that already holds more than a handful of people, and whether a load's paid parts go through a pretend payment provider (connected by the demo when none is and the host has one) or are skipped (a real one is connected, or the host has no pretend one). Read-only.

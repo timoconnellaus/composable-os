@@ -34,7 +34,7 @@ A membership: unlimited classes, or a number a week or a month, of the class typ
 | `position` | `number` | Order |   | min 0; max 1000 | Plans are listed in this order. Empty: after the others, by name. |
 | `uses` | `number` | Classes per period |   | min 1; max 1000 | Empty: unlimited. |
 | `per` | `select` | Per | yes | one of `week`, `month`; default `"week"` |   |
-| `covers` | `multiSelect` | Pays for |   | one of `classes`, `sessions` | Classes, one-to-one sessions (Bookings' appointments), or both. Empty: classes only. |
+| `covers` | `multiSelect` | Pays for |   | one of `classes`, `sessions` | Classes, one to ones, or both. Empty: classes only. |
 | `services` | `relation` | Services |   | to `bookings.service`, many | The one-to-one sessions it pays for, when it pays for sessions. Empty: every one. |
 | `classTypes` | `relation` | Class types |   | to `bookings.classtype`, many | Empty: every class type. |
 | `weekdays` | `multiSelect` | Days |   | one of `1`, `2`, `3`, `4`, `5`, `6`, `7` | Empty: every day. |
@@ -546,7 +546,7 @@ A member's membership: granted by the host when their subscription to a plan sta
 | `subscription` | `text` | Subscription |   | read-only |   |
 | `uses` | `number` | Classes per period |   | read-only |   |
 | `per` | `select` | Per |   | one of `week`, `month`; read-only |   |
-| `covers` | `multiSelect` | Pays for |   | one of `classes`, `sessions`; read-only | Classes, one-to-one sessions (Bookings' appointments), or both. Empty: classes only. |
+| `covers` | `multiSelect` | Pays for |   | one of `classes`, `sessions`; read-only | Classes, one to ones, or both. Empty: classes only. |
 | `services` | `relation` | Services |   | to `bookings.service`, many; read-only | The one-to-one sessions it pays for, when it pays for sessions. Empty: every one. |
 | `classTypes` | `relation` | Class types |   | to `bookings.classtype`, many; read-only | Empty: every class type. |
 | `weekdays` | `multiSelect` | Days |   | one of `1`, `2`, `3`, `4`, `5`, `6`, `7`; read-only | Empty: every day. |
@@ -826,7 +826,7 @@ A pass bought once: a class pack of N that expires, a day pass for so many days 
 | `startsOn` | `select` | Its days start |   | one of `bought`, `booking`, `visit`, `staff` | The day it's bought, or picked; the first booking; the first visit; or the day staff start it. It ends at the end of its last day. Empty: from the minute it is bought. |
 | `startWithinMonths` | `number` | Must start within (months) |   | min 1; max 60 | When its days start later than the day it's bought. Empty: no limit. |
 | `firstDayAhead` | `number` | They pick the first day, up to (days ahead) |   | min 0; max 365 | When its days start the day it's bought. Empty: it starts that day. |
-| `covers` | `multiSelect` | Pays for |   | one of `classes`, `sessions`, `rooms` | Classes, one-to-one sessions (Bookings' appointments), or both. Empty: classes only. |
+| `covers` | `multiSelect` | Pays for |   | one of `classes`, `sessions`, `rooms` | Classes, one to ones, or both. Empty: classes only. |
 | `services` | `relation` | Services |   | to `bookings.service`, many | The one-to-one sessions it pays for, when it pays for sessions. Empty: every one. |
 | `classTypes` | `relation` | Class types |   | to `bookings.classtype`, many | Empty: every class type. |
 | `weekdays` | `multiSelect` | Days |   | one of `1`, `2`, `3`, `4`, `5`, `6`, `7` | Empty: every day. |
@@ -1019,7 +1019,7 @@ A customer's pass: granted by a paid order (or given by staff), with its classes
 | `passtype` | `relation` | Pass type |   | to `memberships.passtype`; read-only |   |
 | `order` | `text` | Order |   | read-only |   |
 | `uses` | `number` | Classes |   | read-only |   |
-| `covers` | `multiSelect` | Pays for |   | one of `classes`, `sessions`, `rooms`; read-only | Classes, one-to-one sessions (Bookings' appointments), or both. Empty: classes only. |
+| `covers` | `multiSelect` | Pays for |   | one of `classes`, `sessions`, `rooms`; read-only | Classes, one to ones, or both. Empty: classes only. |
 | `services` | `relation` | Services |   | to `bookings.service`, many; read-only | The one-to-one sessions it pays for, when it pays for sessions. Empty: every one. |
 | `classTypes` | `relation` | Class types |   | to `bookings.classtype`, many; read-only | Empty: every class type. |
 | `weekdays` | `multiSelect` | Days |   | one of `1`, `2`, `3`, `4`, `5`, `6`, `7`; read-only | Empty: every day. |

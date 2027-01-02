@@ -18,6 +18,42 @@
 - [Extensions and packs](https://docs.composableos.dev/guides/extensions/): What an extension declares, how a pack is made, and how both are checked.
 - [Products](https://docs.composableos.dev/guides/products/): What a product is (its packs, menu and words), how one is written and changed, how a client names one and adds to it, and a bespoke product in a client repository.
 
+## Running a gym
+
+- [Ages and families](https://docs.composableos.dev/gym/ages/): Who can join at what age, when an adult must be there, and what happens on a birthday.
+- [Agreements](https://docs.composableos.dev/gym/agreements/): The documents people agree to, where they are asked for, and who has signed.
+- [Automations](https://docs.composableos.dev/gym/automations/): What the gym does by itself, and when it last did.
+- [Classes](https://docs.composableos.dev/gym/classes/): When booking opens, cancelling, waitlists, make-ups, check-in, one to ones and rooms.
+- [Connections](https://docs.composableos.dev/gym/connections/): Payments, email and the other services the gym uses.
+- [Courses](https://docs.composableos.dev/gym/courses/): Online courses, and how they look.
+- [Events](https://docs.composableos.dev/gym/events/): Ticket types, and where people see their tickets.
+- [Features](https://docs.composableos.dev/gym/features/): The parts your gym is made of, and turning one off.
+- [Getting in](https://docs.composableos.dev/gym/getting-in/): How the door works, who can come in and when, and what happens when nobody is on.
+- [Guests](https://docs.composableos.dev/gym/guests/): Whether members can bring someone, how often, from what age and what it costs.
+- [Gym details](https://docs.composableos.dev/gym/gym-details/): The gym's name, country, currency and time zone, and how the member app looks.
+- [Health and waivers](https://docs.composableos.dev/gym/health/): What a yes on a health question does, who can read the answers and how long they are kept.
+- [Running a gym](https://docs.composableos.dev/gym/): How a gym sets itself up, and what each settings page does.
+- [Locations](https://docs.composableos.dev/gym/locations/): Each place the gym runs, and how a member's home location works.
+- [Members](https://docs.composableos.dev/gym/members/): Payment days, contracts, notice, the cooling-off period, and what members can post.
+- [Messages we send](https://docs.composableos.dev/gym/messages/): Which messages go out on their own, and whether each is an app alert, an email or a text.
+- [Money](https://docs.composableos.dev/gym/money/): Failed payments, credit, gift cards, paying in the app, and tax.
+- [Opening hours](https://docs.composableos.dev/gym/opening-hours/): When members can be there, when staff are on, rooms with their own hours, and special days.
+- [People](https://docs.composableos.dev/gym/people/): Ages, proof for prices, warnings, notices, notes, levels and enquiries.
+- [Programs](https://docs.composableos.dev/gym/programs/): Workouts, weekly updates, tests and body scans.
+- [Proof for prices](https://docs.composableos.dev/gym/proof/): The cards people show for a price that isn't for everyone.
+- [Recent activity](https://docs.composableos.dev/gym/recent-activity/): Everything that happened, newest first.
+- [Rewards](https://docs.composableos.dev/gym/rewards/): Thank members who bring a friend, mark milestones, and list perks nearby.
+- [Set up in a day](https://docs.composableos.dev/gym/set-up-in-a-day/): Everything a new gym needs before its first member joins, in order.
+- [Shop](https://docs.composableos.dev/gym/shop/): Post and collection, and hiring things out.
+- [Tablets](https://docs.composableos.dev/gym/tablets/): The tablet at the front desk or the door.
+- [Team](https://docs.composableos.dev/gym/team/): Shifts, time off, pay periods and certificates.
+- [Telling people](https://docs.composableos.dev/gym/telling-people/): How much notice members get of a new price, and whether they can leave.
+- [TV screens](https://docs.composableos.dev/gym/tv-screens/): What the TVs on your walls show.
+- [Users and roles](https://docs.composableos.dev/gym/users-and-roles/): Who can sign in as staff, and what each role can do.
+- [Waivers and photos](https://docs.composableos.dev/gym/waivers/): How long a waiver lasts, who signs it, photo permission, emergency contacts and accidents.
+- [Warnings and fees](https://docs.composableos.dev/gym/warnings/): What happens when someone breaks a rule, and fees staff can add.
+- [Website](https://docs.composableos.dev/gym/website/): Forms, help topics and news.
+
 ## Packs
 
 - [Bookings: data model](https://docs.composableos.dev/packs/bookings/data-model/)
