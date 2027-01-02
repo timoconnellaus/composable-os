@@ -17,7 +17,11 @@ import { type ContactRefusal, contactDecision } from "../contact/decide.ts";
 import { newId } from "../ids.ts";
 import type { IntegrationRuntime } from "../integrations/runtime.ts";
 import { roleHasPermission } from "../principals.ts";
-import { bookingLinkOf, loadRoutineMailSettings } from "../routine-mail/index.ts";
+import {
+  bookingLinkOf,
+  loadRoutineMailSettings,
+  type RoutineMailSettings,
+} from "../routine-mail/index.ts";
 import { refundSpend, reserveSpend, textMonth, textTarget } from "../routine-mail/texts.ts";
 import { lastReceivedAt, purgeUnmatchedTexts, recordSentText, settleSentText } from "./history.ts";
 
@@ -131,6 +135,20 @@ export const noDetail = (key: TextDetail): string =>
 
 const firstWord = (name: string | null | undefined) => name?.trim().split(/\s+/)[0] || null;
 
+/** What the details are filled with: from a person, the business's settings and a staff name. */
+export function textDetailsOf(
+  person: { given_name: string | null; display_name: string | null } | undefined,
+  settings: RoutineMailSettings,
+  staffName: string | null,
+): TextDetailValues {
+  return {
+    "first name": person?.given_name?.trim() || firstWord(person?.display_name),
+    "business name": settings.senderName?.trim() || null,
+    "my first name": firstWord(staffName),
+    "booking link": bookingLinkOf(settings),
+  };
+}
+
 /** The values of the details for one person, the business and the staff member writing. */
 export async function textDetailValues(
   db: Db,
@@ -145,12 +163,7 @@ export async function textDetailValues(
       .executeTakeFirst(),
     loadRoutineMailSettings(db),
   ]);
-  return {
-    "first name": person?.given_name?.trim() || firstWord(person?.display_name),
-    "business name": settings.senderName?.trim() || null,
-    "my first name": firstWord(staffName),
-    "booking link": bookingLinkOf(settings),
-  };
+  return textDetailsOf(person, settings, staffName);
 }
 
 export type TextStanding =

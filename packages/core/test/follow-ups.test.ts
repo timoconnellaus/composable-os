@@ -15,6 +15,7 @@ import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
   type ActingUser,
   applyTextEvent,
+  fillFollowUps,
   followUpsOnReply,
   type IntegrationRuntime,
   invoke,
@@ -800,6 +801,58 @@ describe("staff", () => {
       (await refusal(invoke("followUp.stopGroup", { group: g }, context(admin, { actor: "mcp" }))))
         .code,
     ).toBe("forbidden");
+  });
+
+  it("read what the person will get, in a text and a task, with what is missing by name", async () => {
+    const ask = { ...TEXT_2D, words: "{first name}, it's {my first name}: {booking link}" };
+    const key = await plan([TEXT_NOW, TASK_DAY, ask]);
+    const g = group();
+    await start(key, g, (await person(mobile(), "Ella")).id);
+    const words = async () =>
+      (await invoke("followUp.list", { group: g }, context(viewer))).items.map((i) => i.words);
+    expect(await words()).toEqual([
+      "Hi Ella, thanks for getting in touch.",
+      "Follow up with Ella",
+      "Ella, it's member: [missing: booking link]",
+    ]);
+    await invoke("followUp.stopGroup", { group: g }, context(member));
+  });
+
+  it("read what went once it has gone, never today's details in its place", async () => {
+    await sendOnOwn(true);
+    const key = await plan([TEXT_NOW, TASK_DAY]);
+    const p = await person(mobile(), "Ella");
+    const g = group();
+    await start(key, g, p.id);
+    await run(later(1));
+    await run(later(1441));
+    await invoke("person.update", { id: p.id, givenName: "Nell" }, context(member));
+    const words = async (who: ActingUser) =>
+      (await invoke("followUp.list", { tab: "sent", group: g }, context(who))).items
+        .map((i) => i.words)
+        .sort();
+    expect(await words(member)).toEqual([
+      "Example Gym: Hi Ella, thanks for getting in touch. Reply STOP to stop",
+      "Follow up with Ella",
+    ]);
+    // A viewer reads no texts: the words as written, each detail by its name.
+    expect(await words(viewer)).toEqual([
+      "Follow up with Ella",
+      "Hi [first name], thanks for getting in touch.",
+    ]);
+  });
+
+  it("fills nothing from a person the reader may not read", async () => {
+    const [own, other] = [await person(null, "Ella"), await person(null, "Noah")];
+    const reader = {
+      db: db.query,
+      principal: { kind: "customer" as const, customerId: "cus_ella", personId: own.id },
+    };
+    const ask = (personId: string) => ({ personId, words: "Hi {first name}", ownerId: null });
+    expect((await fillFollowUps(reader, [ask(own.id), ask(other.id)])).map((f) => f.text)).toEqual([
+      "Hi Ella",
+      "Hi [missing: first name]",
+    ]);
   });
 
   it("see a text as a person would get it before saving it", async () => {

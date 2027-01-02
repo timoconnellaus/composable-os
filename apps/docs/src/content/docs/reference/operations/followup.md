@@ -68,7 +68,7 @@ Follow-ups across every card, or one card's (group): coming up (soonest first; h
 | `items` | array of object | yes |   |   |
 | `items[].id` | string | yes |   |   |
 | `items[].kind` | `"text"`, `"task"` | yes |   |   |
-| `items[].words` | string | yes |   | The words as written, details unfilled |
+| `items[].words` | string | yes |   | The words with their details filled for the person, as the caller may read them; one with nothing to fill it reads [missing: first name]. Of one that went, the text or the task itself, or where that cannot be read the words with each detail's name and no value |
 | `items[].personId` | string | yes |   |   |
 | `items[].personName` | string | yes |   |   |
 | `items[].label` | string or null | yes |   | The step |

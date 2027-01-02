@@ -66,6 +66,8 @@ words a business starts with come from its product's setup, and the business cha
   sent. It can also hold the page where a customer books (`{booking link}`), once the business has
   set it in Settings, Messages. With nothing to fill a detail, the text is not sent and
   Follow-ups says why.
+- A card and the Follow-ups list show a follow-up's words as the person will get them, and name a
+  detail that is missing. One that was sent shows the text that went.
 - A card only moves forward by itself. Something that happens to a person moves their open card
   to the next step that names it. It starts a card only on a pipeline whose first step names it,
   and brings back a card that ended only to that first step. Where a later step waits for only

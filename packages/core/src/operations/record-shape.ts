@@ -195,6 +195,21 @@ export async function loadRecord(
   return row ? fromRow(object, row as Record<string, unknown>) : null;
 }
 
+/** The records of `ids` the reader may read, by id, in one query. */
+export async function loadRecords(
+  reader: Reader,
+  object: ObjectDefinition,
+  ids: readonly string[],
+): Promise<Map<string, RecordOutput>> {
+  const rows = await (reader.db as AnyDb)
+    .selectFrom(visibleSource(reader, object))
+    .selectAll()
+    .where("id", "in", ids)
+    .execute();
+  const records = rows.map((row) => fromRow(object, row as Record<string, unknown>));
+  return new Map(records.map((record) => [record.id, record]));
+}
+
 export interface PreparedValue {
   field: FieldDefinition;
   value: unknown;

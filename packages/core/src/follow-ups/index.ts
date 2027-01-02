@@ -28,12 +28,12 @@ import type { IntegrationRuntime } from "../integrations/runtime.ts";
 import { invokeByName } from "../invoke.ts";
 import { loadRoutineMailSettings } from "../routine-mail/index.ts";
 import {
+  blanksReader,
   declaredBlankKeys,
   fillTextBlanks,
   mayHoldBlanks,
   recordOver,
   type TextBlank,
-  textBlanks,
 } from "../texts/blanks.ts";
 import { TEXT_BODY_MAX } from "../texts/history.ts";
 import {
@@ -41,13 +41,13 @@ import {
   fillText,
   noDetail,
   SENDING_GIVE_UP_MINUTES,
-  type TextDetail,
-  textDetailValues,
+  type TextDetailValues,
+  textDetailsOf,
   textStanding,
 } from "../texts/send.ts";
 import { SYSTEM_USER } from "../users.ts";
 import { isChild } from "../visibility/guardians.ts";
-import { orgReader } from "../visibility/index.ts";
+import { orgReader, type Reader, visibleSource } from "../visibility/index.ts";
 
 type Db = Kysely<CoreDatabase>;
 
@@ -594,8 +594,18 @@ type Row = {
   answers: number;
 };
 
-const subjectOf = (row: Row) =>
+const subjectOf = (row: Pick<Row, "subject_object" | "subject_id">) =>
   row.subject_object && row.subject_id ? { object: row.subject_object, id: row.subject_id } : null;
+
+/** What a stored follow-up's words are filled from. */
+export const followUpText = (
+  row: Pick<Row, "person_id" | "words" | "owner_id" | "subject_object" | "subject_id">,
+): FollowUpText => ({
+  personId: row.person_id,
+  words: row.words,
+  ownerId: row.owner_id,
+  subject: subjectOf(row),
+});
 
 export type FollowUpDecision =
   | {
@@ -610,45 +620,112 @@ export type FollowUpDecision =
 /** Why a text to a person in the Trash did not go. */
 export const IN_TRASH = "the person is in the Trash";
 
-/** The owner's name, for `{my first name}`. */
-async function ownerName(db: Db, userId: string | null): Promise<string | null> {
-  if (!userId) return null;
-  const row = await db
-    .selectFrom("core_user")
-    .select("name")
-    .where("id", "=", userId)
-    .executeTakeFirst();
-  return row?.name ?? null;
-}
+/** What a follow-up's blanks are filled from. */
+type FollowUpText = {
+  personId: string;
+  words: string;
+  /** Whoever looks after the card, for `{my first name}`. */
+  ownerId: string | null;
+  /** The record the words are about, whose blanks go in them. */
+  subject?: { object: string; id: string } | null;
+};
+
+/** What a blank with nothing in it is called where staff read the words. */
+const blankName = (key: string) => (key === "my first name" ? "staff first name" : key);
+
+/** Words whose values are not known any more: each blank by its name, with nothing in it. */
+export const unfilledWords = (words: string): string =>
+  words.replace(/\{([a-z ]{1,40})\}/g, (_whole, key: string) => `[${blankName(key.trim())}]`);
 
 /**
- * A follow-up's words with the blanks of the record they are about filled (ADR 1471), read by the
- * host as itself: nobody is at the keyboard, and only the fields a shipped pack declared, of a
- * record of this person's, go in. `missing` is the first blank with nothing to put in it.
+ * Follow-ups' words with their blanks filled, in the order given: the one filling behind a text
+ * that goes, a task that is made and the lists staff read. `reader` is the host when a follow-up
+ * is due (ADR 1471: nobody is at the keyboard, and only the fields a shipped pack declared, of a
+ * record of this person's, go in) and the caller when staff read a list, so a list shows nobody a
+ * name or a field they may not read.
+ *
+ * `missing` says why the first blank with nothing to put in it has nothing: such a text does not
+ * go. In `text` each of those reads `[missing: first name]`. What the follow-ups share is read
+ * once, however many there are.
  */
-async function fillSubjectBlanks(
-  db: Db,
-  personId: string,
-  words: string,
-  subject: { object: string; id: string } | null,
-): Promise<{ words: string; missing: { key: string; why: string } | null }> {
-  if (!mayHoldBlanks(words)) return { words, missing: null };
-  const declared = await declaredBlankKeys(db);
-  const unfilled = fillTextBlanks(words, [], declared);
-  // Only the host's own details, or braces that are no blank: nothing to read a record for.
-  if (!unfilled.missing.length) return { words, missing: null };
-  let blanks: TextBlank[] = [];
-  if (subject) {
-    try {
-      blanks = await textBlanks(orgReader(db), personId, subject);
-    } catch (error) {
-      // Deleted since, or another person's: there is nothing to take the words from.
-      if (!(error instanceof NotFoundError || error instanceof ConflictError)) throw error;
-    }
+export async function fillFollowUps(
+  reader: Reader,
+  followUps: readonly FollowUpText[],
+): Promise<{ text: string; missing: string | null }[]> {
+  const asking = followUps.filter((f) => mayHoldBlanks(f.words));
+  if (!asking.length) {
+    return followUps.map((f) => ({ text: fillText(f.words, {}).text, missing: null }));
   }
-  const filled = fillTextBlanks(words, blanks, declared);
-  return { words: filled.words, missing: filled.missing[0] ?? null };
+  const { db } = reader;
+  const ownerIds = [...new Set(asking.flatMap((f) => (f.ownerId ? [f.ownerId] : [])))];
+  const [people, owners, settings, declared] = await Promise.all([
+    db
+      .selectFrom(visibleSource(reader, "person"))
+      .select(["id", "display_name", "given_name"])
+      .where("id", "in", [...new Set(asking.map((f) => f.personId))])
+      .execute(),
+    ownerIds.length
+      ? db.selectFrom("core_user").select(["id", "name"]).where("id", "in", ownerIds).execute()
+      : [],
+    loadRoutineMailSettings(db),
+    declaredBlankKeys(db),
+  ]);
+  const person = new Map(people.map((p) => [p.id, p]));
+  const owner = new Map(owners.map((u) => [u.id, u.name]));
+  const blanksFor = blanksReader(reader);
+  return Promise.all(
+    followUps.map(async ({ personId, words, ownerId, subject }) => {
+      let blanks: TextBlank[] = [];
+      // Only the host's own details, or braces that are no blank: no record to read.
+      if (subject && fillTextBlanks(words, [], declared).missing.length) {
+        try {
+          blanks = await blanksFor(personId, subject);
+        } catch (error) {
+          // Deleted since, or another person's: there is nothing to take the words from.
+          if (!(error instanceof NotFoundError || error instanceof ConflictError)) throw error;
+        }
+      }
+      const staffName = (ownerId && owner.get(ownerId)) || null;
+      return fillWords(words, {
+        blanks,
+        declared,
+        values: textDetailsOf(person.get(personId), settings, staffName),
+      });
+    }),
+  );
 }
+
+function fillWords(
+  words: string,
+  from: { blanks: TextBlank[]; declared: ReadonlySet<string>; values: TextDetailValues },
+): { text: string; missing: string | null } {
+  const record = fillTextBlanks(words, from.blanks, from.declared);
+  const own = fillText(record.words, from.values);
+  const first = record.missing[0];
+  const missing = first
+    ? `nothing to put in {${first.key}}: ${first.why}`
+    : own.missing[0]
+      ? noDetail(own.missing[0])
+      : null;
+  if (!missing) return { text: own.text, missing };
+  const mark = (key: string) => `[missing: ${blankName(key)}]`;
+  const marked = fillTextBlanks(
+    words,
+    [
+      ...from.blanks.filter((blank) => blank.value !== null),
+      ...record.missing.map(({ key }) => ({ ...NO_BLANK, key, value: mark(key) })),
+    ],
+    from.declared,
+  );
+  const values = { ...from.values };
+  for (const key of own.missing) values[key] = mark(key);
+  return { text: fillText(marked.words, values).text, missing };
+}
+const NO_BLANK = { name: "", group: "", problem: null };
+
+/** One follow-up's words, filled by the host as it falls due. */
+const fillDue = async (db: Db, text: FollowUpText) =>
+  (await fillFollowUps(orgReader(db), [text]))[0] as { text: string; missing: string | null };
 
 /**
  * Whether one follow-up text may go to its person now, and as what words. The one decision for a
@@ -656,18 +733,13 @@ async function fillSubjectBlanks(
  */
 export async function followUpDecision(
   db: Db,
-  text: {
-    personId: string;
-    words: string;
+  text: FollowUpText & {
     answers: boolean;
-    ownerId: string | null;
     /**
      * It answers the person's enquiry but its step's texts are offers: it needs no yes, and
      * still never goes to a person who said no or to a child.
      */
     offer?: boolean;
-    /** The record the words are about, whose blanks go in them. */
-    subject?: { object: string; id: string } | null;
   },
   now: string,
   settings?: FollowUpSettings,
@@ -692,23 +764,8 @@ export async function followUpDecision(
   // The matter is over (a service marked not needed): whatever the words, there is nothing to say.
   const over = text.subject ? await recordOver(orgReader(db), text.subject) : null;
   if (over) return { send: false, reason: "missing_detail", detail: over };
-  const values = await textDetailValues(db, text.personId, await ownerName(db, text.ownerId));
-  const blanks = await fillSubjectBlanks(db, text.personId, text.words, text.subject ?? null);
-  if (blanks.missing) {
-    return {
-      send: false,
-      reason: "missing_detail",
-      detail: `nothing to put in {${blanks.missing.key}}: ${blanks.missing.why}`,
-    };
-  }
-  const filled = fillText(blanks.words, { ...values, "business name": business });
-  if (filled.missing.length) {
-    return {
-      send: false,
-      reason: "missing_detail",
-      detail: noDetail(filled.missing[0] as TextDetail),
-    };
-  }
+  const filled = await fillDue(db, text);
+  if (filled.missing) return { send: false, reason: "missing_detail", detail: filled.missing };
   const body = wrapText(business, filled.text);
   const segments = textSegments(body).segments;
   if (!filled.text || segments > TEXT_MAX_SEGMENTS) {
@@ -988,12 +1045,9 @@ async function sendOne(
 async function asked(db: Db, row: Row) {
   const answers = Number(row.answers) === 1;
   return {
-    personId: row.person_id,
-    words: row.words,
+    ...followUpText(row),
     answers,
-    ownerId: row.owner_id,
     offer: answers && (await loadFollowUpPlan(db, row.plan_key)).marketing,
-    subject: subjectOf(row),
   };
 }
 
@@ -1048,10 +1102,8 @@ export async function runFollowUpsDue(
         out.notSent += 1;
         continue;
       }
-      const values = await textDetailValues(db, row.person_id, null);
-      // A task is for staff: a blank with nothing in it stays as written, and the task is made.
-      const { words } = await fillSubjectBlanks(db, row.person_id, row.words, about);
-      const title = fillText(words, values).text || row.words;
+      // A task is for staff: one with nothing to put in a blank is made, and says what is missing.
+      const title = (await fillDue(db, followUpText(row))).text || row.words;
       const taskId = await makeTask(deps.db, {
         title,
         assigneeId: row.assignee_id ?? row.owner_id,

@@ -56828,7 +56828,7 @@
                 },
                 "words": {
                   "type": "string",
-                  "description": "The words as written, details unfilled"
+                  "description": "The words with their details filled for the person, as the caller may read them; one with nothing to fill it reads [missing: first name]. Of one that went, the text or the task itself, or where that cannot be read the words with each detail's name and no value"
                 },
                 "personId": {
                   "type": "string"

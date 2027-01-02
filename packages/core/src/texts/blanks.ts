@@ -24,6 +24,7 @@ import { ConflictError, NotFoundError } from "../errors.ts";
 import { getObject } from "../fields/index.ts";
 import type { ObjectDefinition } from "../fields/types.ts";
 import { loadRecord } from "../operations/record.ts";
+import { loadRecords } from "../operations/record-shape.ts";
 import { inProductWords } from "../product.ts";
 import type { Reader } from "../visibility/index.ts";
 
@@ -89,24 +90,70 @@ function targetOf(object: ObjectDefinition, field: string): string | null {
   return object.fields.find((f) => f.name === field)?.options?.to ?? null;
 }
 
-/** Reads records as the caller, each once. */
-function recordsFor(reader: Reader) {
-  const cache = new Map<string, Promise<Values | null>>();
-  return (object: string, id: string): Promise<Values | null> => {
-    const key = `${object}\u0000${id}`;
+/**
+ * Looks up keys one at a time and reads those asked for in the same turn together, each once: a
+ * list of two hundred texts reads its records in a query or two, not one a row.
+ */
+function together<V>(read: (keys: string[]) => Promise<ReadonlyMap<string, V>>) {
+  const cache = new Map<string, Promise<V | undefined>>();
+  let batch: { keys: string[]; found: Promise<ReadonlyMap<string, V>> } | null = null;
+  return (key: string): Promise<V | undefined> => {
     let found = cache.get(key);
     if (!found) {
-      const definition = getObject(object);
-      found = definition
-        ? loadRecord(reader, definition, id).then((record) =>
-            record ? { ...record.values, id: record.id } : null,
-          )
-        : Promise.resolve(null);
+      if (!batch) {
+        const keys: string[] = [];
+        // After everything already waiting has had its turn to ask.
+        const turn = Promise.resolve().then(() => Promise.resolve());
+        batch = {
+          keys,
+          found: turn.then(() => {
+            batch = null;
+            return read(keys);
+          }),
+        };
+      }
+      batch.keys.push(key);
+      found = batch.found.then((all) => all.get(key));
       cache.set(key, found);
     }
     return found;
   };
 }
+
+/** Reads records as the caller, each once. */
+function recordsFor(reader: Reader) {
+  const objects = new Map<string, (id: string) => Promise<Values | undefined>>();
+  return async (object: string, id: string): Promise<Values | null> => {
+    const definition = getObject(object);
+    if (!definition) return null;
+    let get = objects.get(object);
+    if (!get) {
+      get = together(async (ids) => {
+        const records = await loadRecords(reader, definition, ids);
+        return new Map([...records].map(([at, r]) => [at, { ...r.values, id: r.id }]));
+      });
+      objects.set(object, get);
+    }
+    return (await get(id)) ?? null;
+  };
+}
+
+/** The people who are a party to a record in one of some roles, as `<person> <role>`. */
+const partiesFor = (db: Db, object: string) =>
+  together(async (records) => {
+    const rows = await db
+      .selectFrom("core_party")
+      .select(["record_id", "person_id", "role"])
+      .where("object_type", "=", object)
+      .where("record_id", "in", records)
+      .execute();
+    const found = new Map<string, Set<string>>();
+    for (const row of rows) {
+      const held = found.get(row.record_id) ?? new Set();
+      found.set(row.record_id, held.add(`${row.person_id} ${row.role}`));
+    }
+    return found;
+  });
 
 /** The value at `path` from a record, through relations; undefined when the caller cannot reach it. */
 async function walk(
@@ -133,7 +180,7 @@ async function walk(
 
 /** Whether a message about the record may go to `personId`: its Person, or a named party. */
 async function belongsTo(
-  db: Db,
+  parties: ReturnType<typeof partiesFor>,
   get: ReturnType<typeof recordsFor>,
   about: TextAbout,
   record: Values,
@@ -144,16 +191,8 @@ async function belongsTo(
   const path = declared.person ?? customerField;
   if (path && (await walk(get, about.object, record, path)) === personId) return true;
   if (!declared.parties?.length) return false;
-  const party = await db
-    .selectFrom("core_party")
-    .select("id")
-    .where("object_type", "=", about.object)
-    .where("record_id", "=", about.id)
-    .where("person_id", "=", personId)
-    .where("role", "in", [...declared.parties])
-    .limit(1)
-    .executeTakeFirst();
-  return party !== undefined;
+  const held = await parties(about.id);
+  return declared.parties.some((role) => held?.has(`${personId} ${role}`));
 }
 
 /**
@@ -166,17 +205,50 @@ export async function textBlanks(
   personId: string,
   about: TextAbout,
 ): Promise<TextBlank[]> {
+  return blanksReader(reader)(personId, about);
+}
+
+/** `textBlanks` for many texts: what several of them need is read once, and together. */
+export function blanksReader(
+  reader: Reader,
+): (personId: string, about: TextAbout) => Promise<TextBlank[]> {
+  const get = recordsFor(reader);
+  const packs = new Map<string, ReturnType<typeof declarations>>();
+  const parties = new Map<string, ReturnType<typeof partiesFor>>();
+  return (personId, about) => {
+    const extension = getObject(about.object)?.extension;
+    if (extension && !packs.has(extension)) {
+      packs.set(extension, declarations(reader.db, extension));
+    }
+    if (!parties.has(about.object)) parties.set(about.object, partiesFor(reader.db, about.object));
+    return blanksOf(personId, about, {
+      get,
+      declared: extension ? packs.get(extension) : undefined,
+      parties: parties.get(about.object) as ReturnType<typeof partiesFor>,
+    });
+  };
+}
+
+async function blanksOf(
+  personId: string,
+  about: TextAbout,
+  read: {
+    get: ReturnType<typeof recordsFor>;
+    declared: ReturnType<typeof declarations> | undefined;
+    parties: ReturnType<typeof partiesFor>;
+  },
+): Promise<TextBlank[]> {
+  const { get } = read;
   const definition = getObject(about.object);
   const extension = definition?.extension;
   if (!definition || !extension) throw new NotFoundError(about.object, about.id);
   const local = about.object.slice(extension.length + 1);
-  const declared = (await declarations(reader.db, extension)).get(extension)?.[local];
-  const get = recordsFor(reader);
+  const declared = (await read.declared)?.get(extension)?.[local];
   const record = await get(about.object, about.id);
   if (!record) throw new NotFoundError(about.object, about.id);
   if (!declared) return [];
   const customerField = definition.customer?.field;
-  if (!(await belongsTo(reader.db, get, about, record, declared, customerField, personId))) {
+  if (!(await belongsTo(read.parties, get, about, record, declared, customerField, personId))) {
     throw new ConflictError("This text was not sent: what it is about is not this person's", {
       refusal: { code: "missing_detail", detail: "what the text is about is not this person's" },
     });
