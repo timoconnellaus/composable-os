@@ -15,13 +15,15 @@ import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
   type ActingUser,
   checkManifest,
+  fillFollowUps,
   fillTextBlanks,
   type IntegrationRuntime,
   invoke,
   invokeByName,
   runFollowUpsDue,
 } from "../src/index.ts";
-import { db as database, rawSql } from "./database.ts";
+import { orgReader } from "../src/visibility/index.ts";
+import { db as database, meterDatabase, rawSql } from "./database.ts";
 import { extId, manifest, reconcile } from "./extension-helpers.ts";
 import { context, createUser, refusal, unique } from "./helpers.ts";
 
@@ -539,6 +541,79 @@ describe("a follow-up sent for a record (stage 104 step 18)", () => {
       );
       titles.push(task[0]?.title);
     }
-    expect(titles).toEqual(["Ring Amy: Toilet cistern runs", "Ring Amy: {what needs fixing}"]);
+    expect(titles).toEqual([
+      "Ring Amy: Toilet cistern runs",
+      "Ring Amy: [missing: what needs fixing]",
+    ]);
+  });
+
+  /** A step's one follow-up, lined up for two days' time and not run. */
+  async function linedUp(
+    personId: string,
+    item: { kind: "text" | "task"; words: string },
+    record: { object: string; id: string } | null,
+    group = `pipelines.card:${unique("c")}:1`,
+  ) {
+    const key = `pipelines.step:${unique("s")}`;
+    await invoke(
+      "followUp.plan.save",
+      { key, items: [{ id: "f1", after: 2880, ...item }], stopOnReply: true, marketing: false },
+      context(admin),
+    );
+    await rawSql.run(
+      `INSERT INTO core_follow_up (id, plan_key, item_id, group_key, person_id, kind, words,
+         subject_object, subject_id, due_at, status, created_at, updated_at)
+       VALUES (?, ?, 'f1', ?, ?, ?, ?, ?, ?, ?, 'due', ?, ?)`,
+      `fup_${unique("f")}`,
+      key,
+      group,
+      personId,
+      item.kind,
+      item.words,
+      record?.object ?? null,
+      record?.id ?? null,
+      ...Array(3).fill("2040-01-01T00:00:00.000Z"),
+    );
+    return group;
+  }
+  const listed = async (group: string) =>
+    (await invoke("followUp.list", { tab: "coming", group }, context(member))).items[0]?.words;
+
+  it("is listed with the record's details in it, or what is missing by name", async () => {
+    const amy = await person();
+    const { id } = await visit(amy.id, { arrival: null });
+    const others = await visit((await person("Bea")).id, { title: "Bea's own business" });
+    const all = "{first name}: {what needs fixing}, {arrival window}";
+    for (const kind of ["text", "task"] as const) {
+      expect(await listed(await linedUp(amy.id, { kind, words: all }, about(id)))).toBe(
+        "Amy: Toilet cistern runs, [missing: arrival window]",
+      );
+      // No record, and another person's: nothing of it is shown.
+      for (const record of [null, about(others.id)]) {
+        expect(await listed(await linedUp(amy.id, { kind, words: all }, record))).toBe(
+          "Amy: [missing: what needs fixing], [missing: arrival window]",
+        );
+      }
+    }
+  });
+
+  it("reads many people's records together, not one a row", async () => {
+    const texts: Parameters<typeof fillFollowUps>[1][number][] = [];
+    for (const name of ["Amy", "Bea", "Cal", "Dee", "Eli", "Flo"]) {
+      const { id } = await person(name);
+      const own = await visit(id, { title: `Job for ${name}` });
+      texts.push({ personId: id, words, ownerId: member.id, subject: about(own.id) });
+    }
+    const reader = orgReader(database.query);
+    const count = async (given: typeof texts) => {
+      const meter = meterDatabase();
+      const filled = await fillFollowUps({ ...reader, db: meter.db.query }, given);
+      return { statements: meter.statements, last: filled.at(-1)?.text };
+    };
+    const one = await count(texts.slice(0, 1));
+    expect(await count(texts)).toEqual({
+      statements: one.statements,
+      last: "Hi Flo, about Job for Flo.",
+    });
   });
 });

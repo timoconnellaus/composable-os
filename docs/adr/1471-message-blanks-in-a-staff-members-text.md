@@ -96,3 +96,17 @@ the host keeps it on each follow-up it lines up (migration 2050).
   A follow-up lined up for a record in one of them, or in the Trash, is not sent and
   makes no task, whether or not its words hold a blank, and the list says why ("Service due marked Not needed"). It stops only what
   goes by itself: a person may still write about the record.
+
+## Amended 2027-01-02: staff read a follow-up filled
+
+`followUp.list` gave a follow-up's words as written, so a card and the Follow-ups list showed
+"Hi {first name}" (issue #1495).
+
+- **One filling** (`fillFollowUps`) is behind the text that goes, the task that is made and the
+  list. The send reads as the host; the list reads as the caller, so it shows nobody a name or a
+  field they may not read.
+- **A detail with nothing in it is named**: "[missing: first name]". The text still does not go. A
+  task is still made, with that in its title in place of the braces or the gap it had.
+- **One that went shows what went**: the text's own body, for a caller who holds `texts:read`, or
+  the task as it is now. Where that is gone or may not be read, the words name each detail with no
+  value ("Hi [first name]"), never today's.

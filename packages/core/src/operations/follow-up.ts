@@ -27,16 +27,20 @@ import {
   FOLLOW_UP_REASONS,
   FOLLOW_UP_SETTING,
   type FollowUpReason,
+  fillFollowUps,
   followUpItemSchema,
   followUpSettingsSchema,
+  followUpText,
   loadFollowUpPlan,
   loadFollowUpSettings,
   OUTREACH_WEEK_MAX,
   sendFollowUpNow,
   startFollowUps,
   stopFollowUps,
+  unfilledWords,
 } from "../follow-ups/index.ts";
 import { defineOperation, type HandlerContext } from "../operation.ts";
+import { holdsPermission } from "../principals.ts";
 import { bookingLinkOf, loadRoutineMailSettings } from "../routine-mail/index.ts";
 import { fillText, textDetailValues } from "../texts/send.ts";
 import { visibleSource } from "../visibility/index.ts";
@@ -317,7 +321,13 @@ const REASON_WORDS: Record<FollowUpReason, (row: Row, by: string | null, name: s
 const followUpSchema = z.object({
   id: z.string(),
   kind: z.enum(["text", "task"]),
-  words: z.string().describe("The words as written, details unfilled"),
+  words: z
+    .string()
+    .describe(
+      "The words with their details filled for the person, as the caller may read them; one with " +
+        "nothing to fill it reads [missing: first name]. Of one that went, the text or the task " +
+        "itself, or where that cannot be read the words with each detail's name and no value",
+    ),
   personId: z.string(),
   personName: z.string(),
   label: z.string().nullable().describe("The step"),
@@ -336,6 +346,57 @@ const followUpSchema = z.object({
     .describe("For one stopped by their no to offers: where that no came from, in words"),
   settledAt: z.string().nullable(),
 });
+
+/**
+ * Each row's words as staff read them. A follow-up that went shows what went: the text as it was
+ * handed over (for a caller who reads texts) or the task as it is now. Where that cannot be read,
+ * never today's values in its place. Anything else is filled as the send fills it, read as the
+ * caller.
+ */
+async function wordsOf(ctx: HandlerContext, rows: Row[]): Promise<Map<string, string>> {
+  // A text that was tried has its row too, whether or not it is known to have gone.
+  const tried = rows.filter((r) => r.kind === "text" && !["due", "held"].includes(r.status));
+  const taskIds = rows.flatMap((row) => (row.task_id ? [row.task_id] : []));
+  const [texts, tasks] = await Promise.all([
+    tried.length
+      ? ctx.db
+          .selectFrom("core_text_message")
+          .select(["source_ref", "body"])
+          .where("person_id", "in", [...new Set(tried.map((row) => row.person_id))])
+          .where("source", "=", "follow_up")
+          .where(
+            "source_ref",
+            "in",
+            tried.map((row) => row.id),
+          )
+          .execute()
+      : [],
+    taskIds.length
+      ? ctx.db
+          .selectFrom(visibleSource(ctx, "task"))
+          .select(["id", "title"])
+          .where("id", "in", taskIds)
+          .execute()
+      : [],
+  ]);
+  const readsTexts = holdsPermission(ctx.user, ctx.permissionGrants, "texts:read");
+  const body = new Map(texts.map((text) => [text.source_ref, text.body]));
+  const title = new Map(tasks.map((task) => [task.id, task.title]));
+  const words = new Map<string, string>();
+  const coming: Row[] = [];
+  for (const row of rows) {
+    const went = row.status === "sent" || row.status === "done" || body.has(row.id);
+    if (!went) {
+      coming.push(row);
+      continue;
+    }
+    const kept = row.task_id ? title.get(row.task_id) : readsTexts ? body.get(row.id) : undefined;
+    words.set(row.id, kept ?? unfilledWords(row.words));
+  }
+  const filled = await fillFollowUps(ctx, coming.map(followUpText));
+  for (const [i, row] of coming.entries()) words.set(row.id, filled[i]?.text ?? "");
+  return words;
+}
 
 async function shaped(ctx: HandlerContext, rows: Row[]): Promise<z.infer<typeof followUpSchema>[]> {
   const personIds = [...new Set(rows.map((row) => row.person_id))];
@@ -363,7 +424,7 @@ async function shaped(ctx: HandlerContext, rows: Row[]): Promise<z.infer<typeof 
   const noes = refused.length
     ? (await offersAnswers(ctx.db, refused)).filter((a) => a.answer === "no")
     : [];
-  const from = await offersFrom(ctx.db, noes);
+  const [from, words] = await Promise.all([offersFrom(ctx.db, noes), wordsOf(ctx, rows)]);
   return rows.map((row) => {
     const who = person.get(row.person_id);
     const by = row.settled_by ? (user.get(row.settled_by)?.split(/\s+/)[0] ?? null) : null;
@@ -371,7 +432,7 @@ async function shaped(ctx: HandlerContext, rows: Row[]): Promise<z.infer<typeof 
     return {
       id: row.id,
       kind: row.kind,
-      words: row.words,
+      words: words.get(row.id) ?? "",
       personId: row.person_id,
       personName: who?.display_name ?? "",
       label: row.label,
