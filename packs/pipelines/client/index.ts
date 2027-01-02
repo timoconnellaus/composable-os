@@ -407,7 +407,7 @@ export function nextWords(facts: Pick<RecordFacts, "next">): string {
   return [`${next.label} ${at}`, next.who.join(", ")].filter(Boolean).join(" · ");
 }
 
-/** A follow-up's words as the person will read them: their own first name in its place. */
+/** A follow-up's words with the person's first name filled in. The host fills the other details as it goes. */
 export const followUpWords = (item: Pick<FollowUp, "words" | "firstName">) =>
   fillTextDetails(item.words, [{ key: "first name", value: item.firstName }]);
 

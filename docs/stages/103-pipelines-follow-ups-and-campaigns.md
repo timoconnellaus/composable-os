@@ -270,7 +270,9 @@ Working in parallel).
   the host compares a number by its digits, and looked for those digits among the values as typed.
   A whole value that is that number now counts as theirs, however it is spaced (ADR 0590); a number
   inside a note, and an AI's run, do not. The website form above is unchanged, and is still the
-  owner's call.
+  owner's call (issue #1491). A yes to offers is not enough there: nobody stands behind the number
+  the form brought, so no text goes to it, by itself or from staff, until staff enter the number
+  themselves or the person checks it by code.
 - **Someone already on file, added to a board by hand, gets no text without a yes** (after the
   review, the safe default). Only a new person a staff member adds as an enquiry does. The
   owner may decide otherwise for the hand-added case.
