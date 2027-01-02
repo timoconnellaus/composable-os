@@ -48,7 +48,7 @@ function Invitations({
   onBook,
 }: {
   levels: GradingHooks;
-  onBook?: ((eventId: string) => void) | undefined;
+  onBook?: ((eventId: string, child: string | null) => void) | undefined;
 }) {
   const asked = levels.useMyGradings();
   const answer = levels.useAnswerInvitation();
@@ -96,7 +96,7 @@ function Invitations({
                       aria-label={
                         one.self ? t("levels.bookYours") : t("levels.bookFor", { name: one.name })
                       }
-                      onClick={() => onBook(one.event.id)}
+                      onClick={() => onBook(one.event.id, one.self ? null : one.personId)}
                     >
                       {t("levels.book")}
                     </Button>
@@ -292,8 +292,11 @@ export function MyLevels({
   onSave,
 }: {
   levels: MineHooks;
-  /** Opens an event's own page, to book it. Left out: they are told where to book. */
-  onBook?: (eventId: string) => void;
+  /**
+   * Opens an event's own page, to book it, for a child where it is theirs (`opensFor` of
+   * ticketing-book-event). Left out: they are told where to book.
+   */
+  onBook?: (eventId: string, child: string | null) => void;
   /** Opens the classes of a type. Left out: they are named. */
   onBookClass?: (classTypeId: string) => void;
   /** Saves a file of the host's, for a site that signs people in with a token. */

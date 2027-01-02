@@ -463,10 +463,16 @@ export function useEventChoice(
   ticketing: Pick<TicketingHooks, "usePlacesQuote">,
   event: EventOnSale,
   already: readonly Coming[] = [],
+  /** The child the page was opened for, chosen in place of whoever books. */
+  opensFor: string | null = null,
 ) {
   const has = new Set(already.flatMap((one) => (one.kind === "guest" ? [] : (one.personId ?? []))));
   const meAlready = already.some((one) => one.kind === "self");
-  const [choice, setChoice] = useState<Choice>({ ...NOTHING_CHOSEN, me: !meAlready });
+  const [choice, setChoice] = useState<Choice>(
+    opensFor === null
+      ? { ...NOTHING_CHOSEN, me: !meAlready }
+      : { ...NOTHING_CHOSEN, me: false, children: has.has(opensFor) ? [] : [opensFor] },
+  );
   const [past, setPast] = useState<string | null>(null);
   const [said, setSaid] = useState<string | null>(null);
   const type =

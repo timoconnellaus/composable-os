@@ -465,7 +465,7 @@ describe("a member", () => {
     expect(words()).toContain("Lovely stances");
     expect(button("Not this time")).toBeTruthy();
     await press("Book Leo Nair’s place");
-    expect(booked).toHaveBeenCalledWith("evt_1");
+    expect(booked).toHaveBeenCalledWith("evt_1", "per_leo");
     await press("Juniors 2");
     expect(classes).toHaveBeenCalledWith("ct_two");
     await press("See Leo Nair’s certificate");
@@ -497,7 +497,10 @@ describe("a member", () => {
     };
     await mount(part.render(context as never));
     await press("Book Leo Nair’s place");
-    expect(opened).toHaveBeenCalledWith("evt_1", expect.objectContaining({ back: "Training" }));
+    expect(opened).toHaveBeenCalledWith(
+      "evt_1",
+      expect.objectContaining({ back: "Training", opensFor: "per_leo" }),
+    );
     await press("Book a class");
     expect(context.open).toHaveBeenCalledWith("book");
     await press("See certificate");
