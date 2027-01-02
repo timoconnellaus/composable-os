@@ -8,10 +8,12 @@ parts. New: [2510](../adr/2510-a-declaration-is-kept-as-it-was-written.md),
 [2513](../adr/2513-a-new-business-picks-how-it-starts.md) and
 [2514](../adr/2514-a-packs-manifest-is-kept-between-calls.md).
 
+Status: **spec agreed** (owner, 2026-12-25), as part of the gym app plan. The owner let it start without an
+agreed PRD, this once (2027-01-02). Progress is in the Status section.
+
 ## Status
 
-**Spec agreed (owner, 2026-12-25).** Piece 51, the last of the gym app plan; the owner let it start without an
-agreed PRD, this once (2027-01-02). Numbers: migrations 2710 to 2719, ADRs 2510 to 2519.
+Piece 51, the last of the gym app plan. Numbers: migrations 2710 to 2719, ADRs 2510 to 2519.
 
 - **All steps** — built — PR #PRNUM — The demo gym from one command, eight days in the life of a gym as browser tests, two ways to start, help pages for a gym, a test for what starts switched off, a rush test, and the faults found; migration 2710, ADRs 2510-2514
 
