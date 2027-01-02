@@ -1,6 +1,7 @@
 // Makes the gym the days happen in: its first owner, the demo (the `pnpm demo:load` a person runs),
 // the gym's email going out from its own address, and members free to join on the website.
-import { execFileSync } from "node:child_process";
+import { spawn } from "node:child_process";
+import { once } from "node:events";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { chromium, expect, type FullConfig, type Page, request } from "@playwright/test";
@@ -14,7 +15,9 @@ const OWNER = { email: "owner@example.com", password: "local-demo-password" };
 export default async function globalSetup(config: FullConfig) {
   const baseURL = config.projects[0]?.use.baseURL;
   if (!baseURL) throw new Error("baseURL is not set");
-  execFileSync(
+  // Beside this process, not in its place: it has to keep reading what the server prints, or the
+  // server stops at a full pipe.
+  const load = spawn(
     process.execPath,
     [
       join(import.meta.dirname, "../../../scripts/demo-load.mjs"),
@@ -26,6 +29,8 @@ export default async function globalSetup(config: FullConfig) {
     ],
     { stdio: "inherit" },
   );
+  const [code] = await once(load, "exit");
+  if (code !== 0) throw new Error("The demo gym could not be made: what it printed is above");
 
   mkdirSync(AUTH, { recursive: true });
   const api = await request.newContext({ baseURL, extraHTTPHeaders: { origin: baseURL } });
