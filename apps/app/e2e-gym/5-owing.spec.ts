@@ -61,5 +61,6 @@ test("a failed payment holds bookings until it is paid", async ({ page, browser,
   // The hold is off: they book.
   await openClass(app, /places left$/);
   await app.getByRole("button", { name: "Book class" }).click();
-  await expect(app.getByRole("button", { name: "Cancel booking" })).toBeVisible();
+  // Back on the day, which says so and offers to take it back.
+  await expect(app.getByRole("button", { name: "Undo" })).toBeVisible();
 });
