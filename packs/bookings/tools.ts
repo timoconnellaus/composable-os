@@ -393,6 +393,24 @@ export async function locationsOf(
   return new Map(items.length > 1 ? items.map((l) => [l.id, text(l.values.name) ?? ""]) : []);
 }
 
+/**
+ * Where something new is: the location named, or nothing when its room says it or the business has
+ * one open location (the host fills both), else the first one open, the main one first.
+ */
+async function placeOf(
+  ctx: Ctx,
+  input: { location?: string; roomId?: string },
+): Promise<{ location?: string }> {
+  if (input.location) return { location: input.location };
+  if (input.roomId) return {};
+  const { items } = await ctx.ops.call<{ items: { id: string; state: string }[] }>(
+    "location.list",
+    {},
+  );
+  const open = items.filter((l) => l.state === "open");
+  return open.length > 1 ? { location: open[0]?.id } : {};
+}
+
 /** Where something is, as it is said; null when it is not. */
 export const placeIn = (found: Map<string, string>, value: unknown) => {
   const id = text(value);
@@ -3316,6 +3334,7 @@ export const classAdd = defineTool({
       }
     }
     if (input.roomId) await refuseOverBooked(ctx, input.roomId, input.times, input.firstDate);
+    const place = await placeOf(ctx, input);
     // A class of this name with nothing on is taken up again (a call that stopped half way, or a
     // class whose times all ended); one that is on already is another class.
     const name = input.name;
@@ -3331,8 +3350,8 @@ export const classAdd = defineTool({
             { field: "classType", op: "eq", value: type.id },
             { field: "state", op: "eq", value: "active" },
             // The same class may be on at another location, with times of its own.
-            ...(input.location
-              ? [{ field: "location", op: "eq", value: input.location } as const]
+            ...(place.location
+              ? [{ field: "location", op: "eq", value: place.location } as const]
               : []),
           ],
         },
@@ -3373,7 +3392,7 @@ export const classAdd = defineTool({
         places: input.places,
         firstDate: input.firstDate,
         ...(input.roomId ? { room: input.roomId } : {}),
-        ...(input.location ? { location: input.location } : {}),
+        ...place,
       })),
     });
     return { result: "added" as const, classTypeId: classTypeId as string, seriesIds: ids };
@@ -3447,6 +3466,7 @@ export const classOnce = defineTool({
         timezone: input.timeZone,
         places: input.places,
         ...(input.roomId ? { room: input.roomId } : {}),
+        ...(await placeOf(ctx, input)),
         ...(input.staffMemberId ? { staffMember: input.staffMemberId } : {}),
         ...(input.notes ? { notes: input.notes } : {}),
         ...(input.wetPlace ? { wetPlace: input.wetPlace } : {}),
@@ -5495,7 +5515,10 @@ export const bookAppointment = defineTool({
   permission: ["bookings:desk", "bookings:appointments"],
   async handler(input, ctx) {
     try {
-      const length = await minutesFor(ctx, input.serviceId, input.lengthId);
+      const [length, place] = await Promise.all([
+        minutesFor(ctx, input.serviceId, input.lengthId),
+        placeOf(ctx, input),
+      ]);
       const starts = Date.parse(input.startsAt);
       const staffMember =
         input.staffMemberId ??
@@ -5504,7 +5527,7 @@ export const bookAppointment = defineTool({
           input.serviceId,
           starts,
           input.personId,
-          input.location,
+          place.location,
           input.lengthId,
         ));
       if (!staffMember) {
@@ -5525,7 +5548,7 @@ export const bookAppointment = defineTool({
             startsAt: new Date(starts).toISOString(),
             endsAt: new Date(starts + length * MINUTE).toISOString(),
             ...(input.roomId ? { room: input.roomId } : {}),
-            ...(input.location ? { location: input.location } : {}),
+            ...place,
             ...(input.holderId ? { holder: input.holderId } : {}),
             ...(input.paidAtDesk ? { paidOtherwise: true } : {}),
             ...(input.secondPersonId ? { secondPerson: input.secondPersonId } : {}),

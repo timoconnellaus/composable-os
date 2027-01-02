@@ -16,6 +16,7 @@ import {
 } from "@composable-os/demo-data";
 import { LEO } from "./family.ts";
 import type { Member } from "./members.ts";
+import { AT_MAIN } from "./places.ts";
 import { classRef, type PlannedClass, type SeriesPlan } from "./timetable.ts";
 
 const SKILL = "levels.skill";
@@ -121,6 +122,7 @@ export function needSteps(o: DemoOptions, people: Member[]): DemoStep[] {
           time: s.time,
           length: s.length,
           room: ref(s.key === "sparring" ? "room:studio" : "room:rig"),
+          location: AT_MAIN,
           staffMember: ref(`coach:${s.coach}`),
           places: s.places,
           firstDate: o.anchor,

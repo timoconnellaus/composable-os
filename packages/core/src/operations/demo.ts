@@ -27,6 +27,7 @@
 
 import { flag, jsonColumn } from "@composable-os/db";
 import {
+  DEMO_RECORDS_STEP,
   DEMO_SEED,
   type DemoDataset,
   type DemoStep,
@@ -62,6 +63,7 @@ import { currentProduct } from "../product.ts";
 import { loadGeneralSettings } from "../settings.ts";
 import { localDay } from "../time/local.ts";
 import { SYSTEM_USER } from "../users.ts";
+import { createRecord, requireExtensionObject, updateRecord } from "./record.ts";
 
 /** More people than this on a client, not made by a demo, and a load asks to be confirmed. */
 export const DEMO_BUSY_PEOPLE = 20;
@@ -69,6 +71,10 @@ export const DEMO_BUSY_PEOPLE = 20;
 const STEP_BUDGET_MS = 15_000;
 /** At most this many steps in one call. */
 const STEP_MAX = 200;
+/** How many steps that may go side by side (`DemoStep.together`) are under way at once. */
+const SIDE_BY_SIDE = 6;
+/** The most records one `demo.records` writes. */
+const RECORDS_MAX = 50;
 
 const datasetKey = z
   .string()
@@ -285,6 +291,17 @@ async function setupRecord(
   return out.id;
 }
 
+/** A `demo.records` step's input, without the changes to records its rules refused earlier. */
+function withoutRefused(made: Made, step: DemoStep): unknown {
+  if (step.op !== DEMO_RECORDS_STEP) return step.input;
+  const input = step.input as { create?: { key: string }[]; update?: { id: unknown }[] };
+  return {
+    ...input,
+    create: input.create?.filter((r) => !made.has(r.key)),
+    update: input.update?.filter((r) => !isRef(r.id) || made.has(r.id.$ref)),
+  };
+}
+
 /** Runs one step through the pipeline and keeps what it made. */
 async function runStep(
   ctx: HandlerContext,
@@ -299,7 +316,7 @@ async function runStep(
   if (step.op === PAYMENTS_STEP) return readyPayments(ctx, dataset, made);
   let input: unknown;
   try {
-    input = await resolve(ctx, dataset, made, step.input);
+    input = await resolve(ctx, dataset, made, withoutRefused(made, step));
   } catch (error) {
     // A step about a record a tolerated refusal never made (a booking a full class refused).
     if (error instanceof MissingRef && step.tolerate) return;
@@ -343,6 +360,12 @@ async function runStep(
     if (!ref || !(await payPretendCheckout(ctx.integrations, await paymentsTarget(ctx.db), ref))) {
       throw new ValidationError("The pretend payment provider did not take the payment");
     }
+  }
+  if (step.op === DEMO_RECORDS_STEP) {
+    for (const r of (out as { results: { key: string; id: string }[] }).results) {
+      await track(ctx, dataset, made, r.key, (step.input as { object: string }).object, r.id);
+    }
+    return;
   }
   if (step.op === "record.import") {
     const results = (out.results ?? []) as {
@@ -695,21 +718,25 @@ export const demoStep = defineOperation({
     let error: string | null = null;
     let waiting = false;
     for (let n = 0; cursor < steps.length && n < STEP_MAX && Date.now() < until; n++) {
-      const step = steps[cursor] as DemoStep;
-      try {
-        await runStep(ctx, dataset.key, made, step);
-      } catch (e) {
-        if (e instanceof NotYet && (await waited(ctx, dataset.key, step.key)) < WAIT_MS) {
-          waiting = true;
-          break;
-        }
+      // Steps that don't depend on each other go side by side. The cursor passes them together: a
+      // call cut off part way takes them all again, and one that made its record makes no second.
+      const batch = sideBySide(steps, cursor);
+      const ended = await Promise.allSettled(
+        batch.map((step) => runStep(ctx, dataset.key, made, step)),
+      );
+      for (const [i, end] of ended.entries()) {
+        if (end.status === "fulfilled") continue;
+        const step = batch[i] as DemoStep;
+        const e = end.reason as unknown;
         if (!(e instanceof NotYet)) {
-          error = `${step.key}: ${e instanceof Error ? e.message : String(e)}`;
-          break;
+          error ??= `${step.key}: ${e instanceof Error ? e.message : String(e)}`;
+        } else if ((await waited(ctx, dataset.key, step.key)) < WAIT_MS) {
+          waiting = true;
         }
         // Waited long enough: passed over, as a tolerated refusal is.
       }
-      cursor += 1;
+      if (error !== null || waiting) break;
+      cursor += batch.length;
       await ctx.db
         .updateTable("core_demo_job")
         .set({ cursor })
@@ -724,6 +751,97 @@ export const demoStep = defineOperation({
     return { ...(await jobState(ctx, dataset.key)), waiting };
   },
 });
+
+/** The steps to run now: the next one, or the next few when they may go side by side. */
+function sideBySide(steps: readonly DemoStep[], from: number): DemoStep[] {
+  const first = steps[from] as DemoStep;
+  const batch = [first];
+  while (first.together && batch.length < SIDE_BY_SIDE) {
+    const next = steps[from + batch.length];
+    if (next?.together !== first.together) break;
+    batch.push(next);
+  }
+  return batch;
+}
+
+/**
+ * Many records of one object written at once, as the host: a demo's history (a past class's
+ * bookings, then who came). Through the same writes as any record (its states, places, limits and
+ * history), with no run of a pack's code for each.
+ */
+export const demoRecords = defineOperation({
+  name: "demo.records",
+  description:
+    "Platform use only: make or change many records of one extension object at once for a demo's " +
+    "history, as the host, by the object's own rules. One its rules refuse is left out and said. " +
+    "Refused on a live client.",
+  input: z.object({
+    object: z.string().min(1).max(80),
+    create: z
+      .array(z.object({ key: z.string().max(200), values: z.record(z.string(), z.unknown()) }))
+      .max(RECORDS_MAX)
+      .default([]),
+    update: z
+      .array(z.object({ id: z.string().max(64), values: z.record(z.string(), z.unknown()) }))
+      .max(RECORDS_MAX)
+      .default([]),
+  }),
+  output: z.object({
+    results: z.array(z.object({ key: z.string(), id: z.string() })),
+    refused: z.array(z.string()),
+  }),
+  permission: "records:write",
+  risk: "bulk-write",
+  actors: ["automation"],
+  hostStep: true,
+  mcp: { expose: false },
+  bulkSize: (input) => input.create.length + input.update.length,
+  auditSummary: (output, input) => ({
+    object: input.object,
+    made: output.results.length,
+    changed: input.update.length,
+    refused: output.refused.length,
+  }),
+  async handler(input, ctx) {
+    if (!onTestEnvironment() || !(await demoUnderWay(ctx))) {
+      throw new ForbiddenError("Only a demo being loaded on a test environment writes this way.");
+    }
+    const object = requireExtensionObject(input.object);
+    const cache = new Map();
+    const references = new Map();
+    const results: { key: string; id: string }[] = [];
+    const refused: string[] = [];
+    for (const { key, values } of input.create) {
+      try {
+        const id = await createRecord(ctx, object, values, { by: "host", cache, references });
+        results.push({ key, id });
+      } catch (e) {
+        if (!(e instanceof ValidationError)) throw e;
+        refused.push(`${key}: ${e.message}`);
+      }
+    }
+    for (const { id, values } of input.update) {
+      try {
+        await updateRecord(ctx, object, id, values, { by: "host" });
+      } catch (e) {
+        if (!(e instanceof ValidationError)) throw e;
+        refused.push(`${id}: ${e.message}`);
+      }
+    }
+    return { results, refused };
+  },
+});
+
+/** Whether a demo is part way through loading here. */
+async function demoUnderWay(ctx: HandlerContext): Promise<boolean> {
+  const row = await ctx.db
+    .selectFrom("core_demo_job")
+    .select("dataset")
+    .where("finished_at", "is", null)
+    .limit(1)
+    .executeTakeFirst();
+  return Boolean(row);
+}
 
 function optionsOf(job: { anchor: string; timezone: string; currency: string; seed: number }) {
   return { anchor: job.anchor, timeZone: job.timezone, currency: job.currency, seed: job.seed };
@@ -768,6 +886,15 @@ async function removeOne(
       { id, now: true, reason: "Demo data cleared" },
       nested,
     );
+    return;
+  }
+  if (object === "location") {
+    // Closed, not deleted: what happened there is history. Its name is free for the next load.
+    const { name } = (await ctx.pipeline.invoke("location.close", { id }, nested)) as {
+      name: string;
+    };
+    const was = `${name} (demo, ${id.slice(-6)})`;
+    await ctx.pipeline.invoke("location.update", { id, name: was }, nested);
     return;
   }
   if (object === "connection") {
@@ -976,7 +1103,11 @@ const HELD_BY_ORDERS =
 /** Whether a record is still there to remove (a person erased with another, a deleted record). */
 async function stillThere(ctx: HandlerContext, object: string, id: string): Promise<boolean> {
   // A waiting change and a checklist: their removal says itself whether there was anything.
-  if (["approval", "checklist", "connection", "orderSetting", "proofKind"].includes(object))
+  if (
+    ["approval", "checklist", "connection", "location", "orderSetting", "proofKind"].includes(
+      object,
+    )
+  )
     return true;
   if (object === "subscription") {
     // Gone with its payer's erasure, ended, or set to end with its period: nothing to end.
@@ -1025,4 +1156,4 @@ async function stillThere(ctx: HandlerContext, object: string, id: string): Prom
   }
 }
 
-export const demoOperations = [demoStatus, demoStep, demoClear] as const;
+export const demoOperations = [demoStatus, demoStep, demoRecords, demoClear] as const;

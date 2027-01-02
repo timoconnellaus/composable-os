@@ -13,6 +13,7 @@ import {
 } from "@composable-os/demo-data";
 import { PARENT } from "./family.ts";
 import type { Member, PlanKey } from "./members.ts";
+import { AT_MAIN } from "./places.ts";
 
 interface DemoLength {
   minutes: number;
@@ -86,7 +87,10 @@ export function roomSteps(o: DemoOptions, r: Random, list: Member[]): DemoStep[]
   const at = (day: number, time: string) => localInstant(addDays(o.anchor, day), time, o.timeZone);
   const steps: DemoStep[] = imports(
     "bookings.room",
-    BOOKED.map((room) => ({ key: `room:${room.key}`, values: { name: room.name } })),
+    BOOKED.map((room) => ({
+      key: `room:${room.key}`,
+      values: { name: room.name, location: AT_MAIN },
+    })),
   );
   steps.push(
     ...imports(
@@ -159,6 +163,7 @@ export function roomSteps(o: DemoOptions, r: Random, list: Member[]): DemoStep[]
       sure: true,
     },
     tolerate: ["refused"],
+    together: "rooms",
   });
   steps.push(book("family", PARENT, "sauna", 45, at(2, "17:30"), 2, "there"));
   const regulars = list.filter((m) => m.habit === "regular");

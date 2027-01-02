@@ -32,6 +32,7 @@ import { guestSteps } from "./guests.ts";
 import { healthSteps } from "./health.ts";
 import { hireSteps, loanSteps } from "./hire.ts";
 import { levelSteps } from "./levels.ts";
+import { homeSteps, locationSteps } from "./locations.ts";
 import { holdSteps, memberSteps, members, warningSteps } from "./members.ts";
 import { needSteps } from "./needs.ts";
 import { offerSteps } from "./offers.ts";
@@ -49,7 +50,13 @@ function steps(o: DemoOptions): DemoStep[] {
   // Nobody is booked on the class that was called off, so nobody is emailed about it.
   const off = calledOff(planned);
   const classes = planned.filter((c) => c !== off);
-  const before = [...timetableSteps(o), ...memberSteps(o, r, people), ...thisWeekSteps(planned)];
+  const before = [
+    ...locationSteps(o),
+    ...timetableSteps(o),
+    ...memberSteps(o, r, people),
+    ...homeSteps(people),
+    ...thisWeekSteps(planned),
+  ];
   const attendance = attendanceSteps(r, people, classes);
   return [
     ...before,

@@ -1,4 +1,4 @@
-// The demo gym's members: about 180 fictional people, the plans and passes on sale, what each
+// The demo gym's members: about 200 fictional people, the plans and passes on sale, what each
 // holds (active, paused, ended, failing to pay, on a trial, a class pack), and how each comes to
 // class: regulars in the same slots each week, drifters now and then, a few who no-show.
 import {
@@ -14,7 +14,7 @@ import {
 import { emailOf, FAMILY, GIVEN } from "./names.ts";
 import { SERIES } from "./timetable.ts";
 
-export const MEMBER_COUNT = 180;
+export const MEMBER_COUNT = 200;
 
 /** The plans, each with what a week of it costs. */
 export const PLANS = [
@@ -346,6 +346,7 @@ export function memberSteps(o: DemoOptions, r: Random, list: Member[]): DemoStep
         o.timeZone,
       ),
       makes: { object: "person" },
+      together: "people",
     });
   }
   // Passes, given by hand at the desk (a person's act, with the reason) on the day they began.
@@ -362,6 +363,7 @@ export function memberSteps(o: DemoOptions, r: Random, list: Member[]): DemoStep
       },
       at: localInstant(addDays(o.anchor, -h.from), "08:30", o.timeZone),
       makes: { object: "memberships.pass", idField: "passId" },
+      together: "passes",
       tolerate: ["refused"],
     });
   }
@@ -369,7 +371,7 @@ export function memberSteps(o: DemoOptions, r: Random, list: Member[]): DemoStep
 }
 
 /** How far back people and what they hold are dated (the timetable's history and a little more). */
-export const HISTORY_FOR_SALES = 70;
+export const HISTORY_FOR_SALES = 190;
 
 /**
  * One member on hold for ten days, their bookings kept, and one who comes only on weekday mornings:

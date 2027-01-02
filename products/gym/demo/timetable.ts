@@ -1,6 +1,6 @@
 // The demo gym's timetable: rooms, class types, coaches (with no account: they never sign in), the
 // weekly classes, and the classes the host itself generates from them, as its timetable does,
-// from nine weeks back (so eight weeks of history) to eight weeks ahead.
+// from 26 weeks back to eight weeks ahead.
 import {
   addDays,
   type DemoOptions,
@@ -14,11 +14,14 @@ import {
   weekday,
 } from "@composable-os/demo-data";
 import { COACHES } from "./names.ts";
+import { AT_HARBOUR, AT_MAIN } from "./places.ts";
 
 export const ROOMS = [
   { key: "floor", name: "Main floor", places: 20 },
   { key: "studio", name: "Studio", places: 14 },
   { key: "rig", name: "Rig room", places: 10 },
+  // At the second location (locations.ts).
+  { key: "harbour", name: "Harbour floor", places: 14, location: AT_HARBOUR },
 ] as const;
 
 /** The gym's own words on its classes, which members filter the timetable by. */
@@ -43,6 +46,8 @@ export const CLASS_TYPES = [
     labels: ["beginner"],
     ages: { from: 16, to: null },
   },
+  { key: "yoga", name: "Slow Flow Yoga", colour: "#0d9488", labels: ["low-impact"] },
+  { key: "boxing", name: "Boxing Fitness", colour: "#be185d", labels: ["beginner"] },
 ] as const;
 export type ClassTypeKey = (typeof CLASS_TYPES)[number]["key"];
 
@@ -159,6 +164,37 @@ export const SERIES: readonly SeriesPlan[] = [
     coach: "suki",
     places: 14,
   },
+  // Harbour Road, the second location.
+  {
+    key: "harbour-strength",
+    type: "strength",
+    days: [1, 3],
+    time: "06:15",
+    length: 60,
+    room: "harbour",
+    coach: "marcus",
+    places: 12,
+  },
+  {
+    key: "harbour-yoga",
+    type: "yoga",
+    days: [0, 2],
+    time: "18:30",
+    length: 60,
+    room: "harbour",
+    coach: "suki",
+    places: 12,
+  },
+  {
+    key: "harbour-boxing",
+    type: "boxing",
+    days: [4],
+    time: "17:15",
+    length: 45,
+    room: "harbour",
+    coach: "tom",
+    places: 12,
+  },
 ];
 
 /**
@@ -178,8 +214,29 @@ export const AGED_SERIES: readonly SeriesPlan[] = [
   },
 ];
 
-/** How far back the timetable starts: nine weeks, so eight full weeks of history. */
-export const HISTORY_DAYS = 63;
+/** How far back the timetable starts: 26 weeks, so the demo opens on six months of history. */
+export const HISTORY_DAYS = 182;
+
+/** The day the demo's history begins. */
+export const began = (o: DemoOptions): string => addDays(o.anchor, -HISTORY_DAYS);
+
+/**
+ * The days (from the anchor) the host's timetable is made on: each carries it up to eight weeks on,
+ * or 25 classes, which is six weeks of the busiest.
+ */
+const MADE_ON = [-HISTORY_DAYS, -154, -126, -98, -70, -42, -14];
+
+/** The host's steps that make a weekly class's dates, from the demo's start to eight weeks ahead. */
+export function generateSteps(o: DemoOptions, key: string, from = -HISTORY_DAYS): DemoStep[] {
+  const past = MADE_ON.filter((day) => day >= from);
+  return [...past, null].map((day) => ({
+    key: `generate:${key}:${day === null ? "now" : addDays(o.anchor, day)}`,
+    op: "recurring.generate",
+    input: { object: "bookings.series", id: ref(`series:${key}`) },
+    actor: "host",
+    ...(day === null ? {} : { at: localInstant(addDays(o.anchor, day), "05:00", o.timeZone) }),
+  }));
+}
 
 /** One class the timetable makes: its series, local date and start instant. */
 export interface PlannedClass {
@@ -235,12 +292,19 @@ export function classRef(c: PlannedClass): Find {
 const EVERY_SERIES = [...SERIES, ...AGED_SERIES];
 
 export function timetableSteps(o: DemoOptions): DemoStep[] {
-  const first = addDays(o.anchor, -HISTORY_DAYS);
+  const first = began(o);
   const startedAt = localInstant(first, "05:00", o.timeZone);
   const steps: DemoStep[] = [
     ...imports(
       "bookings.room",
-      ROOMS.map((r) => ({ key: `room:${r.key}`, values: { name: r.name, places: r.places } })),
+      ROOMS.map((r) => ({
+        key: `room:${r.key}`,
+        values: defined({
+          name: r.name,
+          places: r.places,
+          location: "location" in r ? r.location : AT_MAIN,
+        }),
+      })),
       { at: startedAt },
     ),
     ...imports(
@@ -281,43 +345,24 @@ export function timetableSteps(o: DemoOptions): DemoStep[] {
       "bookings.series",
       EVERY_SERIES.map((s) => ({
         key: `series:${s.key}`,
-        values: {
+        values: defined({
           classType: ref(`classtype:${s.type}`),
           weekdays: s.days.map((d) => WEEKDAY_KEYS[d]),
           time: s.time,
           length: s.length,
           room: ref(`room:${s.room}`),
+          location: s.room === "harbour" ? AT_HARBOUR : AT_MAIN,
           staffMember: ref(`coach:${s.coach}`),
           places: s.places,
           firstDate: first,
           timezone: o.timeZone,
           state: "active",
-        },
+        }),
       })),
       { at: startedAt },
     ),
   ];
-  // The host makes each series' classes as its own minute cron does: nine weeks back (up to its
-  // horizon), then a week back and today, which carry them to eight weeks ahead.
-  for (const at of [startedAt, localInstant(addDays(o.anchor, -7), "05:00", o.timeZone)]) {
-    for (const s of EVERY_SERIES) {
-      steps.push({
-        key: `generate:${s.key}:${at.slice(0, 10)}`,
-        op: "recurring.generate",
-        input: { object: "bookings.series", id: ref(`series:${s.key}`) },
-        actor: "host",
-        at,
-      });
-    }
-  }
-  for (const s of EVERY_SERIES) {
-    steps.push({
-      key: `generate:${s.key}:now`,
-      op: "recurring.generate",
-      input: { object: "bookings.series", id: ref(`series:${s.key}`) },
-      actor: "host",
-    });
-  }
+  for (const s of EVERY_SERIES) steps.push(...generateSteps(o, s.key));
   // A closure three weeks out: a repaint of the studio.
   steps.push(
     ...imports("bookings.closure", [

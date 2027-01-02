@@ -85,6 +85,7 @@ function challengeSteps(o: DemoOptions, people: readonly Member[]): DemoStep[] {
       input: { challengeId: ref("community:challenge"), personId: ref(m.key) },
       at,
       makes: { object: "community.entry", idField: "entryId" },
+      together: "challenge",
     })),
   ];
 }

@@ -391,17 +391,20 @@ export function teamSteps(o: DemoOptions, r: Random): DemoStep[] {
       at: at(-22),
       makes: { object: "checklist", idField: "id" },
     });
-    for (let day = -21; day <= -1; day++) {
-      // Most days done in full, the odd one missed.
-      if (r.chance(0.1)) continue;
-      const date = addDays(o.anchor, day);
-      for (const [step] of l.steps.entries()) {
+    // Most days done in full, the odd one missed.
+    const done = Array.from({ length: 21 }, (_, i) => addDays(o.anchor, i - 21)).filter(
+      () => !r.chance(0.1),
+    );
+    for (const [step] of l.steps.entries()) {
+      for (const date of done) {
         steps.push({
           key: `tick:${l.key}:${date}:${step}`,
           op: "x.dailychecks.tick",
           input: { template: ref(`checklist:${l.key}`), date, step, state: "done" },
           at: localInstant(date, l.key === "opening" ? "05:50" : "21:10", o.timeZone),
           tolerate: ["refused"],
+          // A step of each day's own list: no two are the same list.
+          together: `tick:${l.key}:${step}`,
         });
       }
     }

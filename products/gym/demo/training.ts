@@ -670,6 +670,7 @@ export function trainingSteps(o: DemoOptions, r: Random, list: Member[]): DemoSt
       },
       at: at(start - 1),
       makes: { object: "programs.assignment", idField: "assignmentId" },
+      together: "clients",
     });
   }
   // The gym's tests, and three rounds of them for the same regulars: the last a few weeks back.
@@ -696,6 +697,7 @@ export function trainingSteps(o: DemoOptions, r: Random, list: Member[]): DemoSt
           value: value * ("unit" in test ? test.unit : 1),
         },
         makes: { object: "programs.result", idField: "id" },
+        together: "results",
       });
       value += r.int(test.step[0], test.step[1]);
     }
@@ -891,6 +893,7 @@ export function courseSteps(o: DemoOptions, list: Member[]): DemoStep[] {
       at: at(-Math.min(m.joined, 40)),
       makes: { object: "courses.enrolment", idField: "enrolmentId" },
       tolerate: ["refused"],
+      together: "enrolments",
     });
   }
   return steps;

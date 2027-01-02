@@ -67,6 +67,11 @@ export interface DemoStep {
   makes?: { object: string; idField?: string };
   /** A refusal the step may meet and still go on (a full class, a window): its result values. */
   tolerate?: string[];
+  /**
+   * Steps next to each other with the same word here depend on none of the others, so the job may
+   * run a few of them at once.
+   */
+  together?: string;
   /** Why the change is wanted: what an assistant's waiting change says to the person. */
   reason?: string;
   /**
@@ -87,6 +92,13 @@ export interface DemoStep {
  * when a real provider is connected, notes that the paid parts are skipped. Run by the demo job.
  */
 export const PAYMENTS_STEP = "demo:payments";
+
+/**
+ * Many records of one object at once, as the host (core's `demo.records`): a past class's
+ * bookings and then who came, by the object's own rules, without a run of a pack's tool for each.
+ * One refused by a rule is left out, and a later `update` of it with it.
+ */
+export const DEMO_RECORDS_STEP = "demo.records";
 
 /** A step that has the pretend provider fail a person's next charge (a failing payment). */
 export const FAIL_CHARGE_STEP = "demo:fail-charge";

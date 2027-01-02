@@ -42,6 +42,9 @@ describe("the demo gym", () => {
         expect(made.has(key), `${step.key} names ${key}`).toBe(true);
       if (step.op === "record.import") {
         for (const r of (step.input as { records: { key: string }[] }).records) made.add(r.key);
+      } else if (step.op === "demo.records") {
+        for (const r of (step.input as { create?: { key: string }[] }).create ?? [])
+          made.add(r.key);
       } else if (step.makes) made.add(step.key);
       // A class the host made is found and kept under its own key.
       for (const v of JSON.stringify(step.input).matchAll(/"key":"(class:[^"]+)"/g))

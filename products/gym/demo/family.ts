@@ -12,7 +12,14 @@ import {
   weekday,
 } from "@composable-os/demo-data";
 import { bornFor } from "./ages.ts";
-import { classRef, HISTORY_DAYS, type PlannedClass, type SeriesPlan } from "./timetable.ts";
+import { AT_MAIN } from "./places.ts";
+import {
+  classRef,
+  generateSteps,
+  HISTORY_DAYS,
+  type PlannedClass,
+  type SeriesPlan,
+} from "./timetable.ts";
 
 export const PARENT = "family:priya";
 export const LEO = "family:leo";
@@ -78,6 +85,7 @@ export function familySteps(o: DemoOptions, classes: PlannedClass[]): DemoStep[]
             time: JUNIORS.time,
             length: JUNIORS.length,
             room: ref(`room:${JUNIORS.room}`),
+            location: AT_MAIN,
             staffMember: ref(`coach:${JUNIORS.coach}`),
             places: JUNIORS.places,
             firstDate: addDays(o.anchor, -HISTORY_DAYS),
@@ -88,15 +96,7 @@ export function familySteps(o: DemoOptions, classes: PlannedClass[]): DemoStep[]
       ],
       { at: began },
     ),
-    ...[began, at(-7, "05:00"), null].map(
-      (when): DemoStep => ({
-        key: `generate:${JUNIORS.key}:${when?.slice(0, 10) ?? "now"}`,
-        op: "recurring.generate",
-        input: { object: "bookings.series", id: ref(`series:${JUNIORS.key}`) },
-        actor: "host",
-        ...(when ? { at: when } : {}),
-      }),
-    ),
+    ...generateSteps(o, JUNIORS.key),
   ];
 
   // The three of them, joined up at the desk when the demo's history begins.

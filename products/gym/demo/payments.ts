@@ -51,6 +51,7 @@ export function paymentSteps(o: DemoOptions, r: Random, list: Member[]): DemoSte
       paid: true,
       pay: true,
       tolerate: ["refused"],
+      together: "subscriptions",
     });
   }
   // Leo's plan (stage 163): his mother pays for it from her account, and he holds it.
@@ -201,9 +202,13 @@ export function paymentSteps(o: DemoOptions, r: Random, list: Member[]): DemoSte
       tolerate: ["refused"],
     });
   }
-  // Two members away for 3 weeks from today (stage 162).
+  // Two members away for 3 weeks from today (stage 162), on a plan with no free week: nobody pauses
+  // before their first payment.
   const away = list.filter(
-    (m) => m.holding?.kind === "membership" && m.holding.status === "paused",
+    (m) =>
+      m.holding?.kind === "membership" &&
+      m.holding.status === "paused" &&
+      m.holding.plan !== "three",
   );
   for (const m of away.slice(0, 2)) {
     steps.push({
