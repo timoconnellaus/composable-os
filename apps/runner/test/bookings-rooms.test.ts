@@ -246,6 +246,22 @@ describe("what is offered", () => {
     expect((await refusal(timesOf(as(who), { roomId: shut.roomId }))).inner).toBe("not_found");
   });
 
+  it("says what money its prices are in, to everyone who reads one", async () => {
+    await run("order.settings.update", { currency: "AUD" }, staff());
+    const { roomId } = await newRoom();
+    const who = await member("money");
+    const reads = await Promise.all([
+      call("rooms", {}, visitor()),
+      call("roomTimes", { roomId }, visitor()),
+      call("roomCheck", { roomId, startsAt: at(3, 9), people: 1 }, as(who)),
+      call("roomSetup", {}, staff()),
+      call("roomDay", { roomId }, staff()),
+    ]);
+    expect(reads.map((r) => (r as { currency?: string | null }).currency)).toEqual(
+      Array(reads.length).fill("AUD"),
+    );
+  });
+
   it("lets anyone read its prices only while it is open", async () => {
     const priced = (bookable: boolean) => ({
       bookable,

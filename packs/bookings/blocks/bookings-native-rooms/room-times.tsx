@@ -97,6 +97,7 @@ const styles = StyleSheet.create({
     fontFamily: theme.font.family,
     fontSize: theme.font.body,
     fontWeight: "600",
+    textAlign: "center",
     fontVariant: ["tabular-nums"],
     color: theme.color.text,
   },

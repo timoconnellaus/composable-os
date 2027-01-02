@@ -1,5 +1,12 @@
 import { Check } from "lucide-react-native";
-import { Pressable, type PressableProps, StyleSheet, Text, View } from "react-native";
+import {
+  Pressable,
+  type PressableProps,
+  StyleSheet,
+  Text,
+  useWindowDimensions,
+  View,
+} from "react-native";
 import { Icon } from "./icon.tsx";
 import { theme } from "./theme.ts";
 
@@ -21,10 +28,12 @@ function FactLook({
   value,
   tick = false,
 }: FactLookProps) {
+  // With the phone's text large there is no room for the two beside each other: the value goes under.
+  const under = useWindowDimensions().fontScale > 1.4;
   return (
     <Pressable style={factLookStyles.root} {...rootPress}>
       {divider && <View style={factLookStyles.divider} />}
-      <View style={factLookStyles.row}>
+      <View style={[factLookStyles.row, under && factLookStyles.stacked]}>
         <Text style={factLookStyles.label}>{label}</Text>
         {tick ? (
           <View style={factLookStyles.ticked}>
@@ -33,7 +42,11 @@ function FactLook({
           </View>
         ) : (
           <Text
-            style={[factLookStyles.value, factLookStyles.fills, pressable && factLookStyles.value2]}
+            style={[
+              factLookStyles.value,
+              under ? factLookStyles.valueUnder : factLookStyles.fills,
+              pressable && factLookStyles.value2,
+            ]}
           >
             {value}
           </Text>
@@ -56,6 +69,8 @@ const factLookStyles = StyleSheet.create({
     alignSelf: "stretch",
     minHeight: 48,
   },
+  stacked: { flexDirection: "column", alignItems: "flex-start", gap: theme.space.xs },
+  valueUnder: { textAlign: "left" },
   label: {
     flexShrink: 1,
     fontFamily: theme.font.family,

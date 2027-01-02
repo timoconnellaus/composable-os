@@ -154,7 +154,7 @@ export const roomDay = defineTool({
     const date = input.date ?? today;
     if (date !== around) week = await read(date);
     const claims = week.claims;
-    const [bookings, lengths] = await Promise.all([
+    const [bookings, lengths, settings] = await Promise.all([
       byIds(
         ctx,
         "record.list",
@@ -162,6 +162,7 @@ export const roomDay = defineTool({
         claims.filter((c) => c.object === ROOM_BOOKING).map((c) => c.id),
       ),
       lengthsOfRooms(ctx, "record.list", ids),
+      ctx.ops.call<{ currency: string | null }>("order.settings.get", {}),
     ]);
     const names = await namesOf(
       ctx,
@@ -173,7 +174,7 @@ export const roomDay = defineTool({
       date,
       today,
       timeZone: week.zone,
-      currency: found.currency ?? null,
+      currency: settings.currency,
       rooms: found.items.map((r) => ({
         id: r.id,
         name: text(r.values.name) ?? "",

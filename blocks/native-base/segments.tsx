@@ -38,7 +38,10 @@ export function Segments<K extends string>({
               if (!chosen) onChange(segment.key);
             }}
           >
-            <Text style={[styles.label, chosen && styles.chosen]}>{segment.label}</Text>
+            {/* The parts share one row, so their words grow only as far as the row lets them. */}
+            <Text style={[styles.label, chosen && styles.chosen]} maxFontSizeMultiplier={1.3}>
+              {segment.label}
+            </Text>
           </Pressable>
         );
       })}

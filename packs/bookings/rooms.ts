@@ -33,6 +33,7 @@ import {
   instant,
   type ListShape,
   LOOK_DAYS,
+  listWith,
   MINUTE,
   minutesOf,
   money,
@@ -77,8 +78,13 @@ export interface RoomLength {
   price: number | null;
   otherPrice: number | null;
   extraPrice: number | null;
+  /** What its prices are in, as a customer's read says it; staff ask the order settings. */
+  currency: string | null;
   times: PriceAt[];
 }
+
+/** The prices are on the lengths, so their currency is too: the room has no price of its own. */
+const currencyOfLengths = (lengths: readonly RoomLength[]) => lengths[0]?.currency ?? null;
 
 const WEEK = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
 
@@ -130,16 +136,16 @@ export async function lengthsOfRooms(
   operation: Reads,
   roomIds: readonly string[],
 ): Promise<Map<string, RoomLength[]>> {
-  const lengths = await allWith(ctx, operation, ROOM_LENGTH, "room", roomIds);
+  const lengths = await listWith(ctx, operation, ROOM_LENGTH, "room", roomIds);
   const prices = await allWith(
     ctx,
     operation,
     ROOM_PRICE,
     "length",
-    lengths.map((l) => l.id),
+    lengths.items.map((l) => l.id),
   );
   const out = new Map<string, RoomLength[]>();
-  for (const l of lengths) {
+  for (const l of lengths.items) {
     const roomId = text(l.values.room) ?? "";
     out.set(
       roomId,
@@ -147,6 +153,7 @@ export async function lengthsOfRooms(
         ...(out.get(roomId) ?? []),
         {
           id: l.id,
+          currency: lengths.currency ?? null,
           minutes: num(l.values.minutes) ?? 0,
           price: num(l.values.price),
           otherPrice: num(l.values.otherPrice),
@@ -338,7 +345,7 @@ export const rooms = defineTool({
           };
         }),
     );
-    return { currency: found.currency ?? null, timeZone, rooms: out };
+    return { currency: currencyOfLengths([...lengths.values()].flat()), timeZone, rooms: out };
   },
 });
 
@@ -362,7 +369,7 @@ type RoomTime = z.infer<typeof roomTime>;
 /** A room open to customers, with its lengths; not found when it is not. */
 async function openRoom(ctx: Ctx, roomId: string) {
   const [room, lengths] = await Promise.all([
-    ctx.ops.call<RecordShape & { currency?: string | null }>("public.get", {
+    ctx.ops.call<RecordShape>("public.get", {
       object: ROOM,
       id: roomId,
     }),
@@ -470,7 +477,7 @@ export const roomTimes = defineTool({
     }
     return {
       timeZone: free.zone,
-      currency: room.currency ?? null,
+      currency: currencyOfLengths(lengths),
       room: {
         ...facts,
         location: placeIn(await locationsOf(ctx, "public.list", [room]), room.values.location),
@@ -835,7 +842,7 @@ export const roomCheck = defineTool({
         ),
         alone: costOfRoom(length, at),
         payThere: flag(room.values.payThere),
-        currency: room.currency ?? null,
+        currency: currencyOfLengths(lengths),
         freeUntil: freeUntilOf(slot.startsAt, num(room.values.changeMinutes) ?? 0),
       };
     } catch (error) {

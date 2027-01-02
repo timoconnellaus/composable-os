@@ -106,6 +106,12 @@ export function MyMemberships({
   cancelOf?: { subscription: string } | undefined;
 }) {
   const mine = memberships.useMine();
+  const children = memberships.useFamily?.().data?.dependants ?? [];
+  // What they pay for a child says whose it is: it sits above their own, by the plan's name alone.
+  const titleOf = (sub: { planTitle: string; holderPersonId?: string | null }) => {
+    const child = children.find((c) => c.personId === sub.holderPersonId);
+    return child ? `${sub.planTitle} for ${child.name}` : sub.planTitle;
+  };
   const subs = memberships.useMySubscriptions();
   const plans = memberships.usePlans();
   const change = memberships.useChangePlan();
@@ -459,6 +465,7 @@ export function MyMemberships({
         }}
         label="Your membership's billing"
         empty={null}
+        title={titleOf}
         // How long it is paused for is said once, here.
         status={(sub) =>
           (sub.state === "paused" && pausingNow(pausingOf(sub.id), sub.currency)?.title) ||

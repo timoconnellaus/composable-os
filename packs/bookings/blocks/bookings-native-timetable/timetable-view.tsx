@@ -176,8 +176,13 @@ function DayStrip({ days, picked, onDay }: Pick<TimetableViewProps, "days" | "pi
             onPress={() => onDay(day.date)}
             style={[styles.day, on && styles.dayOn]}
           >
-            <Text style={[styles.weekday, on && styles.dayInk]}>{day.weekday}</Text>
-            <Text style={[styles.number, day.empty && styles.numberEmpty, on && styles.dayInk]}>
+            <Text style={[styles.weekday, on && styles.dayInk]} maxFontSizeMultiplier={DAY_GROWS}>
+              {day.weekday}
+            </Text>
+            <Text
+              style={[styles.number, day.empty && styles.numberEmpty, on && styles.dayInk]}
+              maxFontSizeMultiplier={DAY_GROWS}
+            >
               {day.number}
             </Text>
             <View
@@ -262,6 +267,9 @@ function ClassRow({ row, divider }: { row: TimetableViewRow; divider: boolean })
 function Loading() {
   return <PageSkeleton shape="list" label="classes" />;
 }
+
+/** A day keeps its width, so its words stop growing here. The whole date is its spoken name. */
+const DAY_GROWS = 1.3;
 
 const styles = StyleSheet.create({
   root: { flexDirection: "column", alignItems: "stretch", flex: 1, overflow: "hidden" },

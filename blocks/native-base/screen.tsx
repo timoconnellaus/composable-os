@@ -26,13 +26,17 @@ export function ScreenTop({ title, children }: { title?: string; children: React
       {title ? (
         head.right ? (
           <View style={styles.top}>
-            <Text style={[styles.title, styles.beside]} accessibilityRole="header">
+            <Text
+              style={[styles.title, styles.beside]}
+              maxFontSizeMultiplier={TITLE_GROWS}
+              accessibilityRole="header"
+            >
               {title}
             </Text>
             {head.right}
           </View>
         ) : (
-          <Text style={styles.title} accessibilityRole="header">
+          <Text style={styles.title} maxFontSizeMultiplier={TITLE_GROWS} accessibilityRole="header">
             {title}
           </Text>
         )
@@ -42,6 +46,9 @@ export function ScreenTop({ title, children }: { title?: string; children: React
     </>
   );
 }
+
+/** A title is large already: it grows less than the words, so a long one still fits a small phone. */
+const TITLE_GROWS = 1.4;
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: theme.color.background },
