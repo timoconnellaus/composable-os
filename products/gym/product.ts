@@ -516,6 +516,7 @@ export const gym = defineProduct({
   },
   // A gym's own words for what packs name neutrally (ADR 0980 decision 5), by `<pack>.<key>`.
   words: {
+    "pipelines.freeClass": "Trial class",
     "pipelines.offersQuestion": "Want free trials and offers by text?",
     "pipelines.termsCount": "Accepting the terms for a free trial or a membership counts as a yes.",
     "pipelines.endingHint": "Joined, Not now",

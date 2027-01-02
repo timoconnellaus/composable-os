@@ -46,7 +46,8 @@ The first step of a feature (ADR 2910). The screens are designed from it
    has not been found yet.
 5. **Read it as a stranger would:** each person's job from start to finish, each word meaning one
    thing. Run it through `avoid-ai-writing`. Take out anything private: the repository is public.
-6. **The owner agrees the whole of it.** Only then set its status to agreed, put its new words in
+6. **The owner agrees the whole of it.** When the PRD was written from screens already agreed, first
+   give the owner a list of everything in it that goes beyond those screens. Only then set its status to agreed, put its new words in
    `CONTEXT.md` and tick the line with a link to it: `pnpm epic done <number> 1 <link>`.
    **It stays in the private document.** The owner has not said that agreed PRDs can be public, so
    none goes in `docs/prds/`, an issue or a pull request until they do (`docs/prds/README.md`;

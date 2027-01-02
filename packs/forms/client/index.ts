@@ -32,6 +32,7 @@ import {
   type QuestionItem,
   type Questions,
 } from "@composable-os/sdk/questions";
+import type { lastAsked } from "../asked.ts";
 import type { accountForms, form, linkedForm, submit, submitLinked } from "../tools.ts";
 
 type Io<T extends { input: z.ZodType; output: z.ZodType }> = {
@@ -44,6 +45,7 @@ export type FormsOperations = {
   "x.forms.form": { kind: "query" } & Io<typeof form>;
   "x.forms.accountForms": { kind: "query" } & Io<typeof accountForms>;
   "x.forms.linkedForm": { kind: "query" } & Io<typeof linkedForm>;
+  "x.forms.lastAsked": { kind: "query" } & Io<typeof lastAsked>;
   "x.forms.submit": { kind: "mutation" } & Io<typeof submit>;
   "x.forms.submitLinked": { kind: "mutation" } & Io<typeof submitLinked>;
 };
@@ -54,6 +56,8 @@ type Out<N extends Name> = FormsOperations[N]["output"];
 
 /** A form as the host opened it for the caller: its version, questions, thanks and checks. */
 export type OpenedForm = Out<"x.forms.form">;
+/** What people last wrote on an enquiry form, for staff. */
+export type LastAsked = Out<"x.forms.lastAsked">;
 export type SubmitInput = In<"x.forms.submit">;
 
 /** What a client says about each operation at run time (a generated client's specs). */
@@ -61,6 +65,7 @@ export const FORMS_OPERATIONS = {
   "x.forms.form": { kind: "query", invalidates: [] },
   "x.forms.accountForms": { kind: "query", invalidates: [] },
   "x.forms.linkedForm": { kind: "query", invalidates: [] },
+  "x.forms.lastAsked": { kind: "query", invalidates: [] },
   "x.forms.submit": { kind: "mutation", invalidates: [] },
   "x.forms.submitLinked": { kind: "mutation", invalidates: ["me.attention"] },
 } as const;
@@ -479,6 +484,7 @@ export interface SendChecks {
 export const FORMS_HOOKS_CALL = {
   useForm: ["x.forms.form"],
   useAccountForms: ["x.forms.accountForms"],
+  useLastAsked: ["x.forms.lastAsked"],
   useLinkedForm: ["x.forms.linkedForm"],
   useAnswer: ["x.forms.submit"],
   useAnswerLinked: ["x.forms.submitLinked"],
@@ -588,6 +594,13 @@ function allFormsHooks(react: React, api: FormsClient) {
     /** The forms the business shows in Account that the signed-in member may answer now. */
     useAccountForms() {
       return useQuery<Out<"x.forms.accountForms">>(api.query("x.forms.accountForms", {}));
+    },
+    /** Staff: what each of these people last wrote on an enquiry form, in their own words. */
+    useLastAsked(personIds: string[]) {
+      return useQuery<LastAsked>({
+        ...api.query("x.forms.lastAsked", { personIds }),
+        enabled: personIds.length > 0,
+      });
     },
     /** The form a signed-in member's own personal link is for (Needs your attention's `linkId`). */
     useLinkedForm(linkId: string | null) {

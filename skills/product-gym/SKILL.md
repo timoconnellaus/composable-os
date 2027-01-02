@@ -726,6 +726,10 @@ it on, and a lawyer looks first: leave it off, and keep its warning wherever the
   and from a first chat. A gym already running keeps the board it has.
 - A starter course is set up from what exists: a pass, a skill done by itself after so many classes, and the class
   types that need the skill. Don't build a course object.
+- An enquiry's card shows the step, the next class (from Bookings), what moves it on, the question from the
+  website's form (from Forms) and the texts. Everything else is under Details (issue 1497). The gym's word for a
+  free first class on the card is "Trial class" (`pipelines.freeClass`). A coach's role reads neither the next
+  class nor the question here.
 - First weeks is a pipeline a gym makes and reads before anything is sent (days 1, 7 and 30). "Not seen in 10
   days" is Bookings' "has stopped coming" (stage 173), not a list of its own.
 - "Feedback or a complaint" is a draft form. Opened, it shows in Account, and each answer is a task until done.

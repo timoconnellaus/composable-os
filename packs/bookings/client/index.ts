@@ -65,6 +65,7 @@ import type {
 } from "../make-up-tools.ts";
 import { t } from "../messages/en.ts";
 import type { letOff, missed, myMisses } from "../misses.ts";
+import type { nextClasses } from "../next-class.ts";
 import type {
   classCoachAdd,
   classCoachRemove,
@@ -287,6 +288,7 @@ export type BookingsOperations = SigningOperations & {
   "x.bookings.keepClass": { kind: "mutation" } & Io<typeof keepClass>;
   "x.bookings.classCoachAdd": { kind: "mutation" } & Io<typeof classCoachAdd>;
   "x.bookings.classCoachRemove": { kind: "mutation" } & Io<typeof classCoachRemove>;
+  "x.bookings.nextClasses": { kind: "query" } & Io<typeof nextClasses>;
   "x.bookings.stoppedComing": { kind: "query" } & Io<typeof stoppedComing>;
   "x.bookings.stoppedDone": { kind: "mutation" } & Io<typeof stoppedDone>;
   /** The profile pictures of people staff may read: an address each, for them alone. */
@@ -533,6 +535,8 @@ export type Clash = Extract<Out<"x.bookings.classMove">, { result: "changed" }>[
 export type BuyResult = Out<"x.bookings.buy">;
 /** The classes someone new can book free, and what the form asks (stage 187). */
 export type FreeClasses = Out<"x.bookings.freeClasses">;
+/** The next class each of some people is booked into, for staff. */
+export type NextClasses = Out<"x.bookings.nextClasses">;
 export type FoundPeople = Out<"x.bookings.findPeople">;
 export type MyCode = Out<"me.code">;
 
@@ -1044,6 +1048,7 @@ export const BOOKINGS_HOOKS_CALL = {
   useKeepClass: ["x.bookings.keepClass"],
   useClassCoachAdd: ["x.bookings.classCoachAdd"],
   useClassCoachRemove: ["x.bookings.classCoachRemove"],
+  useNextClasses: ["x.bookings.nextClasses"],
   useStoppedComing: ["x.bookings.stoppedComing"],
   useStoppedDone: ["x.bookings.stoppedDone"],
   useMove: ["x.bookings.move"],
@@ -1416,6 +1421,13 @@ function allBookingsHooks(
     /** Staff: take them off it again. Nobody booked loses a place. */
     useClassCoachRemove() {
       return useMutation(api.mutation("x.bookings.classCoachRemove"));
+    },
+    /** Staff: the next class each of these people is booked into. */
+    useNextClasses(personIds: string[]) {
+      return useQuery({
+        ...api.query("x.bookings.nextClasses", { personIds }),
+        enabled: personIds.length > 0,
+      });
     },
     /** Staff: who has a plan and has not been in for as long as the business set. */
     useStoppedComing() {

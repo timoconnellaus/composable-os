@@ -26,6 +26,7 @@ import {
   QUESTIONS_MAX_BYTES,
   QUESTIONS_SCHEMA,
 } from "@composable-os/sdk";
+import { lastAsked } from "./asked.ts";
 import { formsAutomations } from "./automations.ts";
 import { formsRoutineMail } from "./routine-mail.ts";
 import {
@@ -499,5 +500,16 @@ export default defineExtension({
       shape: "answer",
     },
   },
-  tools: { form, accountForms, submit, linkedForm, submitLinked, enter, move, markSpam, notSpam },
+  tools: {
+    form,
+    accountForms,
+    submit,
+    linkedForm,
+    submitLinked,
+    enter,
+    move,
+    markSpam,
+    notSpam,
+    lastAsked,
+  },
 });

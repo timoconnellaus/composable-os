@@ -389,6 +389,8 @@ export default defineExtension({
       opens: ["board", "cardMove"],
       writes: ["pipelines.card"],
       page: { object: "pipelines.card" },
+      // A card's next class and what its person asked, where those packs are (ADR 1385).
+      usesIfInstalled: ["bookings", "forms"],
     },
     // Reached from a board (no place of their own): a pipeline's set-up, the sources and how
     // messages go out; and what is lined up, sent and not sent (stage 103 step 5).

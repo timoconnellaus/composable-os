@@ -104,6 +104,8 @@ export interface DockPanelProps {
   title: ReactNode;
   /** A line under the title: what the panel is about. */
   line?: ReactNode;
+  /** Before the title: a picture of who it is about, or the way back. */
+  leading?: ReactNode;
   footer?: ReactNode;
   children: ReactNode;
   onClose: () => void;
@@ -116,7 +118,17 @@ export interface DockPanelProps {
 
 /** A panel beside the page, or a sheet over it where there is no room. */
 export function DockPanel(props: DockPanelProps) {
-  const { title, line, footer, children, onClose, size = "default", focus, className } = props;
+  const {
+    title,
+    line,
+    leading,
+    footer,
+    children,
+    onClose,
+    size = "default",
+    focus,
+    className,
+  } = props;
   const dock = useSideDock();
   if (dock)
     return (
@@ -141,13 +153,16 @@ export function DockPanel(props: DockPanelProps) {
           if (document.querySelector('[role="dialog"][data-state="open"]')) e.preventDefault();
         }}
       >
-        <SheetHeader className="border-b">
-          <SheetTitle className="text-lg">{title}</SheetTitle>
-          {line ? (
-            <SheetDescription asChild>
-              <div>{line}</div>
-            </SheetDescription>
-          ) : null}
+        <SheetHeader className={cn("border-b", leading && "flex-row items-center gap-3")}>
+          {leading}
+          <div className="flex min-w-0 flex-col gap-1.5">
+            <SheetTitle className="text-lg">{title}</SheetTitle>
+            {line ? (
+              <SheetDescription asChild>
+                <div>{line}</div>
+              </SheetDescription>
+            ) : null}
+          </div>
         </SheetHeader>
         <SheetBody className="gap-6 py-4">{children}</SheetBody>
         {footer ? <SheetFooter className="flex-row border-t">{footer}</SheetFooter> : null}
@@ -159,6 +174,7 @@ export function DockPanel(props: DockPanelProps) {
 function Beside({
   title,
   line,
+  leading,
   footer,
   children,
   onClose,
@@ -195,7 +211,8 @@ function Beside({
           onClose();
       }}
     >
-      <div className="flex items-start gap-2 border-b p-4">
+      <div className={cn("flex items-start gap-2 border-b p-4", leading && "gap-3")}>
+        {leading}
         <div className="flex min-w-0 flex-1 flex-col gap-1.5">
           <h2 id={id} className="text-lg font-semibold">
             {title}

@@ -164989,6 +164989,7 @@
         "x.bookings.makeUpsFor",
         "x.bookings.missed",
         "x.bookings.myCoachPage",
+        "x.bookings.nextClasses",
         "x.bookings.oneToOneSetup",
         "x.bookings.personCoach",
         "x.bookings.placeAsks",
@@ -165699,6 +165700,7 @@
         "x.bookings.makeUpsFor",
         "x.bookings.missed",
         "x.bookings.myCoachPage",
+        "x.bookings.nextClasses",
         "x.bookings.oneToOneSetup",
         "x.bookings.personCoach",
         "x.bookings.placeAsks",
@@ -166151,6 +166153,7 @@
         "x.bookings.makeUpsFor",
         "x.bookings.missed",
         "x.bookings.myCoachPage",
+        "x.bookings.nextClasses",
         "x.bookings.oneToOneSetup",
         "x.bookings.personCoach",
         "x.bookings.placeAsks",
@@ -167357,6 +167360,7 @@
         "x.bookings.makeUpsFor",
         "x.bookings.missed",
         "x.bookings.myCoachPage",
+        "x.bookings.nextClasses",
         "x.bookings.oneToOneSetup",
         "x.bookings.personCoach",
         "x.bookings.placeAsks",
@@ -167431,6 +167435,7 @@
         "x.bookings.makeUpsFor",
         "x.bookings.missed",
         "x.bookings.myCoachPage",
+        "x.bookings.nextClasses",
         "x.bookings.oneToOneSetup",
         "x.bookings.personCoach",
         "x.bookings.placeAsks",
@@ -167573,6 +167578,7 @@
         "x.bookings.makeUpsFor",
         "x.bookings.missed",
         "x.bookings.myCoachPage",
+        "x.bookings.nextClasses",
         "x.bookings.oneToOneSetup",
         "x.bookings.personCoach",
         "x.bookings.placeAsks",
@@ -168202,6 +168208,7 @@
         "x.bookings.makeUpsFor",
         "x.bookings.missed",
         "x.bookings.myCoachPage",
+        "x.bookings.nextClasses",
         "x.bookings.oneToOneSetup",
         "x.bookings.personCoach",
         "x.bookings.placeAsks",
@@ -168296,6 +168303,7 @@
         "x.bookings.makeUpsFor",
         "x.bookings.missed",
         "x.bookings.myCoachPage",
+        "x.bookings.nextClasses",
         "x.bookings.oneToOneSetup",
         "x.bookings.personCoach",
         "x.bookings.placeAsks",
@@ -168389,6 +168397,7 @@
         "x.bookings.makeUpsFor",
         "x.bookings.missed",
         "x.bookings.myCoachPage",
+        "x.bookings.nextClasses",
         "x.bookings.oneToOneSetup",
         "x.bookings.personCoach",
         "x.bookings.placeAsks",
@@ -168948,6 +168957,7 @@
         "x.bookings.makeUpsFor",
         "x.bookings.missed",
         "x.bookings.myCoachPage",
+        "x.bookings.nextClasses",
         "x.bookings.oneToOneSetup",
         "x.bookings.personCoach",
         "x.bookings.placeAsks",
@@ -169227,6 +169237,7 @@
         "x.bookings.makeUpsFor",
         "x.bookings.missed",
         "x.bookings.myCoachPage",
+        "x.bookings.nextClasses",
         "x.bookings.oneToOneSetup",
         "x.bookings.personCoach",
         "x.bookings.placeAsks",
@@ -169430,6 +169441,7 @@
         "x.bookings.makeUpsFor",
         "x.bookings.missed",
         "x.bookings.myCoachPage",
+        "x.bookings.nextClasses",
         "x.bookings.oneToOneSetup",
         "x.bookings.personCoach",
         "x.bookings.placeAsks",
@@ -169557,6 +169569,7 @@
         "x.bookings.makeUpsFor",
         "x.bookings.missed",
         "x.bookings.myCoachPage",
+        "x.bookings.nextClasses",
         "x.bookings.oneToOneSetup",
         "x.bookings.personCoach",
         "x.bookings.placeAsks",
@@ -169641,6 +169654,7 @@
         "x.bookings.makeUpsFor",
         "x.bookings.missed",
         "x.bookings.myCoachPage",
+        "x.bookings.nextClasses",
         "x.bookings.oneToOneSetup",
         "x.bookings.personCoach",
         "x.bookings.placeAsks",
@@ -170889,6 +170903,7 @@
         "x.bookings.makeUpsFor",
         "x.bookings.missed",
         "x.bookings.myCoachPage",
+        "x.bookings.nextClasses",
         "x.bookings.oneToOneSetup",
         "x.bookings.personCoach",
         "x.bookings.placeAsks",
@@ -171036,6 +171051,7 @@
         "x.bookings.makeUpsFor",
         "x.bookings.missed",
         "x.bookings.myCoachPage",
+        "x.bookings.nextClasses",
         "x.bookings.oneToOneSetup",
         "x.bookings.personCoach",
         "x.bookings.placeAsks",
@@ -171377,6 +171393,7 @@
         "x.bookings.makeUpsFor",
         "x.bookings.missed",
         "x.bookings.myCoachPage",
+        "x.bookings.nextClasses",
         "x.bookings.oneToOneSetup",
         "x.bookings.personCoach",
         "x.bookings.placeAsks",
@@ -171571,6 +171588,7 @@
         "x.bookings.makeUpsFor",
         "x.bookings.missed",
         "x.bookings.myCoachPage",
+        "x.bookings.nextClasses",
         "x.bookings.oneToOneSetup",
         "x.bookings.personCoach",
         "x.bookings.placeAsks",
@@ -172090,6 +172108,7 @@
         "x.bookings.makeUpsFor",
         "x.bookings.missed",
         "x.bookings.myCoachPage",
+        "x.bookings.nextClasses",
         "x.bookings.oneToOneSetup",
         "x.bookings.personCoach",
         "x.bookings.placeAsks",
@@ -172442,6 +172461,7 @@
         "x.bookings.makeUpsFor",
         "x.bookings.missed",
         "x.bookings.myCoachPage",
+        "x.bookings.nextClasses",
         "x.bookings.oneToOneSetup",
         "x.bookings.personCoach",
         "x.bookings.placeAsks",
@@ -172741,6 +172761,7 @@
         "x.bookings.makeUpsFor",
         "x.bookings.missed",
         "x.bookings.myCoachPage",
+        "x.bookings.nextClasses",
         "x.bookings.oneToOneSetup",
         "x.bookings.personCoach",
         "x.bookings.placeAsks",
@@ -173700,6 +173721,7 @@
         "x.bookings.makeUpsFor",
         "x.bookings.missed",
         "x.bookings.myCoachPage",
+        "x.bookings.nextClasses",
         "x.bookings.oneToOneSetup",
         "x.bookings.personCoach",
         "x.bookings.placeAsks",
@@ -174335,6 +174357,7 @@
         "x.bookings.makeUpsFor",
         "x.bookings.missed",
         "x.bookings.myCoachPage",
+        "x.bookings.nextClasses",
         "x.bookings.oneToOneSetup",
         "x.bookings.personCoach",
         "x.bookings.placeAsks",
@@ -174701,6 +174724,7 @@
         "x.bookings.makeUpsFor",
         "x.bookings.missed",
         "x.bookings.myCoachPage",
+        "x.bookings.nextClasses",
         "x.bookings.oneToOneSetup",
         "x.bookings.personCoach",
         "x.bookings.placeAsks",
@@ -175566,6 +175590,7 @@
         "x.bookings.makeUpsFor",
         "x.bookings.missed",
         "x.bookings.myCoachPage",
+        "x.bookings.nextClasses",
         "x.bookings.oneToOneSetup",
         "x.bookings.personCoach",
         "x.bookings.placeAsks",
@@ -175705,6 +175730,7 @@
         "x.bookings.makeUpsFor",
         "x.bookings.missed",
         "x.bookings.myCoachPage",
+        "x.bookings.nextClasses",
         "x.bookings.oneToOneSetup",
         "x.bookings.personCoach",
         "x.bookings.placeAsks",
@@ -175846,6 +175872,7 @@
         "x.bookings.makeUpsFor",
         "x.bookings.missed",
         "x.bookings.myCoachPage",
+        "x.bookings.nextClasses",
         "x.bookings.oneToOneSetup",
         "x.bookings.personCoach",
         "x.bookings.placeAsks",
@@ -175983,6 +176010,7 @@
         "x.bookings.makeUpsFor",
         "x.bookings.missed",
         "x.bookings.myCoachPage",
+        "x.bookings.nextClasses",
         "x.bookings.oneToOneSetup",
         "x.bookings.personCoach",
         "x.bookings.placeAsks",
@@ -176115,6 +176143,7 @@
         "x.bookings.makeUpsFor",
         "x.bookings.missed",
         "x.bookings.myCoachPage",
+        "x.bookings.nextClasses",
         "x.bookings.oneToOneSetup",
         "x.bookings.personCoach",
         "x.bookings.placeAsks",
@@ -176198,6 +176227,7 @@
         "x.bookings.makeUpsFor",
         "x.bookings.missed",
         "x.bookings.myCoachPage",
+        "x.bookings.nextClasses",
         "x.bookings.oneToOneSetup",
         "x.bookings.personCoach",
         "x.bookings.placeAsks",
@@ -176315,6 +176345,7 @@
         "x.bookings.makeUpsFor",
         "x.bookings.missed",
         "x.bookings.myCoachPage",
+        "x.bookings.nextClasses",
         "x.bookings.oneToOneSetup",
         "x.bookings.personCoach",
         "x.bookings.placeAsks",
@@ -176436,6 +176467,7 @@
         "x.bookings.makeUpsFor",
         "x.bookings.missed",
         "x.bookings.myCoachPage",
+        "x.bookings.nextClasses",
         "x.bookings.oneToOneSetup",
         "x.bookings.personCoach",
         "x.bookings.placeAsks",
@@ -176544,6 +176576,7 @@
         "x.bookings.makeUpsFor",
         "x.bookings.missed",
         "x.bookings.myCoachPage",
+        "x.bookings.nextClasses",
         "x.bookings.oneToOneSetup",
         "x.bookings.personCoach",
         "x.bookings.placeAsks",
@@ -176621,6 +176654,7 @@
         "x.bookings.makeUpsFor",
         "x.bookings.missed",
         "x.bookings.myCoachPage",
+        "x.bookings.nextClasses",
         "x.bookings.oneToOneSetup",
         "x.bookings.personCoach",
         "x.bookings.placeAsks",
@@ -176920,6 +176954,7 @@
         "x.bookings.makeUpsFor",
         "x.bookings.missed",
         "x.bookings.myCoachPage",
+        "x.bookings.nextClasses",
         "x.bookings.oneToOneSetup",
         "x.bookings.personCoach",
         "x.bookings.placeAsks",
@@ -177210,6 +177245,7 @@
         "x.bookings.makeUpsFor",
         "x.bookings.missed",
         "x.bookings.myCoachPage",
+        "x.bookings.nextClasses",
         "x.bookings.oneToOneSetup",
         "x.bookings.personCoach",
         "x.bookings.placeAsks",
@@ -177397,6 +177433,7 @@
         "x.bookings.makeUpsFor",
         "x.bookings.missed",
         "x.bookings.myCoachPage",
+        "x.bookings.nextClasses",
         "x.bookings.oneToOneSetup",
         "x.bookings.personCoach",
         "x.bookings.placeAsks",
@@ -177572,6 +177609,7 @@
         "x.bookings.makeUpsFor",
         "x.bookings.missed",
         "x.bookings.myCoachPage",
+        "x.bookings.nextClasses",
         "x.bookings.oneToOneSetup",
         "x.bookings.personCoach",
         "x.bookings.placeAsks",
@@ -178775,6 +178813,7 @@
         "x.bookings.makeUpsFor",
         "x.bookings.missed",
         "x.bookings.myCoachPage",
+        "x.bookings.nextClasses",
         "x.bookings.oneToOneSetup",
         "x.bookings.personCoach",
         "x.bookings.placeAsks",
@@ -179183,6 +179222,7 @@
         "x.bookings.makeUpsFor",
         "x.bookings.missed",
         "x.bookings.myCoachPage",
+        "x.bookings.nextClasses",
         "x.bookings.oneToOneSetup",
         "x.bookings.personCoach",
         "x.bookings.placeAsks",
@@ -179691,6 +179731,7 @@
         "x.bookings.makeUpsFor",
         "x.bookings.missed",
         "x.bookings.myCoachPage",
+        "x.bookings.nextClasses",
         "x.bookings.oneToOneSetup",
         "x.bookings.personCoach",
         "x.bookings.placeAsks",
@@ -179856,6 +179897,7 @@
         "x.bookings.makeUpsFor",
         "x.bookings.missed",
         "x.bookings.myCoachPage",
+        "x.bookings.nextClasses",
         "x.bookings.oneToOneSetup",
         "x.bookings.personCoach",
         "x.bookings.placeAsks",
@@ -179872,6 +179914,140 @@
         "x.bookings.whatToBring",
         "x.bookings.withAdult"
       ],
+      "pack": "bookings"
+    },
+    {
+      "name": "x.bookings.nextClasses",
+      "description": "The next class each of these people is booked into: when it is, who takes it and where, and whether it is their free first class. Someone with nothing booked is left out, and a class that was cancelled or has ended is not said. Read-only. (Extension tool from Bookings 0.1.0.)",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "personIds": {
+            "minItems": 1,
+            "maxItems": 100,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            }
+          }
+        },
+        "required": [
+          "personIds"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "personId": {
+                  "type": "string"
+                },
+                "classId": {
+                  "type": "string"
+                },
+                "title": {
+                  "description": "The class's name",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "startsAt": {
+                  "type": "string",
+                  "description": "When it starts (ISO 8601, UTC)"
+                },
+                "endsAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "timeZone": {
+                  "description": "The class's IANA time zone: show its times in this zone.",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "coach": {
+                  "description": "Who takes it",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "room": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "location": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "name"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "The location it is at; null when the business has one"
+                },
+                "free": {
+                  "type": "boolean",
+                  "description": "It is their free first class"
+                }
+              },
+              "required": [
+                "personId",
+                "classId",
+                "title",
+                "startsAt",
+                "endsAt",
+                "timeZone",
+                "coach",
+                "room",
+                "location",
+                "free"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [],
       "pack": "bookings"
     },
     {
@@ -180368,6 +180544,7 @@
         "x.bookings.makeUpsFor",
         "x.bookings.missed",
         "x.bookings.myCoachPage",
+        "x.bookings.nextClasses",
         "x.bookings.oneToOneSetup",
         "x.bookings.personCoach",
         "x.bookings.placeAsks",
@@ -180672,6 +180849,7 @@
         "x.bookings.makeUpsFor",
         "x.bookings.missed",
         "x.bookings.myCoachPage",
+        "x.bookings.nextClasses",
         "x.bookings.oneToOneSetup",
         "x.bookings.personCoach",
         "x.bookings.placeAsks",
@@ -181268,6 +181446,7 @@
         "x.bookings.makeUpsFor",
         "x.bookings.missed",
         "x.bookings.myCoachPage",
+        "x.bookings.nextClasses",
         "x.bookings.oneToOneSetup",
         "x.bookings.personCoach",
         "x.bookings.placeAsks",
@@ -181947,6 +182126,7 @@
         "x.bookings.makeUpsFor",
         "x.bookings.missed",
         "x.bookings.myCoachPage",
+        "x.bookings.nextClasses",
         "x.bookings.oneToOneSetup",
         "x.bookings.personCoach",
         "x.bookings.placeAsks",
@@ -182120,6 +182300,7 @@
         "x.bookings.makeUpsFor",
         "x.bookings.missed",
         "x.bookings.myCoachPage",
+        "x.bookings.nextClasses",
         "x.bookings.oneToOneSetup",
         "x.bookings.personCoach",
         "x.bookings.placeAsks",
@@ -182585,6 +182766,7 @@
         "x.bookings.makeUpsFor",
         "x.bookings.missed",
         "x.bookings.myCoachPage",
+        "x.bookings.nextClasses",
         "x.bookings.oneToOneSetup",
         "x.bookings.personCoach",
         "x.bookings.placeAsks",
@@ -183171,6 +183353,7 @@
         "x.bookings.makeUpsFor",
         "x.bookings.missed",
         "x.bookings.myCoachPage",
+        "x.bookings.nextClasses",
         "x.bookings.oneToOneSetup",
         "x.bookings.personCoach",
         "x.bookings.placeAsks",
@@ -183692,6 +183875,7 @@
         "x.bookings.makeUpsFor",
         "x.bookings.missed",
         "x.bookings.myCoachPage",
+        "x.bookings.nextClasses",
         "x.bookings.oneToOneSetup",
         "x.bookings.personCoach",
         "x.bookings.placeAsks",
@@ -184386,6 +184570,7 @@
         "x.bookings.makeUpsFor",
         "x.bookings.missed",
         "x.bookings.myCoachPage",
+        "x.bookings.nextClasses",
         "x.bookings.oneToOneSetup",
         "x.bookings.personCoach",
         "x.bookings.placeAsks",
@@ -184918,6 +185103,7 @@
         "x.bookings.makeUpsFor",
         "x.bookings.missed",
         "x.bookings.myCoachPage",
+        "x.bookings.nextClasses",
         "x.bookings.oneToOneSetup",
         "x.bookings.personCoach",
         "x.bookings.placeAsks",
@@ -185354,6 +185540,7 @@
         "x.bookings.makeUpsFor",
         "x.bookings.missed",
         "x.bookings.myCoachPage",
+        "x.bookings.nextClasses",
         "x.bookings.oneToOneSetup",
         "x.bookings.personCoach",
         "x.bookings.placeAsks",
@@ -186316,6 +186503,7 @@
         "x.bookings.makeUpsFor",
         "x.bookings.missed",
         "x.bookings.myCoachPage",
+        "x.bookings.nextClasses",
         "x.bookings.oneToOneSetup",
         "x.bookings.personCoach",
         "x.bookings.placeAsks",
@@ -186868,6 +187056,7 @@
         "x.bookings.makeUpsFor",
         "x.bookings.missed",
         "x.bookings.myCoachPage",
+        "x.bookings.nextClasses",
         "x.bookings.oneToOneSetup",
         "x.bookings.personCoach",
         "x.bookings.placeAsks",
@@ -187301,6 +187490,7 @@
         "x.bookings.makeUpsFor",
         "x.bookings.missed",
         "x.bookings.myCoachPage",
+        "x.bookings.nextClasses",
         "x.bookings.oneToOneSetup",
         "x.bookings.personCoach",
         "x.bookings.placeAsks",
@@ -187858,6 +188048,7 @@
         "x.bookings.makeUpsFor",
         "x.bookings.missed",
         "x.bookings.myCoachPage",
+        "x.bookings.nextClasses",
         "x.bookings.oneToOneSetup",
         "x.bookings.personCoach",
         "x.bookings.placeAsks",
@@ -188616,6 +188807,7 @@
         "x.bookings.makeUpsFor",
         "x.bookings.missed",
         "x.bookings.myCoachPage",
+        "x.bookings.nextClasses",
         "x.bookings.oneToOneSetup",
         "x.bookings.personCoach",
         "x.bookings.placeAsks",
@@ -190136,6 +190328,7 @@
         "x.bookings.makeUpsFor",
         "x.bookings.missed",
         "x.bookings.myCoachPage",
+        "x.bookings.nextClasses",
         "x.bookings.oneToOneSetup",
         "x.bookings.personCoach",
         "x.bookings.placeAsks",
@@ -190243,6 +190436,7 @@
         "x.bookings.makeUpsFor",
         "x.bookings.missed",
         "x.bookings.myCoachPage",
+        "x.bookings.nextClasses",
         "x.bookings.oneToOneSetup",
         "x.bookings.personCoach",
         "x.bookings.placeAsks",
@@ -190641,6 +190835,7 @@
         "x.bookings.makeUpsFor",
         "x.bookings.missed",
         "x.bookings.myCoachPage",
+        "x.bookings.nextClasses",
         "x.bookings.oneToOneSetup",
         "x.bookings.personCoach",
         "x.bookings.placeAsks",
@@ -191319,6 +191514,7 @@
         "x.bookings.makeUpsFor",
         "x.bookings.missed",
         "x.bookings.myCoachPage",
+        "x.bookings.nextClasses",
         "x.bookings.oneToOneSetup",
         "x.bookings.personCoach",
         "x.bookings.placeAsks",
@@ -191611,6 +191807,7 @@
         "x.bookings.makeUpsFor",
         "x.bookings.missed",
         "x.bookings.myCoachPage",
+        "x.bookings.nextClasses",
         "x.bookings.oneToOneSetup",
         "x.bookings.personCoach",
         "x.bookings.placeAsks",
@@ -202110,6 +202307,98 @@
         ],
         "additionalProperties": false
       },
+      "invalidates": [
+        "x.forms.lastAsked"
+      ],
+      "pack": "forms"
+    },
+    {
+      "name": "x.forms.lastAsked",
+      "description": "What each of these people last wrote on an enquiry form, in their own words, with where and when it came in. Someone who sent none, or wrote nothing on it, is left out, and so are answers kept as spam. Read-only. (Extension tool from Forms 0.1.0.)",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "personIds": {
+            "minItems": 1,
+            "maxItems": 100,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            }
+          }
+        },
+        "required": [
+          "personIds"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "personId": {
+                  "type": "string"
+                },
+                "submissionId": {
+                  "type": "string"
+                },
+                "words": {
+                  "type": "string",
+                  "description": "What they wrote, as they wrote it"
+                },
+                "via": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "site",
+                        "app",
+                        "page",
+                        "link",
+                        "staff"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Where it came in: the website, the app, the form's page, a link, or staff"
+                },
+                "at": {
+                  "description": "When it came in (ISO 8601, UTC)",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "personId",
+                "submissionId",
+                "words",
+                "via",
+                "at"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "additionalProperties": false
+      },
       "invalidates": [],
       "pack": "forms"
     },
@@ -202152,7 +202441,9 @@
         ],
         "additionalProperties": false
       },
-      "invalidates": [],
+      "invalidates": [
+        "x.forms.lastAsked"
+      ],
       "pack": "forms"
     },
     {
@@ -202213,7 +202504,9 @@
         ],
         "additionalProperties": false
       },
-      "invalidates": [],
+      "invalidates": [
+        "x.forms.lastAsked"
+      ],
       "pack": "forms"
     },
     {
@@ -202255,7 +202548,9 @@
         ],
         "additionalProperties": false
       },
-      "invalidates": [],
+      "invalidates": [
+        "x.forms.lastAsked"
+      ],
       "pack": "forms"
     },
     {

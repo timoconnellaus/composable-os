@@ -1681,6 +1681,40 @@ Mark somebody who stopped coming as dealt with: Today says nothing more of them 
 | `result` | `"done"` | yes |   |   |
 | `personId` | string | yes |   |   |
 
+### nextClasses
+
+The next class each of these people is booked into: when it is, who takes it and where, and whether it is their free first class. Someone with nothing booked is left out, and a class that was cancelled or has ended is not said. Read-only.
+
+|  |  |
+| --- | --- |
+| Risk | `read` |
+| Audiences | `staff` |
+| Permission | `bookings:desk` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `personIds` | array of string | yes | at least 1, at most 100 |   |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `items` | array of object | yes |   |   |
+| `items[].personId` | string | yes |   |   |
+| `items[].classId` | string | yes |   |   |
+| `items[].title` | string or null | yes |   | The class's name |
+| `items[].startsAt` | string | yes |   | When it starts (ISO 8601, UTC) |
+| `items[].endsAt` | string or null | yes |   |   |
+| `items[].timeZone` | string or null | yes |   | The class's IANA time zone: show its times in this zone. |
+| `items[].coach` | string or null | yes |   | Who takes it |
+| `items[].room` | string or null | yes |   |   |
+| `items[].location` | object or null | yes |   | The location it is at; null when the business has one |
+| `items[].location.id` | string | yes |   |   |
+| `items[].location.name` | string or null | yes |   |   |
+| `items[].free` | boolean | yes |   | It is their free first class |
+
 ### move
 
 Staff move a customer's booking to another class, with the use it spent, in one batch: the old booking is moved (its place given back, to the waitlist first before its cut-off), a new booking is made on the other class, and the use is spent again on it from the same membership or pass. Refused whole, with nothing changed, when the other class is full (places held for its waitlist included: raise its places first), was cancelled or is over, they are already booked on it, or the use cannot be spent in that class's week or period. Only a booked booking, before its class starts. A booking paid at the desk moves paid at the desk. When it passes a booking window or a limit on how much one person books, the answer is confirm with each rule in words and nothing moves: a person on the staff asks again with those codes in anyway.rules. Audited.

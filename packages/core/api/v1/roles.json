@@ -616,6 +616,7 @@
         "x.bookings.move",
         "x.bookings.moveAppointment",
         "x.bookings.moveUpWaitlist",
+        "x.bookings.nextClasses",
         "x.bookings.offerPlace",
         "x.bookings.oneToOnePaid",
         "x.bookings.personCoach",

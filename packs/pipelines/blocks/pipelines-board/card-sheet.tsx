@@ -1,24 +1,34 @@
-// A card opened from its board (stage 103 step 4): how to reach the person, its step and who
-// looks after it, a note, what is lined up for it, and its history. Text opens the shared
-// conversation (blocks/web-conversation): the one place a text is written.
+// A card opened from its board (stage 103 step 4, issue 1497). Its face is what somebody needs to
+// answer the person: how to reach them, the step they are on, their next class, what they asked
+// and their texts. Details holds the rest: who looks after them, notes, what is lined up for them
+// and their history.
+//
+// The class and the question come from Bookings and Forms (`usesIfInstalled`, ADR 1385). Without
+// the pack, or for somebody who may not read them, the card says nothing of them.
 import { formatDayTime, type ScreenLinks, type TextsHooks } from "@composable-os/client";
 import {
+  type AskedHooks,
   briefWords,
   type CardDetail,
   capital,
   daysWords,
   type FollowUp,
   followUpWords,
+  initials,
+  movesToWords,
+  type NextClassHooks,
   nextWords,
   type PipelinesHooks,
   type PipelinesWords,
   paidWords,
   type RecordBrief,
   type StaffUser,
+  stepPlace,
 } from "@composable-os/pack-pipelines/client";
 import { ArrowLeftIcon } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { OffersByText } from "../pipelines-offers/offers.tsx";
+import { Avatar, AvatarFallback } from "../ui-avatar/avatar.tsx";
 import { Badge } from "../ui-badge/badge.tsx";
 import { Button } from "../ui-button/button.tsx";
 import { Field, FieldError, FieldLabel } from "../ui-field/field.tsx";
@@ -29,13 +39,16 @@ import {
   Select,
   SelectContent,
   SelectItem,
-  SelectSeparator,
   SelectTrigger,
   SelectValue,
 } from "../ui-select/select.tsx";
 import { Textarea } from "../ui-textarea/textarea.tsx";
 import { TimelineEntry } from "../ui-timeline/timeline.tsx";
-import { PersonTexts } from "../web-conversation/person-texts.tsx";
+import { Asked } from "./card-asked.tsx";
+import { MovesTo, NextClass } from "./card-next.tsx";
+import { CardActs, type Contact, LOG_WORDS, LOGGED_WORDS, Reach } from "./card-reach.tsx";
+import { CardSteps } from "./card-steps.tsx";
+import { CardTexts } from "./card-texts.tsx";
 
 type Hooks = Pick<
   PipelinesHooks,
@@ -50,30 +63,13 @@ type Hooks = Pick<
   | "useOffers"
   | "useRecordOffers"
   | "useRecordBriefs"
+  | "useMoves"
 >;
 
-type Contact = "call" | "email" | "message";
+/** What a read answers where its pack is not installed. */
+const NOTHING = { data: undefined, error: null };
 
 const firstOf = (name: string) => name.trim().split(/\s+/)[0] || name;
-
-/** One way to reach the person, with what staff do with it. */
-function Reach({
-  label,
-  value,
-  children,
-}: {
-  label: string;
-  value: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <div className="flex items-center gap-3 text-sm">
-      <span className="w-20 shrink-0 text-muted-foreground">{label}</span>
-      <span className="min-w-0 flex-1 break-words">{value}</span>
-      {children}
-    </div>
-  );
-}
 
 /** The record that put the card here, or the job it is for, with the way to open it. */
 function AboutRecord({ brief, links }: { brief: RecordBrief; links?: ScreenLinks | undefined }) {
@@ -145,6 +141,8 @@ function ComingUp({
 export function CardSheet({
   words,
   pipelines,
+  bookings,
+  forms,
   texts,
   links,
   cardId,
@@ -155,6 +153,10 @@ export function CardSheet({
 }: {
   words: PipelinesWords;
   pipelines: Hooks;
+  /** Their next class, where Bookings is installed. */
+  bookings?: NextClassHooks | undefined;
+  /** What they asked, where Forms is installed. */
+  forms?: AskedHooks | undefined;
   texts: TextsHooks;
   links?: ScreenLinks | undefined;
   cardId: string;
@@ -177,7 +179,24 @@ export function CardSheet({
   const about = detail.data?.card.about;
   const briefs = pipelines.useRecordBriefs(about ? [about] : []);
   const [note, setNote] = useState("");
-  const [texting, setTexting] = useState(false);
+  const personId = detail.data?.card.person.id;
+  const people = personId ? [personId] : [];
+  const classes = bookings?.useNextClasses(people) ?? NOTHING;
+  const questions = forms?.useLastAsked(people) ?? NOTHING;
+  const moves = pipelines.useMoves();
+  const [view, setView] = useState<"card" | "details" | "note">("card");
+  const [reached, setReached] = useState<"call" | "email" | null>(null);
+  const [wrote, setWrote] = useState<Contact | null>(null);
+  const back = useRef<HTMLButtonElement>(null);
+  const noteBox = useRef<HTMLTextAreaElement>(null);
+  const details = useRef<HTMLButtonElement>(null);
+  const was = useRef(view);
+  // Changing between the card and its details keeps the keyboard where the person is.
+  useEffect(() => {
+    if (was.current === view) return;
+    was.current = view;
+    (view === "card" ? details : view === "note" ? noteBox : back).current?.focus();
+  }, [view]);
   const [refused, setRefused] = useState<string | null>(null);
   const busy =
     move.isPending ||
@@ -191,14 +210,21 @@ export function CardSheet({
   const name = data?.card.person.name ?? "";
   const first = data?.card.person.firstName || firstOf(name);
 
+  async function readAgain() {
+    await Promise.all([detail.refetch?.(), coming.refetch?.()]);
+    onChanged();
+  }
+
   async function run(what: () => Promise<unknown>, failed: string) {
     setRefused(null);
+    setWrote(null);
     try {
       await what();
-      await Promise.all([detail.refetch?.(), coming.refetch?.()]);
-      onChanged();
+      await readAgain();
+      return true;
     } catch {
       setRefused(failed);
+      return false;
     }
   }
 
@@ -214,46 +240,16 @@ export function CardSheet({
     }
   }
 
-  const logged = (kind: Contact) =>
-    run(() => log.mutateAsync({ cardId, kind }), "That could not be saved. Try again soon.");
-
-  if (texting && data) {
-    return (
-      <ItemSheet
-        open
-        onOpenChange={(next) => !next && onClose()}
-        title={`Texts with ${name}`}
-        className="sm:max-w-120"
-      >
-        <PersonTexts
-          className="min-h-0 flex-1"
-          texts={texts}
-          personId={data.card.person.id}
-          detail={`${data.pipeline}: ${data.steps.find((s) => s.id === data.card.stepId)?.name ?? ""}`}
-          leading={
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              aria-label="Back to the card"
-              onClick={() => {
-                setTexting(false);
-                void detail.refetch?.();
-                void coming.refetch?.();
-                onChanged();
-              }}
-            >
-              <ArrowLeftIcon />
-            </Button>
-          }
-        />
-      </ItemSheet>
+  async function logged(kind: Contact) {
+    const done = await run(
+      () => log.mutateAsync({ cardId, kind }),
+      "That could not be saved. Try again soon.",
     );
+    if (!done) return;
+    setReached(null);
+    setWrote(kind);
   }
 
-  const steps = data?.steps.filter((s) => s.type === "open") ?? [];
-  const ends = data?.steps.filter((s) => s.type !== "open") ?? [];
-  const at = steps.findIndex((s) => s.id === data?.card.stepId);
-  const next = at >= 0 ? (steps[at + 1] ?? ends.find((s) => s.type === "won")) : undefined;
   const list = coming.data?.items ?? [];
   const person = data?.card.person;
   // A quote, an invoice, or a record that is about another: any other kind is said by the card's
@@ -264,38 +260,67 @@ export function CardSheet({
       )
     : null;
 
+  const owner = staff.find((u) => u.id === data?.card.ownerId)?.name;
+  const nextClass = classes.data?.items.find((c) => c.personId === personId);
+  const asked = questions.data?.items.find((q) => q.personId === personId);
+  const movesTo =
+    data?.card.status === "open"
+      ? movesToWords(stepPlace(data.steps, data.card.stepId).next, moves.data?.items ?? [])
+      : null;
+
   return (
     <ItemSheet
       open
       onOpenChange={(open) => !open && onClose()}
       title={name || "Card"}
-      description={
-        data
-          ? capital(
-              [
-                data.card.source,
-                `added ${formatDayTime(data.card.createdAt, { weekday: "short", year: false })}`,
-              ]
-                .filter(Boolean)
-                .join(" · "),
-            )
-          : undefined
+      leading={
+        !data ? undefined : view === "card" ? (
+          <Avatar aria-hidden size="lg">
+            <AvatarFallback>{initials(name)}</AvatarFallback>
+          </Avatar>
+        ) : (
+          <Button
+            ref={back}
+            variant="ghost"
+            size="icon-sm"
+            aria-label="Back to the card"
+            onClick={() => {
+              setRefused(null);
+              setView("card");
+            }}
+          >
+            <ArrowLeftIcon />
+          </Button>
+        )
       }
-      className="sm:max-w-120"
+      description={
+        !data
+          ? undefined
+          : view === "card"
+            ? owner
+              ? `Looked after by ${owner}`
+              : data.card.ownerId
+                ? undefined
+                : "Looked after by nobody"
+            : capital(
+                [
+                  data.card.source,
+                  `added ${formatDayTime(data.card.createdAt, { weekday: "short", year: false })}`,
+                ]
+                  .filter(Boolean)
+                  .join(" · "),
+              )
+      }
+      // With texts on it the card is as tall as a phone allows, so the box to write one stays at
+      // the foot whether there is one text or fifty.
+      className="sm:max-w-125 max-md:has-[[data-cos='part:pipelines.card.texts']]:h-[calc(100dvh-3.5rem)]"
       footer={
-        data && (
-          <>
-            {next && data.card.status === "open" && (
-              <Button disabled={busy} onClick={() => void moveTo(next.id)}>
-                Move to {next.name}
-              </Button>
-            )}
-            {links && person && (
-              <Button asChild variant="outline">
-                <a href={links.record("person", person.id)}>Open {first}'s page</a>
-              </Button>
-            )}
-          </>
+        view !== "card" &&
+        links &&
+        person && (
+          <Button asChild variant="outline">
+            <a href={links.record("person", person.id)}>Open {first}'s page</a>
+          </Button>
         )
       }
     >
@@ -303,7 +328,37 @@ export function CardSheet({
       {!detail.isPending && !data && (
         <FieldError>This card could not be loaded. Try again soon.</FieldError>
       )}
-      {data && person && (
+      {data && person && view === "card" && (
+        <>
+          <CardActs
+            person={person}
+            reached={reached}
+            logged={wrote}
+            busy={busy}
+            detailsRef={details}
+            onReach={(kind) => {
+              setWrote(null);
+              setReached(kind);
+            }}
+            onLog={(kind) => void logged(kind)}
+            onNote={() => setView("note")}
+            onDetails={() => setView("details")}
+          />
+          {refused && <FieldError>{refused}</FieldError>}
+          <CardSteps
+            steps={data.steps}
+            stepId={data.card.stepId}
+            busy={busy}
+            onMove={(stepId) => void moveTo(stepId)}
+          />
+          {brief && <AboutRecord brief={brief} links={links} />}
+          {nextClass && <NextClass next={nextClass} words={words} links={links} />}
+          {movesTo && <MovesTo words={movesTo} />}
+          {asked && <Asked key={asked.personId} asked={asked} first={first} />}
+          <CardTexts texts={texts} personId={person.id} onNew={() => void readAgain()} />
+        </>
+      )}
+      {data && person && view !== "card" && (
         <>
           {data.card.quietDays !== null && (
             <p
@@ -323,10 +378,7 @@ export function CardSheet({
                   disabled={busy}
                   onClick={() => void logged("call")}
                 >
-                  Log a call
-                </Button>
-                <Button size="sm" variant="outline" onClick={() => setTexting(true)}>
-                  Text
+                  {LOG_WORDS.call}
                 </Button>
               </Reach>
             )}
@@ -338,7 +390,7 @@ export function CardSheet({
                   disabled={busy}
                   onClick={() => void logged("email")}
                 >
-                  Log an email
+                  {LOG_WORDS.email}
                 </Button>
               </Reach>
             )}
@@ -350,9 +402,14 @@ export function CardSheet({
                   disabled={busy}
                   onClick={() => void logged("message")}
                 >
-                  Log a message
+                  {LOG_WORDS.message}
                 </Button>
               </Reach>
+            )}
+            {wrote && (
+              <p role="status" className="text-sm text-muted-foreground">
+                {LOGGED_WORDS[wrote]}
+              </p>
             )}
             <OffersByText
               words={words}
@@ -360,65 +417,34 @@ export function CardSheet({
               personId={person.id}
               firstName={first}
               disabled={busy}
-              onRecorded={async () => {
-                await Promise.all([detail.refetch?.(), coming.refetch?.()]);
-                onChanged();
-              }}
+              onRecorded={readAgain}
             />
           </div>
-          {brief && <AboutRecord brief={brief} links={links} />}
-          <div className="grid gap-3 sm:grid-cols-2">
-            <Field>
-              <FieldLabel>Step</FieldLabel>
-              <Select
-                value={data.card.stepId ?? ""}
-                onValueChange={(stepId) => void moveTo(stepId)}
-                disabled={busy}
-              >
-                <SelectTrigger className="w-full">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {steps.map((s) => (
-                    <SelectItem key={s.id} value={s.id}>
-                      {s.name}
-                    </SelectItem>
-                  ))}
-                  <SelectSeparator />
-                  {ends.map((s) => (
-                    <SelectItem key={s.id} value={s.id}>
-                      {s.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </Field>
-            <Field>
-              <FieldLabel>Looked after by</FieldLabel>
-              <Select
-                none="Nobody"
-                value={data.card.ownerId ?? ""}
-                disabled={busy}
-                onValueChange={(ownerId) =>
-                  void run(
-                    () => update.mutateAsync({ cardId, ownerId: ownerId || null }),
-                    "That could not be saved. Try again soon.",
-                  )
-                }
-              >
-                <SelectTrigger className="w-full">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {staff.map((u) => (
-                    <SelectItem key={u.id} value={u.id}>
-                      {u.name || "No name"}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </Field>
-          </div>
+          <Field>
+            <FieldLabel>Looked after by</FieldLabel>
+            <Select
+              none="Nobody"
+              value={data.card.ownerId ?? ""}
+              disabled={busy}
+              onValueChange={(ownerId) =>
+                void run(
+                  () => update.mutateAsync({ cardId, ownerId: ownerId || null }),
+                  "That could not be saved. Try again soon.",
+                )
+              }
+            >
+              <SelectTrigger className="w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {staff.map((u) => (
+                  <SelectItem key={u.id} value={u.id}>
+                    {u.name || "No name"}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </Field>
           {data.card.note && (
             <DetailList>
               <DetailItem label="Last note" value={data.card.note} />
@@ -426,7 +452,12 @@ export function CardSheet({
           )}
           <Field need="optional">
             <FieldLabel>Note</FieldLabel>
-            <Textarea rows={2} value={note} onChange={(e) => setNote(e.target.value)} />
+            <Textarea
+              ref={noteBox}
+              rows={2}
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+            />
           </Field>
           {note.trim() && (
             <div>

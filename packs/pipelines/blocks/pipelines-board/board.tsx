@@ -6,11 +6,13 @@
 // is quiet are the host's answers (`x.pipelines.board`, `x.pipelines.cardMove`), shown as given.
 import type { ScreenLinks, TextsHooks } from "@composable-os/client";
 import {
+  type AskedHooks,
   type BoardStep,
   briefTotal,
   type BoardCard as Card,
   daysWords,
   initials,
+  type NextClassHooks,
   type PipelinesHooks,
   pipelinesWords,
   sinceWords,
@@ -53,10 +55,11 @@ type Hooks = Pick<
   | "useSkipFollowUp"
   | "useStopFollowUps"
   | "useSendFollowUp"
+  | "useMoves"
 >;
 
 /**
- * A card as something dragged: a mouse's shortcut for the move its sheet makes (the Step field
+ * A card as something dragged: a mouse's shortcut for the move its sheet makes (the step row
  * there is how a keyboard and a phone move a card).
  */
 function Dragged(props: ComponentProps<"div">) {
@@ -86,12 +89,17 @@ function attentionOf(card: Card): { words: string; tone: "late" | "plain" } | nu
 
 export function PipelinesBoard({
   pipelines,
+  bookings,
+  forms,
   texts,
   links,
   recordId,
   words: given,
 }: {
   pipelines: Hooks;
+  /** Bookings' and Forms' hooks, where those packs are installed (ADR 1385). */
+  bookings?: NextClassHooks;
+  forms?: AskedHooks;
   texts: TextsHooks;
   links?: ScreenLinks;
   /** The product's own words for this pack's screens (`pipelines.<key>`). */
@@ -365,6 +373,8 @@ export function PipelinesBoard({
         <CardSheet
           words={words}
           pipelines={pipelines}
+          bookings={bookings}
+          forms={forms}
           texts={texts}
           links={links}
           cardId={open}

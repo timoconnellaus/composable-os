@@ -2678,7 +2678,8 @@ whole claims apart); `occupies.open` says how customers book it, read by the too
 `rooms.passes` and held on the write (`packages/core/src/occupies/open.ts`); `allowance.holds.spendsOn[].apart`
 counts a plan's room bookings apart from its classes. Bookings' tools (`packs/bookings/rooms.ts`,
 `rooms-staff.ts`, `rooms-setup.ts`) compose these for members, the desk's day of rooms and the set-up
-screen, which asks Memberships which plans include a room where that pack is installed (`usesIfInstalled`).
+screen, which asks Memberships which plans include a room where that pack is installed (`usesIfInstalled`). The
+Pipelines board's card asks Bookings for the person's next class and Forms for their question the same way.
 
 **Free times and the customer's check** (stage 49 step 4, ADRs
 [0762](adr/0762-open-hours-and-free-times.md) and

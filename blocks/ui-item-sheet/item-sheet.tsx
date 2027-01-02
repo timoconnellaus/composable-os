@@ -21,6 +21,8 @@ export interface ItemSheetProps extends ComponentProps<typeof Sheet> {
   title: string;
   /** The item the sheet is about. */
   description?: string;
+  /** Before the title: a picture of who it is about, or the way back. */
+  leading?: ReactNode;
   /** The buttons at the foot, the main one first. */
   footer?: ReactNode;
   className?: string;
@@ -29,6 +31,7 @@ export interface ItemSheetProps extends ComponentProps<typeof Sheet> {
 export function ItemSheet({
   title,
   description,
+  leading,
   footer,
   children,
   className,
@@ -41,6 +44,7 @@ export function ItemSheet({
       <DockPanel
         title={title}
         line={description}
+        leading={leading}
         footer={footer && <div className="flex flex-1 flex-col gap-2">{footer}</div>}
         onClose={() => props.onOpenChange?.(false)}
         {...(className ? { className } : {})}
@@ -60,9 +64,12 @@ export function ItemSheet({
         // the designs draw it: a long form fills it, a short one sits at the bottom.
         className={cn(side === "right" ? "sm:max-w-96" : "max-h-[calc(100dvh-3.5rem)]", className)}
       >
-        <SheetHeader>
-          <SheetTitle>{title}</SheetTitle>
-          {description && <SheetDescription>{description}</SheetDescription>}
+        <SheetHeader className={cn(leading && "flex-row items-center gap-3 pb-0")}>
+          {leading}
+          <div className="flex min-w-0 flex-col gap-1.5">
+            <SheetTitle>{title}</SheetTitle>
+            {description && <SheetDescription>{description}</SheetDescription>}
+          </div>
         </SheetHeader>
         <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4">{children}</div>
         {footer && <SheetFooter>{footer}</SheetFooter>}

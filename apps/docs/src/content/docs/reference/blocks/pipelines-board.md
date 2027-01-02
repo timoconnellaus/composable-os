@@ -15,8 +15,8 @@ Drawn with dummy data.
 | Skin | web |
 | Pack | [pipelines](/packs/pipelines/screens/) |
 | Add it | `cos add pipelines-board` |
-| Files | `board.tsx`, `card-sheet.tsx`, `enquiry-sheet.tsx`, `LICENSE` |
-| Depends on | [pipelines-offers](/reference/blocks/pipelines-offers/), [ui-badge](/reference/blocks/ui-badge/), [ui-board](/reference/blocks/ui-board/), [ui-button](/reference/blocks/ui-button/), [ui-empty-state](/reference/blocks/ui-empty-state/), [ui-field](/reference/blocks/ui-field/), [ui-input](/reference/blocks/ui-input/), [ui-item-sheet](/reference/blocks/ui-item-sheet/), [ui-page-header](/reference/blocks/ui-page-header/), [ui-page-layout](/reference/blocks/ui-page-layout/), [ui-page-skeleton](/reference/blocks/ui-page-skeleton/), [ui-pressable](/reference/blocks/ui-pressable/), [ui-record](/reference/blocks/ui-record/), [ui-select](/reference/blocks/ui-select/), [ui-textarea](/reference/blocks/ui-textarea/), [ui-timeline](/reference/blocks/ui-timeline/), [ui-toggle](/reference/blocks/ui-toggle/), [ui-toggle-group](/reference/blocks/ui-toggle-group/), [ui-utils](/reference/blocks/ui-utils/), [web-conversation](/reference/blocks/web-conversation/) |
+| Files | `board.tsx`, `card-asked.tsx`, `card-next.tsx`, `card-reach.tsx`, `card-sheet.tsx`, `card-steps.tsx`, `card-texts.tsx`, `enquiry-sheet.tsx`, `LICENSE` |
+| Depends on | [pipelines-offers](/reference/blocks/pipelines-offers/), [ui-avatar](/reference/blocks/ui-avatar/), [ui-badge](/reference/blocks/ui-badge/), [ui-board](/reference/blocks/ui-board/), [ui-button](/reference/blocks/ui-button/), [ui-dropdown-menu](/reference/blocks/ui-dropdown-menu/), [ui-empty-state](/reference/blocks/ui-empty-state/), [ui-field](/reference/blocks/ui-field/), [ui-input](/reference/blocks/ui-input/), [ui-item](/reference/blocks/ui-item/), [ui-item-sheet](/reference/blocks/ui-item-sheet/), [ui-page-header](/reference/blocks/ui-page-header/), [ui-page-layout](/reference/blocks/ui-page-layout/), [ui-page-skeleton](/reference/blocks/ui-page-skeleton/), [ui-pressable](/reference/blocks/ui-pressable/), [ui-record](/reference/blocks/ui-record/), [ui-select](/reference/blocks/ui-select/), [ui-textarea](/reference/blocks/ui-textarea/), [ui-timeline](/reference/blocks/ui-timeline/), [ui-toggle](/reference/blocks/ui-toggle/), [ui-toggle-group](/reference/blocks/ui-toggle-group/), [ui-utils](/reference/blocks/ui-utils/), [web-conversation](/reference/blocks/web-conversation/) |
 | Packages | `@composable-os/client`, `@composable-os/pack-pipelines`, `lucide-react` |
 
 ## Operations it calls
@@ -25,11 +25,14 @@ Through its hooks; the host decides what each caller may do.
 
 - [`x.pipelines.board`](/packs/pipelines/tools/#board)
 - [`x.pipelines.card`](/packs/pipelines/tools/#card)
+- [`x.pipelines.moves`](/packs/pipelines/tools/#moves)
 - [`x.pipelines.sources`](/packs/pipelines/tools/#sources)
 - [`x.pipelines.cardAdd`](/packs/pipelines/tools/#cardadd)
 - [`x.pipelines.cardMove`](/packs/pipelines/tools/#cardmove)
 - [`x.pipelines.cardUpdate`](/packs/pipelines/tools/#cardupdate)
 - [`x.pipelines.contactLog`](/packs/pipelines/tools/#contactlog)
+- [`x.bookings.nextClasses`](/packs/bookings/tools/#nextclasses)
+- [`x.forms.lastAsked`](/packs/forms/tools/#lastasked)
 - [`user.list`](/reference/operations/user/#userlist)
 - [`record.brief`](/reference/operations/record/#recordbrief)
 - [`contact.offers`](/reference/operations/contact/#contactoffers)

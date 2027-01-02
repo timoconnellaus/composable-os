@@ -6525,7 +6525,9 @@ A business's own pipeline (`pipelines.pipeline`): **steps** it names and orders,
 per person on each, or one per record (each quote), as the pipeline says when it is made. A **move** (`pipelines.move`) is a record naming the **signals**
 of other packs that count as one thing happening ("when they book a class"); a step names the move
 that brings a card to it. The pack ships no board, source or move: a product's setup makes the
-first ones and the business changes them (stage 103, ADR 1370). Not the Deals pack's **Pipeline**.
+first ones and the business changes them (stage 103, ADR 1370). An opened card shows the person's step,
+next class, question and texts where Bookings and Forms are installed and the reader may see them;
+the rest is under its **Details** (ADR 1385). Not the Deals pack's **Pipeline**.
 _Avoid_: funnel, lead stage
 
 ### Follow-up plan
