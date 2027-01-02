@@ -4,18 +4,21 @@
 //
 // Postgres gives a row a new address and writer on any write (`ctid`, `xmin`), so an upgrade or a
 // changed word is never answered with an older one, nor a write that was rolled back with what it
-// wrote. The commit and the times in the key keep two clients' rows apart in one process.
+// wrote. Each client keeps its own (clientState).
 
 import { type CoreDatabase, jsonColumn } from "@composable-os/db";
 import type { ExtensionManifest } from "@composable-os/sdk";
 import { type Kysely, sql } from "kysely";
+import { clientState } from "../client-scope.ts";
 import { currentProduct, inProductWords } from "../product.ts";
 
 /** More than any client installs; past it the one read longest ago goes. */
 const MOST_KEPT = 60;
-const kept = new Map<string, ExtensionManifest>();
-/** What `wordedManifest` answered last for a stored one, with the glossary it was worded in. */
-const worded = new WeakMap<object, { glossary: unknown; manifest: ExtensionManifest }>();
+const manifests = clientState(() => ({
+  kept: new Map<string, ExtensionManifest>(),
+  /** What `wordedManifest` answered last for a stored one, with the glossary it was worded in. */
+  worded: new WeakMap<object, { glossary: unknown; manifest: ExtensionManifest }>(),
+}));
 
 /** Nobody changes what everybody shares. */
 function frozen<T>(value: T): T {
@@ -33,6 +36,7 @@ export async function installedExtensions(
   db: Kysely<CoreDatabase>,
   which: { id?: string; userId?: string },
 ) {
+  const { kept } = manifests.get();
   let query = db
     .selectFrom("core_extensions")
     .select(["id", "source", "status", "version", "commit_oid", "installed_at", "updated_at"])
@@ -79,6 +83,7 @@ export async function installedExtensions(
 
 /** A stored manifest in the words of the product the code runs under (ADR 1400). */
 export function wordedManifest(stored: ExtensionManifest): ExtensionManifest {
+  const { worded } = manifests.get();
   const glossary = currentProduct()?.glossary;
   const last = worded.get(stored);
   if (last && last.glossary === glossary) return last.manifest;

@@ -61,7 +61,7 @@ export function MailToConnect() {
       : [];
   });
   return (
-    <Alert variant="warning" data-testid="mail-to-connect">
+    <Alert variant="warning">
       <MailWarningIcon />
       <AlertTitle>{notSent(waiting.length)}</AlertTitle>
       <AlertDescription className="grid justify-items-start gap-3">

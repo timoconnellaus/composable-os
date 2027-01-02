@@ -38,7 +38,7 @@ export function SalePanel({
     | "useFindPeople"
     | "useSaleQuote"
     | "useTheirCredit"
-    | "useMe"
+    | "useMayTakePayments"
     | "useStartOrder"
     | "useCancelSale"
     | "useSpendCredit"
@@ -65,8 +65,7 @@ export function SalePanel({
   const pay = shop.useTakePayment();
   const price = quote.data;
   // Only an account let to take payments can finish a sale: said before one is started.
-  const me = shop.useMe().data;
-  const mayTake = me ? me.permissions.includes("orders:payments") : true;
+  const mayTake = shop.useMayTakePayments();
   const { credit: has, fromCredit, toPay } = saleToPay(price, credit, spend);
 
   async function take() {

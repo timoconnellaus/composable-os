@@ -221,7 +221,7 @@ export function RefundDialog({
               />
             </Field>
             {byHand.length > 0 && (
-              <p className="text-sm" data-testid="refund-by-hand">
+              <p className="text-sm">
                 Give back {byHandWords(byHand, money)} yourself. This records that you did.
               </p>
             )}

@@ -3,7 +3,7 @@
 // chart mapping. Charts use the shadcn chart components (Recharts) and the --chart-N colours,
 // which are redefined for dark mode. Clicking a KPI, a bar, a point, a segment or a row calls
 // `onSelect` with the result row behind it (the click-through).
-import { formatDay, formatMajor } from "@composable-os/client";
+import { formatDay, formatMajor, monthName } from "@composable-os/client";
 import type { WidgetSpec } from "@composable-os/core/client";
 import { Button } from "@composable-os/ui/components/button";
 import {
@@ -80,11 +80,7 @@ export function valueWords(value: unknown): string {
   if (value === null || value === undefined) return "—";
   const text = String(value);
   if (/^\d{4}-(0[1-9]|1[0-2])$/.test(text)) {
-    return new Intl.DateTimeFormat(undefined, {
-      month: "short",
-      year: "numeric",
-      timeZone: "UTC",
-    }).format(new Date(`${text}-01T00:00:00Z`));
+    return `${monthName(Number(text.slice(5)), { short: true })} ${text.slice(0, 4)}`;
   }
   if (looksLikeDate(value)) return formatDay(text) || text;
   return /^[a-z]+(_[a-z]+)+$/.test(text) ? columnWords(text) : text;

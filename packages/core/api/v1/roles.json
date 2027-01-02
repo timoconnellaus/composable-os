@@ -659,7 +659,7 @@
     {
       "permission": "courses:enrol",
       "pack": "courses",
-      "label": "courses:enrol",
+      "label": "Courses: give someone a course without paying, and end it.",
       "restricted": false,
       "operations": ["x.courses.endEnrolment", "x.courses.enrol"]
     },

@@ -254,7 +254,7 @@ export const SHOP_STAFF_HOOKS_CALL = {
   useCorrectCount: ["stock.adjust"],
   useSetValue: ["record.update"],
   useTheirCredit: ["credit.get"],
-  useMe: ["user.me"],
+  useMayTakePayments: ["user.me"],
   useCancelSale: ["order.cancel"],
   useSpendCredit: ["order.useCredit"],
   useTakePayment: ["order.recordPayment"],
@@ -307,7 +307,11 @@ export function staffHooks(
         ...api.query("credit.get", { personId: personId ?? "none" }),
         enabled: personId !== null,
       }),
-    useMe: () => useQuery(api.query("user.me", {})),
+    /** Whether the account may take a payment, so a sale says so before it starts; the host decides. */
+    useMayTakePayments: () => {
+      const me = useQuery(api.query("user.me", {})).data;
+      return me ? me.permissions.includes("orders:payments") : true;
+    },
     useCancelSale: () => useMutation(api.mutation("order.cancel")),
     useSpendCredit: () => useMutation(api.mutation("order.useCredit")),
     useTakePayment: () => useMutation(api.mutation("order.recordPayment")),

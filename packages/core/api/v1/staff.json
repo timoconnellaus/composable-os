@@ -24043,6 +24043,62 @@
       ]
     },
     {
+      "name": "automation.bindConnections",
+      "description": "Let several automations use one org connection in a single consent: each one named gets the connection for every slot of its kind that has none (the business's own address for every email waiting for one), and one left with nothing unbound runs again. Slots already bound are left alone. Pass the automations the person was shown (`routineMail.get`'s `unconnected`). Each consent is recorded on its automation and can be withdrawn there. Admins only. People only.",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "connectionId": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "ids": {
+            "minItems": 1,
+            "maxItems": 200,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9]{1,29}\\.[a-z][a-zA-Z0-9]{0,39}$",
+              "description": "Automation id: <extension>.<automation>, e.g. deals.wonOnboarding"
+            }
+          }
+        },
+        "required": [
+          "connectionId",
+          "ids"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "bound": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The automations that got the connection"
+          }
+        },
+        "required": [
+          "bound"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "automation.explain",
+        "automation.get",
+        "automation.list",
+        "automation.runs",
+        "automation.settings",
+        "automation.test"
+      ]
+    },
+    {
       "name": "automation.cancel",
       "description": "Cancel a running or waiting automation run. Steps already done stay done.",
       "risk": "write",
@@ -45631,6 +45687,116 @@
           "waiting",
           "failed",
           "kept"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "demo.status"
+      ]
+    },
+    {
+      "name": "demo.records",
+      "description": "Platform use only: make or change many records of one extension object at once for a demo's history, as the host, by the object's own rules. One its rules refuse is left out and said. Refused on a live client.",
+      "risk": "bulk-write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "create": {
+            "default": [],
+            "maxItems": 50,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string",
+                  "maxLength": 200
+                },
+                "values": {
+                  "type": "object",
+                  "propertyNames": {
+                    "type": "string"
+                  },
+                  "additionalProperties": {}
+                }
+              },
+              "required": [
+                "key",
+                "values"
+              ]
+            }
+          },
+          "update": {
+            "default": [],
+            "maxItems": 50,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "maxLength": 64
+                },
+                "values": {
+                  "type": "object",
+                  "propertyNames": {
+                    "type": "string"
+                  },
+                  "additionalProperties": {}
+                }
+              },
+              "required": [
+                "id",
+                "values"
+              ]
+            }
+          }
+        },
+        "required": [
+          "object"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "results": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string"
+                },
+                "id": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "key",
+                "id"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "refused": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "results",
+          "refused"
         ],
         "additionalProperties": false
       },
@@ -131697,6 +131863,30 @@
               "additionalProperties": false
             }
           },
+          "unconnected": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "extensionLabel": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "label",
+                "extensionLabel"
+              ],
+              "additionalProperties": false
+            },
+            "description": "The packs' automations that send email and have no connection to send it from yet: none of theirs goes out until an admin gives them one (automation.bindConnections)"
+          },
           "kinds": {
             "type": "array",
             "items": {
@@ -131960,6 +132150,7 @@
         },
         "required": [
           "packs",
+          "unconnected",
           "kinds",
           "orgDailyCap",
           "retentionMonths",
@@ -136412,12 +136603,57 @@
                   },
                   "nameMissing": {
                     "type": "string"
+                  },
+                  "starts": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "label": {
+                            "type": "string"
+                          },
+                          "choices": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "key": {
+                                  "type": "string"
+                                },
+                                "label": {
+                                  "type": "string"
+                                },
+                                "line": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "key",
+                                "label",
+                                "line"
+                              ],
+                              "additionalProperties": false
+                            }
+                          }
+                        },
+                        "required": [
+                          "label",
+                          "choices"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "The ways a new business can start (setup.finish `start`). Null: no choice"
                   }
                 },
                 "required": [
                   "title",
                   "nameLabel",
-                  "nameMissing"
+                  "nameMissing",
+                  "starts"
                 ],
                 "additionalProperties": false
               },
@@ -136474,7 +136710,7 @@
     },
     {
       "name": "setup.finish",
-      "description": "Close the setup wizard: completed (every step done) or skipped (the admin chose to set up later; Settings → General can reopen it). Refused while the product requires something not chosen yet (setup.status `needs`: the time zone, the name). Human admins only.",
+      "description": "Close the setup wizard: completed (every step done) or skipped (the admin chose to set up later; Settings → General can reopen it). Refused while the product requires something not chosen yet (setup.status `needs`: the time zone, the name). `start` is the way a new business starts (setup.status `screen.starts`): its settings are set and its records made, on a first setup only. Human admins only.",
       "risk": "write",
       "audiences": [
         "staff"
@@ -136489,6 +136725,10 @@
               "completed",
               "skipped"
             ]
+          },
+          "start": {
+            "type": "string",
+            "maxLength": 60
           }
         },
         "required": [
@@ -136558,12 +136798,57 @@
                   },
                   "nameMissing": {
                     "type": "string"
+                  },
+                  "starts": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "label": {
+                            "type": "string"
+                          },
+                          "choices": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "key": {
+                                  "type": "string"
+                                },
+                                "label": {
+                                  "type": "string"
+                                },
+                                "line": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "key",
+                                "label",
+                                "line"
+                              ],
+                              "additionalProperties": false
+                            }
+                          }
+                        },
+                        "required": [
+                          "label",
+                          "choices"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "The ways a new business can start (setup.finish `start`). Null: no choice"
                   }
                 },
                 "required": [
                   "title",
                   "nameLabel",
-                  "nameMissing"
+                  "nameMissing",
+                  "starts"
                 ],
                 "additionalProperties": false
               },
@@ -136693,12 +136978,57 @@
                   },
                   "nameMissing": {
                     "type": "string"
+                  },
+                  "starts": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "label": {
+                            "type": "string"
+                          },
+                          "choices": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "key": {
+                                  "type": "string"
+                                },
+                                "label": {
+                                  "type": "string"
+                                },
+                                "line": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "key",
+                                "label",
+                                "line"
+                              ],
+                              "additionalProperties": false
+                            }
+                          }
+                        },
+                        "required": [
+                          "label",
+                          "choices"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "The ways a new business can start (setup.finish `start`). Null: no choice"
                   }
                 },
                 "required": [
                   "title",
                   "nameLabel",
-                  "nameMissing"
+                  "nameMissing",
+                  "starts"
                 ],
                 "additionalProperties": false
               },
@@ -136850,12 +137180,57 @@
                   },
                   "nameMissing": {
                     "type": "string"
+                  },
+                  "starts": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "label": {
+                            "type": "string"
+                          },
+                          "choices": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "key": {
+                                  "type": "string"
+                                },
+                                "label": {
+                                  "type": "string"
+                                },
+                                "line": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "key",
+                                "label",
+                                "line"
+                              ],
+                              "additionalProperties": false
+                            }
+                          }
+                        },
+                        "required": [
+                          "label",
+                          "choices"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "The ways a new business can start (setup.finish `start`). Null: no choice"
                   }
                 },
                 "required": [
                   "title",
                   "nameLabel",
-                  "nameMissing"
+                  "nameMissing",
+                  "starts"
                 ],
                 "additionalProperties": false
               },
@@ -136985,12 +137360,57 @@
                   },
                   "nameMissing": {
                     "type": "string"
+                  },
+                  "starts": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "label": {
+                            "type": "string"
+                          },
+                          "choices": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "key": {
+                                  "type": "string"
+                                },
+                                "label": {
+                                  "type": "string"
+                                },
+                                "line": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "key",
+                                "label",
+                                "line"
+                              ],
+                              "additionalProperties": false
+                            }
+                          }
+                        },
+                        "required": [
+                          "label",
+                          "choices"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "The ways a new business can start (setup.finish `start`). Null: no choice"
                   }
                 },
                 "required": [
                   "title",
                   "nameLabel",
-                  "nameMissing"
+                  "nameMissing",
+                  "starts"
                 ],
                 "additionalProperties": false
               },
@@ -153606,7 +154026,7 @@
     },
     {
       "name": "user.list",
-      "description": "List the CRM's users (people who can sign in) with their role: admin, member or viewer. Use it to find a user id for an owner or assignee. Filter with structured filter JSON over id, name, email, role and createdAt; sort by any of them (default name). Read-only.",
+      "description": "List the CRM's users (people who can sign in) with their role: admin, member or viewer, and when their sign-in was turned off (deactivatedAt), for someone who left. Use it to find a user id for an owner or assignee. Filter with structured filter JSON over id, name, email, role and createdAt; sort by any of them (default name). Read-only.",
       "risk": "read",
       "audiences": [
         "staff"
@@ -153783,6 +154203,12 @@
                 },
                 "createdAt": {
                   "type": "string"
+                },
+                "deactivatedAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
                 }
               },
               "required": [
@@ -175233,13 +175659,21 @@
               }
             ],
             "description": "The special day set on Settings, Opening hours, when its hours differ and its classes are on"
+          },
+          "partly": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The locations closed that day, when every location is asked for and some are open"
           }
         },
         "required": [
           "date",
           "classes",
           "closed",
-          "special"
+          "special",
+          "partly"
         ],
         "additionalProperties": false
       },

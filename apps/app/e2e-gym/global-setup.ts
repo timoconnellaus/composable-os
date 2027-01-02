@@ -55,7 +55,7 @@ export default async function globalSetup(config: FullConfig) {
       .getByRole("alertdialog")
       .getByRole("button", { name: "Send without review" })
       .click();
-    await page.locator('[data-testid="sign-in-mail"][data-ready="true"]').waitFor();
+    await signInMail.and(page.locator('[data-ready="true"]')).waitFor();
     await letItSend(page);
     await browser.close();
   }
@@ -65,7 +65,9 @@ export default async function globalSetup(config: FullConfig) {
 /** The gym's own address, added in Settings, Integrations. Its connection's id. */
 async function connectEmail(page: Page): Promise<string> {
   await open(page, "/settings/integrations");
-  const offered = page.locator('[data-testid=catalogue-item][data-vendor="email-send"]');
+  const offered = page
+    .getByTestId("catalogue-item")
+    .and(page.locator('[data-vendor="email-send"]'));
   const enable = offered.getByRole("switch", { name: "Enable Email sending" });
   await enable.click();
   await expect(enable).toHaveAttribute("aria-checked", "true");
@@ -85,12 +87,10 @@ async function connectEmail(page: Page): Promise<string> {
 /** Settings, Messages: the packs' emails may use the address, and go without being approved. */
 async function letItSend(page: Page): Promise<void> {
   await open(page, "/settings/routine-email");
-  await page
-    .getByTestId("mail-to-connect")
-    .getByRole("button", { name: "See them and turn them on" })
-    .click();
+  const turnOn = page.getByRole("button", { name: "See them and turn them on" });
+  await turnOn.click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Send them" }).click();
-  await expect(page.getByTestId("mail-to-connect")).toHaveCount(0);
+  await expect(turnOn).toHaveCount(0);
   const packs = page.getByTestId(/^routine-pack-/).getByRole("switch");
   for (const pack of await packs.all()) {
     await pack.click();

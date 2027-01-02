@@ -311,7 +311,7 @@ export const automationBindConnections = defineOperation({
   name: "automation.bindConnections",
   description:
     "Let several automations use one org connection in a single consent: each one named gets the " +
-    "connection for every slot of its kind that has none (a gym's own address for every email " +
+    "connection for every slot of its kind that has none (the business's own address for every email " +
     "waiting for one), and one left with nothing unbound runs again. Slots already bound are left " +
     "alone. Pass the automations the person was shown (`routineMail.get`'s `unconnected`). Each " +
     "consent is recorded on its automation and can be withdrawn there. Admins only. People only.",
