@@ -56836,6 +56836,13 @@
                 "personName": {
                   "type": "string"
                 },
+                "firstName": {
+                  "description": "What {first name} is filled with when it goes",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
                 "label": {
                   "description": "The step",
                   "type": [
@@ -56955,6 +56962,7 @@
                 "words",
                 "personId",
                 "personName",
+                "firstName",
                 "label",
                 "about",
                 "group",

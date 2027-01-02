@@ -13,6 +13,8 @@ export interface BoardCardProps extends Omit<ComponentProps<"div">, "children" |
   fact2?: string;
   hasAttention?: boolean;
   attention?: string;
+  /** `plain` for good news that still needs someone (a reply): red is for what is wrong or late. */
+  attentionTone?: "late" | "plain";
   className?: string;
 }
 
@@ -26,6 +28,7 @@ export function BoardCard({
   fact2,
   hasAttention = false,
   attention,
+  attentionTone = "late",
   className,
   ...props
 }: BoardCardProps) {
@@ -48,7 +51,14 @@ export function BoardCard({
         )}
       </div>
       {hasAttention && (
-        <span className="self-stretch text-xs font-medium text-destructive">{attention}</span>
+        <span
+          className={cn(
+            "self-stretch text-xs font-medium",
+            attentionTone === "late" ? "text-destructive" : "text-foreground",
+          )}
+        >
+          {attention}
+        </span>
       )}
     </div>
   );

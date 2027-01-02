@@ -523,3 +523,11 @@ the host and pass every check the other values do.
 
 A pack may declare up to 30 kinds of routine mail, up from 20. Bookings reached 21 with "Place given
 away". Each kind still waits for a person to connect it in a running business.
+
+## Amended 2027-01-02: a phone number a person typed with spaces (issue #1489)
+
+A value a shipped pack's tool writes is the person's when it equals one they gave. A phone number is
+marked by its digits, so it is now compared by them: `0491 571 804` given is `0491571804` written. It
+must be the whole of a value they gave, never a number inside other words, and as before only in a run
+that writes as the host, never an AI's. Which marks let a number be texted
+([ADR 0673](0673-which-number-is-textable.md)) is unchanged.

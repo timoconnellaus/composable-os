@@ -125,6 +125,9 @@ export function phoneDigits(number: string): string {
   return (trimmed.startsWith("+") ? "+" : "") + trimmed.replace(/\D/g, "");
 }
 
+/** A value that is a phone number and nothing else, however it is spaced. */
+const PHONE_ONLY = /^\+?[\d\s().-]+$/;
+
 /** The numbers of a Person's phone list (`[{ number, primary }]`), as digits, and the primary. */
 function phonesOf(list: unknown): { all: string[]; primary: string | null } {
   if (!Array.isArray(list)) return { all: [], primary: null };
@@ -250,6 +253,11 @@ export async function markStatements(
     const form = normalForm(value);
     return form && given.has(form) ? "person" : s;
   };
+  // A number is marked by its digits, and the person may have typed it with spaces: theirs when a
+  // whole value they gave is that number, never when it only holds one (a note).
+  const typed = new Set([...(given ?? [])].filter((v) => PHONE_ONLY.test(v)).map(phoneDigits));
+  const ownNumber = (digits: string, s: Standing): Standing =>
+    s === "host" && standing === "host" && typed.has(digits) ? "person" : s;
   // Own values first, then copies: a copy may name a value this batch writes, in any order.
   for (const change of changes) {
     if (change.action === "erase") {
@@ -312,7 +320,7 @@ export async function markStatements(
             r: change.id,
             f,
             h: await valueHash(n),
-            s: copied?.length ? s : own(n, s),
+            s: copied?.length ? s : ownNumber(n, s),
           };
           all.push(r);
           const from = (copied ?? [])

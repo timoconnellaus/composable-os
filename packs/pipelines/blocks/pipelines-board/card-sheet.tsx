@@ -8,6 +8,7 @@ import {
   capital,
   daysWords,
   type FollowUp,
+  followUpWords,
   nextWords,
   type PipelinesHooks,
   type PipelinesWords,
@@ -124,7 +125,7 @@ function ComingUp({
   return (
     <li className="flex items-start gap-3 text-sm" data-cos="part:pipelines.card.comingUp">
       <div className="grid min-w-0 flex-1 gap-0.5">
-        <span>{item.words}</span>
+        <span>{followUpWords(item)}</span>
         <span className="text-xs text-muted-foreground">
           {item.kind === "text" ? "Text" : "Task"} · {when}
         </span>

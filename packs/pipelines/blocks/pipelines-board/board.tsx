@@ -74,10 +74,13 @@ function lineOf(card: Card): string {
 const BRIEFS_MAX = 200;
 
 /** What needs someone: a quiet card, a text waiting to be sent, a reply. */
-function attentionOf(card: Card): string | null {
-  if (card.quietDays !== null) return `Quiet ${daysWords(card.quietDays)}`;
-  if (card.next?.held) return card.next.kind === "text" ? "Text to send" : null;
-  if (card.replied) return "Replied";
+function attentionOf(card: Card): { words: string; tone: "late" | "plain" } | null {
+  if (card.quietDays !== null) return { words: `Quiet ${daysWords(card.quietDays)}`, tone: "late" };
+  if (card.next?.held) {
+    return card.next.kind === "text" ? { words: "Text to send", tone: "late" } : null;
+  }
+  // A reply is good news, so it is never in the colour of an error.
+  if (card.replied) return { words: "Replied", tone: "plain" };
   return null;
 }
 
@@ -268,7 +271,8 @@ export function PipelinesBoard({
                   hasFact2={!!owner}
                   fact2={owner}
                   hasAttention={!!attention}
-                  attention={attention ?? ""}
+                  attention={attention?.words ?? ""}
+                  attentionTone={attention?.tone ?? "late"}
                 />
               </Pressable>
             </Dragged>
