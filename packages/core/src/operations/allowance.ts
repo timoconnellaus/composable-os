@@ -18,6 +18,7 @@ import { getObject } from "../fields/index.ts";
 import { defineOperation, type HandlerContext } from "../operation.ts";
 import { localParts } from "../time/local.ts";
 import { isLiveDependant } from "../visibility/guardians.ts";
+import { hostView } from "../visibility/host-view.ts";
 
 const period = z.object({
   key: z.string().describe("total, week:<Monday's local date> or month:<YYYY-MM>"),
@@ -322,7 +323,9 @@ export const allowanceMakeUp = defineOperation({
       const why = spent.back ? ("back" as const) : ("too_late" as const);
       return { ...nothing, gives: false, own: true, until: spent.until, why };
     }
-    const answer = input.to ? await makeUpAnswer(ctx, object, input.id, input.to) : null;
+    // The business's own rules decide it, and some are on records only staff read (which class types
+    // give one): the host reads them, as it does when the cancel is made.
+    const answer = input.to ? await makeUpAnswer(hostView(ctx), object, input.id, input.to) : null;
     if (!answer) return { ...nothing, gives: false, why: "off" as const };
     if (answer.gives) return { ...nothing, gives: true, until: answer.until, why: null };
     return {

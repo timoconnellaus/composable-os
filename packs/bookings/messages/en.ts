@@ -394,7 +394,7 @@ export const WORDS: Record<string, string> = {
   "gym.classes.cancelledDot": "Cancelled.",
   "gym.classes.cancelledWhy": "Cancelled. {reason}",
   "gym.classes.clear": "Clear",
-  "gym.classes.dayBooked": "you are booked",
+  "gym.classes.dayBooked": "booked",
   "gym.classes.dayEmpty": "no classes",
   "gym.classes.days": "Days",
   "gym.classes.evening": "Evening",

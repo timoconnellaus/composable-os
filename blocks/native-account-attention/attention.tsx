@@ -4,13 +4,14 @@
 // they were asked to fill in (`onFillForm`, where the app has the form's screen), or, for a
 // payment their bank waits on and for the rest of an order to pay, the business's website
 // (`onManage`): money in the app opens the website, never the payment provider's page (ADR 0714). What needs attention is the host's
-// answer (me.attention, ADR 0711); where an item leads is a lookup among the host's sections.
+// answer (me.attention, ADR 0711); a plan's failed payment opens the plan, where it is paid; where an item leads is a lookup among the host's sections.
 import {
   type AccountHooks,
   type AccountSection,
   type AttentionTarget,
   attentionTarget,
   attentionWords,
+  owedPlanTarget,
 } from "@composable-os/client";
 import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
 import { List } from "../native-base/list.tsx";
@@ -46,6 +47,7 @@ export function NeedsAttention({
       </Text>
     );
   }
+  const plans = subscriptions?.data?.items;
   const open = (target: AttentionTarget | null) => {
     if (!target) return undefined;
     // Money owed on an order is paid on the website, never in the app (ADR 0714).
@@ -66,7 +68,9 @@ export function NeedsAttention({
               key={item.key}
               title={words.whose ? `${words.whose}: ${words.title}` : words.title}
               detail={words.detail || undefined}
-              onPress={open(attentionTarget(item, sections, subscriptions?.data?.items))}
+              onPress={open(
+                owedPlanTarget(item, sections, plans) ?? attentionTarget(item, sections, plans),
+              )}
             />
           );
         })}

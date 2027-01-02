@@ -27,6 +27,7 @@ import {
   isPreviewChanged,
   isSignInAgain,
   nextPaymentWords,
+  owedPlanTarget,
   payWords,
   portalSections,
   sensitive,
@@ -274,6 +275,24 @@ describe("needs your attention", () => {
     expect(nextPaymentWords({ ...next, charges: [] }, true, "en-AU")).toBe(
       "Next payment for Unlimited, Thu 11 Feb: $64.00",
     );
+  });
+
+  it("leads the app to the plan whose payment is owed, where it can be paid", () => {
+    const sections = [{ key: "payment" }, { key: "memberships.mine" }];
+    const plans = [{ id: "sub_1", planObject: "memberships.plan" }];
+    const failed = item({
+      kind: "card_failing",
+      record: { object: "subscription", id: "sub_1", title: "Unlimited" },
+      amount: 13_800,
+    });
+    expect(owedPlanTarget(failed, sections, plans)).toEqual({
+      kind: "section",
+      key: "memberships.mine",
+    });
+    // Nothing owed, no such section, or another kind: the usual place.
+    expect(owedPlanTarget({ ...failed, amount: null }, sections, plans)).toBeNull();
+    expect(owedPlanTarget(failed, [{ key: "payment" }], plans)).toBeNull();
+    expect(owedPlanTarget({ ...failed, kind: "agree" }, sections, plans)).toBeNull();
   });
 
   it("leads each kind to the section the host listed for it, and nowhere else", () => {
