@@ -15,7 +15,7 @@ agreed PRD, this once (2027-01-02). Progress is in the Status section.
 
 Piece 51, the last of the gym app plan. Numbers: migrations 2710 to 2719, ADRs 2510 to 2519.
 
-- **All steps** — built — PR #PRNUM — The demo gym from one command, eight days in the life of a gym as browser tests, two ways to start, help pages for a gym, a test for what starts switched off, a rush test, and the faults found; migration 2710, ADRs 2510-2514
+- **All steps** — built — PR #1505 — The demo gym from one command, eight days in the life of a gym as browser tests, two ways to start, help pages for a gym, a test for what starts switched off, a rush test, and the faults found; migration 2710, ADRs 2510-2514
 
 ## Goal
 
