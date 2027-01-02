@@ -18,7 +18,7 @@ import {
   type ActingUser,
   type ClientAddress,
   type CodeCaller,
-  coreOperations,
+  coreRegistry,
   type EventSink,
   type ExtensionHost,
   errorForLog,
@@ -103,7 +103,7 @@ export interface CodeRun {
 /** May a saved producer call this operation? Reads only, and never another producer. */
 function readableByProducer(operation: string): boolean {
   if (operation.startsWith("a2ui.")) return false;
-  return coreOperations.find((op) => op.name === operation)?.risk === "read";
+  return coreRegistry.get(operation)?.risk === "read";
 }
 
 export interface RunLog {
@@ -386,7 +386,7 @@ export class RunHost extends RpcTarget {
 
   /** Whether `operation` is a read: a core read, or a read tool of an installed extension. */
   async #isRead(operation: string): Promise<boolean> {
-    const core = coreOperations.find((op) => op.name === operation);
+    const core = coreRegistry.get(operation);
     if (core) return core.risk === "read";
     if (!operation.startsWith("x.")) return false;
     const tool = await resolveExtensionOperation(this.#env.DB.query, operation);

@@ -96,7 +96,7 @@ describe.each(["classes", "openGym"])("a new gym that starts with %s", (start) =
     ["community", "on", false, "posts, under 16s among them"],
     ["community", "chats", false, "chats, under 16s among them"],
     ["community", "childrenPhotos", false, "photos in children's chats"],
-  ])("%s %s is off and its line says to ask a lawyer", async (pack, key, off) => {
+  ])("%s %s is off and its line says to ask a lawyer", async (pack, key, off, _what) => {
     const { value, says } = await packSetting(pack, key);
     expect(value).toBe(off);
     expect(says).toMatch(/lawyer/);

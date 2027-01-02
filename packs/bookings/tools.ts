@@ -490,38 +490,36 @@ export async function describeClasses(
   classes: RecordShape[],
   person?: string,
 ): Promise<ClassOut[]> {
-  // Coaches and rooms are public (their names); a class's other people are never read here.
-  const staffMembers = await byIds(
-    ctx,
-    "public.list",
-    STAFF_MEMBER,
-    // Who usually takes it too: named when somebody stands in (stage 154).
-    classes.flatMap((c) => [text(c.values.staffMember), text(c.values.usualStaffMember)]),
-  );
-  const rooms = await byIds(
-    ctx,
-    "public.list",
-    ROOM,
-    classes.map((c) => text(c.values.room)),
-  );
-  // A class type the public can book shows its name and stream (ADR 1350); one booked by staff
-  // only is not read here, so its class shows with no stream.
-  const types = await byIds(
-    ctx,
-    "public.list",
-    CLASS_TYPE,
-    classes.map((c) => text(c.values.classType)),
-  );
-  const streams = await streamsOf(ctx, "public.list", types);
-  const adults = await adultsAsked(ctx, CLASS_TYPE, [...types.keys()]);
-  const locations = await locationsOf(ctx, "public.list", classes);
-  const labels = await byIds(
-    ctx,
-    "public.list",
-    LABEL,
-    classes.flatMap((c) => labelIds(c, types)),
-  );
-  const next = await nextOfKind(ctx, classes);
+  const ids = (of: (values: Record<string, unknown>) => unknown[]) =>
+    classes.flatMap((c) => of(c.values).map(text));
+  // What does not wait on another read goes together: a timetable is read at every press of a day.
+  const [staffMembers, rooms, types, locations, next, placed] = await Promise.all([
+    // Coaches and rooms are public (their names); a class's other people are never read here. Who
+    // usually takes it too: named when somebody stands in (stage 154).
+    byIds(
+      ctx,
+      "public.list",
+      STAFF_MEMBER,
+      ids((v) => [v.staffMember, v.usualStaffMember]),
+    ),
+    byIds(
+      ctx,
+      "public.list",
+      ROOM,
+      ids((v) => [v.room]),
+    ),
+    // A class type the public can book shows its name and stream (ADR 1350); one booked by staff
+    // only is not read here, so its class shows with no stream.
+    byIds(
+      ctx,
+      "public.list",
+      CLASS_TYPE,
+      ids((v) => [v.classType]),
+    ),
+    locationsOf(ctx, "public.list", classes),
+    nextOfKind(ctx, classes),
+    Promise.all(classes.map((c) => placesOf(ctx, c.id))),
+  ]);
   // Whose they are: the child named, else the customer; nobody for a visitor (stage 157).
   let own: Promise<string | null> | null = null;
   const whose = () => {
@@ -533,19 +531,27 @@ export async function describeClasses(
     return own;
   };
   const askedFor = classes.filter((c) => flag(types.get(text(c.values.classType) ?? "")?.askFirst));
-  const [needs, asks] = await Promise.all([
+  const now = Date.now();
+  const [streams, adults, labels, needs, asks, entries] = await Promise.all([
+    streamsOf(ctx, "public.list", types),
+    adultsAsked(ctx, CLASS_TYPE, [...types.keys()]),
+    byIds(
+      ctx,
+      "public.list",
+      LABEL,
+      classes.flatMap((c) => labelIds(c, types)),
+    ),
     needsLines(ctx, CLASS_TYPE, types, whose),
     askedFor.length ? whose().then((id) => asksOf(ctx, askedFor, id)) : new Map<string, AskOf>(),
+    // A class that is off is not booked, so nobody is told when it opens.
+    entriesOf(
+      ctx,
+      classes.filter((c) => text(c.values.state) !== "cancelled").map((c) => c.id),
+      { person },
+    ),
   ]);
-  const now = Date.now();
-  // A class that is off is not booked, so nobody is told when it opens.
-  const entries = await entriesOf(
-    ctx,
-    classes.filter((c) => text(c.values.state) !== "cancelled").map((c) => c.id),
-    { person },
-  );
   const out: ClassOut[] = [];
-  for (const klass of classes) {
+  for (const [at, klass] of classes.entries()) {
     const v = klass.values;
     const staffMemberId = text(v.staffMember);
     const roomId = text(v.room);
@@ -555,7 +561,7 @@ export async function describeClasses(
     const cancelled = text(v.state) === "cancelled";
     const mode = onlineMode(v, types.get(text(v.classType) ?? ""));
     const turnUp = flag(types.get(text(v.classType) ?? "")?.turnUp);
-    const { link, ...counts } = await placesOf(ctx, klass.id);
+    const { link, ...counts } = placed[at] as (typeof placed)[number];
     out.push({
       id: klass.id,
       title: text(v.title) ?? text(klass.title),

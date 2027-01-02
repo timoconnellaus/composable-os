@@ -12,7 +12,7 @@
 // carries on either path), dry-run.ts (the dry run and the simulated write) and outside.ts (calls
 // by customers, the public and devices).
 
-import { type CrmDb, databaseOf, jsonColumn, type ReviewSource } from "@composable-os/db";
+import { type CrmDb, databaseOf, type ReviewSource } from "@composable-os/db";
 import { checkGrant } from "@composable-os/sdk";
 import type { Compilable, CompiledQuery } from "kysely";
 import { ADJUDICATOR_PRINCIPAL } from "./adjudicator/review.ts";
@@ -49,6 +49,7 @@ import {
   UnknownOperationError,
   ValidationError,
 } from "./errors.ts";
+import { installedExtensions } from "./extensions/installed.ts";
 import { refreshSchemaRegistry } from "./extensions/schema.ts";
 import { getObject } from "./fields/index.ts";
 import { evaluateGate, type GateDecision, type GateResult } from "./gate.ts";
@@ -151,14 +152,9 @@ export type {
 
 /** The installed extension whose principal is `userId`, with its declared permissions. */
 async function loadExtensionCaller(db: CrmDb, userId: string): Promise<ExtensionCaller | null> {
-  const row = await db.query
-    .selectFrom("core_extensions")
-    .select(["id", "manifest", "status"])
-    .where("user_id", "=", userId)
-    .executeTakeFirst();
+  const [row] = await installedExtensions(db.query, { userId });
   if (row?.status !== "active") return null;
-  const manifest = jsonColumn<{ permissions: ExtensionCaller["permissions"] }>(row.manifest);
-  return { id: row.id, permissions: manifest.permissions };
+  return { id: row.id, permissions: row.stored.permissions };
 }
 
 /** What an account with a pack role is told when the role does not allow a call. */

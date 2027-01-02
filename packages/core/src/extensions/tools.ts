@@ -2,7 +2,7 @@
 // manifests, so they appear in the registry (and so as MCP tools) next to core operations. The
 // handler runs the tool in the sandbox through the extension host.
 
-import { type CoreDatabase, jsonColumn } from "@composable-os/db";
+import type { CoreDatabase } from "@composable-os/db";
 import { type ExtensionManifest, type ToolManifest, toolPermissions } from "@composable-os/sdk";
 import type { Kysely } from "kysely";
 import { z } from "zod";
@@ -20,6 +20,7 @@ import { inProductWords } from "../product.ts";
 import { callerMarks } from "../routine-mail/marks.ts";
 import type { ExtensionHost } from "./host.ts";
 import { requireHost } from "./install.ts";
+import { installedExtensions, wordedManifest } from "./installed.ts";
 
 export { TOOL_OPERATION_RE };
 
@@ -300,12 +301,9 @@ export function toolOperation(
 type Installed = { manifest: ExtensionManifest; source: "shipped" | "runtime" };
 
 async function manifests(db: Kysely<CoreDatabase>, id?: string): Promise<Installed[]> {
-  let query = db.selectFrom("core_extensions").select(["manifest", "status", "source"]);
-  if (id) query = query.where("id", "=", id);
-  const rows = await query.execute();
-  return rows.map((row) => ({
-    manifest: inProductWords(jsonColumn(row.manifest)) as ExtensionManifest,
-    source: row.source,
+  return (await installedExtensions(db, id ? { id } : {})).map(({ stored, source }) => ({
+    manifest: wordedManifest(stored),
+    source,
   }));
 }
 

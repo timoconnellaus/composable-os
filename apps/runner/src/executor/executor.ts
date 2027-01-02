@@ -21,6 +21,7 @@ import {
   createTestSimulation,
   type EvaluateResult,
   extensionPrincipalId,
+  installedExtensions,
   newId,
   type ProducerResult,
   type ProducerRun,
@@ -321,7 +322,6 @@ export class Executor {
       .select([
         "e.status",
         "e.source",
-        "e.manifest",
         "e.failure_count",
         "e.last_good_commit",
         "u.id as user_id",
@@ -330,7 +330,8 @@ export class Executor {
       ])
       .where("e.id", "=", input.id)
       .executeTakeFirst();
-    if (row?.status !== "active") {
+    const [installed] = await installedExtensions(db, { id: input.id });
+    if (row?.status !== "active" || !installed) {
       return {
         ok: false,
         runId: "",
@@ -341,7 +342,7 @@ export class Executor {
         },
       };
     }
-    const manifest = jsonColumn<ExtensionManifest>(row.manifest);
+    const manifest = installed.stored;
     const modules = moduleSet(manifest.permissions.modules);
     const workerId = this.#clientWorkerId(
       await toolWorkerId({ extensionId: input.id, commit: input.commit, modules }),
