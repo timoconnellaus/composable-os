@@ -6,6 +6,19 @@ import type { Kysely } from "kysely";
 import type { RiseFacts } from "../notices/rise.ts";
 import { localParts } from "../time/local.ts";
 
+/** Whether a message about a new price is on its way: it names the day of a payment to come. */
+export async function beingTold(db: Kysely<CoreDatabase>, subscriptionId: string) {
+  const row = await db
+    .selectFrom("core_notice_person")
+    .select("id")
+    .where("subscription_id", "=", subscriptionId)
+    .where("state", "=", "queued")
+    .where("facts", "is not", null)
+    .limit(1)
+    .executeTakeFirst();
+  return row !== undefined;
+}
+
 /** The day (YYYY-MM-DD) before which this subscription ends free for a new price, or null. */
 export async function freeUntil(
   db: Kysely<CoreDatabase>,

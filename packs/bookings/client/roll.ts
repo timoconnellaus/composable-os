@@ -5,10 +5,14 @@
 // run this, each with its own React and somewhere of its own to keep the ticks.
 import { type DeviceStorage, hostRefused, plural } from "@composable-os/client";
 import { t } from "../messages/en.ts";
-import type { BookingsHooks, MarkResult } from "./index.ts";
+import { type BookingsHooks, type MarkResult, ordinal } from "./index.ts";
 
 type Roster = NonNullable<ReturnType<BookingsHooks["useRoster"]>["data"]>;
 export type OnRoll = Roster["bookings"][number];
+
+/** "100th visit", where the business marks it (stage 189); null: nothing to say. */
+export const visitsLabel = (visits: number | null | undefined): string | null =>
+  visits ? t("gym.roll.visits", { nth: ordinal(visits) }) : null;
 
 /** One tick, or one taken back, that the host has not been told of. */
 export interface KeptMark {

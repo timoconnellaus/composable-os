@@ -34,6 +34,7 @@ import { Route as AppTasksRouteImport } from './routes/_app/tasks'
 import { Route as AppTrashRouteImport } from './routes/_app/trash'
 import { Route as ApiHealthRouteImport } from './routes/api/health'
 import { Route as ConnectHandoffRouteImport } from './routes/connect.handoff'
+import { Route as FriendCodeRouteImport } from './routes/friend.$code'
 import { Route as GatekeeperSplatRouteImport } from './routes/gatekeeper/$'
 import { Route as GuestIdRouteImport } from './routes/guest.$id'
 import { Route as InvoiceIdRouteImport } from './routes/invoice.$id'
@@ -90,6 +91,7 @@ import { Route as AppSettingsNotificationsRouteImport } from './routes/_app/sett
 import { Route as AppSettingsOrdersRouteImport } from './routes/_app/settings/orders'
 import { Route as AppSettingsPlanRouteImport } from './routes/_app/settings/plan'
 import { Route as AppSettingsProofRouteImport } from './routes/_app/settings/proof'
+import { Route as AppSettingsRewardsRouteImport } from './routes/_app/settings/rewards'
 import { Route as AppSettingsRoutineEmailRouteImport } from './routes/_app/settings/routine-email'
 import { Route as AppSettingsStorageRouteImport } from './routes/_app/settings/storage'
 import { Route as AppSettingsSupportAccessRouteImport } from './routes/_app/settings/support-access'
@@ -256,6 +258,11 @@ const ApiHealthRoute = ApiHealthRouteImport.update({
 const ConnectHandoffRoute = ConnectHandoffRouteImport.update({
   id: '/connect/handoff',
   path: '/connect/handoff',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const FriendCodeRoute = FriendCodeRouteImport.update({
+  id: '/friend/$code',
+  path: '/friend/$code',
   getParentRoute: () => rootRouteImport,
 } as any)
 const GatekeeperSplatRoute = GatekeeperSplatRouteImport.update({
@@ -546,6 +553,11 @@ const AppSettingsProofRoute = AppSettingsProofRouteImport.update({
   path: '/settings/proof',
   getParentRoute: () => AppRoute,
 } as any)
+const AppSettingsRewardsRoute = AppSettingsRewardsRouteImport.update({
+  id: '/settings/rewards',
+  path: '/settings/rewards',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppSettingsRoutineEmailRoute = AppSettingsRoutineEmailRouteImport.update({
   id: '/settings/routine-email',
   path: '/settings/routine-email',
@@ -799,6 +811,7 @@ export interface FileRoutesByFullPath {
   '/trash': typeof AppTrashRoute
   '/api/health': typeof ApiHealthRoute
   '/connect/handoff': typeof ConnectHandoffRoute
+  '/friend/$code': typeof FriendCodeRoute
   '/gatekeeper/$': typeof GatekeeperSplatRoute
   '/guest/$id': typeof GuestIdRoute
   '/invoice/$id': typeof InvoiceIdRoute
@@ -848,6 +861,7 @@ export interface FileRoutesByFullPath {
   '/settings/orders': typeof AppSettingsOrdersRoute
   '/settings/plan': typeof AppSettingsPlanRoute
   '/settings/proof': typeof AppSettingsProofRoute
+  '/settings/rewards': typeof AppSettingsRewardsRoute
   '/settings/routine-email': typeof AppSettingsRoutineEmailRoute
   '/settings/storage': typeof AppSettingsStorageRoute
   '/settings/support-access': typeof AppSettingsSupportAccessRoute
@@ -923,6 +937,7 @@ export interface FileRoutesByTo {
   '/trash': typeof AppTrashRoute
   '/api/health': typeof ApiHealthRoute
   '/connect/handoff': typeof ConnectHandoffRoute
+  '/friend/$code': typeof FriendCodeRoute
   '/gatekeeper/$': typeof GatekeeperSplatRoute
   '/guest/$id': typeof GuestIdRoute
   '/invoice/$id': typeof InvoiceIdRoute
@@ -973,6 +988,7 @@ export interface FileRoutesByTo {
   '/settings/orders': typeof AppSettingsOrdersRoute
   '/settings/plan': typeof AppSettingsPlanRoute
   '/settings/proof': typeof AppSettingsProofRoute
+  '/settings/rewards': typeof AppSettingsRewardsRoute
   '/settings/routine-email': typeof AppSettingsRoutineEmailRoute
   '/settings/storage': typeof AppSettingsStorageRoute
   '/settings/support-access': typeof AppSettingsSupportAccessRoute
@@ -1050,6 +1066,7 @@ export interface FileRoutesById {
   '/_app/trash': typeof AppTrashRoute
   '/api/health': typeof ApiHealthRoute
   '/connect/handoff': typeof ConnectHandoffRoute
+  '/friend/$code': typeof FriendCodeRoute
   '/gatekeeper/$': typeof GatekeeperSplatRoute
   '/guest/$id': typeof GuestIdRoute
   '/invoice/$id': typeof InvoiceIdRoute
@@ -1100,6 +1117,7 @@ export interface FileRoutesById {
   '/_app/settings/orders': typeof AppSettingsOrdersRoute
   '/_app/settings/plan': typeof AppSettingsPlanRoute
   '/_app/settings/proof': typeof AppSettingsProofRoute
+  '/_app/settings/rewards': typeof AppSettingsRewardsRoute
   '/_app/settings/routine-email': typeof AppSettingsRoutineEmailRoute
   '/_app/settings/storage': typeof AppSettingsStorageRoute
   '/_app/settings/support-access': typeof AppSettingsSupportAccessRoute
@@ -1178,6 +1196,7 @@ export interface FileRouteTypes {
     | '/trash'
     | '/api/health'
     | '/connect/handoff'
+    | '/friend/$code'
     | '/gatekeeper/$'
     | '/guest/$id'
     | '/invoice/$id'
@@ -1227,6 +1246,7 @@ export interface FileRouteTypes {
     | '/settings/orders'
     | '/settings/plan'
     | '/settings/proof'
+    | '/settings/rewards'
     | '/settings/routine-email'
     | '/settings/storage'
     | '/settings/support-access'
@@ -1302,6 +1322,7 @@ export interface FileRouteTypes {
     | '/trash'
     | '/api/health'
     | '/connect/handoff'
+    | '/friend/$code'
     | '/gatekeeper/$'
     | '/guest/$id'
     | '/invoice/$id'
@@ -1352,6 +1373,7 @@ export interface FileRouteTypes {
     | '/settings/orders'
     | '/settings/plan'
     | '/settings/proof'
+    | '/settings/rewards'
     | '/settings/routine-email'
     | '/settings/storage'
     | '/settings/support-access'
@@ -1428,6 +1450,7 @@ export interface FileRouteTypes {
     | '/_app/trash'
     | '/api/health'
     | '/connect/handoff'
+    | '/friend/$code'
     | '/gatekeeper/$'
     | '/guest/$id'
     | '/invoice/$id'
@@ -1478,6 +1501,7 @@ export interface FileRouteTypes {
     | '/_app/settings/orders'
     | '/_app/settings/plan'
     | '/_app/settings/proof'
+    | '/_app/settings/rewards'
     | '/_app/settings/routine-email'
     | '/_app/settings/storage'
     | '/_app/settings/support-access'
@@ -1542,6 +1566,7 @@ export interface RootRouteChildren {
   SignInRoute: typeof SignInRoute
   ApiHealthRoute: typeof ApiHealthRoute
   ConnectHandoffRoute: typeof ConnectHandoffRoute
+  FriendCodeRoute: typeof FriendCodeRoute
   GatekeeperSplatRoute: typeof GatekeeperSplatRoute
   GuestIdRoute: typeof GuestIdRoute
   InvoiceIdRoute: typeof InvoiceIdRoute
@@ -1731,6 +1756,13 @@ declare module '@tanstack/react-router' {
       path: '/connect/handoff'
       fullPath: '/connect/handoff'
       preLoaderRoute: typeof ConnectHandoffRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/friend/$code': {
+      id: '/friend/$code'
+      path: '/friend/$code'
+      fullPath: '/friend/$code'
+      preLoaderRoute: typeof FriendCodeRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/gatekeeper/$': {
@@ -2125,6 +2157,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppSettingsProofRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/settings/rewards': {
+      id: '/_app/settings/rewards'
+      path: '/settings/rewards'
+      fullPath: '/settings/rewards'
+      preLoaderRoute: typeof AppSettingsRewardsRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/settings/routine-email': {
       id: '/_app/settings/routine-email'
       path: '/settings/routine-email'
@@ -2486,6 +2525,7 @@ interface AppRouteChildren {
   AppSettingsOrdersRoute: typeof AppSettingsOrdersRoute
   AppSettingsPlanRoute: typeof AppSettingsPlanRoute
   AppSettingsProofRoute: typeof AppSettingsProofRoute
+  AppSettingsRewardsRoute: typeof AppSettingsRewardsRoute
   AppSettingsRoutineEmailRoute: typeof AppSettingsRoutineEmailRoute
   AppSettingsStorageRoute: typeof AppSettingsStorageRoute
   AppSettingsSupportAccessRoute: typeof AppSettingsSupportAccessRoute
@@ -2586,6 +2626,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppSettingsOrdersRoute: AppSettingsOrdersRoute,
   AppSettingsPlanRoute: AppSettingsPlanRoute,
   AppSettingsProofRoute: AppSettingsProofRoute,
+  AppSettingsRewardsRoute: AppSettingsRewardsRoute,
   AppSettingsRoutineEmailRoute: AppSettingsRoutineEmailRoute,
   AppSettingsStorageRoute: AppSettingsStorageRoute,
   AppSettingsSupportAccessRoute: AppSettingsSupportAccessRoute,
@@ -2670,6 +2711,7 @@ const rootRouteChildren: RootRouteChildren = {
   SignInRoute: SignInRoute,
   ApiHealthRoute: ApiHealthRoute,
   ConnectHandoffRoute: ConnectHandoffRoute,
+  FriendCodeRoute: FriendCodeRoute,
   GatekeeperSplatRoute: GatekeeperSplatRoute,
   GuestIdRoute: GuestIdRoute,
   InvoiceIdRoute: InvoiceIdRoute,

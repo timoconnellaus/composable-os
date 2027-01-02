@@ -116,6 +116,16 @@ describe("one amount for the next payment", () => {
     });
   });
 
+  it("comes off instead, for a reward, and never by a number below zero from the host", async () => {
+    const { stripe, sent } = provider((_path, method) => ({
+      body: method === "GET" ? { data: [] } : { id: "ii_1" },
+    }));
+    await stripe.addCharge(parseAddChargeInput({ ...charge, off: true }));
+    expect(sent[0]).toMatchObject({ form: { amount: "-1000", "metadata[cos_charge]": "pch_1" } });
+    expect(() => parseAddChargeInput({ ...charge, off: false })).toThrow("off is true");
+    expect(() => parseAddChargeInput({ ...charge, amount: -1000 })).toThrow();
+  });
+
   it("asked again after a lost answer, adds nothing", async () => {
     const { stripe, sent } = provider(() => ({
       body: {
@@ -243,10 +253,13 @@ describe("an invoice as it is delivered", () => {
       charges: [added],
     });
     expect(invoiceOf(invoice)).toEqual(invoice);
+    // A reward that came off (ADR 2491).
+    const off = [{ ...added, amount: -3000 }];
+    expect(invoiceOf({ ...invoice, charges: off })).toEqual({ ...invoice, charges: off });
   });
 
   it("is refused whole when one of them can't be read", () => {
-    expect(invoiceOf({ ...invoice, charges: [{ ...added, amount: -1 }] })).toBeNull();
+    expect(invoiceOf({ ...invoice, charges: [{ ...added, amount: 0.5 }] })).toBeNull();
     expect(invoiceOf({ ...invoice, charges: [{ ...added, chargeId: null }] })).toBeNull();
     expect(invoiceOf({ ...invoice, charges: "pch_1" })).toBeNull();
   });

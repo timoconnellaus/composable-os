@@ -1285,7 +1285,7 @@ List live people, one page at a time. Filter with structured filter JSON over pe
 
 ## person.listMarks
 
-For a list a pack declares (healthNotes on its object: a class's bookings): which of the People on it are here for the first time, have their birthday on the day (never said of a child), and owe money. Yes or no only, never a date or an amount. Pack code only. Read-only.
+For a list a pack declares (healthNotes on its object: a class's bookings): which of the People on it are here for the first time, have their birthday on the day (never said of a child), and owe money: yes or no only, never a date or an amount. visits is the milestone the day's visit is (their 100th), where the business marks it. Pack code only. Read-only.
 
 |  |  |
 | --- | --- |
@@ -1312,6 +1312,7 @@ For a list a pack declares (healthNotes on its object: a class's bookings): whic
 | `marks[].firstTime` | boolean | yes |   |   |
 | `marks[].birthday` | boolean | yes |   |   |
 | `marks[].owes` | boolean | yes |   |   |
+| `marks[].visits` | number or null | yes |   | Their 50th, 100th: a milestone; null: none |
 
 ## person.location.get
 

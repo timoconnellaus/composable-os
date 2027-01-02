@@ -527,15 +527,19 @@ export function parseAddChargeInput(value: unknown): PaymentsAddChargeInput {
     "subscriptionRef",
     "customerRef",
     "amount",
+    "off",
     "currency",
     "description",
     "tax",
   ]);
+  if (input.off !== undefined && input.off !== true)
+    throw new TypeError("off is true or left out.");
   return {
     chargeId: assertChargeId(input.chargeId),
     subscriptionRef: assertProviderRef(input.subscriptionRef, "subscriptionRef"),
     customerRef: assertProviderRef(input.customerRef, "customerRef"),
     amount: assertCharge(input.amount, "amount"),
+    ...(input.off ? { off: true as const } : {}),
     currency: assertCurrency(input.currency),
     description: singleLine(boundedString(input.description, "description", 200), "description"),
     ...(input.tax !== undefined ? { tax: parseSubscriptionTax(input.tax) } : {}),

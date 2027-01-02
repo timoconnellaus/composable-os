@@ -1,11 +1,13 @@
 // "Bring a friend" (stage 181), for the web: the free guest visits left and when they start again, who
 // is coming and what they have still to do, and bringing somebody to a class or a room they have
-// booked, or for a visit. Shown in My account when the host lists the section (`me.portal`), which it
+// booked, or for a visit. With `friends` it also holds what a member gets when a friend joins, and a
+// visit to give away (friends-part.tsx). Shown in My account when the host lists the section (`me.portal`), which it
 // does for somebody whose plan lets them. Laid out as the drawing of the phone's
 // (.kim/mockups/gym/guests/member-app.html, screens "friends" and "guest"). Who may come and what it
 // costs are the host's answers.
 import {
   type ComingGuest,
+  type FriendsHooks,
   type GuestBrought,
   type GuestsHooks,
   type GuestTarget,
@@ -25,8 +27,63 @@ import { Field, FieldError, FieldLabel, Form } from "../ui-field/field.tsx";
 import { Input } from "../ui-input/input.tsx";
 import { PageSkeleton } from "../ui-page-skeleton/page-skeleton.tsx";
 import { RadioGroup, RadioGroupItem } from "../ui-radio-group/radio-group.tsx";
+import { CopyLink } from "./copy-link.tsx";
+import { FriendsWhoJoin, GivenToYou, GiveVisit } from "./friends-part.tsx";
 
-export function YourGuests({ guests }: { guests: GuestsHooks }) {
+export function YourGuests({
+  guests,
+  friends,
+}: {
+  guests: GuestsHooks;
+  friends?: FriendsHooks | undefined;
+}) {
+  return friends ? <WithFriends guests={guests} friends={friends} /> : <Guests guests={guests} />;
+}
+
+function WithFriends({ guests, friends }: { guests: GuestsHooks; friends: FriendsHooks }) {
+  const read = friends.useFriends();
+  const given = friends.useRewards();
+  const { data } = read;
+  if (read.isPending) return <PageSkeleton inPage shape="list" label="your guests" />;
+  return (
+    <div className="grid gap-6">
+      <Guests
+        guests={guests}
+        other={Boolean(data?.on || data?.visit)}
+        visit={
+          data?.visit ? (
+            <GiveVisit visit={data.visit} friends={friends} timezone={data.timezone} />
+          ) : null
+        }
+      />
+      {data ? (
+        <FriendsWhoJoin data={data} friends={friends} />
+      ) : (
+        <div className="grid gap-2">
+          <FieldError>We could not load your invites.</FieldError>
+          <div>
+            <Button type="button" variant="outline" onClick={() => read.refetch?.()}>
+              Try again
+            </Button>
+          </div>
+        </div>
+      )}
+      {data && given.data ? <GivenToYou mine={given.data} timezone={data.timezone} /> : null}
+    </div>
+  );
+}
+
+function Guests({
+  guests,
+  other = false,
+  visit = null,
+}: {
+  guests: GuestsHooks;
+  /** There is something here besides guests: say nothing of a plan that has none. */
+  other?: boolean;
+  /** A visit to give away, with what else is for a visit. */
+  visit?: ReactNode;
+}) {
   const mine = guests.useGuests();
   const [bringing, setBringing] = useState(false);
   if (mine.isPending) return <PageSkeleton inPage shape="list" label="your guests" />;
@@ -43,8 +100,10 @@ export function YourGuests({ guests }: { guests: GuestsHooks }) {
     );
   }
   const { free, coming, on } = mine.data;
+  if (other && !on && !visit && !free.length && !coming.length) return null;
   return (
     <div className="grid gap-4">
+      {other ? <h3 className="font-medium">For a visit</h3> : null}
       {free.length ? (
         <ul className="divide-y rounded-md border" aria-label="Free guest visits">
           {free.map((one) => (
@@ -68,9 +127,10 @@ export function YourGuests({ guests }: { guests: GuestsHooks }) {
             Bring someone
           </Button>
         </div>
-      ) : (
+      ) : other ? null : (
         <p className="text-sm text-muted-foreground">Your plan doesn't let you bring a guest.</p>
       )}
+      {visit}
       {coming.length ? (
         <section className="grid gap-2" aria-labelledby="guests-coming">
           <h3 id="guests-coming" className="font-medium">
@@ -251,32 +311,6 @@ function Brought({ done, onClose }: { done: GuestBrought; onClose: () => void })
           onClick={onClose}
         >
           Done
-        </Button>
-      </div>
-    </div>
-  );
-}
-
-/** The guest's link, to pass on. Shown once: another is made in its place. */
-function CopyLink({ url }: { url: string }) {
-  const [copied, setCopied] = useState(false);
-  const id = useId();
-  return (
-    <div className="grid gap-2">
-      <FieldLabel htmlFor={id}>Their link</FieldLabel>
-      <div className="flex gap-2">
-        <Input id={id} readOnly value={url} onFocus={(event) => event.target.select()} />
-        <Button
-          type="button"
-          className="max-md:h-11"
-          onClick={() =>
-            void navigator.clipboard?.writeText(url).then(
-              () => setCopied(true),
-              () => undefined,
-            )
-          }
-        >
-          {copied ? "Copied" : "Copy"}
         </Button>
       </div>
     </div>

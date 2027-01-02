@@ -2,8 +2,8 @@
 // 180): read, so the same thing is never asked for twice, and withdrawn when it is not wanted.
 import type { CoreDatabase } from "@composable-os/db";
 import type { Kysely } from "kysely";
+import { rejectOnFacets } from "../approvals/facets.ts";
 import type { HandlerContext } from "../operation.ts";
-import { rejectOnFacets } from "../operations/approval.ts";
 
 /** `gone`: expired, failed or never there, so it may be asked for again. */
 export type ApprovalState = "waiting" | "given" | "turned_down" | "gone";

@@ -938,6 +938,27 @@ describe("a notice of a price that doesn't go as planned", () => {
     expect((read?.price?.on ?? "") >= "2027-03-13").toBe(true);
   });
 
+  it("says another day when their payments have moved since", async () => {
+    const plan = await newPlan(64);
+    const priya = await member();
+    const schedule = await join(priya, plan);
+    await bounced(priya);
+    const { id } = await send(riseOf(plan, 6800, "2027-04-10"));
+    await rawSql.run("UPDATE core_notice_person SET app_state = 'sent' WHERE notice_id = ?", id);
+    await minutes(3);
+    const before = (await rowOf(id, priya))?.price?.on ?? "";
+    // A free week, every 2 weeks: no payment is on the day first worked out.
+    const next = plusDays(schedule.sub.currentPeriodEnd as string, 7);
+    schedule.sub = { ...schedule.sub, currentPeriodEnd: next };
+    await schedule.deliver("updated");
+    await run("me.notices.open", { id }, as(priya));
+    await minutes(1);
+    const moves = (await sub(schedule.id))?.moves_at ?? "";
+    expect(moves).not.toBe(before);
+    expect((Date.parse(moves) - Date.parse(next)) % (14 * DAY)).toBe(0);
+    expect((await rowOf(id, priya))?.price?.on).toBe(moves);
+  });
+
   /** A price only an alert told them of, so opening it is how they are told. */
   const alerted = async () => {
     const plan = await newPlan(64);

@@ -8,12 +8,13 @@ import { writeValueAt } from "../locations/values.ts";
 import type { HandlerContext } from "../operation.ts";
 import { updateRecordAsHost } from "../operations/record.ts";
 import { currencyDecimals } from "../orders/settings.ts";
+import { movingOn } from "../rewards/moving.ts";
 import { loadTimezone } from "../settings.ts";
 import { moveUnderWay, writeMove } from "../subscriptions/plan-move.ts";
 import { priceAt, pricesOf } from "../subscriptions/prices.ts";
 import { wasInTime } from "./again.ts";
 import { noticesAsRead, peopleAsRead } from "./as-read.ts";
-import { judgeRiders, type RiseFacts, type RiseRow } from "./rise.ts";
+import { judgeRiders, onPayment, type RiseFacts, type RiseRow } from "./rise.ts";
 import { NOTICE_MINUTE } from "./send.ts";
 import { loadNoticeSettings } from "./settings.ts";
 import { channelsOf, loadRise, type NoticePersonRow, queueSends, rowOf, sendKey } from "./start.ts";
@@ -131,13 +132,22 @@ async function followQueued(
       set({ state: "stopped", next_at: null });
       continue;
     }
-    // It reached them too late to give the whole notice (an approval that took days): nobody is
+    // Free time is being added: it is let go of, or its day is known, before a price is written.
+    if (row.facts !== null && row.subscription_id) {
+      if (await movingOn(ctx.db as Kysely<CoreDatabase>, row.subscription_id)) {
+        set({ next_at: plus(ctx.now, MINUTE) });
+        continue;
+      }
+    }
+    // It reached them too late to give the whole notice (an approval that took days), or their payments have moved: nobody is
     // charged by it, and Send again starts afresh.
     if (rise && row.facts !== null) {
       zone ??= (await loadTimezone(ctx.db)).timezone;
       const sub = row.subscription_id ? await readSub(ctx, row.subscription_id) : undefined;
-      if (sub && !wasInTime(jsonColumn(row.facts) as RiseFacts, sub, rise, ctx.now, zone)) {
-        set({ state: "not_told", reason: "late", next_at });
+      const facts = jsonColumn(row.facts) as RiseFacts;
+      if (sub && !wasInTime(facts, sub, rise, ctx.now, zone)) {
+        const reason = onPayment(sub, facts.on) ? "late" : "changed_since";
+        set({ state: "not_told", reason, next_at });
         continue;
       }
     }

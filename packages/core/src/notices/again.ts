@@ -8,6 +8,7 @@ import { loadTimezone } from "../settings.ts";
 import {
   dateAfter,
   judgeRiders,
+  onPayment,
   type RiseAnswer,
   type RiseFacts,
   type RiseRow,
@@ -33,7 +34,10 @@ const readSub = async (db: Db, id: string | null): Promise<SubscriptionRow | und
     ? db.selectFrom("core_subscription").selectAll().where("id", "=", id).executeTakeFirst()
     : undefined;
 
-/** Whether somebody told at `at` still gets every day they are due, their plan's own notice too. */
+/**
+ * Whether somebody told at `at` still gets every day they are due, their plan's own notice too, and
+ * the day they are told is still one they pay on.
+ */
 export function wholeNotice(
   facts: RiseFacts,
   sub: SubscriptionRow,
@@ -42,6 +46,7 @@ export function wholeNotice(
   zone: string,
 ): boolean {
   return (
+    onPayment(sub, facts.on) &&
     Date.parse(soonestFor(sub, Number(rise.notice_days), at, zone)) <= Date.parse(facts.on) &&
     dateAfter(at, Number(rise.leave_days) + 1, zone) <= facts.leaveBefore
   );

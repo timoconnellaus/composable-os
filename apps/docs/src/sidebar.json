@@ -1172,6 +1172,30 @@
         ]
       },
       {
+        "label": "Rewards",
+        "collapsed": true,
+        "items": [
+          {
+            "slug": "capabilities/rewards"
+          },
+          {
+            "slug": "capabilities/rewards/operations"
+          },
+          {
+            "slug": "capabilities/rewards/permissions"
+          },
+          {
+            "slug": "capabilities/rewards/behaviours"
+          },
+          {
+            "slug": "capabilities/rewards/screens"
+          },
+          {
+            "slug": "capabilities/rewards/decisions"
+          }
+        ]
+      },
+      {
         "label": "Screen versions",
         "collapsed": true,
         "items": [
@@ -1485,6 +1509,9 @@
             "slug": "reference/operations/followup"
           },
           {
+            "slug": "reference/operations/friend"
+          },
+          {
             "slug": "reference/operations/giftcard"
           },
           {
@@ -1630,6 +1657,9 @@
           },
           {
             "slug": "reference/operations/residency"
+          },
+          {
+            "slug": "reference/operations/reward"
           },
           {
             "slug": "reference/operations/rooms"

@@ -36,6 +36,8 @@ const DEV_PUBLIC_PATHS = new Set(["/blocks"]);
 // the same way (stage 163, ADR 2232). /waiver/: where a guest signs before they come, by the link
 // staff emailed (ADR 2381) or the one to a place booked for them (stage 183, ADR 2433). /guest/: the
 // page of somebody a member brings, by the link of that one visit (stage 181, ADR 2412).
+// /friend/: where a friend says who they are, from a member's link (stage 189, ADR 2490): it shows a
+// first name and the offer, and takes details without saying whether they are known.
 const PUBLIC_PREFIXES = [
   "/api/auth/",
   "/gatekeeper/",
@@ -45,6 +47,7 @@ const PUBLIC_PREFIXES = [
   "/sign/",
   "/waiver/",
   "/guest/",
+  "/friend/",
 ];
 
 /**

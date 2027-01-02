@@ -129,6 +129,13 @@ export const ID_PREFIXES = {
   /** One time a member brings somebody, and the emails about it (stage 181). */
   guestVisit: "gvi",
   guestMail: "gvm",
+  /** A friend who used a member's link, what is given for it, and milestones (stage 189). */
+  referral: "ref",
+  reward: "rwd",
+  paymentOff: "pof",
+  milestone: "mst",
+  freeVisit: "fvs",
+  rewardMail: "rwm",
   photoConsent: "phc",
   /** A yes on a health form to look at (stage 177, ADR 2370), what was sent, said and emailed. */
   healthCheck: "hck",

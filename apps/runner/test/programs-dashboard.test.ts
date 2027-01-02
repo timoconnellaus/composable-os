@@ -28,7 +28,10 @@ import {
 let admin: ActingUser;
 let ada: CustomerPrincipal;
 let ben: CustomerPrincipal;
-const today = new Date().toISOString().slice(0, 10);
+/** A Monday still to come, and days from it: what is logged on them is never long ago. */
+const week = 7 * 86_400_000;
+const first = Math.ceil(Date.now() / week) * week + 4 * 86_400_000;
+const day = (n: number) => new Date(first + n * 86_400_000).toISOString().slice(0, 10);
 
 interface Sessions {
   sessions: { id: string; name: string }[];
@@ -50,23 +53,23 @@ beforeAll(async () => {
     layout: twoWeeks(bank),
   });
   await run("record.publish", { object: PROGRAM, id: program }, staff(admin));
-  // Both clients from Monday 4 January 2027: four sessions each (4th, 7th, 11th, 14th).
+  // Both clients from one Monday: four sessions each (Monday and Thursday, two weeks).
   for (const who of [ada, ben]) {
     await run(
       "x.programs.assign",
-      { programId: program, personId: who.personId, startDate: "2027-01-04" },
+      { programId: program, personId: who.personId, startDate: day(0) },
       staff(admin),
     );
   }
   // And the class, from the same Monday.
   await run(
     "x.programs.assign",
-    { programId: program, classTypeId: handstands, startDate: "2027-01-04" },
+    { programId: program, classTypeId: handstands, startDate: day(0) },
     staff(admin),
   );
-  // Ada, on Monday the 4th: two sets of ring rows and one pike at level 3; the session done.
-  const monday = (await run<Sessions>("x.programs.today", { date: "2027-01-04" }, as(ada)))
-    .sessions[0]?.id as string;
+  // Ada, on the Monday: two sets of ring rows and one pike at level 3; the session done.
+  const monday = (await run<Sessions>("x.programs.today", { date: day(0) }, as(ada))).sessions[0]
+    ?.id as string;
   for (const set of [1, 2]) {
     await run(
       "x.programs.logAdd",
@@ -80,13 +83,9 @@ beforeAll(async () => {
     as(ada),
   );
   await run("x.programs.sessionComplete", { sessionId: monday }, as(ada));
-  // Ada at the class on Thursday the 7th: one pike at level 1.
+  // Ada at the class on the Thursday: one pike at level 1.
   const thursday = (
-    await run<Sessions>(
-      "x.programs.classToday",
-      { classTypeId: handstands, date: "2027-01-07" },
-      as(ada),
-    )
+    await run<Sessions>("x.programs.classToday", { classTypeId: handstands, date: day(3) }, as(ada))
   ).sessions[0]?.id as string;
   await run(
     "x.programs.logAdd",
@@ -94,8 +93,8 @@ beforeAll(async () => {
     as(ada),
   );
   // Ben skips his Thursday, and logs nothing at all.
-  const bens = (await run<Sessions>("x.programs.today", { date: "2027-01-07" }, as(ben)))
-    .sessions[0]?.id as string;
+  const bens = (await run<Sessions>("x.programs.today", { date: day(3) }, as(ben))).sessions[0]
+    ?.id as string;
   await run("x.programs.sessionComplete", { sessionId: bens, state: "skipped" }, as(ben));
 }, 120_000);
 
@@ -124,7 +123,7 @@ describe("the Training dashboard (criterion 7)", () => {
         {
           dashboardId,
           widgetId: id,
-          filters: { date: { from: "2027-01-01", to: "2027-02-01" } },
+          filters: { date: { from: day(-3), to: day(28) } },
           refresh: true,
         },
         staff(admin, { widgetCache: memoryWidgetCache() }),
@@ -136,13 +135,13 @@ describe("the Training dashboard (criterion 7)", () => {
     expect(results.done).toEqual([{ value: 1 }]);
     // Ada's three sets on Monday and one at the class.
     expect(results.sets).toEqual([{ value: 4 }]);
-    // Ben has an active program and no set: quiet. Ada logged (her sets are dated in 2027).
+    // Ben has an active program and no set: quiet. Ada logged (her sets are dated ahead).
     expect(results["quiet-count"]).toEqual([{ value: 1 }]);
     expect(results["planned-done"]).toEqual([
-      { week: "2027-01-04", planned: 4, done: 1, skipped: 1 },
-      { week: "2027-01-11", planned: 4, done: 0, skipped: 0 },
+      { week: day(0), planned: 4, done: 1, skipped: 1 },
+      { week: day(7), planned: 4, done: 0, skipped: 0 },
     ]);
-    expect(results["sets-by-week"]).toEqual([{ week: "2027-01-04", sets: 4 }]);
+    expect(results["sets-by-week"]).toEqual([{ week: day(0), sets: 4 }]);
     expect(results.exercises?.map((r) => [r.label, r.value])).toEqual([
       ["Pike compression", 2],
       ["Ring row", 2],
@@ -156,13 +155,12 @@ describe("the Training dashboard (criterion 7)", () => {
       {
         dashboardId,
         widgetId: "planned",
-        filters: { date: { from: "2027-02-01", to: "2027-03-01" } },
+        filters: { date: { from: day(28), to: day(56) } },
         refresh: true,
       },
       staff(admin, { widgetCache: memoryWidgetCache() }),
     );
     expect(later.rows).toEqual([{ value: 0 }]);
-    expect(today < "2027-01-01").toBe(true);
   });
 });
 

@@ -256,7 +256,8 @@ export interface PaymentsInvoice {
   tax?: { amount: number; country: string | null };
   /**
    * The charges `addCharge()` put on it (stage 160): the host's id, the provider's reference and
-   * the amount, which is inside `amountDue`. Left out when there is none.
+   * the amount, which is inside `amountDue`: below 0 for one that came off. Left out when there is
+   * none.
    */
   charges?: { chargeId: string; ref: string; amount: number }[];
 }
@@ -273,6 +274,8 @@ export interface PaymentsAddChargeInput {
   customerRef: string;
   /** Minor units, more than 0, tax included. */
   amount: number;
+  /** The amount comes off the invoice instead (stage 189, ADR 2491): a reward. */
+  off?: true;
   currency: string;
   /** What it is for, 1 to 200 characters: the payer reads it on the invoice. */
   description: string;

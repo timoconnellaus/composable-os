@@ -1205,6 +1205,7 @@ A class's list for staff: the class (as on the day view) and every booking of it
 | `bookings[].marks.firstTime` | boolean | yes |   | They have not been before |
 | `bookings[].marks.birthday` | boolean | yes |   | It is their birthday; never said of a child |
 | `bookings[].marks.owes` | boolean | yes |   | They owe the business money |
+| `bookings[].marks.visits` | number or null | yes |   | The milestone this visit is: their 100th; null: none |
 | `bookings[].group` | string or null | yes |   | The group or lane staff put them in, for this class only |
 | `gearLine` | string or null | yes |   | What the class needs handed over: 3 to borrow, 1 to buy. Null: nothing |
 
@@ -1325,6 +1326,7 @@ A class's list for its staff member: the class (as on the day view) and every bo
 | `bookings[].marks.firstTime` | boolean | yes |   | They have not been before |
 | `bookings[].marks.birthday` | boolean | yes |   | It is their birthday; never said of a child |
 | `bookings[].marks.owes` | boolean | yes |   | They owe the business money |
+| `bookings[].marks.visits` | number or null | yes |   | The milestone this visit is: their 100th; null: none |
 | `bookings[].group` | string or null | yes |   | The group or lane staff put them in, for this class only |
 | `bookings[].goneAt` | string or null | yes |   | Of one whose place was given away because they had not come: when it went |
 | `gearLine` | string or null | yes |   | What the class needs handed over: 3 to borrow, 1 to buy. Null: nothing |

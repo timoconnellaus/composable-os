@@ -9,6 +9,7 @@ import { react } from "../src/fake.ts";
 import { accountHooks, agreementsHooks, membershipsClient, signIn } from "./data/account.ts";
 import { calendarHooks } from "./data/calendar.ts";
 import { creditHooks } from "./data/credit.ts";
+import { friendsHooks, perksHooks } from "./data/friends.ts";
 import { guestsHooks } from "./data/guests.ts";
 import { warningsHooks } from "./data/warnings.ts";
 
@@ -37,6 +38,8 @@ export default function Preview() {
       agreements={agreements}
       credit={creditHooks}
       guests={guestsHooks}
+      friends={friendsHooks}
+      perks={{ hooks: perksHooks }}
       warnings={warningsHooks}
       calendar={calendar}
       hostUrl="https://admin.example.com"

@@ -677,9 +677,13 @@ function paymentsSession(context: SessionContext): Session {
       await ready();
       const amount = formatMinor(parsed.amount, parsed.currency);
       await observe(queue, {
-        title: sanitizeTitle(`Add ${amount} to a subscription's next payment`),
+        title: sanitizeTitle(
+          parsed.off
+            ? `Take ${amount} off a subscription's next payment`
+            : `Add ${amount} to a subscription's next payment`,
+        ),
         description:
-          `Put ${amount} on the next payment of subscription \`${parsed.subscriptionRef}\` on ` +
+          `${parsed.off ? `Take ${amount} off` : `Put ${amount} on`} the next payment of subscription \`${parsed.subscriptionRef}\` on ` +
           `${title}. Nothing is charged until that payment is made, and it can be taken off until then.`,
         fields: [
           { label: "Charge", kind: "inline", value: parsed.chargeId },

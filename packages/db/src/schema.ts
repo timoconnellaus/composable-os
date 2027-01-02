@@ -2467,6 +2467,135 @@ export interface CoreGuestMailTable {
   created_at: Timestamp;
 }
 
+/** Migration 2690 (stage 189): a member's own link. */
+export interface CoreFriendLinkTable {
+  code: string;
+  person_id: string;
+  created_at: Timestamp;
+}
+
+/** Migration 2690 (stage 189): one friend who used a member's link. */
+export interface CoreReferralTable {
+  id: string;
+  member_id: Defaulted<string | null>;
+  person_id: Defaulted<string | null>;
+  first_name: string;
+  email: Defaulted<string | null>;
+  email_key: Defaulted<string | null>;
+  mobile_key: Defaulted<string | null>;
+  state: "invited" | "joined" | "given" | "left" | "late" | "second" | "not_new";
+  terms: string;
+  used_at: Timestamp;
+  join_by: Timestamp;
+  held_type: Defaulted<string | null>;
+  held_id: Defaulted<string | null>;
+  plan: Defaulted<string | null>;
+  joined_at: Defaulted<Timestamp | null>;
+  ready_at: Defaulted<Timestamp | null>;
+  capped: Defaulted<boolean>;
+  settled_at: Defaulted<Timestamp | null>;
+  check_at: Defaulted<Timestamp | null>;
+  created_at: Timestamp;
+  updated_at: Timestamp;
+}
+
+/** Migration 2690 (stage 189): a number of visits or years somebody reached. */
+export interface CoreMilestoneTable {
+  id: string;
+  person_id: string;
+  unit: "visits" | "years";
+  reached: number;
+  at: Timestamp;
+  shout: "none" | "waiting" | "said" | "let_go";
+  seen_at: Defaulted<Timestamp | null>;
+  created_at: Timestamp;
+}
+
+/** Migration 2690 (stage 189): what somebody is given for a friend or a milestone. */
+export interface CoreRewardTable {
+  id: string;
+  person_id: string;
+  why: "friend" | "joined" | "milestone";
+  referral_id: Defaulted<string | null>;
+  milestone_id: Defaulted<string | null>;
+  what: "credit" | "off" | "free" | "words" | "visit";
+  amount: Defaulted<number | null>;
+  currency: Defaulted<string | null>;
+  count: Defaulted<number | null>;
+  unit: Defaulted<"week" | "month" | "payment" | null>;
+  words: Defaulted<string | null>;
+  state: "waiting" | "done" | "taken_back" | "let_go";
+  left_amount: Defaulted<number | null>;
+  entry_id: Defaulted<string | null>;
+  subscription_id: Defaulted<string | null>;
+  moved_from: Defaulted<Timestamp | null>;
+  moved_to: Defaulted<Timestamp | null>;
+  approval_id: Defaulted<string | null>;
+  asked_at: Defaulted<Timestamp | null>;
+  asks: Defaulted<number>;
+  asked_amount: Defaulted<number | null>;
+  answer: Defaulted<"sent" | "pending" | "unknown" | "refused" | null>;
+  done_at: Defaulted<Timestamp | null>;
+  taken_by: Defaulted<string | null>;
+  taken_why: Defaulted<string | null>;
+  created_at: Timestamp;
+  updated_at: Timestamp;
+}
+
+/** Migration 2690 (stage 189): the part of a reward that comes off one payment. */
+export interface CorePaymentOffTable {
+  id: string;
+  reward_id: string;
+  subscription_id: string;
+  amount: number;
+  currency: string;
+  title: string;
+  tax_code: Defaulted<string | null>;
+  state: "waiting" | "taken" | "removed";
+  claimed_at: Defaulted<Timestamp | null>;
+  provider_ref: Defaulted<string | null>;
+  invoice_ref: Defaulted<string | null>;
+  order_id: Defaulted<string | null>;
+  looked_at: Defaulted<Timestamp | null>;
+  created_at: Timestamp;
+  settled_at: Defaulted<Timestamp | null>;
+}
+
+/** Migration 2690 (stage 189): a visit a member gives away. */
+export interface CoreFreeVisitTable {
+  id: string;
+  code: string;
+  member_id: Defaulted<string | null>;
+  turn: string;
+  pass: string;
+  until: Timestamp;
+  first_name: Defaulted<string | null>;
+  person_id: Defaulted<string | null>;
+  codes: Defaulted<string>;
+  held_type: Defaulted<string | null>;
+  held_id: Defaulted<string | null>;
+  used_at: Defaulted<Timestamp | null>;
+  created_at: Timestamp;
+}
+
+/** Migration 2690 (stage 189): the host's own emails about rewards. */
+export interface CoreRewardMailTable {
+  id: string;
+  what: "link" | "given" | "milestone" | "visit" | "second";
+  about_id: string;
+  person_id: Defaulted<string | null>;
+  to_address: string;
+  state: "queued" | "sending" | "sent" | "waiting" | "failed" | "cancelled";
+  send_key: string;
+  attempts: Defaulted<number>;
+  next_at: Defaulted<Timestamp | null>;
+  claimed_at: Defaulted<Timestamp | null>;
+  sent_at: Defaulted<Timestamp | null>;
+  pending_action_id: Defaulted<string | null>;
+  error: Defaulted<string | null>;
+  created_at: Timestamp;
+}
+
 /** Migration 2580 (stage 178): the host's own emails about waivers. */
 export interface CoreWaiverMailTable {
   id: string;
@@ -7237,6 +7366,13 @@ export interface CoreDatabase {
   core_waiver_mail: CoreWaiverMailTable;
   core_guest_visit: CoreGuestVisitTable;
   core_guest_mail: CoreGuestMailTable;
+  core_friend_link: CoreFriendLinkTable;
+  core_referral: CoreReferralTable;
+  core_milestone: CoreMilestoneTable;
+  core_reward: CoreRewardTable;
+  core_payment_off: CorePaymentOffTable;
+  core_free_visit: CoreFreeVisitTable;
+  core_reward_mail: CoreRewardMailTable;
   core_photo_consent: CorePhotoConsentTable;
   core_emergency_contact: CoreEmergencyContactTable;
   core_care_detail: CoreCareDetailTable;

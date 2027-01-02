@@ -86,6 +86,7 @@ import { feed } from "./feed.ts";
 import { changeGymPost, gymPost, gymPosts, takeDownGymPost } from "./gym-posts.ts";
 import { CHATS, CHECK, COMMENT, GROUP, MESSAGE, PHOTOS, POST, REASONS, REPORT } from "./names.ts";
 import { addPerson, findPeople, groupPeople, takeOut } from "./people.ts";
+import { shoutOut } from "./shout-outs.ts";
 import {
   askAgain,
   block,
@@ -163,7 +164,7 @@ export default defineExtension({
     // pack is on; without it there is none. me.family: the children a parent is in a chat for.
     // extensionSettings.list: whether chats are on, for the staff's own screen. tally.*: how people
     // are doing in a challenge; order.*: a place in one paid for in the app; credit.give: its prize,
-    // when a person on the staff gives it.
+    // when a person on the staff gives it. reward.shoutOut: whose milestone to post on Home.
     read: ["person"],
     operations: [
       "circle.chats",
@@ -181,6 +182,7 @@ export default defineExtension({
       "order.startHeld",
       "person.find",
       "public.list",
+      "reward.shoutOut",
       "settings.get",
       "settings.timezone",
       "tally.board",
@@ -990,6 +992,7 @@ export default defineExtension({
     messageDeleted,
     tellChat,
     clearOld,
+    shoutOut,
     challengeEntered,
     fillChallengeGroup,
   },

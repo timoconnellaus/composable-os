@@ -70,6 +70,8 @@ describe("the minute cron and the kill switch", () => {
       waiverMail: null,
       guests: null,
       guestMail: null,
+      rewards: null,
+      rewardMail: null,
       personStopMail: null,
       offerMail: null,
       owing: null,

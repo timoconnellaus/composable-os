@@ -1,0 +1,11 @@
+{
+  "name": "web-perks",
+  "pack": null,
+  "skin": "web",
+  "operations": ["me.perks", "me.perks.code"],
+  "files": ["perks.tsx", "LICENSE"],
+  "dependsOn": ["ui-button", "ui-field", "ui-page-skeleton"],
+  "packages": {
+    "@composable-os/client": "*"
+  }
+}

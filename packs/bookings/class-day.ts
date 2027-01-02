@@ -120,6 +120,7 @@ export interface ListMarks {
   firstTime: boolean;
   birthday: boolean;
   owes: boolean;
+  visits: number | null;
 }
 
 export const marksOut = z
@@ -127,10 +128,11 @@ export const marksOut = z
     firstTime: z.boolean().describe("They have not been before"),
     birthday: z.boolean().describe("It is their birthday; never said of a child"),
     owes: z.boolean().describe("They owe the business money"),
+    visits: z.number().nullable().describe("The milestone this visit is: their 100th; null: none"),
   })
   .describe("What staff want to know as somebody walks in");
 
-const NONE: ListMarks = { firstTime: false, birthday: false, owes: false };
+const NONE: ListMarks = { firstTime: false, birthday: false, owes: false, visits: null };
 
 /** First time, a birthday and money owed, for the people on one class's list. */
 export async function marksOf(
@@ -144,9 +146,9 @@ export async function marksOf(
     { records: BOOKING, value: klass.id, at: klass.startsAt },
   );
   const by = new Map(
-    marks.map(({ personId, firstTime, birthday, owes }) => [
+    marks.map(({ personId, firstTime, birthday, owes, visits }) => [
       personId,
-      { firstTime, birthday, owes },
+      { firstTime, birthday, owes, visits: visits ?? null },
     ]),
   );
   return (personId) => by.get(personId ?? "") ?? NONE;

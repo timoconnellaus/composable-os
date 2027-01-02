@@ -124,6 +124,9 @@ describe("default closed (criterion 1)", () => {
       "discount.check",
       // Stage 170 (ADR 2302): the offers that apply by themselves, read before anyone buys.
       "discount.onSale",
+      "friend.join",
+      "friend.page",
+      "friend.visit",
       "giftCard.add",
       "giftCard.buy",
       "giftCard.forSale",
@@ -196,6 +199,10 @@ describe("default closed (criterion 1)", () => {
       "me.family.tooOldAnswer",
       "me.family.tooOldOptions",
       "me.family.view",
+      "me.friends",
+      "me.friends.link",
+      "me.friends.use",
+      "me.friends.visit",
       "me.get",
       // Getting in (stage 169, ADRs 2291 and 2292): may they come in now, and the door code.
       "me.getIn",
@@ -220,6 +227,8 @@ describe("default closed (criterion 1)", () => {
       // rows for them; opening one is remembered on the caller's row alone.
       "me.notices.list",
       "me.notices.open",
+      "me.perks",
+      "me.perks.code",
       "me.phone.alerts",
       // Stage 30 step 3 (ADR 0673): checking one of their own numbers by a code sent to it.
       "me.phone.check",
@@ -236,6 +245,8 @@ describe("default closed (criterion 1)", () => {
       "me.postcode.set",
       "me.proof.list",
       "me.proof.send",
+      "me.rewards",
+      "me.rewards.seen",
       "me.sessions.list",
       "me.sessions.revoke",
       "me.signOut",
@@ -385,6 +396,9 @@ describe("default closed (criterion 1)", () => {
       "discount.check",
       // Stage 170 (ADR 2302): the offers that apply by themselves, read before anyone buys.
       "discount.onSale",
+      "friend.join",
+      "friend.page",
+      "friend.visit",
       // Stage 155 (ADR 2152): a guest buys a gift card, and uses one by its code.
       "giftCard.buy",
       "giftCard.forSale",
@@ -777,6 +791,9 @@ describe("the closed handler context (ADR 0413)", () => {
       // Stage 143 (ADR 2031): one row of core_extension_settings, the calling pack's own.
       "extensionSettings.mine",
       "fixture.bookkeeping",
+      "friend.join",
+      "friend.page",
+      "friend.visit",
       "giftCard.add",
       "giftCard.buy",
       "giftCard.forSale",
@@ -865,6 +882,10 @@ describe("the closed handler context (ADR 0413)", () => {
       "me.family.tooOldAnswer",
       "me.family.tooOldOptions",
       "me.family.view",
+      "me.friends",
+      "me.friends.link",
+      "me.friends.use",
+      "me.friends.visit",
       // Getting in (stage 169, ADR 2291): the caller's own holds, plans, documents and debts, from
       // core tables, and the door's code, which only this operation opens.
       "me.getIn",
@@ -890,6 +911,8 @@ describe("the closed handler context (ADR 0413)", () => {
       // rows for them; opening one is remembered on the caller's row alone.
       "me.notices.list",
       "me.notices.open",
+      "me.perks",
+      "me.perks.code",
       "me.phone.alerts",
       // Stage 30 step 3 (ADR 0673): the check's own rows, and the code sent after the commit.
       "me.phone.check",
@@ -907,6 +930,8 @@ describe("the closed handler context (ADR 0413)", () => {
       "me.postcode.set",
       "me.proof.list",
       "me.proof.send",
+      "me.rewards",
+      "me.rewards.seen",
       "me.sessions.list",
       "me.sessions.revoke",
       "me.signOut",

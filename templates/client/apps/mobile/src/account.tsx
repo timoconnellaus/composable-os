@@ -18,7 +18,9 @@ import {
   createAccountHooks,
   createAgreementsHooks,
   createCreditHooks,
+  createFriendsHooks,
   createGuestsHooks,
+  createPerksHooks,
   createWarningsHooks,
 } from "@composable-os/client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -57,8 +59,9 @@ export function useAccount({
   session,
   alerts,
   hostUrl,
+  mediaUrl,
   websiteUrl,
-}: Pick<AppParts, "hostUrl" | "websiteUrl"> & {
+}: Pick<AppParts, "hostUrl" | "mediaUrl" | "websiteUrl"> & {
   /** Without them Account says nothing of alerts. */
   alerts?: PhoneAlerts;
   session: Pick<HostSession, "api" | "requestCode" | "signIn" | "signOut">;
@@ -69,6 +72,8 @@ export function useAccount({
   | "alerts"
   | "credit"
   | "guests"
+  | "friends"
+  | "perks"
   | "warnings"
   | "sections"
   | "websiteUrl"
@@ -98,6 +103,9 @@ export function useAccount({
       credit: createCreditHooks({ useQuery, useMutation }, session.api),
       // Bring a friend: Account's section, and the row on a class or a room they have booked.
       guests: createGuestsHooks({ useQuery, useMutation }, session.api),
+      // What a member gets when a friend joins, a visit to give, and Home's card for a milestone.
+      friends: createFriendsHooks({ useQuery, useMutation }, session.api),
+      perks: { hooks: createPerksHooks({ useQuery, useMutation }, session.api), mediaUrl },
       warnings: createWarningsHooks({ useQuery, useMutation }, session.api),
       // The link a calendar app follows; its hooks are the Calendar tab's too.
       calendarLink: { calendar: calendarHooks(session), hostUrl },
@@ -113,5 +121,5 @@ export function useAccount({
             }
           : undefined,
     };
-  }, [session, alerts, state, sections, hostUrl, websiteUrl]);
+  }, [session, alerts, state, sections, hostUrl, mediaUrl, websiteUrl]);
 }

@@ -459,6 +459,16 @@ const REFUSALS: Refusal[] = [
         rule: "charge_changed",
       }),
   },
+  // A reward being added to a payment (migration 2690, ADR 2491): the minute's step took it up a
+  // moment before it was taken back, or before its plan was changed.
+  {
+    rules: ["core_reward_in_use"],
+    refuse: () =>
+      new ConflictError(
+        "A reward is being added to this plan right now, so nothing was done. Try again in a few minutes.",
+        { rule: "reward_busy" },
+      ),
+  },
   // Credit and gift cards (migration 2350, ADR 2150): spent somewhere else a moment before, or
   // given a moment before by the same person.
   {

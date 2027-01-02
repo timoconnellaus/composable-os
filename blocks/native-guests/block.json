@@ -7,9 +7,13 @@
     "me.guests.check",
     "me.guests.bring",
     "me.guests.cancel",
-    "me.guests.link"
+    "me.guests.link",
+    "me.friends",
+    "me.friends.link",
+    "me.friends.visit",
+    "me.rewards"
   ],
-  "files": ["guests-screen.tsx", "bring-someone.tsx", "LICENSE"],
+  "files": ["guests-screen.tsx", "friends-part.tsx", "bring-someone.tsx", "LICENSE"],
   "dependsOn": ["native-base"],
   "packages": {
     "@composable-os/client": "*"

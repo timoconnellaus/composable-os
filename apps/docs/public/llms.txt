@@ -321,6 +321,12 @@
 - [Members' photos: operations](https://docs.composableos.dev/capabilities/photos/operations/)
 - [Members' photos: permissions](https://docs.composableos.dev/capabilities/photos/permissions/)
 - [Members' photos: screens](https://docs.composableos.dev/capabilities/photos/screens/)
+- [Rewards: behaviours](https://docs.composableos.dev/capabilities/rewards/behaviours/)
+- [Rewards: decisions](https://docs.composableos.dev/capabilities/rewards/decisions/)
+- [Rewards](https://docs.composableos.dev/capabilities/rewards/): What a customer gets for a friend who joins and stays, for visits and years, and from businesses nearby.
+- [Rewards: operations](https://docs.composableos.dev/capabilities/rewards/operations/)
+- [Rewards: permissions](https://docs.composableos.dev/capabilities/rewards/permissions/)
+- [Rewards: screens](https://docs.composableos.dev/capabilities/rewards/screens/)
 - [Screen versions: behaviours](https://docs.composableos.dev/capabilities/screen-versions/behaviours/)
 - [Screen versions: decisions](https://docs.composableos.dev/capabilities/screen-versions/decisions/)
 - [Screen versions](https://docs.composableos.dev/capabilities/screen-versions/): A client's built screens stored in the host as versions that never change once sealed, checked file by file, kept apart per client.
@@ -496,6 +502,7 @@
 - [native-note-composer](https://docs.composableos.dev/reference/blocks/native-note-composer/): The note composer (stage 56 step 2), for the staff app: a coach writes a note about a Person (and, beside them, the class it was in): picks a kind, fills the kind's template (or writes the note, for a kind with none) and picks who reads it from the levels the host lists for that kind.
 - [native-opening-hours](https://docs.composableos.dev/reference/blocks/native-opening-hours/): Opening hours for a customer's phone app (stage 145, ADR 2050): whether the business is open now and whether someone is on, the usual week, each room that keeps hours of its own, and the special days coming up.
 - [native-pay](https://docs.composableos.dev/reference/blocks/native-pay/): Paying by card in the mobile app for something used in person (stage 171, ADRs 2310 to 2312; agreed mock-ups: .kim/mockups/gym/plans/member.html \"room\", .kim/mockups/gym/coaching/ \"book-a-coach\"): what it is, until when it is held, what pays, and one button that says the amount.
+- [native-perks](https://docs.composableos.dev/reference/blocks/native-perks/): \"Perks\" (stage 189), from the phone app's Account: what businesses nearby give the members, each shown at the counter or with a code, which a press shows.
 - [native-photos](https://docs.composableos.dev/reference/blocks/native-photos/): Adding one photo or private file (stage 150; the mock-ups .kim/mockups/gym/members-photos/community/member-app.html#newpost and running/index.html#health-3): \"Add a photo\" for a post or a profile picture, \"Take a photo of it\" and \"Choose a file\" for a private one.
 - [native-sign-in](https://docs.composableos.dev/reference/blocks/native-sign-in/): Sign-in with a code by email, for the mobile app.
 - [native-who-can](https://docs.composableos.dev/reference/blocks/native-who-can/): What opens a price that is not for everyone, for the mobile app (stage 170, ADRs 2300 and 2301; agreed mock-up: .kim/mockups/gym/offers/member.html): the whole phone, asking which card they have, which staff then check, or their postcode.
@@ -692,6 +699,7 @@
 - [web-my-agreements](https://docs.composableos.dev/reference/blocks/web-my-agreements/): My agreements (stage 44 step 5), for the web: what the signed-in member, and each child linked to them, has agreed to (each document, the version, when, how and by whom), what is due (with a notice when a document changed and must be agreed to again), the signed PDF, and a health form's answers to update.
 - [web-note-composer](https://docs.composableos.dev/reference/blocks/web-note-composer/): The note composer (stage 56 step 2), for the web: a staff screen writes a note about a Person (and, beside them, a class, a session, a job): it picks a kind, fills the kind's template (or writes the note, for a kind with none) and picks who reads it from the levels the host lists for that kind.
 - [web-pay](https://docs.composableos.dev/reference/blocks/web-pay/): The step before the payment page (stage 155), for the web: what is due, what a gift card and the customer's own credit pay of it, and what is left for the card.
+- [web-perks](https://docs.composableos.dev/reference/blocks/web-perks/): \"Perks\" (stage 189), for the web: what businesses nearby give the members, each shown at the counter or with a code, which a press shows.
 - [web-sign-in](https://docs.composableos.dev/reference/blocks/web-sign-in/): Sign-in with a code by email, for the web app, built on the web base layer.
 - [web-who-can](https://docs.composableos.dev/reference/blocks/web-who-can/): What opens a price that is not for everyone (stage 170, ADRs 2300 and 2301), asked for in place by a web block that sells something: which card they have, which staff then check, or their postcode.
 - [The cos command](https://docs.composableos.dev/reference/cli/): Every command of the cos CLI, as its own help gives them.
@@ -765,6 +773,7 @@
 - [file.* operations](https://docs.composableos.dev/reference/operations/file/): The core operations named file.*
 - [finance.* operations](https://docs.composableos.dev/reference/operations/finance/): The core operations named finance.*
 - [followUp.* operations](https://docs.composableos.dev/reference/operations/followup/): The core operations named followUp.*
+- [friend.* operations](https://docs.composableos.dev/reference/operations/friend/): The core operations named friend.*
 - [giftCard.* operations](https://docs.composableos.dev/reference/operations/giftcard/): The core operations named giftCard.*
 - [guest.* operations](https://docs.composableos.dev/reference/operations/guest/): The core operations named guest.*
 - [handover.* operations](https://docs.composableos.dev/reference/operations/handover/): The core operations named handover.*
@@ -815,6 +824,7 @@
 - [recurring.* operations](https://docs.composableos.dev/reference/operations/recurring/): The core operations named recurring.*
 - [repeat.* operations](https://docs.composableos.dev/reference/operations/repeat/): The core operations named repeat.*
 - [residency.* operations](https://docs.composableos.dev/reference/operations/residency/): The core operations named residency.*
+- [reward.* operations](https://docs.composableos.dev/reference/operations/reward/): The core operations named reward.*
 - [rooms.* operations](https://docs.composableos.dev/reference/operations/rooms/): The core operations named rooms.*
 - [routine.* operations](https://docs.composableos.dev/reference/operations/routine/): The core operations named routine.*
 - [routineMail.* operations](https://docs.composableos.dev/reference/operations/routinemail/): The core operations named routineMail.*

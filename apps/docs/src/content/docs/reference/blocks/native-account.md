@@ -16,7 +16,7 @@ Drawn with dummy data.
 | Pack | the base layer |
 | Add it | `cos add native-account` |
 | Files | `account-screen.tsx`, `LICENSE` |
-| Depends on | [native-account-attention](/reference/blocks/native-account-attention/), [native-account-care](/reference/blocks/native-account-care/), [native-account-changes](/reference/blocks/native-account-changes/), [native-account-contact](/reference/blocks/native-account-contact/), [native-account-credit](/reference/blocks/native-account-credit/), [native-account-delete](/reference/blocks/native-account-delete/), [native-account-details](/reference/blocks/native-account-details/), [native-account-devices](/reference/blocks/native-account-devices/), [native-account-family](/reference/blocks/native-account-family/), [native-account-orders](/reference/blocks/native-account-orders/), [native-account-payment](/reference/blocks/native-account-payment/), [native-account-warnings](/reference/blocks/native-account-warnings/), [native-base](/reference/blocks/native-base/), [native-calendar](/reference/blocks/native-calendar/), [native-guests](/reference/blocks/native-guests/), [native-health](/reference/blocks/native-health/), [native-my-agreements](/reference/blocks/native-my-agreements/) |
+| Depends on | [native-account-attention](/reference/blocks/native-account-attention/), [native-account-care](/reference/blocks/native-account-care/), [native-account-changes](/reference/blocks/native-account-changes/), [native-account-contact](/reference/blocks/native-account-contact/), [native-account-credit](/reference/blocks/native-account-credit/), [native-account-delete](/reference/blocks/native-account-delete/), [native-account-details](/reference/blocks/native-account-details/), [native-account-devices](/reference/blocks/native-account-devices/), [native-account-family](/reference/blocks/native-account-family/), [native-account-orders](/reference/blocks/native-account-orders/), [native-account-payment](/reference/blocks/native-account-payment/), [native-account-warnings](/reference/blocks/native-account-warnings/), [native-base](/reference/blocks/native-base/), [native-calendar](/reference/blocks/native-calendar/), [native-guests](/reference/blocks/native-guests/), [native-health](/reference/blocks/native-health/), [native-my-agreements](/reference/blocks/native-my-agreements/), [native-perks](/reference/blocks/native-perks/) |
 | Packages | `@composable-os/client` |
 
 ## Operations it calls
@@ -69,5 +69,12 @@ Through its hooks; the host decides what each caller may do.
 - [`me.guests.bring`](/reference/operations/me/#meguestsbring)
 - [`me.guests.cancel`](/reference/operations/me/#meguestscancel)
 - [`me.guests.link`](/reference/operations/me/#meguestslink)
+- [`me.friends`](/reference/operations/me/#mefriends)
+- [`me.friends.link`](/reference/operations/me/#mefriendslink)
+- [`me.friends.visit`](/reference/operations/me/#mefriendsvisit)
+- [`me.rewards`](/reference/operations/me/#merewards)
+- [`me.perks`](/reference/operations/me/#meperks)
+- [`me.perks.code`](/reference/operations/me/#meperkscode)
+- [`me.rewards.seen`](/reference/operations/me/#merewardsseen)
 
 Source: [blocks/native-account](https://github.com/timoconnellaus/composable-os/tree/main/blocks/native-account).

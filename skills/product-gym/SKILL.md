@@ -491,6 +491,18 @@ door code from. Nobody is texted. Who's in now has Guests today and "Bring a gue
 demo gym has guests on. A place given away for being late goes for a guest too, and "Let in" puts the visit on
 again. The friend's page asks whom to call in an emergency as the gym asks its members. Not built: a late fee
 for a guest.
+**Bring a friend, milestones and perks** (stage 189, ADRs 2490 to 2493). Settings → Rewards, all off until a gym
+turns it on. *Bring a friend*: what the member and the friend get ($30.00 off the next payment each, or credit or free
+weeks), once the friend has stayed 14 days (or made so many payments) and cooling off is over; for every
+membership or the plans ticked; joined within 90 days of the link; as many a year as they like unless a most is
+set. The first link used counts, and nobody who had a membership in the last two years is new. *A visit to
+give*: a link for one pass of a friend's own, each month or once. *Milestones*: 50 and 100 visits with a shout-out, more
+visits or years, and credit that runs out, a visit to give or a gift from the desk. Community posts
+"100 visits. Well done, Aroha N!" within the hour, only for somebody 18 or over who said yes in What others see. *Perks*: local
+offers, by plan, location and time as a member; the code shows on a press. Members find all of it in Account
+(Bring a friend, Perks), staff on a person's page (Friends and rewards) and as "100th visit" on the class list. Not
+built: points and tiers, prize draws, rewards a company pays. Moving a payment for free weeks hasn't been
+tried in Stripe's test mode.
 **Linked doors** (stage 190, ADRs 2500 to 2504) are the third way in on Getting in, once a lock company is
 connected. Only a made-up company exists: no real lock has been tried. Settings → Getting in → Doors turns
 each door on, after someone ticks that people can always get out, and says who it is for. Members press "Open

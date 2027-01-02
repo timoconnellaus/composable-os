@@ -120,6 +120,13 @@ export function firstPayment(
   return null;
 }
 
+/** Whether `on` is still the day of a payment: free time or a pause may have moved them all. */
+export function onPayment(row: Parameters<typeof firstPayment>[0], on: string): boolean {
+  const from = Date.parse(on) - DAY / 2;
+  const next = firstPayment(row, new Date(from).toISOString());
+  return next !== null && Date.parse(next) < from + DAY;
+}
+
 /**
  * The soonest somebody told at `at` can pay a new price: whole days of the business's notice, or the
  * notice their plan asks of them when that is longer (ADR 2481). Notice in payments is so many more
@@ -205,7 +212,7 @@ export async function judgeRiders(
   const ids = rows.map((r) => r.id);
   const payerOf = (row: SubscriptionRow) => row.payer_person_id ?? row.holder_person_id;
   const holders = rows.flatMap((r) => r.holder_person_id ?? []);
-  const [people, changes, deals, leavings, unstarted, stopped] = await Promise.all([
+  const [people, changes, free, deals, leavings, unstarted, stopped] = await Promise.all([
     peopleFacts(db, [...new Set(rows.flatMap((r) => payerOf(r) ?? []))], now),
     db
       .selectFrom("core_subscription_change")
@@ -213,6 +220,14 @@ export async function judgeRiders(
       .where("subscription_id", "in", ids)
       .where("state", "in", ["requested", "waiting"])
       .where("expires_at", ">", now)
+      .execute(),
+    // Free time being added moves the payment a message would name (ADR 2491).
+    db
+      .selectFrom("core_reward")
+      .select(["subscription_id"])
+      .where("subscription_id", "in", ids)
+      .where("state", "=", "waiting")
+      .where("moved_to", "is not", null)
       .execute(),
     db
       .selectFrom("core_subscription_deal")
@@ -230,7 +245,7 @@ export async function judgeRiders(
     waitingAmong(db, ids),
     paymentsStopped(db, holders, now),
   ]);
-  const changing = new Set(changes.map((c) => c.subscription_id));
+  const changing = new Set([...changes, ...free].map((c) => c.subscription_id));
   const leaving = new Map(leavings.map((l) => [l.subscription_id, l.state]));
   const dealt = new Set(deals.map((d) => d.subscription_id));
   const tomorrow = new Date(Date.parse(now) + DAY).toISOString();

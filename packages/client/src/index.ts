@@ -16,6 +16,7 @@ export * from "./door.ts";
 export * from "./errors.ts";
 export * from "./family.ts";
 export * from "./files.ts";
+export * from "./friends.ts";
 export * from "./guests.ts";
 export * from "./health.ts";
 export * from "./hooks.ts";

@@ -644,6 +644,13 @@ const REMAINING: Record<string, [reads: number, why: Why]> = {
   "guests/settle.ts": [2, WHY.host],
   "guests/shown.ts": [2, WHY.host],
   "guests/target.ts": [1, WHY.host],
+  // Rewards (stage 189, ADRs 2490 to 2493): whether a friend was a member before, whose first name
+  // is on a link, and who reached a milestone and said yes to a shout-out. The host decides with
+  // them; a member is told a first name and staff read People through the seam.
+  "operations/rewards.ts": [1, WHY.host],
+  "rewards/joined.ts": [3, WHY.host],
+  "rewards/link.ts": [2, WHY.host],
+  "rewards/milestones.ts": [4, WHY.host],
   "operations/guests.ts": [1, WHY.host],
   "family/requests.ts": [5, WHY.family],
   "family/signing.ts": [2, WHY.family],

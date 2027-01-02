@@ -6,7 +6,7 @@
 //                           trying it on its own schedule.
 //   an order past its date  a balance, an unpaid invoice, or an amount with no payment coming
 //   a failing subscription  one that was failing before this release wrote rows for it
-import type { CoreDatabase, CorePendingChargeTable } from "@composable-os/db";
+import type { CoreDatabase, CorePaymentOffTable, CorePendingChargeTable } from "@composable-os/db";
 import { formatDay } from "@composable-os/sdk/display";
 import { type Kysely, type Selectable, sql } from "kysely";
 import { paperCopyAddress } from "../agreements/copy.ts";
@@ -167,10 +167,15 @@ export interface InvoiceExtras {
   lines: InvoiceExtra[];
   /** The charges among them (`core_pending_charge`), taken by this invoice. */
   charges: Selectable<CorePendingChargeTable>[];
+  /** What a reward took off it (stage 189, ADR 2491), used by this invoice. */
+  offs: Selectable<CorePaymentOffTable>[];
+  /** What came off altogether. */
+  off: number;
+  /** The lines, less what came off: the rest of the invoice is the plan's. */
   total: number;
 }
 
-export const NO_EXTRAS: InvoiceExtras = { lines: [], charges: [], total: 0 };
+export const NO_EXTRAS: InvoiceExtras = { lines: [], charges: [], offs: [], off: 0, total: 0 };
 
 /**
  * The joining fees and waiting charges on an invoice: the fees agreed at its checkout, on its first
@@ -199,7 +204,18 @@ export async function invoiceExtras(
     ...fees.map((f) => ({ recordId: f.id, title: f.name, amount: f.amount })),
     ...charges.map((c) => ({ recordId: c.id, title: c.title, amount: Number(c.amount) })),
   ];
-  return { lines, charges, total: lines.reduce((sum, line) => sum + line.amount, 0) };
+  const offs = ids.length
+    ? await db
+        .selectFrom("core_payment_off")
+        .selectAll()
+        .where("id", "in", ids)
+        .where("currency", "=", invoice.currency)
+        .orderBy("id")
+        .execute()
+    : [];
+  const off = offs.reduce((sum, one) => sum + Number(one.amount), 0);
+  const total = lines.reduce((sum, line) => sum + line.amount, 0) - off;
+  return { lines, charges, offs, off, total };
 }
 
 /** A joining fee as agreed (subscriptions/fees.ts). */
@@ -297,6 +313,15 @@ export async function oweFailedPayment(
     ctx.write(
       db
         .updateTable("core_pending_charge")
+        .set({ invoice_ref: invoice.ref })
+        .where("id", "in", carried)
+        .where("state", "=", "waiting"),
+    );
+  }
+  if (carried.length) {
+    ctx.write(
+      db
+        .updateTable("core_payment_off")
         .set({ invoice_ref: invoice.ref })
         .where("id", "in", carried)
         .where("state", "=", "waiting"),

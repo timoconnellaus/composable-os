@@ -327,10 +327,11 @@ describe("a class's list", () => {
       await klass(await classType(), inMinutes(10)),
     ];
     const [old, fresh] = (await people(2)) as [CustomerPrincipal, CustomerPrincipal];
-    const today = new Intl.DateTimeFormat("en-CA", {
+    const { format } = new Intl.DateTimeFormat("en-CA", {
       timeZone: await orgZone(),
       dateStyle: "short",
-    }).format(new Date(inMinutes(30)));
+    });
+    const today = format(new Date(inMinutes(30)));
     const born = (years: number) => `${Number(today.slice(0, 4)) - years}${today.slice(4)}`;
     const kid = await member("kid");
     await givePass(kid);
@@ -349,8 +350,21 @@ describe("a class's list", () => {
     for (const who of [old, fresh, kid]) await bookFor(who, k, { paidAtDesk: true });
     const marks = new Map((await roll(k)).map((r) => [r.person.id, r.marks]));
     expect(marks.get(old.personId)).toMatchObject({ firstTime: false, birthday: false });
-    expect(marks.get(fresh.personId)).toEqual({ firstTime: true, birthday: true, owes: false });
+    expect(marks.get(fresh.personId)).toEqual({
+      firstTime: true,
+      birthday: true,
+      owes: false,
+      visits: null,
+    });
     expect(marks.get(kid.personId)).toMatchObject({ firstTime: true, birthday: false });
+    // A milestone the business marks is beside the name before they are in (stage 189).
+    const one = { id: "one", unit: "visits", at: 1, shoutOut: false, give: { what: "nothing" } };
+    await run("reward.updateSettings", { milestonesOn: true, milestones: [one] }, staff());
+    const marked = new Map((await roll(k)).map((r) => [r.person.id, r.marks]));
+    // A class after midnight is on a day to come, which says nothing yet: they may come before it.
+    const visits = format(new Date()) === today ? 1 : null;
+    expect(marked.get(fresh.personId)).toMatchObject({ visits });
+    await run("reward.updateSettings", { milestonesOn: false }, staff());
     await expect(
       run("person.listMarks", { records: BOOKING, value: k, at: inMinutes(30) }, staff()),
     ).rejects.toThrow();

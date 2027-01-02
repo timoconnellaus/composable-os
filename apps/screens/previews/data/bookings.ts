@@ -182,7 +182,7 @@ export const needsLists: Out<"needs.choices"> = {
 };
 
 const person = (id: string, name: string) => ({ id, name });
-const PLAIN = { firstTime: false, birthday: false, owes: false };
+const PLAIN = { firstTime: false, birthday: false, owes: false, visits: null };
 
 export const hiitRoster: Out<"x.bookings.roster"> = {
   class: monday.classes[0] as StaffClass,
@@ -318,7 +318,7 @@ export const hiitRoster: Out<"x.bookings.roster"> = {
       waitlist: null,
       passedOver: null,
       gear: [],
-      marks: PLAIN,
+      marks: { ...PLAIN, visits: 100 },
       group: null,
       goneAt: null,
       missing: false,

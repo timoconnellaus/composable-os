@@ -3859,6 +3859,30 @@ A Person a member brings: to a class, to a room the member booked, or for a visi
 and count as the same Person whoever brings them. Settings → Guests holds the rules.
 _Avoid_: plus one, buddy, visitor (somebody not signed in); a guest at an event has a ticket (stage 183)
 
+### Referral
+
+(stage 189, ADR 2490)
+
+One friend tied to the one member whose link they used first (`core_referral`), with what both were promised that
+day. The friend joins, stays long enough, and then each gets a **reward** (`core_reward`): money off the
+next payment, free time, credit, a visit to give away or a gift. Settings → Rewards holds the choices.
+_Avoid_: referral code (it is a link), affiliate, points
+
+### Milestone
+
+(stage 189, ADR 2492)
+
+A number of visits, or years as a member, somebody reached (`core_milestone`). They always hear it; a **shout-out** on Home
+names only somebody who said yes to those, and never anybody under 18.
+_Avoid_: badge, streak, achievement; a milestone in a program or a job is something else
+
+### Perk
+
+(stage 189, ADR 2493)
+
+An offer from another business that members can use: a code, or "Show this".
+_Avoid_: offer (a price the business itself gives, stage 34), partner deal
+
 ### Linked door
 
 (stage 190, ADRs 2500 and 2503)

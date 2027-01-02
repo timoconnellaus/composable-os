@@ -625,6 +625,11 @@ export const sideMenu: SideMenu = {
             words: ["bring a friend", "bring someone", "visitor"],
           },
           {
+            setting: "rewards",
+            label: "Rewards",
+            words: ["referral", "refer a friend", "milestones", "shout-out", "perks"],
+          },
+          {
             setting: "health",
             label: "Health and waivers",
             words: ["health questions", "doctor's letter", "injury"],

@@ -57807,6 +57807,265 @@
       ]
     },
     {
+      "name": "friend.join",
+      "description": "Leave your first name and email from a customer's link, so that joining later counts for you both. The answer is the same for everybody: an email to that address says what is true.",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40,
+            "description": "The code in the link"
+          },
+          "firstName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60
+          },
+          "email": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 200
+          },
+          "mobile": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 40,
+                "pattern": "^\\+?[\\d\\s().-]{6,}$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "code",
+          "firstName",
+          "email"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "sent": {
+            "type": "boolean",
+            "const": true
+          }
+        },
+        "required": [
+          "sent"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "friend.page"
+      ]
+    },
+    {
+      "name": "friend.page",
+      "description": "The page a friend opens from a customer's link: the first name of who sent it, the business, and what it gives. Either for joining, or a free visit of their own. A wrong code is not found. Read-only.",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40,
+            "description": "The code in the link"
+          }
+        },
+        "required": [
+          "code"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "business": {
+            "type": "string"
+          },
+          "member": {
+            "description": "The first name of who sent it",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "join": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "words": {
+                    "type": "string",
+                    "description": "You both get $30.00 off your next payment."
+                  },
+                  "stay": {
+                    "type": "object",
+                    "properties": {
+                      "unit": {
+                        "type": "string",
+                        "enum": [
+                          "days",
+                          "payments"
+                        ]
+                      },
+                      "count": {
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "unit",
+                      "count"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "joinWithin": {
+                    "type": "number",
+                    "description": "Days to join after using the link"
+                  }
+                },
+                "required": [
+                  "words",
+                  "stay",
+                  "joinWithin"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What joining through it gives; null when that is off"
+          },
+          "visit": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "title": {
+                    "type": "string"
+                  },
+                  "until": {
+                    "type": "string"
+                  },
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "open",
+                      "used",
+                      "over"
+                    ]
+                  }
+                },
+                "required": [
+                  "title",
+                  "until",
+                  "state"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "business",
+          "member",
+          "join",
+          "visit"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
+      "name": "friend.visit",
+      "description": "Take the free visit a customer's link gives, for somebody who has not been before: it goes on a record of your own, and an email says how to use it. Under 18, a parent or guardian arranges it at the desk.",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40,
+            "description": "The code in the link"
+          },
+          "firstName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60
+          },
+          "lastName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60
+          },
+          "email": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 200
+          },
+          "mobile": {
+            "type": "string",
+            "maxLength": 40,
+            "pattern": "^\\+?[\\d\\s().-]{6,}$"
+          },
+          "birthDate": {
+            "type": "string",
+            "description": "A date of birth, YYYY-MM-DD"
+          }
+        },
+        "required": [
+          "code",
+          "firstName",
+          "lastName",
+          "email",
+          "mobile",
+          "birthDate"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "given": {
+            "type": "boolean",
+            "const": true
+          }
+        },
+        "required": [
+          "given"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "friend.page"
+      ]
+    },
+    {
       "name": "giftCard.add",
       "description": "Add what is left on a gift card to someone's credit, by its code: a signed-in customer's own, or a child's they act for (forPersonId); staff name the person. A card is added once. It keeps the date it had to run out. A code that doesn't work has one answer, rule gift_code_not_valid, whatever the reason. Returns what was added.",
       "risk": "write",
@@ -109227,7 +109486,7 @@
     },
     {
       "name": "person.listMarks",
-      "description": "For a list a pack declares (healthNotes on its object: a class's bookings): which of the People on it are here for the first time, have their birthday on the day (never said of a child), and owe money. Yes or no only, never a date or an amount. Pack code only. Read-only.",
+      "description": "For a list a pack declares (healthNotes on its object: a class's bookings): which of the People on it are here for the first time, have their birthday on the day (never said of a child), and owe money: yes or no only, never a date or an amount. visits is the milestone the day's visit is (their 100th), where the business marks it. Pack code only. Read-only.",
       "risk": "read",
       "audiences": [
         "staff"
@@ -109280,13 +109539,21 @@
                 },
                 "owes": {
                   "type": "boolean"
+                },
+                "visits": {
+                  "description": "Their 50th, 100th: a milestone; null: none",
+                  "type": [
+                    "number",
+                    "null"
+                  ]
                 }
               },
               "required": [
                 "personId",
                 "firstTime",
                 "birthday",
-                "owes"
+                "owes",
+                "visits"
               ],
               "additionalProperties": false
             }
@@ -125278,6 +125545,2153 @@
         "additionalProperties": false
       },
       "invalidates": []
+    },
+    {
+      "name": "reward.handOver",
+      "description": "Say that a gift a person earned (words, such as a T-shirt) was handed over at the desk. Refused when it was handed over or taken back already.",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The reward (rwd_…)"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "reward.list",
+        "reward.settings"
+      ]
+    },
+    {
+      "name": "reward.list",
+      "description": "One person's rewards: the friends they brought and how far each has got, who brought them, the milestones they reached, and all they were given, newest first. Read-only.",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "personId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The person (per_…)"
+          }
+        },
+        "required": [
+          "personId"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "friends": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string",
+                  "description": "The friend's first name"
+                },
+                "state": {
+                  "type": "string",
+                  "enum": [
+                    "invited",
+                    "joined",
+                    "given",
+                    "left",
+                    "late",
+                    "second",
+                    "not_new"
+                  ],
+                  "description": "invited: used the link; joined: staying long enough; given; left first; late: did not join in time; second: used another customer's link first; not_new: was a customer before"
+                },
+                "usedAt": {
+                  "type": "string"
+                },
+                "joinBy": {
+                  "type": "string"
+                },
+                "joinedAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "readyAt": {
+                  "description": "When their days are up",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "payments": {
+                  "description": "The payments they make first, where that is asked",
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "capped": {
+                  "type": "boolean",
+                  "description": "They joined, but the most in 12 months was given already"
+                },
+                "reward": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "given": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "state": {
+                          "type": "string",
+                          "enum": [
+                            "waiting",
+                            "done",
+                            "taken_back",
+                            "let_go"
+                          ],
+                          "description": "waiting: not used yet; let_go: there was no plan to add it to"
+                        },
+                        "at": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "what": {
+                          "type": "string",
+                          "enum": [
+                            "credit",
+                            "off",
+                            "free",
+                            "words",
+                            "visit"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "state",
+                        "at",
+                        "what"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "personId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "state",
+                "usedAt",
+                "joinBy",
+                "joinedAt",
+                "readyAt",
+                "payments",
+                "capped",
+                "reward",
+                "given",
+                "personId"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "broughtBy": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "name"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "milestones": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "unit": {
+                  "type": "string",
+                  "enum": [
+                    "visits",
+                    "years"
+                  ]
+                },
+                "reached": {
+                  "type": "number"
+                },
+                "at": {
+                  "type": "string"
+                },
+                "shoutOut": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "unit",
+                "reached",
+                "at",
+                "shoutOut"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "rewards": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "why": {
+                  "type": "string",
+                  "enum": [
+                    "friend",
+                    "joined",
+                    "milestone"
+                  ]
+                },
+                "what": {
+                  "type": "string",
+                  "enum": [
+                    "credit",
+                    "off",
+                    "free",
+                    "words",
+                    "visit"
+                  ]
+                },
+                "words": {
+                  "type": "string",
+                  "description": "What it is: $30.00 off your next payment, 4 free weeks"
+                },
+                "state": {
+                  "type": "string",
+                  "enum": [
+                    "waiting",
+                    "done",
+                    "taken_back",
+                    "let_go"
+                  ],
+                  "description": "waiting: not used yet; let_go: there was no plan to add it to"
+                },
+                "at": {
+                  "type": "string"
+                },
+                "doneAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "friend": {
+                  "description": "The first name of the friend it is for",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "milestone": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "unit": {
+                          "type": "string",
+                          "enum": [
+                            "visits",
+                            "years"
+                          ]
+                        },
+                        "reached": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "unit",
+                        "reached"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "left": {
+                  "description": "Money off still to come off, minor units",
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "movedTo": {
+                  "description": "The day free time moves their payment to",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "takenWhy": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "mayTakeBack": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "id",
+                "why",
+                "what",
+                "words",
+                "state",
+                "at",
+                "doneAt",
+                "friend",
+                "milestone",
+                "left",
+                "movedTo",
+                "takenWhy",
+                "mayTakeBack"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "friends",
+          "broughtBy",
+          "milestones",
+          "rewards"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
+      "name": "reward.settings",
+      "description": "What the business gives: for bringing a friend (what each gets, how long the friend stays first, which plans count, the most in 12 months), a visit a customer can give away, milestones by visits or years, and perks from other businesses. All off until set. choices names the plans, passes and locations there are. Read-only.",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "friends": {
+            "type": "object",
+            "properties": {
+              "on": {
+                "type": "boolean"
+              },
+              "member": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "what": {
+                        "type": "string",
+                        "const": "nothing"
+                      }
+                    },
+                    "required": [
+                      "what"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "what": {
+                        "type": "string",
+                        "const": "off"
+                      },
+                      "amount": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 100000,
+                        "description": "Off their next payment"
+                      }
+                    },
+                    "required": [
+                      "what",
+                      "amount"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "what": {
+                        "type": "string",
+                        "const": "credit"
+                      },
+                      "amount": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 100000,
+                        "description": "Credit"
+                      }
+                    },
+                    "required": [
+                      "what",
+                      "amount"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "what": {
+                        "type": "string",
+                        "const": "free"
+                      },
+                      "count": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 26
+                      },
+                      "unit": {
+                        "type": "string",
+                        "enum": [
+                          "week",
+                          "month",
+                          "payment"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "what",
+                      "count",
+                      "unit"
+                    ],
+                    "additionalProperties": false
+                  }
+                ],
+                "description": "What who sent the link gets"
+              },
+              "friend": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "what": {
+                        "type": "string",
+                        "const": "nothing"
+                      }
+                    },
+                    "required": [
+                      "what"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "what": {
+                        "type": "string",
+                        "const": "off"
+                      },
+                      "amount": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 100000,
+                        "description": "Off their next payment"
+                      }
+                    },
+                    "required": [
+                      "what",
+                      "amount"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "what": {
+                        "type": "string",
+                        "const": "credit"
+                      },
+                      "amount": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 100000,
+                        "description": "Credit"
+                      }
+                    },
+                    "required": [
+                      "what",
+                      "amount"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "what": {
+                        "type": "string",
+                        "const": "free"
+                      },
+                      "count": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 26
+                      },
+                      "unit": {
+                        "type": "string",
+                        "enum": [
+                          "week",
+                          "month",
+                          "payment"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "what",
+                      "count",
+                      "unit"
+                    ],
+                    "additionalProperties": false
+                  }
+                ],
+                "description": "What the friend gets"
+              },
+              "stay": {
+                "type": "object",
+                "properties": {
+                  "unit": {
+                    "type": "string",
+                    "enum": [
+                      "days",
+                      "payments"
+                    ]
+                  },
+                  "count": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 365
+                  }
+                },
+                "required": [
+                  "unit",
+                  "count"
+                ],
+                "additionalProperties": false,
+                "description": "How long the friend stays, or how many payments they make, first"
+              },
+              "plans": {
+                "anyOf": [
+                  {
+                    "maxItems": 200,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 3,
+                      "maxLength": 200
+                    }
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "The plans that count (object:id); null: every plan paid for again and again"
+              },
+              "most": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 100
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Most in 12 months; null: any"
+              },
+              "joinWithin": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 365,
+                "description": "Days to join after using the link"
+              }
+            },
+            "required": [
+              "on",
+              "member",
+              "friend",
+              "stay",
+              "plans",
+              "most",
+              "joinWithin"
+            ],
+            "additionalProperties": false
+          },
+          "visit": {
+            "type": "object",
+            "properties": {
+              "pass": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 200
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "The pass a friend is given; null: off"
+              },
+              "every": {
+                "type": "string",
+                "enum": [
+                  "month",
+                  "once"
+                ]
+              },
+              "days": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 90,
+                "description": "Days until the link runs out"
+              }
+            },
+            "required": [
+              "pass",
+              "every",
+              "days"
+            ],
+            "additionalProperties": false,
+            "description": "A visit to give away"
+          },
+          "milestonesOn": {
+            "type": "boolean"
+          },
+          "milestones": {
+            "maxItems": 40,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9_-]{1,40}$"
+                },
+                "unit": {
+                  "type": "string",
+                  "enum": [
+                    "visits",
+                    "years"
+                  ]
+                },
+                "at": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 10000
+                },
+                "shoutOut": {
+                  "type": "boolean",
+                  "description": "Post it, for whoever said yes to shout-outs"
+                },
+                "give": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "what": {
+                          "type": "string",
+                          "const": "nothing"
+                        }
+                      },
+                      "required": [
+                        "what"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "what": {
+                          "type": "string",
+                          "const": "credit"
+                        },
+                        "amount": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 100000
+                        },
+                        "months": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 36,
+                          "description": "Months until it runs out"
+                        }
+                      },
+                      "required": [
+                        "what",
+                        "amount",
+                        "months"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "what": {
+                          "type": "string",
+                          "const": "visit"
+                        }
+                      },
+                      "required": [
+                        "what"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "what": {
+                          "type": "string",
+                          "const": "words"
+                        },
+                        "words": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 80
+                        }
+                      },
+                      "required": [
+                        "what",
+                        "words"
+                      ],
+                      "additionalProperties": false
+                    }
+                  ],
+                  "description": "nothing; credit that runs out; visit: one to give a friend; words: a gift by hand"
+                }
+              },
+              "required": [
+                "id",
+                "unit",
+                "at",
+                "shoutOut",
+                "give"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "perks": {
+            "maxItems": 100,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9_-]{1,40}$"
+                },
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 60,
+                  "description": "The business that gives it"
+                },
+                "words": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 120,
+                  "description": "The offer: 10% off coffee"
+                },
+                "code": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 40
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "null: they show the screen"
+                },
+                "picture": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "maxLength": 64
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "A picture from the library (med_…)"
+                },
+                "plans": {
+                  "maxItems": 200,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 200
+                  },
+                  "description": "Only these plans; empty: any"
+                },
+                "locations": {
+                  "maxItems": 200,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "maxLength": 64
+                  },
+                  "description": "Only home here; empty: anywhere"
+                },
+                "months": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 120,
+                  "description": "After this many months as a customer"
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "words",
+                "code",
+                "picture",
+                "plans",
+                "locations",
+                "months"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "words": {
+            "type": "string",
+            "description": "What a customer reads of what both get for a friend"
+          },
+          "currency": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "choices": {
+            "type": "object",
+            "properties": {
+              "plans": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "plan": {
+                      "type": "string",
+                      "description": "object:id"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "kind": {
+                      "type": "string",
+                      "description": "Its kind's word"
+                    },
+                    "pass": {
+                      "type": "boolean",
+                      "description": "Bought once: a pass, not a plan paid for again and again"
+                    }
+                  },
+                  "required": [
+                    "plan",
+                    "name",
+                    "kind",
+                    "pass"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "locations": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": [
+              "plans",
+              "locations"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "friends",
+          "visit",
+          "milestonesOn",
+          "milestones",
+          "perks",
+          "words",
+          "currency",
+          "choices"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
+      "name": "reward.step",
+      "description": "Platform use only (the minute cron, as the host): move one friend, one reward or one milestone a step on. moved is false when there is nothing to do yet.",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "friend"
+              },
+              "id": {
+                "type": "string",
+                "maxLength": 64
+              }
+            },
+            "required": [
+              "kind",
+              "id"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "reward"
+              },
+              "id": {
+                "type": "string",
+                "maxLength": 64
+              }
+            },
+            "required": [
+              "kind",
+              "id"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "off"
+              },
+              "id": {
+                "type": "string",
+                "maxLength": 64,
+                "description": "Money off a payment that won't come (pof_…)"
+              }
+            },
+            "required": [
+              "kind",
+              "id"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "milestone"
+              },
+              "personId": {
+                "type": "string",
+                "maxLength": 64
+              },
+              "unit": {
+                "type": "string",
+                "enum": [
+                  "visits",
+                  "years"
+                ]
+              },
+              "reached": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              },
+              "at": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "personId",
+              "unit",
+              "reached",
+              "at"
+            ],
+            "additionalProperties": false
+          }
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "moved": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "moved"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "reward.list",
+        "reward.settings"
+      ]
+    },
+    {
+      "name": "reward.takeBack",
+      "description": "Take back a reward somebody was given, with a reason kept for staff: one that is not used yet, or as much credit as they have not spent. Refused once it is on a payment. Only a person can do this.",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The reward (rwd_…)"
+          },
+          "why": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300,
+            "description": "Why, for staff. The person never sees it"
+          }
+        },
+        "required": [
+          "id",
+          "why"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "reward.list",
+        "reward.settings"
+      ]
+    },
+    {
+      "name": "reward.updateSettings",
+      "description": "Change what the business gives (reward.settings): only the parts named, each given whole. A friend who has used a link already keeps what they were promised, and milestones count from the day they are turned on. Admins, and only a person: never the assistant, an MCP client or code.",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "friends": {
+            "type": "object",
+            "properties": {
+              "on": {
+                "type": "boolean"
+              },
+              "member": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "what": {
+                        "type": "string",
+                        "const": "nothing"
+                      }
+                    },
+                    "required": [
+                      "what"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "what": {
+                        "type": "string",
+                        "const": "off"
+                      },
+                      "amount": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 100000,
+                        "description": "Off their next payment"
+                      }
+                    },
+                    "required": [
+                      "what",
+                      "amount"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "what": {
+                        "type": "string",
+                        "const": "credit"
+                      },
+                      "amount": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 100000,
+                        "description": "Credit"
+                      }
+                    },
+                    "required": [
+                      "what",
+                      "amount"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "what": {
+                        "type": "string",
+                        "const": "free"
+                      },
+                      "count": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 26
+                      },
+                      "unit": {
+                        "type": "string",
+                        "enum": [
+                          "week",
+                          "month",
+                          "payment"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "what",
+                      "count",
+                      "unit"
+                    ],
+                    "additionalProperties": false
+                  }
+                ],
+                "description": "What who sent the link gets"
+              },
+              "friend": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "what": {
+                        "type": "string",
+                        "const": "nothing"
+                      }
+                    },
+                    "required": [
+                      "what"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "what": {
+                        "type": "string",
+                        "const": "off"
+                      },
+                      "amount": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 100000,
+                        "description": "Off their next payment"
+                      }
+                    },
+                    "required": [
+                      "what",
+                      "amount"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "what": {
+                        "type": "string",
+                        "const": "credit"
+                      },
+                      "amount": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 100000,
+                        "description": "Credit"
+                      }
+                    },
+                    "required": [
+                      "what",
+                      "amount"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "what": {
+                        "type": "string",
+                        "const": "free"
+                      },
+                      "count": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 26
+                      },
+                      "unit": {
+                        "type": "string",
+                        "enum": [
+                          "week",
+                          "month",
+                          "payment"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "what",
+                      "count",
+                      "unit"
+                    ],
+                    "additionalProperties": false
+                  }
+                ],
+                "description": "What the friend gets"
+              },
+              "stay": {
+                "type": "object",
+                "properties": {
+                  "unit": {
+                    "type": "string",
+                    "enum": [
+                      "days",
+                      "payments"
+                    ]
+                  },
+                  "count": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 365
+                  }
+                },
+                "required": [
+                  "unit",
+                  "count"
+                ],
+                "additionalProperties": false,
+                "description": "How long the friend stays, or how many payments they make, first"
+              },
+              "plans": {
+                "anyOf": [
+                  {
+                    "maxItems": 200,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 3,
+                      "maxLength": 200
+                    }
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "The plans that count (object:id); null: every plan paid for again and again"
+              },
+              "most": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 100
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Most in 12 months; null: any"
+              },
+              "joinWithin": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 365,
+                "description": "Days to join after using the link"
+              }
+            },
+            "required": [
+              "on",
+              "member",
+              "friend",
+              "stay",
+              "plans",
+              "most",
+              "joinWithin"
+            ],
+            "additionalProperties": false
+          },
+          "visit": {
+            "type": "object",
+            "properties": {
+              "pass": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 200
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "The pass a friend is given; null: off"
+              },
+              "every": {
+                "type": "string",
+                "enum": [
+                  "month",
+                  "once"
+                ]
+              },
+              "days": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 90,
+                "description": "Days until the link runs out"
+              }
+            },
+            "required": [
+              "pass",
+              "every",
+              "days"
+            ],
+            "additionalProperties": false,
+            "description": "A visit to give away"
+          },
+          "milestonesOn": {
+            "type": "boolean"
+          },
+          "milestones": {
+            "maxItems": 40,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9_-]{1,40}$"
+                },
+                "unit": {
+                  "type": "string",
+                  "enum": [
+                    "visits",
+                    "years"
+                  ]
+                },
+                "at": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 10000
+                },
+                "shoutOut": {
+                  "type": "boolean",
+                  "description": "Post it, for whoever said yes to shout-outs"
+                },
+                "give": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "what": {
+                          "type": "string",
+                          "const": "nothing"
+                        }
+                      },
+                      "required": [
+                        "what"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "what": {
+                          "type": "string",
+                          "const": "credit"
+                        },
+                        "amount": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 100000
+                        },
+                        "months": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 36,
+                          "description": "Months until it runs out"
+                        }
+                      },
+                      "required": [
+                        "what",
+                        "amount",
+                        "months"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "what": {
+                          "type": "string",
+                          "const": "visit"
+                        }
+                      },
+                      "required": [
+                        "what"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "what": {
+                          "type": "string",
+                          "const": "words"
+                        },
+                        "words": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 80
+                        }
+                      },
+                      "required": [
+                        "what",
+                        "words"
+                      ],
+                      "additionalProperties": false
+                    }
+                  ],
+                  "description": "nothing; credit that runs out; visit: one to give a friend; words: a gift by hand"
+                }
+              },
+              "required": [
+                "id",
+                "unit",
+                "at",
+                "shoutOut",
+                "give"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "perks": {
+            "maxItems": 100,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9_-]{1,40}$"
+                },
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 60,
+                  "description": "The business that gives it"
+                },
+                "words": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 120,
+                  "description": "The offer: 10% off coffee"
+                },
+                "code": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 40
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "null: they show the screen"
+                },
+                "picture": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "maxLength": 64
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "A picture from the library (med_…)"
+                },
+                "plans": {
+                  "maxItems": 200,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 200
+                  },
+                  "description": "Only these plans; empty: any"
+                },
+                "locations": {
+                  "maxItems": 200,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "maxLength": 64
+                  },
+                  "description": "Only home here; empty: anywhere"
+                },
+                "months": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 120,
+                  "description": "After this many months as a customer"
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "words",
+                "code",
+                "picture",
+                "plans",
+                "locations",
+                "months"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "friends": {
+            "type": "object",
+            "properties": {
+              "on": {
+                "type": "boolean"
+              },
+              "member": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "what": {
+                        "type": "string",
+                        "const": "nothing"
+                      }
+                    },
+                    "required": [
+                      "what"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "what": {
+                        "type": "string",
+                        "const": "off"
+                      },
+                      "amount": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 100000,
+                        "description": "Off their next payment"
+                      }
+                    },
+                    "required": [
+                      "what",
+                      "amount"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "what": {
+                        "type": "string",
+                        "const": "credit"
+                      },
+                      "amount": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 100000,
+                        "description": "Credit"
+                      }
+                    },
+                    "required": [
+                      "what",
+                      "amount"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "what": {
+                        "type": "string",
+                        "const": "free"
+                      },
+                      "count": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 26
+                      },
+                      "unit": {
+                        "type": "string",
+                        "enum": [
+                          "week",
+                          "month",
+                          "payment"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "what",
+                      "count",
+                      "unit"
+                    ],
+                    "additionalProperties": false
+                  }
+                ],
+                "description": "What who sent the link gets"
+              },
+              "friend": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "what": {
+                        "type": "string",
+                        "const": "nothing"
+                      }
+                    },
+                    "required": [
+                      "what"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "what": {
+                        "type": "string",
+                        "const": "off"
+                      },
+                      "amount": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 100000,
+                        "description": "Off their next payment"
+                      }
+                    },
+                    "required": [
+                      "what",
+                      "amount"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "what": {
+                        "type": "string",
+                        "const": "credit"
+                      },
+                      "amount": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 100000,
+                        "description": "Credit"
+                      }
+                    },
+                    "required": [
+                      "what",
+                      "amount"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "what": {
+                        "type": "string",
+                        "const": "free"
+                      },
+                      "count": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 26
+                      },
+                      "unit": {
+                        "type": "string",
+                        "enum": [
+                          "week",
+                          "month",
+                          "payment"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "what",
+                      "count",
+                      "unit"
+                    ],
+                    "additionalProperties": false
+                  }
+                ],
+                "description": "What the friend gets"
+              },
+              "stay": {
+                "type": "object",
+                "properties": {
+                  "unit": {
+                    "type": "string",
+                    "enum": [
+                      "days",
+                      "payments"
+                    ]
+                  },
+                  "count": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 365
+                  }
+                },
+                "required": [
+                  "unit",
+                  "count"
+                ],
+                "additionalProperties": false,
+                "description": "How long the friend stays, or how many payments they make, first"
+              },
+              "plans": {
+                "anyOf": [
+                  {
+                    "maxItems": 200,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 3,
+                      "maxLength": 200
+                    }
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "The plans that count (object:id); null: every plan paid for again and again"
+              },
+              "most": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 100
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Most in 12 months; null: any"
+              },
+              "joinWithin": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 365,
+                "description": "Days to join after using the link"
+              }
+            },
+            "required": [
+              "on",
+              "member",
+              "friend",
+              "stay",
+              "plans",
+              "most",
+              "joinWithin"
+            ],
+            "additionalProperties": false
+          },
+          "visit": {
+            "type": "object",
+            "properties": {
+              "pass": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 200
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "The pass a friend is given; null: off"
+              },
+              "every": {
+                "type": "string",
+                "enum": [
+                  "month",
+                  "once"
+                ]
+              },
+              "days": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 90,
+                "description": "Days until the link runs out"
+              }
+            },
+            "required": [
+              "pass",
+              "every",
+              "days"
+            ],
+            "additionalProperties": false,
+            "description": "A visit to give away"
+          },
+          "milestonesOn": {
+            "type": "boolean"
+          },
+          "milestones": {
+            "maxItems": 40,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9_-]{1,40}$"
+                },
+                "unit": {
+                  "type": "string",
+                  "enum": [
+                    "visits",
+                    "years"
+                  ]
+                },
+                "at": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 10000
+                },
+                "shoutOut": {
+                  "type": "boolean",
+                  "description": "Post it, for whoever said yes to shout-outs"
+                },
+                "give": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "what": {
+                          "type": "string",
+                          "const": "nothing"
+                        }
+                      },
+                      "required": [
+                        "what"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "what": {
+                          "type": "string",
+                          "const": "credit"
+                        },
+                        "amount": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 100000
+                        },
+                        "months": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 36,
+                          "description": "Months until it runs out"
+                        }
+                      },
+                      "required": [
+                        "what",
+                        "amount",
+                        "months"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "what": {
+                          "type": "string",
+                          "const": "visit"
+                        }
+                      },
+                      "required": [
+                        "what"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "what": {
+                          "type": "string",
+                          "const": "words"
+                        },
+                        "words": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 80
+                        }
+                      },
+                      "required": [
+                        "what",
+                        "words"
+                      ],
+                      "additionalProperties": false
+                    }
+                  ],
+                  "description": "nothing; credit that runs out; visit: one to give a friend; words: a gift by hand"
+                }
+              },
+              "required": [
+                "id",
+                "unit",
+                "at",
+                "shoutOut",
+                "give"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "perks": {
+            "maxItems": 100,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9_-]{1,40}$"
+                },
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 60,
+                  "description": "The business that gives it"
+                },
+                "words": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 120,
+                  "description": "The offer: 10% off coffee"
+                },
+                "code": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 40
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "null: they show the screen"
+                },
+                "picture": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "maxLength": 64
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "A picture from the library (med_…)"
+                },
+                "plans": {
+                  "maxItems": 200,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 200
+                  },
+                  "description": "Only these plans; empty: any"
+                },
+                "locations": {
+                  "maxItems": 200,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "maxLength": 64
+                  },
+                  "description": "Only home here; empty: anywhere"
+                },
+                "months": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 120,
+                  "description": "After this many months as a customer"
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "words",
+                "code",
+                "picture",
+                "plans",
+                "locations",
+                "months"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "friends",
+          "visit",
+          "milestonesOn",
+          "milestones",
+          "perks"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "reward.list",
+        "reward.settings"
+      ]
     },
     {
       "name": "routine.backtest",
@@ -168135,12 +170549,20 @@
                     "owes": {
                       "type": "boolean",
                       "description": "They owe the business money"
+                    },
+                    "visits": {
+                      "description": "The milestone this visit is: their 100th; null: none",
+                      "type": [
+                        "number",
+                        "null"
+                      ]
                     }
                   },
                   "required": [
                     "firstTime",
                     "birthday",
-                    "owes"
+                    "owes",
+                    "visits"
                   ],
                   "additionalProperties": false,
                   "description": "What staff want to know as somebody walks in"
@@ -186981,12 +189403,20 @@
                     "owes": {
                       "type": "boolean",
                       "description": "They owe the business money"
+                    },
+                    "visits": {
+                      "description": "The milestone this visit is: their 100th; null: none",
+                      "type": [
+                        "number",
+                        "null"
+                      ]
                     }
                   },
                   "required": [
                     "firstTime",
                     "birthday",
-                    "owes"
+                    "owes",
+                    "visits"
                   ],
                   "additionalProperties": false,
                   "description": "What staff want to know as somebody walks in"

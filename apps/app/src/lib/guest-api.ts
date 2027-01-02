@@ -226,3 +226,22 @@ export function guestComing({ data }: { data: CoreInput<"guest.visit.confirm"> }
 export function guestDoorCode({ data }: { data: { id: string; token: string } }) {
   return op<CoreOutput<"guest.visit.code">>("guest.visit.code", data);
 }
+
+// --- A friend of a member, from the member's link (stage 189, ADRs 2490 and 2492) -------------------
+
+export type FriendPage = CoreOutput<"friend.page">;
+
+/** Who sent the link, and what it gives: for joining, or a free visit (friend.page). */
+export function friendPage({ data }: { data: { code: string } }) {
+  return op<FriendPage>("friend.page", data);
+}
+
+/** Leaves who they are, so that joining later counts for both (friend.join). */
+export function friendJoin({ data }: { data: CoreInput<"friend.join"> }) {
+  return op<CoreOutput<"friend.join">>("friend.join", data);
+}
+
+/** Takes the free visit the link gives (friend.visit). */
+export function friendVisit({ data }: { data: CoreInput<"friend.visit"> }) {
+  return op<CoreOutput<"friend.visit">>("friend.visit", data);
+}

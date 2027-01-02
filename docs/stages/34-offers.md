@@ -156,8 +156,8 @@ module (the till): whichever is built first builds it once, to this design.
 - **Step 8** — superseded — by stage 155 — Gift cards and account credit. Built there without
   waiting for step 7 (vouchers for a named thing): amended 2026-12-25, ADRs 2150 to 2154.
 
-- **Step 9** — not built — needs: step 4, step 7 — Referrals (money-off-next-payment rewards also
-  after step 6).
+- **Step 9** — superseded — by stage 189 — Referrals. Built there without a scheme object: one setting, a link
+  for each member, and the reward on the next payment (ADRs 2490 and 2491). Noted 2026-12-31.
 
 - **Step 10** — not built — needs: step 4 — Blocks and screens, e2e, the site; free postage over
   an amount once stage 37's delivery (stage 37 step 3) is built.

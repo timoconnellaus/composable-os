@@ -343,6 +343,42 @@
       }
     },
     {
+      "name": "friend.join",
+      "audiences": ["staff", "customer", "public"],
+      "risk": "write",
+      "hostInternal": true,
+      "perAddress": {
+        "tier": "write",
+        "perCaller": {
+          "by": "email"
+        },
+        "addressCounts": "invalid"
+      }
+    },
+    {
+      "name": "friend.page",
+      "audiences": ["staff", "customer", "public"],
+      "risk": "read",
+      "hostInternal": true,
+      "perAddress": {
+        "tier": "read",
+        "addressCounts": "invalid"
+      }
+    },
+    {
+      "name": "friend.visit",
+      "audiences": ["staff", "customer", "public"],
+      "risk": "write",
+      "hostInternal": true,
+      "perAddress": {
+        "tier": "write",
+        "perCaller": {
+          "by": "email"
+        },
+        "addressCounts": "invalid"
+      }
+    },
+    {
       "name": "giftCard.add",
       "audiences": ["staff", "customer"],
       "risk": "write",
@@ -814,6 +850,30 @@
       "hostInternal": true
     },
     {
+      "name": "me.friends",
+      "audiences": ["customer"],
+      "risk": "read",
+      "hostInternal": true
+    },
+    {
+      "name": "me.friends.link",
+      "audiences": ["customer"],
+      "risk": "write",
+      "hostInternal": true
+    },
+    {
+      "name": "me.friends.use",
+      "audiences": ["customer"],
+      "risk": "write",
+      "hostInternal": true
+    },
+    {
+      "name": "me.friends.visit",
+      "audiences": ["customer"],
+      "risk": "write",
+      "hostInternal": true
+    },
+    {
       "name": "me.get",
       "audiences": ["customer"],
       "risk": "read"
@@ -909,6 +969,18 @@
       "hostInternal": true
     },
     {
+      "name": "me.perks",
+      "audiences": ["customer"],
+      "risk": "read",
+      "hostInternal": true
+    },
+    {
+      "name": "me.perks.code",
+      "audiences": ["customer"],
+      "risk": "write",
+      "hostInternal": true
+    },
+    {
       "name": "me.phone.alerts",
       "audiences": ["customer"],
       "risk": "read",
@@ -976,6 +1048,18 @@
     },
     {
       "name": "me.proof.send",
+      "audiences": ["customer"],
+      "risk": "write",
+      "hostInternal": true
+    },
+    {
+      "name": "me.rewards",
+      "audiences": ["customer"],
+      "risk": "read",
+      "hostInternal": true
+    },
+    {
+      "name": "me.rewards.seen",
       "audiences": ["customer"],
       "risk": "write",
       "hostInternal": true

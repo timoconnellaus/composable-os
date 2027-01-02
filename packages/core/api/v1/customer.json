@@ -2954,6 +2954,265 @@
       "invalidates": []
     },
     {
+      "name": "friend.join",
+      "description": "Leave your first name and email from a customer's link, so that joining later counts for you both. The answer is the same for everybody: an email to that address says what is true.",
+      "risk": "write",
+      "audiences": [
+        "customer"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40,
+            "description": "The code in the link"
+          },
+          "firstName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60
+          },
+          "email": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 200
+          },
+          "mobile": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 40,
+                "pattern": "^\\+?[\\d\\s().-]{6,}$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "code",
+          "firstName",
+          "email"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "sent": {
+            "type": "boolean",
+            "const": true
+          }
+        },
+        "required": [
+          "sent"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "friend.page"
+      ]
+    },
+    {
+      "name": "friend.page",
+      "description": "The page a friend opens from a customer's link: the first name of who sent it, the business, and what it gives. Either for joining, or a free visit of their own. A wrong code is not found. Read-only.",
+      "risk": "read",
+      "audiences": [
+        "customer"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40,
+            "description": "The code in the link"
+          }
+        },
+        "required": [
+          "code"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "business": {
+            "type": "string"
+          },
+          "member": {
+            "description": "The first name of who sent it",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "join": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "words": {
+                    "type": "string",
+                    "description": "You both get $30.00 off your next payment."
+                  },
+                  "stay": {
+                    "type": "object",
+                    "properties": {
+                      "unit": {
+                        "type": "string",
+                        "enum": [
+                          "days",
+                          "payments"
+                        ]
+                      },
+                      "count": {
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "unit",
+                      "count"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "joinWithin": {
+                    "type": "number",
+                    "description": "Days to join after using the link"
+                  }
+                },
+                "required": [
+                  "words",
+                  "stay",
+                  "joinWithin"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What joining through it gives; null when that is off"
+          },
+          "visit": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "title": {
+                    "type": "string"
+                  },
+                  "until": {
+                    "type": "string"
+                  },
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "open",
+                      "used",
+                      "over"
+                    ]
+                  }
+                },
+                "required": [
+                  "title",
+                  "until",
+                  "state"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "business",
+          "member",
+          "join",
+          "visit"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
+      "name": "friend.visit",
+      "description": "Take the free visit a customer's link gives, for somebody who has not been before: it goes on a record of your own, and an email says how to use it. Under 18, a parent or guardian arranges it at the desk.",
+      "risk": "write",
+      "audiences": [
+        "customer"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40,
+            "description": "The code in the link"
+          },
+          "firstName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60
+          },
+          "lastName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60
+          },
+          "email": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 200
+          },
+          "mobile": {
+            "type": "string",
+            "maxLength": 40,
+            "pattern": "^\\+?[\\d\\s().-]{6,}$"
+          },
+          "birthDate": {
+            "type": "string",
+            "description": "A date of birth, YYYY-MM-DD"
+          }
+        },
+        "required": [
+          "code",
+          "firstName",
+          "lastName",
+          "email",
+          "mobile",
+          "birthDate"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "given": {
+            "type": "boolean",
+            "const": true
+          }
+        },
+        "required": [
+          "given"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "friend.page"
+      ]
+    },
+    {
       "name": "giftCard.add",
       "description": "Add what is left on a gift card to someone's credit, by its code: a signed-in customer's own, or a child's they act for (forPersonId); staff name the person. A card is added once. It keeps the date it had to run out. A code that doesn't work has one answer, rule gift_code_not_valid, whatever the reason. Returns what was added.",
       "risk": "write",
@@ -5059,6 +5318,7 @@
         "me.family.statement",
         "me.family.tooOldOptions",
         "me.family.view",
+        "me.friends",
         "me.get",
         "me.getIn",
         "me.guests",
@@ -5068,10 +5328,12 @@
         "me.location.get",
         "me.may",
         "me.notices.list",
+        "me.perks",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
         "me.proof.list",
+        "me.rewards",
         "me.sessions.list",
         "me.warnings",
         "my.get",
@@ -5307,6 +5569,7 @@
         "me.family.statement",
         "me.family.tooOldOptions",
         "me.family.view",
+        "me.friends",
         "me.get",
         "me.getIn",
         "me.guests",
@@ -5316,10 +5579,12 @@
         "me.location.get",
         "me.may",
         "me.notices.list",
+        "me.perks",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
         "me.proof.list",
+        "me.rewards",
         "me.sessions.list",
         "me.warnings",
         "my.get",
@@ -5521,6 +5786,7 @@
         "me.family.statement",
         "me.family.tooOldOptions",
         "me.family.view",
+        "me.friends",
         "me.get",
         "me.getIn",
         "me.guests",
@@ -5530,10 +5796,12 @@
         "me.location.get",
         "me.may",
         "me.notices.list",
+        "me.perks",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
         "me.proof.list",
+        "me.rewards",
         "me.sessions.list",
         "me.warnings",
         "my.get",
@@ -7004,6 +7272,7 @@
         "me.family.statement",
         "me.family.tooOldOptions",
         "me.family.view",
+        "me.friends",
         "me.get",
         "me.getIn",
         "me.guests",
@@ -7013,10 +7282,12 @@
         "me.location.get",
         "me.may",
         "me.notices.list",
+        "me.perks",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
         "me.proof.list",
+        "me.rewards",
         "me.sessions.list",
         "me.warnings",
         "my.get",
@@ -7186,6 +7457,7 @@
         "me.family.statement",
         "me.family.tooOldOptions",
         "me.family.view",
+        "me.friends",
         "me.get",
         "me.getIn",
         "me.guests",
@@ -7195,10 +7467,12 @@
         "me.location.get",
         "me.may",
         "me.notices.list",
+        "me.perks",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
         "me.proof.list",
+        "me.rewards",
         "me.sessions.list",
         "me.warnings",
         "my.get",
@@ -7452,6 +7726,7 @@
         "me.family.statement",
         "me.family.tooOldOptions",
         "me.family.view",
+        "me.friends",
         "me.get",
         "me.getIn",
         "me.guests",
@@ -7461,10 +7736,12 @@
         "me.location.get",
         "me.may",
         "me.notices.list",
+        "me.perks",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
         "me.proof.list",
+        "me.rewards",
         "me.sessions.list",
         "me.warnings",
         "my.get",
@@ -7520,6 +7797,7 @@
         "me.family.statement",
         "me.family.tooOldOptions",
         "me.family.view",
+        "me.friends",
         "me.get",
         "me.getIn",
         "me.guests",
@@ -7529,10 +7807,12 @@
         "me.location.get",
         "me.may",
         "me.notices.list",
+        "me.perks",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
         "me.proof.list",
+        "me.rewards",
         "me.sessions.list",
         "me.warnings",
         "my.get",
@@ -7842,6 +8122,7 @@
         "me.family.statement",
         "me.family.tooOldOptions",
         "me.family.view",
+        "me.friends",
         "me.get",
         "me.getIn",
         "me.guests",
@@ -7851,10 +8132,12 @@
         "me.location.get",
         "me.may",
         "me.notices.list",
+        "me.perks",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
         "me.proof.list",
+        "me.rewards",
         "me.sessions.list",
         "me.warnings",
         "my.get",
@@ -8142,6 +8425,7 @@
         "me.family.statement",
         "me.family.tooOldOptions",
         "me.family.view",
+        "me.friends",
         "me.get",
         "me.getIn",
         "me.guests",
@@ -8151,10 +8435,12 @@
         "me.location.get",
         "me.may",
         "me.notices.list",
+        "me.perks",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
         "me.proof.list",
+        "me.rewards",
         "me.sessions.list",
         "me.warnings",
         "my.get",
@@ -8404,6 +8690,7 @@
         "me.family.statement",
         "me.family.tooOldOptions",
         "me.family.view",
+        "me.friends",
         "me.get",
         "me.getIn",
         "me.guests",
@@ -8413,10 +8700,12 @@
         "me.location.get",
         "me.may",
         "me.notices.list",
+        "me.perks",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
         "me.proof.list",
+        "me.rewards",
         "me.sessions.list",
         "me.warnings",
         "my.get",
@@ -8755,6 +9044,7 @@
         "me.family.statement",
         "me.family.tooOldOptions",
         "me.family.view",
+        "me.friends",
         "me.get",
         "me.getIn",
         "me.guests",
@@ -8764,10 +9054,12 @@
         "me.location.get",
         "me.may",
         "me.notices.list",
+        "me.perks",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
         "me.proof.list",
+        "me.rewards",
         "me.sessions.list",
         "me.warnings",
         "my.get",
@@ -9260,6 +9552,7 @@
         "me.family.statement",
         "me.family.tooOldOptions",
         "me.family.view",
+        "me.friends",
         "me.get",
         "me.getIn",
         "me.guests",
@@ -9269,10 +9562,12 @@
         "me.location.get",
         "me.may",
         "me.notices.list",
+        "me.perks",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
         "me.proof.list",
+        "me.rewards",
         "me.sessions.list",
         "me.warnings",
         "my.get",
@@ -9438,6 +9733,7 @@
         "me.family.statement",
         "me.family.tooOldOptions",
         "me.family.view",
+        "me.friends",
         "me.get",
         "me.getIn",
         "me.guests",
@@ -9447,10 +9743,12 @@
         "me.location.get",
         "me.may",
         "me.notices.list",
+        "me.perks",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
         "me.proof.list",
+        "me.rewards",
         "me.sessions.list",
         "me.warnings",
         "my.get",
@@ -9518,6 +9816,7 @@
         "me.family.statement",
         "me.family.tooOldOptions",
         "me.family.view",
+        "me.friends",
         "me.get",
         "me.getIn",
         "me.guests",
@@ -9527,10 +9826,12 @@
         "me.location.get",
         "me.may",
         "me.notices.list",
+        "me.perks",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
         "me.proof.list",
+        "me.rewards",
         "me.sessions.list",
         "me.warnings",
         "my.get",
@@ -9598,6 +9899,7 @@
         "me.family.statement",
         "me.family.tooOldOptions",
         "me.family.view",
+        "me.friends",
         "me.get",
         "me.getIn",
         "me.guests",
@@ -9607,10 +9909,12 @@
         "me.location.get",
         "me.may",
         "me.notices.list",
+        "me.perks",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
         "me.proof.list",
+        "me.rewards",
         "me.sessions.list",
         "me.warnings",
         "my.get",
@@ -9784,6 +10088,7 @@
         "me.family.statement",
         "me.family.tooOldOptions",
         "me.family.view",
+        "me.friends",
         "me.get",
         "me.getIn",
         "me.guests",
@@ -9793,10 +10098,12 @@
         "me.location.get",
         "me.may",
         "me.notices.list",
+        "me.perks",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
         "me.proof.list",
+        "me.rewards",
         "me.sessions.list",
         "me.warnings",
         "my.get",
@@ -9881,6 +10188,7 @@
         "me.family.statement",
         "me.family.tooOldOptions",
         "me.family.view",
+        "me.friends",
         "me.get",
         "me.getIn",
         "me.guests",
@@ -9890,10 +10198,12 @@
         "me.location.get",
         "me.may",
         "me.notices.list",
+        "me.perks",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
         "me.proof.list",
+        "me.rewards",
         "me.sessions.list",
         "me.warnings",
         "my.get",
@@ -9959,6 +10269,7 @@
         "me.family.statement",
         "me.family.tooOldOptions",
         "me.family.view",
+        "me.friends",
         "me.get",
         "me.getIn",
         "me.guests",
@@ -9968,10 +10279,12 @@
         "me.location.get",
         "me.may",
         "me.notices.list",
+        "me.perks",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
         "me.proof.list",
+        "me.rewards",
         "me.sessions.list",
         "me.warnings",
         "my.get",
@@ -10037,6 +10350,7 @@
         "me.family.statement",
         "me.family.tooOldOptions",
         "me.family.view",
+        "me.friends",
         "me.get",
         "me.getIn",
         "me.guests",
@@ -10046,10 +10360,12 @@
         "me.location.get",
         "me.may",
         "me.notices.list",
+        "me.perks",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
         "me.proof.list",
+        "me.rewards",
         "me.sessions.list",
         "me.warnings",
         "my.get",
@@ -10141,6 +10457,7 @@
         "me.family.statement",
         "me.family.tooOldOptions",
         "me.family.view",
+        "me.friends",
         "me.get",
         "me.getIn",
         "me.guests",
@@ -10150,10 +10467,12 @@
         "me.location.get",
         "me.may",
         "me.notices.list",
+        "me.perks",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
         "me.proof.list",
+        "me.rewards",
         "me.sessions.list",
         "me.warnings",
         "my.get",
@@ -10225,6 +10544,7 @@
         "me.family.statement",
         "me.family.tooOldOptions",
         "me.family.view",
+        "me.friends",
         "me.get",
         "me.getIn",
         "me.guests",
@@ -10234,10 +10554,12 @@
         "me.location.get",
         "me.may",
         "me.notices.list",
+        "me.perks",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
         "me.proof.list",
+        "me.rewards",
         "me.sessions.list",
         "me.warnings",
         "my.get",
@@ -10361,6 +10683,7 @@
         "me.family.statement",
         "me.family.tooOldOptions",
         "me.family.view",
+        "me.friends",
         "me.get",
         "me.getIn",
         "me.guests",
@@ -10370,10 +10693,12 @@
         "me.location.get",
         "me.may",
         "me.notices.list",
+        "me.perks",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
         "me.proof.list",
+        "me.rewards",
         "me.sessions.list",
         "me.warnings",
         "my.get",
@@ -10960,6 +11285,490 @@
       "invalidates": []
     },
     {
+      "name": "me.friends",
+      "description": "Bringing a friend, as a signed-in customer: what each of you gets and when, your link, how far each friend has got (a first name only), and a visit you can give away. Read-only.",
+      "risk": "read",
+      "audiences": [
+        "customer"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "on": {
+            "type": "boolean"
+          },
+          "terms": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "words": {
+                    "type": "string",
+                    "description": "You both get $30.00 off your next payment."
+                  },
+                  "stay": {
+                    "type": "object",
+                    "properties": {
+                      "unit": {
+                        "type": "string",
+                        "enum": [
+                          "days",
+                          "payments"
+                        ]
+                      },
+                      "count": {
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "unit",
+                      "count"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "joinWithin": {
+                    "type": "number",
+                    "description": "Days to join after using the link"
+                  }
+                },
+                "required": [
+                  "words",
+                  "stay",
+                  "joinWithin"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "url": {
+            "description": "Null until me.friends.link makes it",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "most": {
+            "description": "The most rewards in 12 months",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "had": {
+            "type": "number",
+            "description": "Those you had in the last 12 months"
+          },
+          "invites": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string",
+                  "description": "The friend's first name"
+                },
+                "state": {
+                  "type": "string",
+                  "enum": [
+                    "invited",
+                    "joined",
+                    "given",
+                    "left",
+                    "late",
+                    "second",
+                    "not_new"
+                  ],
+                  "description": "invited: used the link; joined: staying long enough; given; left first; late: did not join in time; second: used another customer's link first; not_new: was a customer before"
+                },
+                "usedAt": {
+                  "type": "string"
+                },
+                "joinBy": {
+                  "type": "string"
+                },
+                "joinedAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "readyAt": {
+                  "description": "When their days are up",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "payments": {
+                  "description": "The payments they make first, where that is asked",
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "capped": {
+                  "type": "boolean",
+                  "description": "They joined, but the most in 12 months was given already"
+                },
+                "reward": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "given": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "state": {
+                          "type": "string",
+                          "enum": [
+                            "waiting",
+                            "done",
+                            "taken_back",
+                            "let_go"
+                          ],
+                          "description": "waiting: not used yet; let_go: there was no plan to add it to"
+                        },
+                        "at": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "what": {
+                          "type": "string",
+                          "enum": [
+                            "credit",
+                            "off",
+                            "free",
+                            "words",
+                            "visit"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "state",
+                        "at",
+                        "what"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "state",
+                "usedAt",
+                "joinBy",
+                "joinedAt",
+                "readyAt",
+                "payments",
+                "capped",
+                "reward",
+                "given"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "visit": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "title": {
+                    "type": "string",
+                    "description": "The pass a friend gets"
+                  },
+                  "left": {
+                    "type": "number"
+                  },
+                  "url": {
+                    "description": "The link made and not used yet",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "until": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "every": {
+                    "type": "string",
+                    "enum": [
+                      "month",
+                      "once"
+                    ]
+                  }
+                },
+                "required": [
+                  "title",
+                  "left",
+                  "url",
+                  "until",
+                  "every"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null when there is none to give"
+          },
+          "timezone": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "on",
+          "terms",
+          "url",
+          "most",
+          "had",
+          "invites",
+          "visit",
+          "timezone"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
+      "name": "me.friends.link",
+      "description": "Your own link to send a friend, as a signed-in customer: made the first time, the same one after that.",
+      "risk": "write",
+      "audiences": [
+        "customer"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "url"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "me.agreements.asked",
+        "me.agreements.due",
+        "me.agreements.get",
+        "me.agreements.list",
+        "me.agreements.pdf",
+        "me.attention",
+        "me.birthDate.get",
+        "me.birthday.get",
+        "me.calendar",
+        "me.calendarFeed.status",
+        "me.care.view",
+        "me.contact.choices",
+        "me.documents.get",
+        "me.documents.list",
+        "me.family",
+        "me.family.statement",
+        "me.family.tooOldOptions",
+        "me.family.view",
+        "me.friends",
+        "me.get",
+        "me.getIn",
+        "me.guests",
+        "me.guests.check",
+        "me.health",
+        "me.health.letterForm",
+        "me.location.get",
+        "me.may",
+        "me.notices.list",
+        "me.perks",
+        "me.phone.alerts",
+        "me.portal",
+        "me.postcode.get",
+        "me.proof.list",
+        "me.rewards",
+        "me.sessions.list",
+        "me.warnings",
+        "my.get",
+        "my.given",
+        "my.list"
+      ]
+    },
+    {
+      "name": "me.friends.use",
+      "description": "Say whose link you came through, as a signed-in customer who has not joined yet. Refused with the reason when you are a customer already, were one in the last two years, or used another friend's link first.",
+      "risk": "write",
+      "audiences": [
+        "customer"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40,
+            "description": "The code in the link"
+          }
+        },
+        "required": [
+          "code"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "used": {
+            "type": "boolean",
+            "const": true
+          }
+        },
+        "required": [
+          "used"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "me.agreements.asked",
+        "me.agreements.due",
+        "me.agreements.get",
+        "me.agreements.list",
+        "me.agreements.pdf",
+        "me.attention",
+        "me.birthDate.get",
+        "me.birthday.get",
+        "me.calendar",
+        "me.calendarFeed.status",
+        "me.care.view",
+        "me.contact.choices",
+        "me.documents.get",
+        "me.documents.list",
+        "me.family",
+        "me.family.statement",
+        "me.family.tooOldOptions",
+        "me.family.view",
+        "me.friends",
+        "me.get",
+        "me.getIn",
+        "me.guests",
+        "me.guests.check",
+        "me.health",
+        "me.health.letterForm",
+        "me.location.get",
+        "me.may",
+        "me.notices.list",
+        "me.perks",
+        "me.phone.alerts",
+        "me.portal",
+        "me.postcode.get",
+        "me.proof.list",
+        "me.rewards",
+        "me.sessions.list",
+        "me.warnings",
+        "my.get",
+        "my.given",
+        "my.list"
+      ]
+    },
+    {
+      "name": "me.friends.visit",
+      "description": "A link that gives a friend their own free visit, as a signed-in customer: the one not used yet, or a new one when you have one to give. It is for somebody new, and runs out.",
+      "risk": "write",
+      "audiences": [
+        "customer"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string"
+          },
+          "until": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "url",
+          "until"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "me.agreements.asked",
+        "me.agreements.due",
+        "me.agreements.get",
+        "me.agreements.list",
+        "me.agreements.pdf",
+        "me.attention",
+        "me.birthDate.get",
+        "me.birthday.get",
+        "me.calendar",
+        "me.calendarFeed.status",
+        "me.care.view",
+        "me.contact.choices",
+        "me.documents.get",
+        "me.documents.list",
+        "me.family",
+        "me.family.statement",
+        "me.family.tooOldOptions",
+        "me.family.view",
+        "me.friends",
+        "me.get",
+        "me.getIn",
+        "me.guests",
+        "me.guests.check",
+        "me.health",
+        "me.health.letterForm",
+        "me.location.get",
+        "me.may",
+        "me.notices.list",
+        "me.perks",
+        "me.phone.alerts",
+        "me.portal",
+        "me.postcode.get",
+        "me.proof.list",
+        "me.rewards",
+        "me.sessions.list",
+        "me.warnings",
+        "my.get",
+        "my.given",
+        "my.list"
+      ]
+    },
+    {
       "name": "me.get",
       "description": "Your own Person, as a signed-in customer: your name, primary email and primary phone, and your account's sign-in address (signInEmail, the one the emailed code verified, with signInEmailVerified). Link records kept elsewhere to a customer by signInEmail only: primaryEmail is a contact address staff can change. Read-only.",
       "risk": "read",
@@ -11441,6 +12250,7 @@
         "me.family.statement",
         "me.family.tooOldOptions",
         "me.family.view",
+        "me.friends",
         "me.get",
         "me.getIn",
         "me.guests",
@@ -11450,10 +12260,12 @@
         "me.location.get",
         "me.may",
         "me.notices.list",
+        "me.perks",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
         "me.proof.list",
+        "me.rewards",
         "me.sessions.list",
         "me.warnings",
         "my.get",
@@ -12021,6 +12833,7 @@
         "me.family.statement",
         "me.family.tooOldOptions",
         "me.family.view",
+        "me.friends",
         "me.get",
         "me.getIn",
         "me.guests",
@@ -12030,10 +12843,12 @@
         "me.location.get",
         "me.may",
         "me.notices.list",
+        "me.perks",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
         "me.proof.list",
+        "me.rewards",
         "me.sessions.list",
         "me.warnings",
         "my.get",
@@ -12094,6 +12909,7 @@
         "me.family.statement",
         "me.family.tooOldOptions",
         "me.family.view",
+        "me.friends",
         "me.get",
         "me.getIn",
         "me.guests",
@@ -12103,10 +12919,12 @@
         "me.location.get",
         "me.may",
         "me.notices.list",
+        "me.perks",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
         "me.proof.list",
+        "me.rewards",
         "me.sessions.list",
         "me.warnings",
         "my.get",
@@ -12384,6 +13202,7 @@
         "me.family.statement",
         "me.family.tooOldOptions",
         "me.family.view",
+        "me.friends",
         "me.get",
         "me.getIn",
         "me.guests",
@@ -12393,10 +13212,12 @@
         "me.location.get",
         "me.may",
         "me.notices.list",
+        "me.perks",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
         "me.proof.list",
+        "me.rewards",
         "me.sessions.list",
         "me.warnings",
         "my.get",
@@ -12754,6 +13575,7 @@
         "me.family.statement",
         "me.family.tooOldOptions",
         "me.family.view",
+        "me.friends",
         "me.get",
         "me.getIn",
         "me.guests",
@@ -12763,10 +13585,12 @@
         "me.location.get",
         "me.may",
         "me.notices.list",
+        "me.perks",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
         "me.proof.list",
+        "me.rewards",
         "me.sessions.list",
         "me.warnings",
         "my.get",
@@ -13066,6 +13890,7 @@
         "me.family.statement",
         "me.family.tooOldOptions",
         "me.family.view",
+        "me.friends",
         "me.get",
         "me.getIn",
         "me.guests",
@@ -13075,10 +13900,12 @@
         "me.location.get",
         "me.may",
         "me.notices.list",
+        "me.perks",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
         "me.proof.list",
+        "me.rewards",
         "me.sessions.list",
         "me.warnings",
         "my.get",
@@ -13463,6 +14290,7 @@
         "me.family.statement",
         "me.family.tooOldOptions",
         "me.family.view",
+        "me.friends",
         "me.get",
         "me.getIn",
         "me.guests",
@@ -13472,10 +14300,150 @@
         "me.location.get",
         "me.may",
         "me.notices.list",
+        "me.perks",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
         "me.proof.list",
+        "me.rewards",
+        "me.sessions.list",
+        "me.warnings",
+        "my.get",
+        "my.given",
+        "my.list"
+      ]
+    },
+    {
+      "name": "me.perks",
+      "description": "The offers from other businesses you may use, as a signed-in customer: by your plan, your location and how long you have been one. A code is not here: me.perks.code gives it. Read-only.",
+      "risk": "read",
+      "audiences": [
+        "customer"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string",
+                  "description": "The business that gives it"
+                },
+                "words": {
+                  "type": "string"
+                },
+                "picture": {
+                  "description": "A picture (med_…)",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "code": {
+                  "type": "boolean",
+                  "description": "There is a code; else they show the screen"
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "words",
+                "picture",
+                "code"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
+      "name": "me.perks.code",
+      "description": "The code of one offer you may use, as a signed-in customer; null for one that is used by showing the screen. Judged afresh, and each showing is recorded.",
+      "risk": "write",
+      "audiences": [
+        "customer"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "code"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "me.agreements.asked",
+        "me.agreements.due",
+        "me.agreements.get",
+        "me.agreements.list",
+        "me.agreements.pdf",
+        "me.attention",
+        "me.birthDate.get",
+        "me.birthday.get",
+        "me.calendar",
+        "me.calendarFeed.status",
+        "me.care.view",
+        "me.contact.choices",
+        "me.documents.get",
+        "me.documents.list",
+        "me.family",
+        "me.family.statement",
+        "me.family.tooOldOptions",
+        "me.family.view",
+        "me.friends",
+        "me.get",
+        "me.getIn",
+        "me.guests",
+        "me.guests.check",
+        "me.health",
+        "me.health.letterForm",
+        "me.location.get",
+        "me.may",
+        "me.notices.list",
+        "me.perks",
+        "me.phone.alerts",
+        "me.portal",
+        "me.postcode.get",
+        "me.proof.list",
+        "me.rewards",
         "me.sessions.list",
         "me.warnings",
         "my.get",
@@ -13575,6 +14543,7 @@
         "me.family.statement",
         "me.family.tooOldOptions",
         "me.family.view",
+        "me.friends",
         "me.get",
         "me.getIn",
         "me.guests",
@@ -13584,10 +14553,12 @@
         "me.location.get",
         "me.may",
         "me.notices.list",
+        "me.perks",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
         "me.proof.list",
+        "me.rewards",
         "me.sessions.list",
         "me.warnings",
         "my.get",
@@ -13664,6 +14635,7 @@
         "me.family.statement",
         "me.family.tooOldOptions",
         "me.family.view",
+        "me.friends",
         "me.get",
         "me.getIn",
         "me.guests",
@@ -13673,10 +14645,12 @@
         "me.location.get",
         "me.may",
         "me.notices.list",
+        "me.perks",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
         "me.proof.list",
+        "me.rewards",
         "me.sessions.list",
         "me.warnings",
         "my.get",
@@ -13728,6 +14702,7 @@
         "me.family.statement",
         "me.family.tooOldOptions",
         "me.family.view",
+        "me.friends",
         "me.get",
         "me.getIn",
         "me.guests",
@@ -13737,10 +14712,12 @@
         "me.location.get",
         "me.may",
         "me.notices.list",
+        "me.perks",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
         "me.proof.list",
+        "me.rewards",
         "me.sessions.list",
         "me.warnings",
         "my.get",
@@ -13815,6 +14792,7 @@
         "me.family.statement",
         "me.family.tooOldOptions",
         "me.family.view",
+        "me.friends",
         "me.get",
         "me.getIn",
         "me.guests",
@@ -13824,10 +14802,12 @@
         "me.location.get",
         "me.may",
         "me.notices.list",
+        "me.perks",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
         "me.proof.list",
+        "me.rewards",
         "me.sessions.list",
         "me.warnings",
         "my.get",
@@ -13879,6 +14859,7 @@
         "me.family.statement",
         "me.family.tooOldOptions",
         "me.family.view",
+        "me.friends",
         "me.get",
         "me.getIn",
         "me.guests",
@@ -13888,10 +14869,12 @@
         "me.location.get",
         "me.may",
         "me.notices.list",
+        "me.perks",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
         "me.proof.list",
+        "me.rewards",
         "me.sessions.list",
         "me.warnings",
         "my.get",
@@ -13953,6 +14936,7 @@
         "me.family.statement",
         "me.family.tooOldOptions",
         "me.family.view",
+        "me.friends",
         "me.get",
         "me.getIn",
         "me.guests",
@@ -13962,10 +14946,12 @@
         "me.location.get",
         "me.may",
         "me.notices.list",
+        "me.perks",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
         "me.proof.list",
+        "me.rewards",
         "me.sessions.list",
         "me.warnings",
         "my.get",
@@ -14184,6 +15170,7 @@
         "me.family.statement",
         "me.family.tooOldOptions",
         "me.family.view",
+        "me.friends",
         "me.get",
         "me.getIn",
         "me.guests",
@@ -14193,10 +15180,12 @@
         "me.location.get",
         "me.may",
         "me.notices.list",
+        "me.perks",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
         "me.proof.list",
+        "me.rewards",
         "me.sessions.list",
         "me.warnings",
         "my.get",
@@ -14361,6 +15350,7 @@
         "me.family.statement",
         "me.family.tooOldOptions",
         "me.family.view",
+        "me.friends",
         "me.get",
         "me.getIn",
         "me.guests",
@@ -14370,10 +15360,268 @@
         "me.location.get",
         "me.may",
         "me.notices.list",
+        "me.perks",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
         "me.proof.list",
+        "me.rewards",
+        "me.sessions.list",
+        "me.warnings",
+        "my.get",
+        "my.given",
+        "my.list"
+      ]
+    },
+    {
+      "name": "me.rewards",
+      "description": "What you were given for a friend or a milestone, as a signed-in customer, newest first, and the milestone you just reached, until you close it. Read-only.",
+      "risk": "read",
+      "audiences": [
+        "customer"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "rewards": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "why": {
+                  "type": "string",
+                  "enum": [
+                    "friend",
+                    "joined",
+                    "milestone"
+                  ]
+                },
+                "what": {
+                  "type": "string",
+                  "enum": [
+                    "credit",
+                    "off",
+                    "free",
+                    "words",
+                    "visit"
+                  ]
+                },
+                "words": {
+                  "type": "string",
+                  "description": "What it is: $30.00 off your next payment, 4 free weeks"
+                },
+                "state": {
+                  "type": "string",
+                  "enum": [
+                    "waiting",
+                    "done",
+                    "taken_back",
+                    "let_go"
+                  ],
+                  "description": "waiting: not used yet; let_go: there was no plan to add it to"
+                },
+                "at": {
+                  "type": "string"
+                },
+                "doneAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "friend": {
+                  "description": "The first name of the friend it is for",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "milestone": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "unit": {
+                          "type": "string",
+                          "enum": [
+                            "visits",
+                            "years"
+                          ]
+                        },
+                        "reached": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "unit",
+                        "reached"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "why",
+                "what",
+                "words",
+                "state",
+                "at",
+                "doneAt",
+                "friend",
+                "milestone"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "reached": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "unit": {
+                    "type": "string",
+                    "enum": [
+                      "visits",
+                      "years"
+                    ]
+                  },
+                  "reached": {
+                    "type": "number"
+                  },
+                  "gives": {
+                    "description": "What came with it",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "what": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "credit",
+                          "off",
+                          "free",
+                          "words",
+                          "visit"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "id",
+                  "unit",
+                  "reached",
+                  "gives",
+                  "what"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "rewards",
+          "reached"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
+      "name": "me.rewards.seen",
+      "description": "Close the card about a milestone you reached, as a signed-in customer.",
+      "risk": "write",
+      "audiences": [
+        "customer"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The milestone (mst_…)"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "seen": {
+            "type": "boolean",
+            "const": true
+          }
+        },
+        "required": [
+          "seen"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "me.agreements.asked",
+        "me.agreements.due",
+        "me.agreements.get",
+        "me.agreements.list",
+        "me.agreements.pdf",
+        "me.attention",
+        "me.birthDate.get",
+        "me.birthday.get",
+        "me.calendar",
+        "me.calendarFeed.status",
+        "me.care.view",
+        "me.contact.choices",
+        "me.documents.get",
+        "me.documents.list",
+        "me.family",
+        "me.family.statement",
+        "me.family.tooOldOptions",
+        "me.family.view",
+        "me.friends",
+        "me.get",
+        "me.getIn",
+        "me.guests",
+        "me.guests.check",
+        "me.health",
+        "me.health.letterForm",
+        "me.location.get",
+        "me.may",
+        "me.notices.list",
+        "me.perks",
+        "me.phone.alerts",
+        "me.portal",
+        "me.postcode.get",
+        "me.proof.list",
+        "me.rewards",
         "me.sessions.list",
         "me.warnings",
         "my.get",
@@ -14511,6 +15759,7 @@
         "me.family.statement",
         "me.family.tooOldOptions",
         "me.family.view",
+        "me.friends",
         "me.get",
         "me.getIn",
         "me.guests",
@@ -14520,10 +15769,12 @@
         "me.location.get",
         "me.may",
         "me.notices.list",
+        "me.perks",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
         "me.proof.list",
+        "me.rewards",
         "me.sessions.list",
         "me.warnings",
         "my.get",
@@ -14574,6 +15825,7 @@
         "me.family.statement",
         "me.family.tooOldOptions",
         "me.family.view",
+        "me.friends",
         "me.get",
         "me.getIn",
         "me.guests",
@@ -14583,10 +15835,12 @@
         "me.location.get",
         "me.may",
         "me.notices.list",
+        "me.perks",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
         "me.proof.list",
+        "me.rewards",
         "me.sessions.list",
         "me.warnings",
         "my.get",
@@ -14709,6 +15963,7 @@
         "me.family.statement",
         "me.family.tooOldOptions",
         "me.family.view",
+        "me.friends",
         "me.get",
         "me.getIn",
         "me.guests",
@@ -14718,10 +15973,12 @@
         "me.location.get",
         "me.may",
         "me.notices.list",
+        "me.perks",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
         "me.proof.list",
+        "me.rewards",
         "me.sessions.list",
         "me.warnings",
         "my.get",
@@ -14788,6 +16045,7 @@
         "me.family.statement",
         "me.family.tooOldOptions",
         "me.family.view",
+        "me.friends",
         "me.get",
         "me.getIn",
         "me.guests",
@@ -14797,10 +16055,12 @@
         "me.location.get",
         "me.may",
         "me.notices.list",
+        "me.perks",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
         "me.proof.list",
+        "me.rewards",
         "me.sessions.list",
         "me.warnings",
         "my.get",
@@ -29928,6 +31188,7 @@
         "me.family.statement",
         "me.family.tooOldOptions",
         "me.family.view",
+        "me.friends",
         "me.get",
         "me.getIn",
         "me.guests",
@@ -29937,10 +31198,12 @@
         "me.location.get",
         "me.may",
         "me.notices.list",
+        "me.perks",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
         "me.proof.list",
+        "me.rewards",
         "me.sessions.list",
         "me.warnings",
         "my.get",
@@ -30272,6 +31535,7 @@
         "me.family.statement",
         "me.family.tooOldOptions",
         "me.family.view",
+        "me.friends",
         "me.get",
         "me.getIn",
         "me.guests",
@@ -30281,10 +31545,12 @@
         "me.location.get",
         "me.may",
         "me.notices.list",
+        "me.perks",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
         "me.proof.list",
+        "me.rewards",
         "me.sessions.list",
         "me.warnings",
         "my.get",
@@ -30823,6 +32089,7 @@
         "me.family.statement",
         "me.family.tooOldOptions",
         "me.family.view",
+        "me.friends",
         "me.get",
         "me.getIn",
         "me.guests",
@@ -30832,10 +32099,12 @@
         "me.location.get",
         "me.may",
         "me.notices.list",
+        "me.perks",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
         "me.proof.list",
+        "me.rewards",
         "me.sessions.list",
         "me.warnings",
         "my.get",
@@ -31576,6 +32845,7 @@
         "me.family.statement",
         "me.family.tooOldOptions",
         "me.family.view",
+        "me.friends",
         "me.get",
         "me.getIn",
         "me.guests",
@@ -31585,10 +32855,12 @@
         "me.location.get",
         "me.may",
         "me.notices.list",
+        "me.perks",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
         "me.proof.list",
+        "me.rewards",
         "me.sessions.list",
         "me.warnings",
         "my.get",
@@ -31821,6 +33093,7 @@
         "me.family.statement",
         "me.family.tooOldOptions",
         "me.family.view",
+        "me.friends",
         "me.get",
         "me.getIn",
         "me.guests",
@@ -31830,10 +33103,12 @@
         "me.location.get",
         "me.may",
         "me.notices.list",
+        "me.perks",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
         "me.proof.list",
+        "me.rewards",
         "me.sessions.list",
         "me.warnings",
         "my.get",
@@ -32005,6 +33280,7 @@
         "me.family.statement",
         "me.family.tooOldOptions",
         "me.family.view",
+        "me.friends",
         "me.get",
         "me.getIn",
         "me.guests",
@@ -32014,10 +33290,12 @@
         "me.location.get",
         "me.may",
         "me.notices.list",
+        "me.perks",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
         "me.proof.list",
+        "me.rewards",
         "me.sessions.list",
         "me.warnings",
         "my.get",
@@ -32534,6 +33812,7 @@
         "me.family.statement",
         "me.family.tooOldOptions",
         "me.family.view",
+        "me.friends",
         "me.get",
         "me.getIn",
         "me.guests",
@@ -32543,10 +33822,12 @@
         "me.location.get",
         "me.may",
         "me.notices.list",
+        "me.perks",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
         "me.proof.list",
+        "me.rewards",
         "me.sessions.list",
         "me.warnings",
         "my.get",
@@ -33209,6 +34490,7 @@
         "me.family.statement",
         "me.family.tooOldOptions",
         "me.family.view",
+        "me.friends",
         "me.get",
         "me.getIn",
         "me.guests",
@@ -33218,10 +34500,12 @@
         "me.location.get",
         "me.may",
         "me.notices.list",
+        "me.perks",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
         "me.proof.list",
+        "me.rewards",
         "me.sessions.list",
         "me.warnings",
         "my.get",
@@ -33893,6 +35177,7 @@
         "me.family.statement",
         "me.family.tooOldOptions",
         "me.family.view",
+        "me.friends",
         "me.get",
         "me.getIn",
         "me.guests",
@@ -33902,10 +35187,12 @@
         "me.location.get",
         "me.may",
         "me.notices.list",
+        "me.perks",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
         "me.proof.list",
+        "me.rewards",
         "me.sessions.list",
         "me.warnings",
         "my.get",
@@ -34543,6 +35830,7 @@
         "me.family.statement",
         "me.family.tooOldOptions",
         "me.family.view",
+        "me.friends",
         "me.get",
         "me.getIn",
         "me.guests",
@@ -34552,10 +35840,12 @@
         "me.location.get",
         "me.may",
         "me.notices.list",
+        "me.perks",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
         "me.proof.list",
+        "me.rewards",
         "me.sessions.list",
         "me.warnings",
         "my.get",
@@ -35007,6 +36297,7 @@
         "me.family.statement",
         "me.family.tooOldOptions",
         "me.family.view",
+        "me.friends",
         "me.get",
         "me.getIn",
         "me.guests",
@@ -35016,10 +36307,12 @@
         "me.location.get",
         "me.may",
         "me.notices.list",
+        "me.perks",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
         "me.proof.list",
+        "me.rewards",
         "me.sessions.list",
         "me.warnings",
         "my.get",
@@ -35465,6 +36758,7 @@
         "me.family.statement",
         "me.family.tooOldOptions",
         "me.family.view",
+        "me.friends",
         "me.get",
         "me.getIn",
         "me.guests",
@@ -35474,10 +36768,12 @@
         "me.location.get",
         "me.may",
         "me.notices.list",
+        "me.perks",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
         "me.proof.list",
+        "me.rewards",
         "me.sessions.list",
         "me.warnings",
         "my.get",
@@ -36416,6 +37712,7 @@
         "me.family.statement",
         "me.family.tooOldOptions",
         "me.family.view",
+        "me.friends",
         "me.get",
         "me.getIn",
         "me.guests",
@@ -36425,10 +37722,12 @@
         "me.location.get",
         "me.may",
         "me.notices.list",
+        "me.perks",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
         "me.proof.list",
+        "me.rewards",
         "me.sessions.list",
         "me.warnings",
         "my.get",
@@ -36618,6 +37917,7 @@
         "me.family.statement",
         "me.family.tooOldOptions",
         "me.family.view",
+        "me.friends",
         "me.get",
         "me.getIn",
         "me.guests",
@@ -36627,10 +37927,12 @@
         "me.location.get",
         "me.may",
         "me.notices.list",
+        "me.perks",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
         "me.proof.list",
+        "me.rewards",
         "me.sessions.list",
         "me.warnings",
         "my.get",
@@ -41037,6 +42339,7 @@
         "me.family.statement",
         "me.family.tooOldOptions",
         "me.family.view",
+        "me.friends",
         "me.get",
         "me.getIn",
         "me.guests",
@@ -41046,10 +42349,12 @@
         "me.location.get",
         "me.may",
         "me.notices.list",
+        "me.perks",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
         "me.proof.list",
+        "me.rewards",
         "me.sessions.list",
         "me.warnings",
         "my.get",
@@ -42751,6 +44056,7 @@
         "me.family.statement",
         "me.family.tooOldOptions",
         "me.family.view",
+        "me.friends",
         "me.get",
         "me.getIn",
         "me.guests",
@@ -42760,10 +44066,12 @@
         "me.location.get",
         "me.may",
         "me.notices.list",
+        "me.perks",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
         "me.proof.list",
+        "me.rewards",
         "me.sessions.list",
         "me.warnings",
         "my.get",
@@ -43272,6 +44580,7 @@
         "me.family.statement",
         "me.family.tooOldOptions",
         "me.family.view",
+        "me.friends",
         "me.get",
         "me.getIn",
         "me.guests",
@@ -43281,10 +44590,12 @@
         "me.location.get",
         "me.may",
         "me.notices.list",
+        "me.perks",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
         "me.proof.list",
+        "me.rewards",
         "me.sessions.list",
         "me.warnings",
         "my.get",
@@ -46024,6 +47335,7 @@
         "me.family.statement",
         "me.family.tooOldOptions",
         "me.family.view",
+        "me.friends",
         "me.get",
         "me.getIn",
         "me.guests",
@@ -46033,10 +47345,12 @@
         "me.location.get",
         "me.may",
         "me.notices.list",
+        "me.perks",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
         "me.proof.list",
+        "me.rewards",
         "me.sessions.list",
         "me.warnings",
         "my.get",
@@ -47193,6 +48507,7 @@
         "me.family.statement",
         "me.family.tooOldOptions",
         "me.family.view",
+        "me.friends",
         "me.get",
         "me.getIn",
         "me.guests",
@@ -47202,10 +48517,12 @@
         "me.location.get",
         "me.may",
         "me.notices.list",
+        "me.perks",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
         "me.proof.list",
+        "me.rewards",
         "me.sessions.list",
         "me.warnings",
         "my.get",
@@ -47754,6 +49071,7 @@
         "me.family.statement",
         "me.family.tooOldOptions",
         "me.family.view",
+        "me.friends",
         "me.get",
         "me.getIn",
         "me.guests",
@@ -47763,10 +49081,12 @@
         "me.location.get",
         "me.may",
         "me.notices.list",
+        "me.perks",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
         "me.proof.list",
+        "me.rewards",
         "me.sessions.list",
         "me.warnings",
         "my.get",
@@ -48307,6 +49627,7 @@
         "me.family.statement",
         "me.family.tooOldOptions",
         "me.family.view",
+        "me.friends",
         "me.get",
         "me.getIn",
         "me.guests",
@@ -48316,10 +49637,12 @@
         "me.location.get",
         "me.may",
         "me.notices.list",
+        "me.perks",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
         "me.proof.list",
+        "me.rewards",
         "me.sessions.list",
         "me.warnings",
         "my.get",
@@ -50371,6 +51694,7 @@
         "me.family.statement",
         "me.family.tooOldOptions",
         "me.family.view",
+        "me.friends",
         "me.get",
         "me.getIn",
         "me.guests",
@@ -50380,10 +51704,12 @@
         "me.location.get",
         "me.may",
         "me.notices.list",
+        "me.perks",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
         "me.proof.list",
+        "me.rewards",
         "me.sessions.list",
         "me.warnings",
         "my.get",
@@ -50695,6 +52021,7 @@
         "me.family.statement",
         "me.family.tooOldOptions",
         "me.family.view",
+        "me.friends",
         "me.get",
         "me.getIn",
         "me.guests",
@@ -50704,10 +52031,12 @@
         "me.location.get",
         "me.may",
         "me.notices.list",
+        "me.perks",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
         "me.proof.list",
+        "me.rewards",
         "me.sessions.list",
         "me.warnings",
         "my.get",
@@ -51236,6 +52565,7 @@
         "me.family.statement",
         "me.family.tooOldOptions",
         "me.family.view",
+        "me.friends",
         "me.get",
         "me.getIn",
         "me.guests",
@@ -51245,10 +52575,12 @@
         "me.location.get",
         "me.may",
         "me.notices.list",
+        "me.perks",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
         "me.proof.list",
+        "me.rewards",
         "me.sessions.list",
         "me.warnings",
         "my.get",
@@ -51556,6 +52888,7 @@
         "me.family.statement",
         "me.family.tooOldOptions",
         "me.family.view",
+        "me.friends",
         "me.get",
         "me.getIn",
         "me.guests",
@@ -51565,10 +52898,12 @@
         "me.location.get",
         "me.may",
         "me.notices.list",
+        "me.perks",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
         "me.proof.list",
+        "me.rewards",
         "me.sessions.list",
         "me.warnings",
         "my.get",
@@ -52108,6 +53443,7 @@
         "me.family.statement",
         "me.family.tooOldOptions",
         "me.family.view",
+        "me.friends",
         "me.get",
         "me.getIn",
         "me.guests",
@@ -52117,10 +53453,12 @@
         "me.location.get",
         "me.may",
         "me.notices.list",
+        "me.perks",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
         "me.proof.list",
+        "me.rewards",
         "me.sessions.list",
         "me.warnings",
         "my.get",
@@ -53484,6 +54822,7 @@
         "me.family.statement",
         "me.family.tooOldOptions",
         "me.family.view",
+        "me.friends",
         "me.get",
         "me.getIn",
         "me.guests",
@@ -53493,10 +54832,12 @@
         "me.location.get",
         "me.may",
         "me.notices.list",
+        "me.perks",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
         "me.proof.list",
+        "me.rewards",
         "me.sessions.list",
         "me.warnings",
         "my.get",
@@ -53577,6 +54918,7 @@
         "me.family.statement",
         "me.family.tooOldOptions",
         "me.family.view",
+        "me.friends",
         "me.get",
         "me.getIn",
         "me.guests",
@@ -53586,10 +54928,12 @@
         "me.location.get",
         "me.may",
         "me.notices.list",
+        "me.perks",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
         "me.proof.list",
+        "me.rewards",
         "me.sessions.list",
         "me.warnings",
         "my.get",
@@ -54772,6 +56116,7 @@
         "me.family.statement",
         "me.family.tooOldOptions",
         "me.family.view",
+        "me.friends",
         "me.get",
         "me.getIn",
         "me.guests",
@@ -54781,10 +56126,12 @@
         "me.location.get",
         "me.may",
         "me.notices.list",
+        "me.perks",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
         "me.proof.list",
+        "me.rewards",
         "me.sessions.list",
         "me.warnings",
         "my.get",
@@ -55070,6 +56417,7 @@
         "me.family.statement",
         "me.family.tooOldOptions",
         "me.family.view",
+        "me.friends",
         "me.get",
         "me.getIn",
         "me.guests",
@@ -55079,10 +56427,12 @@
         "me.location.get",
         "me.may",
         "me.notices.list",
+        "me.perks",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
         "me.proof.list",
+        "me.rewards",
         "me.sessions.list",
         "me.warnings",
         "my.get",
@@ -55677,6 +57027,7 @@
         "me.family.statement",
         "me.family.tooOldOptions",
         "me.family.view",
+        "me.friends",
         "me.get",
         "me.getIn",
         "me.guests",
@@ -55686,10 +57037,12 @@
         "me.location.get",
         "me.may",
         "me.notices.list",
+        "me.perks",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
         "me.proof.list",
+        "me.rewards",
         "me.sessions.list",
         "me.warnings",
         "my.get",
@@ -55953,6 +57306,7 @@
         "me.family.statement",
         "me.family.tooOldOptions",
         "me.family.view",
+        "me.friends",
         "me.get",
         "me.getIn",
         "me.guests",
@@ -55962,10 +57316,12 @@
         "me.location.get",
         "me.may",
         "me.notices.list",
+        "me.perks",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
         "me.proof.list",
+        "me.rewards",
         "me.sessions.list",
         "me.warnings",
         "my.get",
@@ -56036,6 +57392,7 @@
         "me.family.statement",
         "me.family.tooOldOptions",
         "me.family.view",
+        "me.friends",
         "me.get",
         "me.getIn",
         "me.guests",
@@ -56045,10 +57402,12 @@
         "me.location.get",
         "me.may",
         "me.notices.list",
+        "me.perks",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
         "me.proof.list",
+        "me.rewards",
         "me.sessions.list",
         "me.warnings",
         "my.get",
@@ -56119,6 +57478,7 @@
         "me.family.statement",
         "me.family.tooOldOptions",
         "me.family.view",
+        "me.friends",
         "me.get",
         "me.getIn",
         "me.guests",
@@ -56128,10 +57488,12 @@
         "me.location.get",
         "me.may",
         "me.notices.list",
+        "me.perks",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
         "me.proof.list",
+        "me.rewards",
         "me.sessions.list",
         "me.warnings",
         "my.get",
@@ -56206,6 +57568,7 @@
         "me.family.statement",
         "me.family.tooOldOptions",
         "me.family.view",
+        "me.friends",
         "me.get",
         "me.getIn",
         "me.guests",
@@ -56215,10 +57578,12 @@
         "me.location.get",
         "me.may",
         "me.notices.list",
+        "me.perks",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
         "me.proof.list",
+        "me.rewards",
         "me.sessions.list",
         "me.warnings",
         "my.get",
@@ -56293,6 +57658,7 @@
         "me.family.statement",
         "me.family.tooOldOptions",
         "me.family.view",
+        "me.friends",
         "me.get",
         "me.getIn",
         "me.guests",
@@ -56302,10 +57668,12 @@
         "me.location.get",
         "me.may",
         "me.notices.list",
+        "me.perks",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
         "me.proof.list",
+        "me.rewards",
         "me.sessions.list",
         "me.warnings",
         "my.get",
@@ -56399,6 +57767,7 @@
         "me.family.statement",
         "me.family.tooOldOptions",
         "me.family.view",
+        "me.friends",
         "me.get",
         "me.getIn",
         "me.guests",
@@ -56408,10 +57777,12 @@
         "me.location.get",
         "me.may",
         "me.notices.list",
+        "me.perks",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
         "me.proof.list",
+        "me.rewards",
         "me.sessions.list",
         "me.warnings",
         "my.get",
@@ -56482,6 +57853,7 @@
         "me.family.statement",
         "me.family.tooOldOptions",
         "me.family.view",
+        "me.friends",
         "me.get",
         "me.getIn",
         "me.guests",
@@ -56491,10 +57863,12 @@
         "me.location.get",
         "me.may",
         "me.notices.list",
+        "me.perks",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
         "me.proof.list",
+        "me.rewards",
         "me.sessions.list",
         "me.warnings",
         "my.get",
@@ -56586,6 +57960,7 @@
         "me.family.statement",
         "me.family.tooOldOptions",
         "me.family.view",
+        "me.friends",
         "me.get",
         "me.getIn",
         "me.guests",
@@ -56595,10 +57970,12 @@
         "me.location.get",
         "me.may",
         "me.notices.list",
+        "me.perks",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
         "me.proof.list",
+        "me.rewards",
         "me.sessions.list",
         "me.warnings",
         "my.get",
@@ -56660,6 +58037,7 @@
         "me.family.statement",
         "me.family.tooOldOptions",
         "me.family.view",
+        "me.friends",
         "me.get",
         "me.getIn",
         "me.guests",
@@ -56669,10 +58047,12 @@
         "me.location.get",
         "me.may",
         "me.notices.list",
+        "me.perks",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
         "me.proof.list",
+        "me.rewards",
         "me.sessions.list",
         "me.warnings",
         "my.get",
@@ -56765,6 +58145,7 @@
         "me.family.statement",
         "me.family.tooOldOptions",
         "me.family.view",
+        "me.friends",
         "me.get",
         "me.getIn",
         "me.guests",
@@ -56774,10 +58155,12 @@
         "me.location.get",
         "me.may",
         "me.notices.list",
+        "me.perks",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
         "me.proof.list",
+        "me.rewards",
         "me.sessions.list",
         "me.warnings",
         "my.get",
@@ -56857,6 +58240,7 @@
         "me.family.statement",
         "me.family.tooOldOptions",
         "me.family.view",
+        "me.friends",
         "me.get",
         "me.getIn",
         "me.guests",
@@ -56866,10 +58250,12 @@
         "me.location.get",
         "me.may",
         "me.notices.list",
+        "me.perks",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
         "me.proof.list",
+        "me.rewards",
         "me.sessions.list",
         "me.warnings",
         "my.get",
@@ -56948,6 +58334,7 @@
         "me.family.statement",
         "me.family.tooOldOptions",
         "me.family.view",
+        "me.friends",
         "me.get",
         "me.getIn",
         "me.guests",
@@ -56957,10 +58344,12 @@
         "me.location.get",
         "me.may",
         "me.notices.list",
+        "me.perks",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
         "me.proof.list",
+        "me.rewards",
         "me.sessions.list",
         "me.warnings",
         "my.get",
@@ -57031,6 +58420,7 @@
         "me.family.statement",
         "me.family.tooOldOptions",
         "me.family.view",
+        "me.friends",
         "me.get",
         "me.getIn",
         "me.guests",
@@ -57040,10 +58430,12 @@
         "me.location.get",
         "me.may",
         "me.notices.list",
+        "me.perks",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
         "me.proof.list",
+        "me.rewards",
         "me.sessions.list",
         "me.warnings",
         "my.get",
@@ -57114,6 +58506,7 @@
         "me.family.statement",
         "me.family.tooOldOptions",
         "me.family.view",
+        "me.friends",
         "me.get",
         "me.getIn",
         "me.guests",
@@ -57123,10 +58516,12 @@
         "me.location.get",
         "me.may",
         "me.notices.list",
+        "me.perks",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
         "me.proof.list",
+        "me.rewards",
         "me.sessions.list",
         "me.warnings",
         "my.get",
@@ -57197,6 +58592,7 @@
         "me.family.statement",
         "me.family.tooOldOptions",
         "me.family.view",
+        "me.friends",
         "me.get",
         "me.getIn",
         "me.guests",
@@ -57206,10 +58602,12 @@
         "me.location.get",
         "me.may",
         "me.notices.list",
+        "me.perks",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
         "me.proof.list",
+        "me.rewards",
         "me.sessions.list",
         "me.warnings",
         "my.get",
@@ -57337,6 +58735,7 @@
         "me.family.statement",
         "me.family.tooOldOptions",
         "me.family.view",
+        "me.friends",
         "me.get",
         "me.getIn",
         "me.guests",
@@ -57346,10 +58745,12 @@
         "me.location.get",
         "me.may",
         "me.notices.list",
+        "me.perks",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
         "me.proof.list",
+        "me.rewards",
         "me.sessions.list",
         "me.warnings",
         "my.get",
@@ -57521,6 +58922,7 @@
         "me.family.statement",
         "me.family.tooOldOptions",
         "me.family.view",
+        "me.friends",
         "me.get",
         "me.getIn",
         "me.guests",
@@ -57530,10 +58932,12 @@
         "me.location.get",
         "me.may",
         "me.notices.list",
+        "me.perks",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
         "me.proof.list",
+        "me.rewards",
         "me.sessions.list",
         "me.warnings",
         "my.get",
@@ -58709,6 +60113,7 @@
         "me.family.statement",
         "me.family.tooOldOptions",
         "me.family.view",
+        "me.friends",
         "me.get",
         "me.getIn",
         "me.guests",
@@ -58718,10 +60123,12 @@
         "me.location.get",
         "me.may",
         "me.notices.list",
+        "me.perks",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
         "me.proof.list",
+        "me.rewards",
         "me.sessions.list",
         "me.warnings",
         "my.get",
@@ -58816,6 +60223,7 @@
         "me.family.statement",
         "me.family.tooOldOptions",
         "me.family.view",
+        "me.friends",
         "me.get",
         "me.getIn",
         "me.guests",
@@ -58825,10 +60233,12 @@
         "me.location.get",
         "me.may",
         "me.notices.list",
+        "me.perks",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
         "me.proof.list",
+        "me.rewards",
         "me.sessions.list",
         "me.warnings",
         "my.get",
@@ -59085,6 +60495,7 @@
         "me.family.statement",
         "me.family.tooOldOptions",
         "me.family.view",
+        "me.friends",
         "me.get",
         "me.getIn",
         "me.guests",
@@ -59094,10 +60505,12 @@
         "me.location.get",
         "me.may",
         "me.notices.list",
+        "me.perks",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
         "me.proof.list",
+        "me.rewards",
         "me.sessions.list",
         "me.warnings",
         "my.get",
@@ -59453,6 +60866,7 @@
         "me.family.statement",
         "me.family.tooOldOptions",
         "me.family.view",
+        "me.friends",
         "me.get",
         "me.getIn",
         "me.guests",
@@ -59462,10 +60876,12 @@
         "me.location.get",
         "me.may",
         "me.notices.list",
+        "me.perks",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
         "me.proof.list",
+        "me.rewards",
         "me.sessions.list",
         "me.warnings",
         "my.get",
@@ -59563,6 +60979,7 @@
         "me.family.statement",
         "me.family.tooOldOptions",
         "me.family.view",
+        "me.friends",
         "me.get",
         "me.getIn",
         "me.guests",
@@ -59572,10 +60989,12 @@
         "me.location.get",
         "me.may",
         "me.notices.list",
+        "me.perks",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
         "me.proof.list",
+        "me.rewards",
         "me.sessions.list",
         "me.warnings",
         "my.get",
@@ -59723,6 +61142,7 @@
         "me.family.statement",
         "me.family.tooOldOptions",
         "me.family.view",
+        "me.friends",
         "me.get",
         "me.getIn",
         "me.guests",
@@ -59732,10 +61152,12 @@
         "me.location.get",
         "me.may",
         "me.notices.list",
+        "me.perks",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
         "me.proof.list",
+        "me.rewards",
         "me.sessions.list",
         "me.warnings",
         "my.get",
@@ -60508,6 +61930,7 @@
         "me.family.statement",
         "me.family.tooOldOptions",
         "me.family.view",
+        "me.friends",
         "me.get",
         "me.getIn",
         "me.guests",
@@ -60517,10 +61940,12 @@
         "me.location.get",
         "me.may",
         "me.notices.list",
+        "me.perks",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
         "me.proof.list",
+        "me.rewards",
         "me.sessions.list",
         "me.warnings",
         "my.get",
@@ -60647,6 +62072,7 @@
         "me.family.statement",
         "me.family.tooOldOptions",
         "me.family.view",
+        "me.friends",
         "me.get",
         "me.getIn",
         "me.guests",
@@ -60656,10 +62082,12 @@
         "me.location.get",
         "me.may",
         "me.notices.list",
+        "me.perks",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
         "me.proof.list",
+        "me.rewards",
         "me.sessions.list",
         "me.warnings",
         "my.get",
@@ -62087,6 +63515,7 @@
         "me.family.statement",
         "me.family.tooOldOptions",
         "me.family.view",
+        "me.friends",
         "me.get",
         "me.getIn",
         "me.guests",
@@ -62096,10 +63525,12 @@
         "me.location.get",
         "me.may",
         "me.notices.list",
+        "me.perks",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
         "me.proof.list",
+        "me.rewards",
         "me.sessions.list",
         "me.warnings",
         "my.get",
@@ -62525,6 +63956,7 @@
         "me.family.statement",
         "me.family.tooOldOptions",
         "me.family.view",
+        "me.friends",
         "me.get",
         "me.getIn",
         "me.guests",
@@ -62534,10 +63966,12 @@
         "me.location.get",
         "me.may",
         "me.notices.list",
+        "me.perks",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
         "me.proof.list",
+        "me.rewards",
         "me.sessions.list",
         "me.warnings",
         "my.get",
@@ -62910,6 +64344,7 @@
         "me.family.statement",
         "me.family.tooOldOptions",
         "me.family.view",
+        "me.friends",
         "me.get",
         "me.getIn",
         "me.guests",
@@ -62919,10 +64354,12 @@
         "me.location.get",
         "me.may",
         "me.notices.list",
+        "me.perks",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
         "me.proof.list",
+        "me.rewards",
         "me.sessions.list",
         "me.warnings",
         "my.get",
@@ -63050,6 +64487,7 @@
         "me.family.statement",
         "me.family.tooOldOptions",
         "me.family.view",
+        "me.friends",
         "me.get",
         "me.getIn",
         "me.guests",
@@ -63059,10 +64497,12 @@
         "me.location.get",
         "me.may",
         "me.notices.list",
+        "me.perks",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
         "me.proof.list",
+        "me.rewards",
         "me.sessions.list",
         "me.warnings",
         "my.get",
@@ -63188,6 +64628,7 @@
         "me.family.statement",
         "me.family.tooOldOptions",
         "me.family.view",
+        "me.friends",
         "me.get",
         "me.getIn",
         "me.guests",
@@ -63197,10 +64638,12 @@
         "me.location.get",
         "me.may",
         "me.notices.list",
+        "me.perks",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
         "me.proof.list",
+        "me.rewards",
         "me.sessions.list",
         "me.warnings",
         "my.get",
@@ -63657,6 +65100,7 @@
         "me.family.statement",
         "me.family.tooOldOptions",
         "me.family.view",
+        "me.friends",
         "me.get",
         "me.getIn",
         "me.guests",
@@ -63666,10 +65110,12 @@
         "me.location.get",
         "me.may",
         "me.notices.list",
+        "me.perks",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
         "me.proof.list",
+        "me.rewards",
         "me.sessions.list",
         "me.warnings",
         "my.get",
@@ -63783,6 +65229,7 @@
         "me.family.statement",
         "me.family.tooOldOptions",
         "me.family.view",
+        "me.friends",
         "me.get",
         "me.getIn",
         "me.guests",
@@ -63792,10 +65239,12 @@
         "me.location.get",
         "me.may",
         "me.notices.list",
+        "me.perks",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
         "me.proof.list",
+        "me.rewards",
         "me.sessions.list",
         "me.warnings",
         "my.get",
@@ -64057,6 +65506,7 @@
         "me.family.statement",
         "me.family.tooOldOptions",
         "me.family.view",
+        "me.friends",
         "me.get",
         "me.getIn",
         "me.guests",
@@ -64066,10 +65516,12 @@
         "me.location.get",
         "me.may",
         "me.notices.list",
+        "me.perks",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
         "me.proof.list",
+        "me.rewards",
         "me.sessions.list",
         "me.warnings",
         "my.get",
@@ -64290,6 +65742,7 @@
         "me.family.statement",
         "me.family.tooOldOptions",
         "me.family.view",
+        "me.friends",
         "me.get",
         "me.getIn",
         "me.guests",
@@ -64299,10 +65752,12 @@
         "me.location.get",
         "me.may",
         "me.notices.list",
+        "me.perks",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
         "me.proof.list",
+        "me.rewards",
         "me.sessions.list",
         "me.warnings",
         "my.get",
@@ -64536,6 +65991,7 @@
         "me.family.statement",
         "me.family.tooOldOptions",
         "me.family.view",
+        "me.friends",
         "me.get",
         "me.getIn",
         "me.guests",
@@ -64545,10 +66001,12 @@
         "me.location.get",
         "me.may",
         "me.notices.list",
+        "me.perks",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
         "me.proof.list",
+        "me.rewards",
         "me.sessions.list",
         "me.warnings",
         "my.get",
@@ -65266,6 +66724,7 @@
         "me.family.statement",
         "me.family.tooOldOptions",
         "me.family.view",
+        "me.friends",
         "me.get",
         "me.getIn",
         "me.guests",
@@ -65275,10 +66734,12 @@
         "me.location.get",
         "me.may",
         "me.notices.list",
+        "me.perks",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
         "me.proof.list",
+        "me.rewards",
         "me.sessions.list",
         "me.warnings",
         "my.get",
@@ -65469,6 +66930,7 @@
         "me.family.statement",
         "me.family.tooOldOptions",
         "me.family.view",
+        "me.friends",
         "me.get",
         "me.getIn",
         "me.guests",
@@ -65478,10 +66940,12 @@
         "me.location.get",
         "me.may",
         "me.notices.list",
+        "me.perks",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
         "me.proof.list",
+        "me.rewards",
         "me.sessions.list",
         "me.warnings",
         "my.get",
@@ -65598,6 +67062,7 @@
         "me.family.statement",
         "me.family.tooOldOptions",
         "me.family.view",
+        "me.friends",
         "me.get",
         "me.getIn",
         "me.guests",
@@ -65607,10 +67072,12 @@
         "me.location.get",
         "me.may",
         "me.notices.list",
+        "me.perks",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
         "me.proof.list",
+        "me.rewards",
         "me.sessions.list",
         "me.warnings",
         "my.get",
@@ -65687,6 +67154,7 @@
         "me.family.statement",
         "me.family.tooOldOptions",
         "me.family.view",
+        "me.friends",
         "me.get",
         "me.getIn",
         "me.guests",
@@ -65696,10 +67164,12 @@
         "me.location.get",
         "me.may",
         "me.notices.list",
+        "me.perks",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
         "me.proof.list",
+        "me.rewards",
         "me.sessions.list",
         "me.warnings",
         "my.get",
@@ -66060,6 +67530,7 @@
         "me.family.statement",
         "me.family.tooOldOptions",
         "me.family.view",
+        "me.friends",
         "me.get",
         "me.getIn",
         "me.guests",
@@ -66069,10 +67540,12 @@
         "me.location.get",
         "me.may",
         "me.notices.list",
+        "me.perks",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
         "me.proof.list",
+        "me.rewards",
         "me.sessions.list",
         "me.warnings",
         "my.get",
@@ -66714,6 +68187,7 @@
         "me.family.statement",
         "me.family.tooOldOptions",
         "me.family.view",
+        "me.friends",
         "me.get",
         "me.getIn",
         "me.guests",
@@ -66723,10 +68197,12 @@
         "me.location.get",
         "me.may",
         "me.notices.list",
+        "me.perks",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
         "me.proof.list",
+        "me.rewards",
         "me.sessions.list",
         "me.warnings",
         "my.get",
@@ -66846,6 +68322,7 @@
         "me.family.statement",
         "me.family.tooOldOptions",
         "me.family.view",
+        "me.friends",
         "me.get",
         "me.getIn",
         "me.guests",
@@ -66855,10 +68332,12 @@
         "me.location.get",
         "me.may",
         "me.notices.list",
+        "me.perks",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
         "me.proof.list",
+        "me.rewards",
         "me.sessions.list",
         "me.warnings",
         "my.get",
@@ -68080,6 +69559,7 @@
         "me.family.statement",
         "me.family.tooOldOptions",
         "me.family.view",
+        "me.friends",
         "me.get",
         "me.getIn",
         "me.guests",
@@ -68089,10 +69569,12 @@
         "me.location.get",
         "me.may",
         "me.notices.list",
+        "me.perks",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
         "me.proof.list",
+        "me.rewards",
         "me.sessions.list",
         "me.warnings",
         "my.get",
@@ -68545,6 +70027,7 @@
         "me.family.statement",
         "me.family.tooOldOptions",
         "me.family.view",
+        "me.friends",
         "me.get",
         "me.getIn",
         "me.guests",
@@ -68554,10 +70037,12 @@
         "me.location.get",
         "me.may",
         "me.notices.list",
+        "me.perks",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
         "me.proof.list",
+        "me.rewards",
         "me.sessions.list",
         "me.warnings",
         "my.get",
@@ -68635,6 +70120,7 @@
         "me.family.statement",
         "me.family.tooOldOptions",
         "me.family.view",
+        "me.friends",
         "me.get",
         "me.getIn",
         "me.guests",
@@ -68644,10 +70130,12 @@
         "me.location.get",
         "me.may",
         "me.notices.list",
+        "me.perks",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
         "me.proof.list",
+        "me.rewards",
         "me.sessions.list",
         "me.warnings",
         "my.get",
@@ -69072,6 +70560,7 @@
         "me.family.statement",
         "me.family.tooOldOptions",
         "me.family.view",
+        "me.friends",
         "me.get",
         "me.getIn",
         "me.guests",
@@ -69081,10 +70570,12 @@
         "me.location.get",
         "me.may",
         "me.notices.list",
+        "me.perks",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
         "me.proof.list",
+        "me.rewards",
         "me.sessions.list",
         "me.warnings",
         "my.get",
@@ -69306,6 +70797,7 @@
         "me.family.statement",
         "me.family.tooOldOptions",
         "me.family.view",
+        "me.friends",
         "me.get",
         "me.getIn",
         "me.guests",
@@ -69315,10 +70807,12 @@
         "me.location.get",
         "me.may",
         "me.notices.list",
+        "me.perks",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
         "me.proof.list",
+        "me.rewards",
         "me.sessions.list",
         "me.warnings",
         "my.get",
@@ -69495,6 +70989,7 @@
         "me.family.statement",
         "me.family.tooOldOptions",
         "me.family.view",
+        "me.friends",
         "me.get",
         "me.getIn",
         "me.guests",
@@ -69504,10 +70999,12 @@
         "me.location.get",
         "me.may",
         "me.notices.list",
+        "me.perks",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
         "me.proof.list",
+        "me.rewards",
         "me.sessions.list",
         "me.warnings",
         "my.get",
@@ -70113,6 +71610,7 @@
         "me.family.statement",
         "me.family.tooOldOptions",
         "me.family.view",
+        "me.friends",
         "me.get",
         "me.getIn",
         "me.guests",
@@ -70122,10 +71620,12 @@
         "me.location.get",
         "me.may",
         "me.notices.list",
+        "me.perks",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
         "me.proof.list",
+        "me.rewards",
         "me.sessions.list",
         "me.warnings",
         "my.get",
@@ -70195,6 +71695,7 @@
         "me.family.statement",
         "me.family.tooOldOptions",
         "me.family.view",
+        "me.friends",
         "me.get",
         "me.getIn",
         "me.guests",
@@ -70204,10 +71705,12 @@
         "me.location.get",
         "me.may",
         "me.notices.list",
+        "me.perks",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
         "me.proof.list",
+        "me.rewards",
         "me.sessions.list",
         "me.warnings",
         "my.get",
@@ -71172,6 +72675,7 @@
         "me.family.statement",
         "me.family.tooOldOptions",
         "me.family.view",
+        "me.friends",
         "me.get",
         "me.getIn",
         "me.guests",
@@ -71181,10 +72685,12 @@
         "me.location.get",
         "me.may",
         "me.notices.list",
+        "me.perks",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
         "me.proof.list",
+        "me.rewards",
         "me.sessions.list",
         "me.warnings",
         "my.get",
@@ -71252,6 +72758,7 @@
         "me.family.statement",
         "me.family.tooOldOptions",
         "me.family.view",
+        "me.friends",
         "me.get",
         "me.getIn",
         "me.guests",
@@ -71261,10 +72768,12 @@
         "me.location.get",
         "me.may",
         "me.notices.list",
+        "me.perks",
         "me.phone.alerts",
         "me.portal",
         "me.postcode.get",
         "me.proof.list",
+        "me.rewards",
         "me.sessions.list",
         "me.warnings",
         "my.get",

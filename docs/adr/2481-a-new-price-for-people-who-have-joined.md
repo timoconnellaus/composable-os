@@ -74,3 +74,8 @@ badly means charging somebody an amount they weren't told of.
   it read, and finds them as they were (`notices/as-read.ts`). Whichever comes second waits, writes
   nothing, and runs again on what is there now (`readAgain`, which staff calls and the host's own steps
   may now ask for). So a price is written with the row that says its payer was told, or not at all.
+
+**Amended 2027-01-02** (stage 189). Free time (ADR 2491) moves a membership's payments, so the day a message names may no longer be one they pay on.
+Somebody whose free time is being added is told later (`changing`). A day that is not a payment any more is worked
+out again before the message goes or is read. If it had gone already, no price is written, staff see "not told",
+and Send again starts afresh.

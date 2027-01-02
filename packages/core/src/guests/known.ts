@@ -39,6 +39,9 @@ const MORE = [
   ["core_care_detail", "person_id"],
   ["core_member_file", "person_id"],
   ["core_affiliation", "person_id"],
+  ["core_friend_link", "person_id"],
+  ["core_reward", "person_id"],
+  ["core_milestone", "person_id"],
   ["core_person_emails", "person_id"],
 ] as const;
 

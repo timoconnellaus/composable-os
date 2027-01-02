@@ -18,4 +18,4 @@ Native. "Bring a friend" (stage 181), from the phone app's Account: the free gue
 
 Web. "Bring a friend" (stage 181), for the web: the free guest visits left and when they start again, who is coming and what they have still to do, and bringing somebody to a class or a room they have booked, or for a visit. [The block](/reference/blocks/web-guests/).
 
-<img class="cos-screen" src="/screens/web-guests.png" alt="web-guests, drawn with dummy data" width="720" height="487" loading="lazy" decoding="async" />
+<img class="cos-screen" src="/screens/web-guests.png" alt="web-guests, drawn with dummy data" width="720" height="1286" loading="lazy" decoding="async" />
