@@ -2990,6 +2990,7 @@ interface SpecialDay {
   usual: boolean;
   open: { as: "usual" | "hours" | "closed" };
   staffed: { as: "usual" | "hours" | "closed" };
+  closures?: unknown[];
 }
 
 export const day = defineTool({
@@ -3033,6 +3034,11 @@ export const day = defineTool({
         "The special day set on Settings, Opening hours, when its hours differ and its classes " +
           "are on",
       ),
+    partly: z
+      .array(z.string())
+      .describe(
+        "The locations closed that day, when every location is asked for and some are open",
+      ),
   }),
   risk: "read",
   // The coach role holds it (ADR 0436), today's only; the desk any day, so a coach granted the
@@ -3074,6 +3080,9 @@ export const day = defineTool({
       const at = texts(c.values.locations);
       return !at.length || (input.location !== undefined && at.includes(input.location));
     });
+    const partly = closure
+      ? []
+      : [...new Set(closures.items.flatMap((c) => texts(c.values.locations)))];
     // Its hours are the host's (stage 145): the day's name and whether anyone can come in.
     const { day: hours } = await ctx.ops.call<{ day: SpecialDay | null }>("openingHours.day.get", {
       date: input.date,
@@ -3083,7 +3092,7 @@ export const day = defineTool({
     return {
       date: input.date,
       special:
-        hours && !hours.usual && !closure
+        hours && !hours.usual && !closure && !hours.closures?.length
           ? {
               name: hours.name,
               shut: hours.open.as === "closed",
@@ -3099,6 +3108,8 @@ export const day = defineTool({
             until: text(closure.values.untilDate) ?? input.date,
           }
         : null,
+      // Asked at one location, the others' closures are not its day.
+      partly: input.location === undefined ? partly : [],
     };
   },
 });

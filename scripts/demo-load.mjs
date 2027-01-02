@@ -72,7 +72,9 @@ if (needs.length) {
     ...(needs.includes("timezone") ? { timezone: zone } : {}),
   });
   // What its prices are in, chosen before the first order: orders keep the currency they start in.
-  await op("order.settings.update", { currency: given("currency") ?? "AUD" });
+  const currency = given("currency") ?? "AUD";
+  await op("order.settings.update", { currency });
+  await op("settings.update", { baseCurrency: currency });
   await op("setup.finish", { outcome: "skipped" });
 }
 const { datasets, refused } = await op("demo.status", {});

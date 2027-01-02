@@ -130,7 +130,7 @@ test("a coach ticks a class with no signal, and a stand-in takes their one to on
   await page.getByRole("button", { name: /^Cover [12] bookings? and tell them$/ }).click();
   await expect(page.getByText(/^(1 booking has|2 bookings have) a stand-in\./)).toBeVisible();
   const app = await openApp(browser);
-  await signInToApp(app, page.request, matilda.email);
+  await signInToApp(app, matilda.email);
   await openTab(app, "Calendar");
   await app
     .getByRole("button", { name: /Private coaching/ })
@@ -169,7 +169,7 @@ test("a coach asks for a weekly update, and answers it", async ({ page, browser,
 
   // Sophie answers in the app.
   const app = await openApp(browser);
-  await signInToApp(app, page.request, sophie.email);
+  await signInToApp(app, sophie.email);
   const asked = app.getByRole("button", { name: /^Weekly update For Marcus/ });
   await expect(async () => {
     await openTab(app, "Training");

@@ -58,6 +58,7 @@ export const monday: Out<"x.bookings.day"> = {
   date: TODAY,
   closed: null,
   special: null,
+  partly: [],
   classes: [
     staffClass({
       id: "cls_1",
@@ -794,6 +795,7 @@ export const deskDay: Out<"x.bookings.day"> = {
   date: TODAY,
   closed: null,
   special: null,
+  partly: [],
   classes: [
     { ...(monday.classes[0] as StaffClass), state: "done" },
     ...monday.classes.slice(1, 3),

@@ -21,7 +21,7 @@ test("a member pauses, comes back, cancels, and has no way in once it ends", asy
 }) => {
   const who = await member(page.request, "Lina Shaw");
   const app = await openApp(browser);
-  await signInToApp(app, page.request, who.email);
+  await signInToApp(app, who.email);
   await expect(app.getByRole("button", { name: "Get in" })).toBeVisible();
 
   // Paused for a week: the cost, the day it starts again and the classes it gives up are said first.
@@ -66,7 +66,7 @@ test("a member pauses, comes back, cancels, and has no way in once it ends", asy
   await expect(app.getByRole("button", { name: "Get in" })).toHaveCount(0);
 
   // On the website it says the same.
-  const web = await signInOnWeb(browser, page.request, baseURL ?? "", who.email);
+  const web = await signInOnWeb(browser, baseURL ?? "", who.email);
   await web.goto(block("memberships-mine", "MyMemberships"));
   const mine = web.getByRole("region", { name: "Memberships and passes" });
   await expect(mine.getByText(/Not active|Ended/).first()).toBeVisible();

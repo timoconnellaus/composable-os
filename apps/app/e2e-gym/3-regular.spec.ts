@@ -21,7 +21,7 @@ test("a regular repeats a class, cancels late and gets a waited-for place", asyn
     ).items;
   const mine = { field: "person", op: "eq", value: who.id };
   const app = await openApp(browser);
-  await signInToApp(app, page.request, who.email);
+  await signInToApp(app, who.email);
 
   // Every week from its own page: the first one is theirs and the rest book themselves.
   await openClass(app, /^Bodyweight Strength, .*places left$/);
@@ -75,7 +75,7 @@ test("a regular repeats a class, cancels late and gets a waited-for place", asyn
 test("a regular writes down a workout and joins the gym's challenge", async ({ page, browser }) => {
   const who = await member(page.request, NAME);
   const app = await openApp(browser);
-  await signInToApp(app, page.request, who.email);
+  await signInToApp(app, who.email);
 
   // A workout of their own, and the best that comes of it.
   await openTab(app, "Training");

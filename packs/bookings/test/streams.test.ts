@@ -98,6 +98,8 @@ function host(records: Record<string, Row[]> = RECORDS) {
       "openingHours.day.get": hoursOf,
       "capacity.kept": () => ({ items: [] }),
       "state.ahead": () => ({ items: [] }),
+      // The one place there is, open.
+      "location.list": () => ({ items: [{ id: "loc_main", name: "Main", state: "open" }] }),
     },
   });
 }
@@ -918,9 +920,17 @@ describe("streams (test host)", () => {
 
   describe("the gym closed for a day or more, and opened again", () => {
     const CLOSED = { id: "clo_1", name: "Easter", fromDate: "2030-04-19", untilDate: "2030-04-22" };
+    /** One location's closure, of several. */
+    const MILL_CLOSED = {
+      id: "clo_mill",
+      name: "Painting",
+      fromDate: "2030-05-14",
+      untilDate: "2030-05-14",
+      locations: ["loc_mill"],
+    };
     function closing(booked: number) {
       return createTestHost(bookings, {
-        records: { ...RECORDS, "bookings.closure": [CLOSED] },
+        records: { ...RECORDS, "bookings.closure": [CLOSED, MILL_CLOSED] },
         operations: {
           "record.create": (input) => {
             if (booked > 0) {
@@ -1008,7 +1018,13 @@ describe("streams (test host)", () => {
         closed: null,
         special: { name: "Coach training", shut: false, staffed: false },
       });
-      expect(await read("2030-05-06")).toMatchObject({ special: null });
+      expect(await read("2030-05-06")).toMatchObject({ special: null, partly: [] });
+      // One location of several: open on everyone's calendar, which names the one that is not.
+      expect(await read("2030-05-14")).toMatchObject({
+        closed: null,
+        special: null,
+        partly: ["loc_mill"],
+      });
       expect(await h.runTool("openGym", { closureId: "clo_1" }, { caller: STAFF })).toEqual({
         result: "opened",
       });

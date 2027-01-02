@@ -15,6 +15,7 @@ import { AvailableIntegrations, type CatalogueItem } from "#/components/integrat
 import { type Connection, ConnectionCard } from "#/components/integrations/connection-card";
 import { useConnectFlow } from "#/components/integrations/use-connect";
 import { PageLayout } from "#/components/layout/page-layout";
+import { MailToConnect } from "#/components/settings/mail-to-connect";
 import { opensWith, read } from "#/lib/page-reads";
 import { useOp } from "#/lib/query";
 
@@ -118,6 +119,7 @@ function IntegrationsPage() {
         description="Shared by everyone, set up by admins: a shared inbox, payments, a webhook."
       >
         <HostMailNotice />
+        {isAdmin && <MailToConnect />}
         {list(
           org,
           org.data?.items,

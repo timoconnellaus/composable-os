@@ -94,7 +94,12 @@ function AddLocationPage() {
         })),
       });
       toast.success(`${made.name} added`);
-      await navigate({ to: "/settings/locations/$id", params: { id: made.id } });
+      // In this page's place: going back must not offer to add it again.
+      await navigate({
+        to: "/settings/locations/$id",
+        params: { id: made.id },
+        replace: true,
+      });
     } catch (error) {
       toast.error(errorMessage(error));
     }

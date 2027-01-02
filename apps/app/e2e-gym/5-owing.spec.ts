@@ -27,7 +27,7 @@ test("a failed payment holds bookings until it is paid", async ({ page, browser,
       (p) => p.name === who.name,
     );
   const app = await openApp(browser);
-  await signInToApp(app, page.request, who.email);
+  await signInToApp(app, who.email);
   await nextPayment(page.request, who.id, "fail");
   await expect.poll(owes, { timeout: 30_000 }).toBe(true);
   // The gym sees it too, in its list of who owes.
@@ -47,7 +47,7 @@ test("a failed payment holds bookings until it is paid", async ({ page, browser,
   await (await website).close();
 
   // There, Pay goes to the payment provider's page, where it is paid with any card.
-  const web = await signInOnWeb(browser, page.request, baseURL ?? "", who.email);
+  const web = await signInOnWeb(browser, baseURL ?? "", who.email);
   await web.goto(
     block("memberships-mine", "MyMemberships", { returnUrl: new URL("/", baseURL).href }),
   );

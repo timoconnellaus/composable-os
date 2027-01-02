@@ -417,7 +417,7 @@ export async function updateRecord(
     preview: options.recurringPreview,
     handTo: options.recurringHandTo,
   });
-  await closureWritten(ctx, object, before.values, after, options.recurringConfirm);
+  await closureWritten(ctx, object, id, before.values, after, options.recurringConfirm);
   // A published record's old address keeps pointing to it (ADR 0442).
   ctx.write(...(await redirectWrites(ctx, object, id, before.values, after)));
   // Moved out of the states it may be published in: unpublished in this batch (ADR 0810).

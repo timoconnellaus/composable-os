@@ -58,7 +58,7 @@ test("a new person tries a free class, signs, takes the starter course and joins
 
   // In the phone app, by a code to the same email: the class is there.
   const app = await openApp(browser);
-  await signInToApp(app, page.request, EMAIL);
+  await signInToApp(app, EMAIL);
   await expect(app.getByRole("button", { name: /^Next Mobility/ })).toBeVisible();
 
   // The starter course: the waiver comes first, then it is paid for.

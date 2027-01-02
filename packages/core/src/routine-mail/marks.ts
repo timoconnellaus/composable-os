@@ -204,6 +204,9 @@ class SourceMarks {
       .where("record_id", "=", source.id)
       .where("field", "=", source.field)
       .executeTakeFirst();
+    // A field nobody ever wrote (a weekly class with no last day): there is nothing to stand behind.
+    // One somebody emptied has their mark, for the empty value.
+    if (!mark && normalForm(source.value) === "") return "default";
     if (!mark || mark.value_hash !== hash) return "host";
     return mark.standing;
   }

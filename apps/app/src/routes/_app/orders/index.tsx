@@ -31,6 +31,7 @@ import { PageLayout } from "#/components/layout/page-layout";
 import { LocationPick, locationSearch } from "#/components/locations/location-pick";
 import { OrderStateBadge } from "#/components/orders/order-state-badge";
 import { RefundDialog } from "#/components/orders/refund-dialog";
+import { PersonName } from "#/components/person-name";
 import { formatDateTime, formatDueDay } from "#/lib/format";
 import { formatMoney, ORDER_STATE_LABELS, type OrderStateName } from "#/lib/money";
 import { opensWith, read, readFirst } from "#/lib/page-reads";
@@ -159,14 +160,15 @@ function Loading() {
   );
 }
 
-function OrderLink({ id }: { id: string }) {
+/** Whose order it is, which opens it: their name, else the address it came from, else its number. */
+function OrderLink({
+  order,
+}: {
+  order: { id: string; personId?: string | null | undefined; email?: string | null | undefined };
+}) {
   return (
-    <Link
-      to="/orders/$id"
-      params={{ id }}
-      className="font-mono text-xs font-medium hover:underline"
-    >
-      {id}
+    <Link to="/orders/$id" params={{ id: order.id }} className="font-medium hover:underline">
+      <PersonName id={order.personId} otherwise={order.email || `Order ${order.id.slice(-6)}`} />
     </Link>
   );
 }
@@ -205,7 +207,7 @@ function AllOrders({
         <Table aria-label="Orders">
           <TableHeader>
             <TableRow>
-              <TableHead>Order</TableHead>
+              <TableHead>Name</TableHead>
               <TableHead>State</TableHead>
               <TableHead className="text-right">Total</TableHead>
               <TableHead className="text-right">Paid</TableHead>
@@ -218,7 +220,7 @@ function AllOrders({
             {items.map((order) => (
               <TableRow key={order.id} data-testid="order-row">
                 <TableCell>
-                  <OrderLink id={order.id} />
+                  <OrderLink order={order} />
                 </TableCell>
                 <TableCell>
                   <OrderStateBadge state={order.state} />
@@ -273,7 +275,7 @@ function OverdueOrders() {
       <Table aria-label="Orders">
         <TableHeader>
           <TableRow>
-            <TableHead>Order</TableHead>
+            <TableHead>Name</TableHead>
             <TableHead className="text-right">Balance</TableHead>
             <TableHead>Due</TableHead>
             <TableHead>Email</TableHead>
@@ -283,7 +285,7 @@ function OverdueOrders() {
           {overdue.data.items.map((order) => (
             <TableRow key={order.id} data-testid="order-row">
               <TableCell>
-                <OrderLink id={order.id} />
+                <OrderLink order={order} />
               </TableCell>
               <TableCell className="text-right tabular-nums">
                 {formatMoney(order.balance, order.currency)}
@@ -352,7 +354,7 @@ function PaidLate() {
             {late.data.items.map((payment) => (
               <TableRow key={`${payment.provider}:${payment.eventId}`} data-testid="order-row">
                 <TableCell>
-                  <OrderLink id={payment.orderId} />
+                  <OrderLink order={{ id: payment.orderId }} />
                 </TableCell>
                 <TableCell className="text-right tabular-nums">
                   {formatMoney(payment.amount, payment.currency)}

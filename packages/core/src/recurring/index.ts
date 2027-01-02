@@ -1562,8 +1562,8 @@ interface ClosureTarget {
   generated: ObjectDefinition;
   stateField: string;
   cancel: string;
-  /** What the closure says of why, in the record's own fields (`closures.copy`). */
-  told: Record<string, unknown>;
+  /** The closure's field each of the record's own that says why is taken from (`closures.copy`). */
+  told: Record<string, string>;
   id: string;
   date: string;
   claimed: number;
@@ -1647,9 +1647,7 @@ async function closureTargets(
         generated,
         stateField,
         cancel: def.cancel,
-        told: Object.fromEntries(
-          Object.entries(closure.copy ?? {}).map(([to, from]) => [to, after[from] ?? null]),
-        ),
+        told: closure.copy ?? {},
         id: row.id,
         date,
         claimed,
@@ -1673,6 +1671,7 @@ async function closureTargets(
 export async function closureWritten(
   ctx: HandlerContext,
   object: ObjectDefinition,
+  id: string,
   before: Record<string, unknown> | null,
   after: Record<string, unknown>,
   confirm?: number,
@@ -1698,8 +1697,24 @@ export async function closureWritten(
       const kept = await keptBack(ctx.db, t.generated.name, t.id);
       ctx.write(guardStatement("claimed", t.generated.name, t.id, t.claimed + kept));
     }
-    const values = { ...t.told, [t.stateField]: t.cancel };
-    await records().update(ctx, t.generated, t.id, values, { by: "host" });
+    // Why is the closure's own words, so their mark is too (ADR 0590): a person's reason is emailed.
+    const why = Object.entries(t.told).map(([to, from]) => ({
+      to,
+      from,
+      value: after[from] ?? null,
+    }));
+    await records().update(
+      ctx,
+      t.generated,
+      t.id,
+      { ...Object.fromEntries(why.map((w) => [w.to, w.value])), [t.stateField]: t.cancel },
+      {
+        by: "host",
+        copied: Object.fromEntries(
+          why.map((w) => [w.to, [{ object: object.name, id, field: w.from, value: w.value }]]),
+        ),
+      },
+    );
   }
 }
 
@@ -1710,6 +1725,8 @@ export interface ClosureObject {
   until: string;
   /** The relation naming the locations it shuts, when it can shut only some (ADR 2285). */
   at?: string | undefined;
+  /** Its text fields that say why to whoever had a place (`closures.copy`). */
+  said: string[];
 }
 
 /** Every closure object of the installed schedules, each once (stage 145). */
@@ -1723,6 +1740,9 @@ export function closureObjects(): ClosureObject[] {
       from: recurring.closures.from,
       until: recurring.closures.until,
       at: recurring.closures.at,
+      said: Object.values(recurring.closures.copy ?? {}).filter(
+        (name) => object.fields.find((f) => f.name === name)?.type === "text",
+      ),
     });
   }
   return [...out.values()];

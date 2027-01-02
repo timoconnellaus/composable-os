@@ -514,9 +514,9 @@ export const WORDS: Record<string, string> = {
   "gym.memberships.plans.pauseOnce": "a one-off fee",
   "gym.memberships.plans.pauseOwn": "has its own rules",
   "gym.memberships.plans.pauseReasons":
-    "You can pause anyone for a special reason, outside these limits: {reasons}. Change the list in Settings, Pause reasons.",
+    "You can pause anyone for a special reason, outside these limits: {reasons}. Change the list in Settings, Special reasons to pause.",
   "gym.memberships.plans.pauseReasonsNone":
-    "To pause people outside these limits, add reasons in Settings, Pause reasons.",
+    "To pause people outside these limits, add reasons in Settings, Special reasons to pause.",
   "gym.memberships.plans.pauseSame": "follows these rules",
   "gym.memberships.plans.pauseShare": "a share of the price",
   "gym.memberships.plans.pauseShareLabel": "Share of the price, in percent",

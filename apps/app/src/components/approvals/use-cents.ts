@@ -5,5 +5,7 @@ import { AMOUNT_IN_CENTS } from "./describe.ts";
 
 export function useCents(operation: string): string | undefined {
   const enabled = AMOUNT_IN_CENTS.has(operation);
-  return useOp("order.settings.get", {}, { staleTime: 5 * 60_000, enabled }).data?.currency ?? undefined;
+  return (
+    useOp("order.settings.get", {}, { staleTime: 5 * 60_000, enabled }).data?.currency ?? undefined
+  );
 }

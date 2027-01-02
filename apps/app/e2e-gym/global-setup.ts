@@ -1,18 +1,12 @@
 // Makes the gym the days happen in: its first owner, the demo (the `pnpm demo:load` a person runs),
-// the gym's email going out to a pretend mailbox, and members free to join on the website.
+// the gym's email going out from its own address, and members free to join on the website.
 import { execFileSync } from "node:child_process";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync } from "node:fs";
 import { join } from "node:path";
-import { chromium, type FullConfig, request } from "@playwright/test";
+import { chromium, expect, type FullConfig, type Page, request } from "@playwright/test";
 import { open } from "../e2e/helpers.ts";
-import {
-  addFakeResource,
-  connectFake,
-  connectionId,
-  fakeAddress,
-  openIntegrations,
-} from "../e2e/integration-helpers.ts";
-import { AUTH, type Gym, op, PHONE_URL } from "./gym.ts";
+import { connectionId } from "../e2e/integration-helpers.ts";
+import { AUTH, op, PHONE_URL } from "./gym.ts";
 
 // A made-up owner, as scripts/demo-load.mjs signs them up.
 const OWNER = { email: "owner@example.com", password: "local-demo-password" };
@@ -47,15 +41,11 @@ export default async function globalSetup(config: FullConfig) {
     api,
     "customer.settings.get",
   );
-  // A server kept up between runs (GYM_REUSE=1) has its mailbox already, kept in gym.json.
+  // A server kept up between runs (GYM_REUSE=1) sends from its address already.
   if (!emailConnectionId) {
     const browser = await chromium.launch();
     const page = await (await browser.newContext({ baseURL, storageState })).newPage();
-    const outbox = fakeAddress("kestrel-lane");
-    await openIntegrations(page);
-    const mail = await connectFake(page, outbox, "org");
-    await addFakeResource(page, mail, "Outbox", outbox);
-    const id = await connectionId(mail);
+    const id = await connectEmail(page);
     await op(api, "customer.settings.update", { signup: "open", emailConnectionId: id });
     await op(api, "notification.updateDeliverySettings", { email: id });
     await open(page, "/settings/users");
@@ -66,8 +56,44 @@ export default async function globalSetup(config: FullConfig) {
       .getByRole("button", { name: "Send without review" })
       .click();
     await page.locator('[data-testid="sign-in-mail"][data-ready="true"]').waitFor();
+    await letItSend(page);
     await browser.close();
-    writeFileSync(join(AUTH, "gym.json"), JSON.stringify({ outbox } satisfies Gym));
   }
   await api.dispose();
+}
+
+/** The gym's own address, added in Settings, Integrations. Its connection's id. */
+async function connectEmail(page: Page): Promise<string> {
+  await open(page, "/settings/integrations");
+  const offered = page.locator('[data-testid=catalogue-item][data-vendor="email-send"]');
+  const enable = offered.getByRole("switch", { name: "Enable Email sending" });
+  await enable.click();
+  await expect(enable).toHaveAttribute("aria-checked", "true");
+  await offered.getByRole("button", { name: "Connect for the org: Email sending" }).click();
+  const connection = page
+    .getByTestId("connection")
+    .filter({ has: page.getByRole("heading", { name: "Email sending" }) });
+  await expect(connection).toHaveAttribute("data-status", "active", { timeout: 20_000 });
+  await connection.getByRole("button", { name: "Add resource" }).click();
+  const dialog = page.getByRole("dialog", { name: "Add a resource" });
+  await dialog.getByRole("textbox", { name: "Sender address" }).fill("hello@example.com");
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(connection.getByTestId("connection-resource")).toHaveCount(1);
+  return await connectionId(connection);
+}
+
+/** Settings, Messages: the packs' emails may use the address, and go without being approved. */
+async function letItSend(page: Page): Promise<void> {
+  await open(page, "/settings/routine-email");
+  await page
+    .getByTestId("mail-to-connect")
+    .getByRole("button", { name: "See them and turn them on" })
+    .click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Send them" }).click();
+  await expect(page.getByTestId("mail-to-connect")).toHaveCount(0);
+  const packs = page.getByTestId(/^routine-pack-/).getByRole("switch");
+  for (const pack of await packs.all()) {
+    await pack.click();
+    await expect(pack).toBeChecked();
+  }
 }

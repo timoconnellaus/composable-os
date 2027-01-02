@@ -61,7 +61,7 @@ test("a walk-in joins today's class, and a member's guest signs and comes in", a
   const booked = desk.getByRole("dialog", { name: "Remy is booked in" });
   await booked.getByRole("button", { name: "Done" }).click();
   await runMinuteCron(page.request);
-  const link = await mailed(page.request, "remy.okoro@example.com", /(http\S+\/guest\/\S+)/);
+  const link = await mailed("remy.okoro@example.com", /(http\S+\/guest\/\S+)/);
 
   const phone = await browser.newContext({
     storageState: { cookies: [], origins: [] },

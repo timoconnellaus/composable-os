@@ -429,6 +429,24 @@ describe("a special day and the timetable", () => {
     expect(after.days.some((d: Any) => d.date === "2027-03-18")).toBe(false);
   });
 
+  it("a day named first and closed on the timetable after keeps the name customers read", async () => {
+    await setHours();
+    const day = { date: "2027-03-18", name: "Staff day", open: closed, classes: "keep" };
+    await run("openingHours.day.set", goodFriday(day));
+    await run("record.create", {
+      object: CLOSURE,
+      values: { name: "Closed", from: "2027-03-18", until: "2027-03-18" },
+    });
+    const read = async () =>
+      (await run("openingHours.get", {})).days.find((d: Any) => d.date === "2027-03-18");
+    expect(await read()).toMatchObject({
+      name: "Staff day",
+      publicName: "Staff day",
+      open: { as: "closed" },
+    });
+    expect((await read()).closures).toHaveLength(1);
+  });
+
   it("keeping the classes undoes a one-day closure, and leaves a longer one to the timetable", async () => {
     await setHours();
     await run("record.create", {

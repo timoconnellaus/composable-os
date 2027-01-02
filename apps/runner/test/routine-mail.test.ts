@@ -25,6 +25,7 @@ import { integrationRuntime } from "../src/integrations/runtime.ts";
 import { setPreset } from "./automation-fixture.ts";
 import { rawSql } from "./database.ts";
 import { db, run, unique } from "./helpers.ts";
+import { waitWithJobs } from "./jobs.ts";
 import {
   admin,
   book,
@@ -692,8 +693,8 @@ async function seriesClass(ctx: InvocationContext, title?: string): Promise<stri
         time: "06:00",
         length: 60,
         places: 10,
+        // No last day, as most weekly classes have none: an empty field needs nobody behind it.
         firstDate,
-        lastDate: firstDate,
         timezone: "Australia/Sydney",
       },
     },
@@ -729,8 +730,31 @@ describe("copies carry their source's mark (the second review, B1)", { timeout: 
     expect(await mailTo(who.email)).toEqual([]);
 
     const personClass = await seriesClass(staff(), "Strength by a person");
-    const { row: sent } = await booked("series-person", personClass);
+    const { who: booker, row: sent } = await booked("series-person", personClass);
     expect(sent).toMatchObject({ status: "sent", routine: true });
+
+    // The gym closes that day: why is the closure's own words, a person's, so it is emailed too.
+    const day = new Date(Date.now() + 2 * DAY).toISOString().slice(0, 10);
+    await run(
+      "recurring.close",
+      {
+        object: "bookings.closure",
+        values: {
+          name: "Floor",
+          fromDate: day,
+          untilDate: new Date(Date.parse(day) + DAY).toISOString().slice(0, 10),
+          membersReason: "The floor is being sanded",
+        },
+        // The member's class, and the one the AI's words are on.
+        confirm: 2,
+      },
+      staff(),
+    );
+    await waitWithJobs(
+      async () =>
+        expect((await mailTo(booker.email)).at(-1)?.text).toContain("The floor is being sanded"),
+      { timeout: 30_000, interval: 200 },
+    );
   });
 
   it("a class type an MCP client named, taken as a class's title by the host: held", async () => {

@@ -72,7 +72,7 @@ test("a parent adds two children, makes up a missed class, and sees a belt earne
   await expect(juniors).toBeChecked();
 
   const app = await openApp(browser);
-  await signInToApp(app, page.request, EMAIL);
+  await signInToApp(app, EMAIL);
   await addChild(app, "Finn", ["4", "May", "2017"]);
   await addChild(app, "Mila", ["9", "August", "2018"]);
 
@@ -129,7 +129,7 @@ test("a child's grading is booked and paid for, passed on the day, with a certif
 }) => {
   const parent = await member(page.request, "Priya Nair");
   const app = await openApp(browser);
-  await signInToApp(app, page.request, parent.email);
+  await signInToApp(app, parent.email);
   await openTab(app, "Training");
   await expect(app.getByText("Leo Nair is ready for Orange belt")).toBeVisible();
   await app.getByRole("button", { name: /^Book Leo Nair/ }).click();

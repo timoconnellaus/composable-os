@@ -1,5 +1,5 @@
 // What every day shares: the demo gym's people, its staff, and a member on the web and in the app.
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
   type APIRequestContext,
@@ -8,16 +8,19 @@ import {
   expect,
   type Page,
 } from "@playwright/test";
-import { sentMail } from "../e2e/integration-helpers.ts";
 import { PHONE_PORT } from "../playwright.gym.config.ts";
 
 export const PHONE_URL = `http://localhost:${PHONE_PORT}/`;
 export const AUTH = join(import.meta.dirname, ".auth");
-export interface Gym {
-  /** The pretend mailbox everything the gym sends by email lands in. */
-  outbox: string;
+/** Every email the gym has sent, oldest first: what the stand-in for the mail service was given. */
+export function sentMail(): { to: string[]; subject: string; text: string }[] {
+  const kept = join(AUTH, "mail.jsonl");
+  if (!existsSync(kept)) return [];
+  return readFileSync(kept, "utf8")
+    .split("\n")
+    .filter(Boolean)
+    .map((line) => JSON.parse(line));
 }
-export const gym = (): Gym => JSON.parse(readFileSync(join(AUTH, "gym.json"), "utf8")) as Gym;
 
 /** One operation, by whoever `request` is signed in as. Used to read, and to set a day's scene. */
 export async function op<T>(
@@ -34,20 +37,21 @@ export async function op<T>(
   return body.data as T;
 }
 
-/** What the last email to `email` holds of `found`, which a code or a link is in. */
-export async function mailed(
-  request: APIRequestContext,
-  email: string,
-  found: RegExp,
-  after = 0,
-): Promise<string> {
-  const { outbox } = gym();
+/**
+ * What an email to `email` holds of `found`, which a code or a link is in: the newest that has it,
+ * of those after the first `after`.
+ */
+export async function mailed(email: string, found: RegExp, after = 0): Promise<string> {
   let hit = "";
   await expect
     .poll(
-      async () => {
-        const mail = (await sentMail(request, outbox)).filter((m) => m.to.includes(email));
-        hit = (mail.length > after && found.exec(mail.at(-1)?.text ?? "")?.[1]) || "";
+      () => {
+        const mail = sentMail().filter((m) => m.to.includes(email));
+        hit =
+          mail
+            .slice(after)
+            .flatMap((m) => found.exec(`${m.subject}\n${m.text}`)?.[1] ?? [])
+            .at(-1) ?? "";
         return hit;
       },
       { timeout: 30_000, message: `an email to ${email} with ${found}` },
@@ -56,8 +60,7 @@ export async function mailed(
   return hit;
 }
 
-const mailCount = async (request: APIRequestContext, email: string) =>
-  (await sentMail(request, gym().outbox)).filter((m) => m.to.includes(email)).length;
+const mailCount = (email: string) => sentMail().filter((m) => m.to.includes(email)).length;
 
 /** One web block as a member sees it on the gym's website (`/blocks`, development only). */
 export const block = (name: string, component: string, props: Record<string, unknown> = {}) =>
@@ -82,37 +85,28 @@ export async function openApp(browser: Browser): Promise<Page> {
 }
 
 /** Signs a member in to the phone app on its own screen, with the code they are emailed. */
-export async function signInToApp(
-  app: Page,
-  staff: APIRequestContext,
-  email: string,
-): Promise<void> {
-  const before = await mailCount(staff, email);
+export async function signInToApp(app: Page, email: string): Promise<void> {
+  const before = mailCount(email);
   await app.getByRole("textbox", { name: "Email" }).fill(email);
   await app.getByRole("button", { name: "Email me a code" }).click();
-  const code = await mailed(staff, email, /\b(\d{6})\b/, before);
+  const code = await mailed(email, /\b(\d{6})\b/, before);
   await app.getByRole("textbox", { name: /code/i }).fill(code);
   await app.getByRole("button", { name: "Sign in" }).click();
   await expect(app.getByRole("tab", { name: "Home" })).toBeVisible();
 }
 
 /** A member signed in on the gym's website, by the same emailed code. */
-export async function signInOnWeb(
-  browser: Browser,
-  staff: APIRequestContext,
-  baseURL: string,
-  email: string,
-): Promise<Page> {
+export async function signInOnWeb(browser: Browser, baseURL: string, email: string): Promise<Page> {
   const member = await browser.newContext({
     baseURL,
     storageState: { cookies: [], origins: [] },
   });
-  const before = await mailCount(staff, email);
+  const before = mailCount(email);
   await member.request.post("/api/customer-auth/email-otp/send-verification-otp", {
     data: { email, type: "sign-in" },
     headers: { origin: baseURL },
   });
-  const otp = await mailed(staff, email, /\b(\d{6})\b/, before);
+  const otp = await mailed(email, /\b(\d{6})\b/, before);
   const answer = await member.request.post("/api/customer-auth/sign-in/email-otp", {
     data: { email, otp },
     headers: { origin: baseURL },

@@ -33,6 +33,7 @@ import type { FormEvent } from "react";
 import { toast } from "sonner";
 import { ErrorState } from "#/components/empty-state";
 import { PageLayout } from "#/components/layout/page-layout";
+import { MailToConnect } from "#/components/settings/mail-to-connect";
 import { formatDateTime } from "#/lib/format";
 import {
   goesBy,
@@ -67,6 +68,7 @@ function RoutineEmailPage() {
     >
       {isAdmin ? (
         <div className="grid gap-6">
+          <MailToConnect />
           <PacksCard />
           <KindsCard />
           <QuietHoursCard />
