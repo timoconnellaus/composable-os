@@ -21,12 +21,13 @@ import {
   setBuiltScreens,
   setDeployedProduct,
 } from "../src/index.ts";
-import type { MyPlaces } from "../src/operations/places.ts";
+import { CORE_SETTINGS_GATES, type MyPlaces } from "../src/operations/places.ts";
 import {
   buildPlaces,
   buildPlatform,
   buildSettings,
   buildSlices,
+  CORE_SETTINGS,
   corePageOffer,
   type MyPlace,
   type Offer,
@@ -149,6 +150,13 @@ const TODAY = [
   "bookings/today",
   "bookings/stopped",
 ];
+
+describe("core's settings pages", () => {
+  // A page with no gate is left out of every menu and nobody is told why: Waivers and photos was.
+  it("each says which operations open it, so none is left out of the menu", () => {
+    expect(Object.keys(CORE_SETTINGS_GATES).sort()).toEqual(Object.keys(CORE_SETTINGS).sort());
+  });
+});
 
 describe("places.mine with the fixture's menu and packs", () => {
   it("gives an admin the product's places in order, each entry once, and no machinery", async () => {

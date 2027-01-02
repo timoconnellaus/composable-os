@@ -61,6 +61,7 @@ export {
 } from "./platform-pages.ts";
 export {
   defineProduct,
+  GET_STARTED_SETTINGS,
   type GetStartedItem,
   isProductTheme,
   itemKey,
@@ -79,6 +80,7 @@ export {
   SETUP_REQUIREMENTS,
   type SetupRequirement,
   type SetupScreen,
+  type SetupStart,
   type StaffRole,
   type StaffRoleWords,
   sliceOfPlace,

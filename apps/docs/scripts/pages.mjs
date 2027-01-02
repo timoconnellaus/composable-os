@@ -1015,6 +1015,23 @@ function guidePages(ctx) {
   });
 }
 
+/** A product's help (`products/<id>/help`), at `/<id>/`: written for the business, not a developer. */
+function helpPages(ctx) {
+  return Object.entries(ctx.productHelp).flatMap(([product, pages]) =>
+    pages.map((h) => {
+      if (!h.title) ctx.problems.push(`${h.path}: front matter needs a title`);
+      return {
+        path: `${product}/${h.id}.md`,
+        code: false,
+        content: page(
+          { title: h.title ?? h.id, description: h.description, order: h.order },
+          rewriteLinks(h.body, h.path, ctx),
+        ),
+      };
+    }),
+  );
+}
+
 function plannedPage(ctx) {
   const documented = new Set(
     [
@@ -1053,7 +1070,13 @@ function sitePages(ctx) {
 
 /** Every page. Without `ctx.facts` (the documents lane), only the pages that need no code. */
 export function buildPages(ctx) {
-  const pages = [...sitePages(ctx), ...guidePages(ctx), glossaryPage(ctx), plannedPage(ctx)];
+  const pages = [
+    ...sitePages(ctx),
+    ...guidePages(ctx),
+    ...helpPages(ctx),
+    glossaryPage(ctx),
+    plannedPage(ctx),
+  ];
   for (const o of Object.values(ctx.packOverviews)) {
     pages.push(
       overviewPage(o, `packs/${o.id}`, PACK_PAGES, ctx),
@@ -1121,6 +1144,11 @@ export function sidebar(ctx) {
   return [
     { label: "Start", items: [{ slug: "index" }, { slug: "versions" }, { slug: "planned" }] },
     { label: "Guides", items: [{ autogenerate: { directory: "guides" } }] },
+    ...Object.entries(ctx.productHelp).map(([product, pages]) => ({
+      label: `Running a ${product}`,
+      collapsed: true,
+      items: pages.map((h) => ({ slug: h.id === "index" ? product : `${product}/${h.id}` })),
+    })),
     {
       label: "Packs",
       items: [

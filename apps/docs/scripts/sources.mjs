@@ -81,7 +81,22 @@ export function capabilityOverviews(root) {
 
 /** docs/guides/*.md, in their `order`. */
 export function guides(root) {
-  const dir = join(root, "docs", "guides");
+  return markdownIn(root, "docs/guides");
+}
+
+/** products/<id>/help/*.md by product: how a business that runs it sets it up, in their `order`. */
+export function productHelp(root) {
+  const out = {};
+  for (const id of readdirSync(join(root, "products")).sort()) {
+    const pages = markdownIn(root, `products/${id}/help`);
+    if (pages.length) out[id] = pages;
+  }
+  return out;
+}
+
+/** The Markdown files of a folder, each with its front matter, in their `order`. */
+function markdownIn(root, folder) {
+  const dir = join(root, ...folder.split("/"));
   if (!isDir(dir)) return [];
   return readdirSync(dir)
     .filter((n) => n.endsWith(".md") && n !== "README.md")
@@ -89,7 +104,7 @@ export function guides(root) {
       const { data, body } = frontMatter(read(join(dir, n)));
       return {
         id: n.replace(/\.md$/, ""),
-        path: `docs/guides/${n}`,
+        path: `${folder}/${n}`,
         title: data.title,
         description: data.description,
         order: Number(data.order ?? 99),

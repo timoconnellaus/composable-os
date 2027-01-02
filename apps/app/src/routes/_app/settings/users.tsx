@@ -380,6 +380,8 @@ function UserList() {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [granting, setGranting] = useState<ListedUser | null>(null);
   const [placing, setPlacing] = useState<ListedUser | null>(null);
+  const [leaving, setLeaving] = useState<ListedUser | null>(null);
+  const reactivate = useOpMutation("user.reactivate", { invalidates: ["user.list"] });
 
   async function run(id: string, action: () => Promise<string>) {
     setErrors(({ [id]: _, ...rest }) => rest);
@@ -438,6 +440,7 @@ function UserList() {
                 <span className="flex items-center gap-2 truncate font-medium">
                   {name}
                   {u.id === me.id && <Badge variant="secondary">You</Badge>}
+                  {u.deactivatedAt && <Badge variant="secondary">Can't sign in</Badge>}
                 </span>
                 <span className="truncate text-xs text-muted-foreground">
                   {u.email}
@@ -455,7 +458,22 @@ function UserList() {
                 )}
                 {errors[u.id] && <FieldError className="text-xs">{errors[u.id]}</FieldError>}
               </div>
-              {isAdmin ? (
+              {isAdmin && u.deactivatedAt ? (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  aria-label={`Let ${name} sign in again`}
+                  disabled={reactivate.isPending}
+                  onClick={() =>
+                    void run(u.id, async () => {
+                      await reactivate.mutateAsync({ id: u.id });
+                      return `${name} can sign in again`;
+                    })
+                  }
+                >
+                  Let them sign in again
+                </Button>
+              ) : isAdmin ? (
                 <>
                   {packRoles.length > 0 && role !== "admin" && (
                     <Select
@@ -514,7 +532,12 @@ function UserList() {
                     </Select>
                   )}
                   {!u.packRole && role !== "admin" && (
-                    <Button size="sm" variant="ghost" onClick={() => setGranting(u)}>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      aria-label={`Permissions for ${name}`}
+                      onClick={() => setGranting(u)}
+                    >
                       Permissions
                     </Button>
                   )}
@@ -526,6 +549,16 @@ function UserList() {
                       onClick={() => setPlacing(u)}
                     >
                       Works at
+                    </Button>
+                  )}
+                  {u.id !== me.id && (
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      aria-label={`Turn off ${name}'s sign-in`}
+                      onClick={() => setLeaving(u)}
+                    >
+                      Turn off sign-in
                     </Button>
                   )}
                   {u.packRole && <FixedRoleGrants user={u} />}
@@ -551,7 +584,68 @@ function UserList() {
         />
       )}
       {granting && <GrantsDialog user={granting} onClose={() => setGranting(null)} />}
+      {leaving && <LeavingDialog user={leaving} onClose={() => setLeaving(null)} />}
     </>
+  );
+}
+
+/** The shifts a refusal counted, when that is why it refused (`deactivate_confirm`, ADR 0624). */
+function shiftsLeft(error: unknown): number | null {
+  if (!(error instanceof OperationCallError)) return null;
+  const details = error.details as { rule?: unknown; count?: unknown } | undefined;
+  return details?.rule === "deactivate_confirm" && typeof details.count === "number"
+    ? details.count
+    : null;
+}
+
+/**
+ * Somebody left (`user.deactivate`): asked first, and asked again with the number when they are on
+ * shifts to come, since each is left with nobody on it.
+ */
+function LeavingDialog({ user, onClose }: { user: ListedUser; onClose: () => void }) {
+  const turnOff = useOpMutation("user.deactivate", { invalidates: ["user."] });
+  const [shifts, setShifts] = useState<number | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+  const name = user.name ?? user.email ?? user.id;
+  async function go() {
+    setProblem(null);
+    try {
+      await turnOff.mutateAsync({ id: user.id, ...(shifts ? { confirm: shifts } : {}) });
+      toast.success(`${name} can't sign in any more`);
+      onClose();
+    } catch (error) {
+      const count = shiftsLeft(error);
+      if (count) setShifts(count);
+      else setProblem(errorMessage(error));
+    }
+  }
+  return (
+    <AlertDialog open onOpenChange={(open) => !open && onClose()}>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>Turn off {name}'s sign-in?</AlertDialogTitle>
+          <AlertDialogDescription>
+            {shifts
+              ? `They are on ${shifts === 1 ? "1 shift" : `${shifts} shifts`} to come, counting each one that repeats once. ${shifts === 1 ? "It is" : "They are"} left with nobody on, and whoever does the roster is told.`
+              : "They are signed out everywhere and can't sign in until you let them again. What they did stays on record."}
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        {problem ? <FieldError>{problem}</FieldError> : null}
+        <AlertDialogFooter>
+          <AlertDialogCancel>Keep it on</AlertDialogCancel>
+          <AlertDialogAction
+            variant="destructive"
+            disabled={turnOff.isPending}
+            onClick={(event) => {
+              event.preventDefault();
+              void go();
+            }}
+          >
+            {shifts ? "Take them off and turn it off" : "Turn it off"}
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
   );
 }
 

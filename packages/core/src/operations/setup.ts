@@ -19,9 +19,10 @@ import {
   type GetStartedItem,
   SETUP_REQUIREMENTS,
   type SetupRequirement,
+  type SetupStart,
 } from "@composable-os/products";
 import { z } from "zod";
-import { ConflictError } from "../errors.ts";
+import { ConflictError, ValidationError } from "../errors.ts";
 import { defineOperation, type HandlerContext } from "../operation.ts";
 import { currentProduct } from "../product.ts";
 import { loadGeneralSettings, loadTimezone } from "../settings.ts";
@@ -52,7 +53,18 @@ const setupOutput = z.object({
         "it is empty",
     ),
   screen: z
-    .object({ title: z.string(), nameLabel: z.string(), nameMissing: z.string() })
+    .object({
+      title: z.string(),
+      nameLabel: z.string(),
+      nameMissing: z.string(),
+      starts: z
+        .object({
+          label: z.string(),
+          choices: z.array(z.object({ key: z.string(), label: z.string(), line: z.string() })),
+        })
+        .nullable()
+        .describe("The ways a new business can start (setup.finish `start`). Null: no choice"),
+    })
     .nullable()
     .describe(
       "The product's own setup screen, one screen in place of the wizard's steps: its heading, " +
@@ -69,13 +81,18 @@ const setupOutput = z.object({
 /** `core_setup.data.getStarted`: the list is on Today, or an admin dismissed it. */
 const GET_STARTED = "getStarted";
 
+/** `core_setup.data.start`: the way this business started, by its key. Only its Get started list. */
+const START = "start";
+
 /** The page a Get started item opens. */
 const getStartedRoute = (opens: GetStartedItem["opens"]) =>
   "list" in opens
     ? `/x/${opens.list}`
     : "screen" in opens
       ? `/s/${opens.screen}`
-      : `/import?object=${opens.import}`;
+      : "settings" in opens
+        ? `/settings/${opens.settings}`
+        : `/import?object=${opens.import}`;
 
 /** The pack a Get started item needs, by its id; null for one that needs none. */
 const getStartedPack = (opens: GetStartedItem["opens"]) =>
@@ -93,7 +110,13 @@ async function getStartedFor(
   ctx: Pick<HandlerContext, "db" | "user">,
   data: Record<string, unknown>,
 ): Promise<z.infer<typeof setupOutput>["getStarted"]> {
-  const items = currentProduct()?.setupScreen?.getStarted ?? [];
+  const screen = currentProduct()?.setupScreen;
+  const all = screen?.getStarted ?? [];
+  const start =
+    screen?.starts?.choices.find((s) => s.key === data[START]) ?? screen?.starts?.choices[0];
+  const items = start
+    ? start.getStarted.flatMap((key) => all.filter((item) => item.key === key))
+    : all;
   if (!items.length || data[GET_STARTED] !== "open" || ctx.user.role !== "admin") return [];
   const rows = await ctx.db
     .selectFrom("core_extensions")
@@ -171,7 +194,17 @@ async function loadSetup(ctx: Pick<HandlerContext, "db" | "user">) {
     sampleRecords: Number(samples?.n ?? 0),
     needs,
     screen: own
-      ? { title: own.title, nameLabel: own.nameLabel, nameMissing: own.nameMissing }
+      ? {
+          title: own.title,
+          nameLabel: own.nameLabel,
+          nameMissing: own.nameMissing,
+          starts: own.starts
+            ? {
+                label: own.starts.label,
+                choices: own.starts.choices.map(({ key, label, line }) => ({ key, label, line })),
+              }
+            : null,
+        }
       : null,
     getStarted: await getStartedFor(ctx, data),
   };
@@ -246,13 +279,55 @@ export const setupSave = defineOperation({
   },
 });
 
+/**
+ * Does what a start says (`SetupStart`): each entry through its ordinary operation, as the admin
+ * closing setup, so it is checked, audited and changed later like anything they set by hand. A
+ * pack the business does not run is left out, and a record already there is not made again.
+ */
+async function applyStart(ctx: HandlerContext, start: SetupStart): Promise<void> {
+  const as = { actor: ctx.actor, user: ctx.user, origin: ctx.origin };
+  const active = await ctx.db
+    .selectFrom("core_extensions")
+    .select("id")
+    .where("status", "=", "active")
+    .execute();
+  const installed = new Set(active.map((row) => row.id));
+  for (const entry of start.entries) {
+    if ("settings" in entry) {
+      const { pack, values } = entry.settings;
+      if (!installed.has(pack)) continue;
+      await ctx.pipeline.invoke("extensionSettings.update", { extension: pack, values }, as);
+    } else if ("record" in entry) {
+      const { object, values, find } = entry.record;
+      if (!installed.has(object.split(".")[0] ?? "")) continue;
+      const filter = {
+        and: Object.entries(find ?? {}).map(([field, value]) => ({ field, op: "eq", value })),
+      };
+      const there = (await ctx.pipeline.invoke(
+        "record.list",
+        { object, filter, limit: 1 },
+        as,
+      )) as {
+        items: unknown[];
+      };
+      if (there.items.length === 0)
+        await ctx.pipeline.invoke("record.create", { object, values }, as);
+    }
+  }
+}
+
 export const setupFinish = defineOperation({
   name: "setup.finish",
   description:
     "Close the setup wizard: completed (every step done) or skipped (the admin chose to set up " +
     "later; Settings → General can reopen it). Refused while the product requires something not " +
-    "chosen yet (setup.status `needs`: the time zone, the name). Human admins only.",
-  input: z.object({ outcome: z.enum(["completed", "skipped"]) }),
+    "chosen yet (setup.status `needs`: the time zone, the name). `start` is the way a new " +
+    "business starts (setup.status `screen.starts`): its settings are set and its records made, " +
+    "on a first setup only. Human admins only.",
+  input: z.object({
+    outcome: z.enum(["completed", "skipped"]),
+    start: z.string().max(60).optional(),
+  }),
   output: setupOutput,
   permission: "settings:manage",
   risk: "write",
@@ -272,10 +347,19 @@ export const setupFinish = defineOperation({
     // A first setup closed on the product's own screen leaves its Get started list on Today. A
     // business already running (setup reopened, or asked only for its time zone) gets none.
     const first = before.status === "pending" && input.outcome === "completed";
-    const data =
-      first && currentProduct()?.setupScreen?.getStarted.length
-        ? { ...before.data, [GET_STARTED]: "open" }
-        : before.data;
+    const screen = currentProduct()?.setupScreen;
+    const start = screen?.starts?.choices.find((s) => s.key === input.start);
+    if (input.start !== undefined && !start) {
+      throw new ValidationError(`There is no "${input.start}" way to start`);
+    }
+    if (first && start) await applyStart(ctx, start);
+    const data = first
+      ? {
+          ...before.data,
+          ...(start ? { [START]: start.key } : {}),
+          ...(screen?.getStarted.length ? { [GET_STARTED]: "open" } : {}),
+        }
+      : before.data;
     writeSetup(ctx, { status: input.outcome, step: before.step, data });
     ctx.recordChange({
       object: "settings",

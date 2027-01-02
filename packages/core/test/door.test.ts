@@ -957,9 +957,9 @@ describe("visits", () => {
     await mark("attended", minutes(AT_10, 6));
     expect(await visits(who)).toMatchObject([{ how: "class", record_id: id }]);
     // Listed by the class they came for, not by what their booking is called.
-    expect((await staff("visit.list", { personId: who.principal.personId }, minutes(AT_10, 6))).items).toMatchObject([
-      { title: "Boxing" },
-    ]);
+    expect(
+      (await staff("visit.list", { personId: who.principal.personId }, minutes(AT_10, 6))).items,
+    ).toMatchObject([{ title: "Boxing" }]);
     await mark("booked", minutes(AT_10, 7));
     expect(await visits(who)).toEqual([]);
     await mark("attended", minutes(AT_10, 8));

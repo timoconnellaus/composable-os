@@ -190,9 +190,38 @@ export interface GetStartedItem {
   in: string;
   /**
    * What it opens: the list of one kind of record of a listed pack (`<pack>.<object>`), one of its
-   * screens (`<pack>/<key>`), or the import of people or organisations from a file.
+   * screens (`<pack>/<key>`), the import of people or organisations from a file, or one of the
+   * platform's settings pages.
    */
-  opens: { list: string } | { screen: string } | { import: "person" | "organisation" };
+  opens:
+    | { list: string }
+    | { screen: string }
+    | { import: "person" | "organisation" }
+    | { settings: (typeof GET_STARTED_SETTINGS)[number] };
+}
+
+/** The settings pages a "Get started" item can open. */
+export const GET_STARTED_SETTINGS = ["opening-hours", "getting-in"] as const;
+
+/**
+ * One way a new business can start (stage 191, ADR 2513): "Classes" or "Open gym". It sets the
+ * ordinary settings and makes the ordinary records its entries name, once, when setup first
+ * closes; nothing remembers it afterwards, so every value is changed where it always is.
+ */
+export interface SetupStart {
+  /** One camelCase word, the start's own in this product: `openGym`. */
+  key: string;
+  /** What it is called on the screen: "Open gym". */
+  label: string;
+  /** What it gives, in a line: every value it sets that a person would notice. */
+  line: string;
+  /**
+   * What it sets and makes, as `setup` entries: settings of a listed pack, and records with a
+   * `find`, so setting up again after a failure makes nothing twice. No references and no calls.
+   */
+  entries: readonly SetupEntry[];
+  /** The "Get started" items it shows, by key, in order. */
+  getStarted: readonly string[];
 }
 
 /**
@@ -209,6 +238,8 @@ export interface SetupScreen {
   nameMissing: string;
   /** Today's "Get started" list, in order. Empty: none. */
   getStarted: readonly GetStartedItem[];
+  /** The ways a new business can start, the first picked already. Left out: no such question. */
+  starts?: { label: string; choices: readonly SetupStart[] };
 }
 
 export interface Product {

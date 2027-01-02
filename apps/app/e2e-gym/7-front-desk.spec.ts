@@ -75,7 +75,16 @@ test("a walk-in joins today's class, and a member's guest signs and comes in", a
   await choose(guest.getByRole("combobox", { name: "Day" }), "4");
   await choose(guest.getByRole("combobox", { name: "Month" }), "March");
   await choose(guest.getByRole("combobox", { name: "Year" }), "1994");
-  await guest.getByRole("button", { name: "I'm coming" }).click();
+  // After day 1 the gym has a waiver, and a guest signs it too. This day alone has none.
+  const coming = guest.getByRole("button", { name: /^(I'm coming|Next, read and sign)$/ });
+  const signs = (await coming.textContent())?.startsWith("Next");
+  await coming.click();
+  if (signs) {
+    await guest.getByRole("checkbox", { name: "I have read this and I agree" }).click();
+    await guest.getByRole("textbox", { name: /First name/ }).fill("Remy");
+    await guest.getByRole("textbox", { name: /Last name/ }).fill("Okoro");
+    await guest.getByRole("button", { name: "Sign, I'm coming" }).click();
+  }
   await expect(guest.getByRole("heading", { name: /^You're set for/ })).toBeVisible();
 
   await desk.getByRole("button", { name: "Check Remy Okoro in" }).click();

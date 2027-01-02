@@ -78,3 +78,9 @@ of theirs stop working.
   and the connection owner's), both in the approvals inbox.
 - Bindings are per automation id: reinstalling keeps them; removing an automation leaves the rows
   (history) until the automation is purged.
+
+## Amended 2027-01-02: one yes for every automation that waits for a connection
+
+[ADR 2511](2511-one-yes-for-every-automatic-email.md): an admin may bind one connection for many automations
+with one press (`automation.bindConnections`). It makes the same binding for each, with the same checks and
+the same record of who consented, and lifts a pause that was for a missing or revoked connection.

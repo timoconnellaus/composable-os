@@ -65,6 +65,7 @@ import { suggestedContactList } from "./suggestions.ts";
 import { taskCreate, taskListMine } from "./task.ts";
 import { todayGet } from "./today.ts";
 import { isManager } from "./user-places.ts";
+import { agreementRules, agreementRulesSave } from "./waivers.ts";
 import { warningSettingsGet, warningSettingsUpdate } from "./warning.ts";
 
 const partOut = z.object({
@@ -287,57 +288,62 @@ const CORE_PAGE_GATES: Readonly<Record<CorePageId, AnyOperation | "staff" | null
 };
 
 /** The operations each of core's set-up pages reads and writes with (`CORE_SETTINGS`). */
-const CORE_SETTINGS_GATES: Readonly<Record<string, { reads: AnyOperation; writes: AnyOperation }>> =
-  {
-    general: { reads: settingsGet as AnyOperation, writes: settingsUpdate as AnyOperation },
-    locations: { reads: locationList as AnyOperation, writes: locationCreate as AnyOperation },
-    openingHours: {
-      reads: openingHoursGet as AnyOperation,
-      writes: openingHoursSet as AnyOperation,
-    },
-    gettingIn: {
-      reads: doorSettingsGet as AnyOperation,
-      writes: doorSettingsUpdate as AnyOperation,
-    },
-    routineEmail: {
-      reads: routineMailGet as AnyOperation,
-      writes: routineMailSettingsUpdate as AnyOperation,
-    },
-    notices: {
-      reads: noticeSettingsGet as AnyOperation,
-      writes: noticeSettingsUpdate as AnyOperation,
-    },
-    agreements: { reads: agreementList as AnyOperation, writes: agreementCreate as AnyOperation },
-    health: {
-      reads: healthSettingsGet as AnyOperation,
-      writes: healthSettingsSet as AnyOperation,
-    },
-    ages: { reads: agesSettings as AnyOperation, writes: agesUpdateSettings as AnyOperation },
-    proof: { reads: proofKinds as AnyOperation, writes: proofKindSave as AnyOperation },
-    warnings: {
-      reads: warningSettingsGet as AnyOperation,
-      writes: warningSettingsUpdate as AnyOperation,
-    },
-    guests: {
-      reads: guestSettingsGet as AnyOperation,
-      writes: guestSettingsUpdate as AnyOperation,
-    },
-    rewards: {
-      reads: rewardSettingsGet as AnyOperation,
-      writes: rewardSettingsUpdate as AnyOperation,
-    },
-    notes: { reads: noteKindsList as AnyOperation, writes: noteKindsSave as AnyOperation },
-    duplicates: {
-      reads: duplicateSettings as AnyOperation,
-      writes: duplicateUpdateSettings as AnyOperation,
-    },
-    checklists: { reads: checklistList as AnyOperation, writes: checklistSave as AnyOperation },
-    orders: {
-      reads: orderSettingsGet as AnyOperation,
-      writes: orderSettingsUpdate as AnyOperation,
-    },
-    inbox: { reads: inboxSettingsGet as AnyOperation, writes: inboxSettingsUpdate as AnyOperation },
-  };
+export const CORE_SETTINGS_GATES: Readonly<
+  Record<string, { reads: AnyOperation; writes: AnyOperation }>
+> = {
+  general: { reads: settingsGet as AnyOperation, writes: settingsUpdate as AnyOperation },
+  locations: { reads: locationList as AnyOperation, writes: locationCreate as AnyOperation },
+  openingHours: {
+    reads: openingHoursGet as AnyOperation,
+    writes: openingHoursSet as AnyOperation,
+  },
+  gettingIn: {
+    reads: doorSettingsGet as AnyOperation,
+    writes: doorSettingsUpdate as AnyOperation,
+  },
+  routineEmail: {
+    reads: routineMailGet as AnyOperation,
+    writes: routineMailSettingsUpdate as AnyOperation,
+  },
+  notices: {
+    reads: noticeSettingsGet as AnyOperation,
+    writes: noticeSettingsUpdate as AnyOperation,
+  },
+  agreements: { reads: agreementList as AnyOperation, writes: agreementCreate as AnyOperation },
+  waivers: {
+    reads: agreementRules as AnyOperation,
+    writes: agreementRulesSave as AnyOperation,
+  },
+  health: {
+    reads: healthSettingsGet as AnyOperation,
+    writes: healthSettingsSet as AnyOperation,
+  },
+  ages: { reads: agesSettings as AnyOperation, writes: agesUpdateSettings as AnyOperation },
+  proof: { reads: proofKinds as AnyOperation, writes: proofKindSave as AnyOperation },
+  warnings: {
+    reads: warningSettingsGet as AnyOperation,
+    writes: warningSettingsUpdate as AnyOperation,
+  },
+  guests: {
+    reads: guestSettingsGet as AnyOperation,
+    writes: guestSettingsUpdate as AnyOperation,
+  },
+  rewards: {
+    reads: rewardSettingsGet as AnyOperation,
+    writes: rewardSettingsUpdate as AnyOperation,
+  },
+  notes: { reads: noteKindsList as AnyOperation, writes: noteKindsSave as AnyOperation },
+  duplicates: {
+    reads: duplicateSettings as AnyOperation,
+    writes: duplicateUpdateSettings as AnyOperation,
+  },
+  checklists: { reads: checklistList as AnyOperation, writes: checklistSave as AnyOperation },
+  orders: {
+    reads: orderSettingsGet as AnyOperation,
+    writes: orderSettingsUpdate as AnyOperation,
+  },
+  inbox: { reads: inboxSettingsGet as AnyOperation, writes: inboxSettingsUpdate as AnyOperation },
+};
 
 /** An object's route in the admin, opened on a saved view when one is named. */
 const listRoute = (object: string, viewId?: string) =>

@@ -87,7 +87,12 @@ export const userSchema = z.object({
   createdAt: z.string(),
 });
 export type User = z.infer<typeof userSchema>;
-const USER_FIELDS = Object.keys(userSchema.shape);
+
+const listedUserSchema = userSchema.extend({
+  /** When an admin turned their sign-in off (`user.deactivate`); null while they can sign in. */
+  deactivatedAt: z.string().nullable(),
+});
+const USER_FIELDS = Object.keys(listedUserSchema.shape);
 
 type UserRow = {
   id: string;
@@ -114,18 +119,37 @@ const toUser = (row: UserRow): User => ({
 export const userList = defineOperation({
   name: "user.list",
   description:
-    "List the CRM's users (people who can sign in) with their role: admin, member or viewer. " +
+    "List the CRM's users (people who can sign in) with their role: admin, member or viewer, and " +
+    "when their sign-in was turned off (deactivatedAt), for someone who left. " +
     "Use it to find a user id for an owner or assignee. Filter with structured filter JSON " +
     "over id, name, email, role and createdAt; sort by any of them (default name). Read-only.",
   input: listInputSchema,
-  output: pageSchema(userSchema.partial().required({ id: true })),
+  output: pageSchema(listedUserSchema.partial().required({ id: true })),
   permission: "records:read",
   risk: "read",
   mcp: { idempotent: true },
   async handler(input, ctx) {
     const page = await pageQuery(ctx.db.selectFrom("rec_user").selectAll(), userObject, input);
+    // `rec_user` doesn't say whose sign-in is off, so it is read beside the page.
+    const ids = page.rows.map((row) => row.id);
+    const left = ids.length
+      ? await ctx.db
+          .selectFrom("core_user")
+          .select(["id", "deactivated_at"])
+          .where("id", "in", ids)
+          .where("deactivated_at", "is not", null)
+          .execute()
+      : [];
+    const leftAt = new Map(left.map((u) => [u.id, u.deactivated_at]));
     return {
-      items: selectFields(page.rows.map(toUser), input.fields, USER_FIELDS),
+      items: selectFields(
+        page.rows.map((row) => {
+          const user = toUser(row);
+          return { ...user, deactivatedAt: leftAt.get(user.id) ?? null };
+        }),
+        input.fields,
+        USER_FIELDS,
+      ),
       nextCursor: page.nextCursor,
     };
   },

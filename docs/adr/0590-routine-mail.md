@@ -523,3 +523,10 @@ the host and pass every check the other values do.
 
 A pack may declare up to 30 kinds of routine mail, up from 20. Bookings reached 21 with "Place given
 away". Each kind still waits for a person to connect it in a running business.
+
+## Amended 2027-01-02: a field nobody wrote, and why a class was closed
+
+[ADR 2511](2511-one-yes-for-every-automatic-email.md): an empty field with no mark stands as `default`, since
+nobody wrote it and it says nothing. Before, a weekly class with no last day made every email about its
+classes wait for approval. The reason on a class that an opening-hours closure cancels carries the mark of
+the closure it was copied from.

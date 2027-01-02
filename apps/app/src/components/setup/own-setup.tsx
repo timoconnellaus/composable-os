@@ -13,9 +13,18 @@ import { formatClock, formatDay, viewerTimeZone } from "@composable-os/client";
 import type { CoreOutput } from "@composable-os/core";
 import { COMMON_CURRENCIES, COUNTRY_CODES } from "@composable-os/core/client";
 import { Button } from "@composable-os/ui/components/button";
-import { Field, FieldDescription, FieldLabel, Form } from "@composable-os/ui/components/field";
+import {
+  Field,
+  FieldDescription,
+  FieldLabel,
+  FieldLegend,
+  FieldSet,
+  Form,
+} from "@composable-os/ui/components/field";
 import { Input } from "@composable-os/ui/components/input";
+import { OptionCard } from "@composable-os/ui/components/option-card";
 import { CountryPicker, TimeZonePicker } from "@composable-os/ui/components/place-inputs";
+import { RadioGroup } from "@composable-os/ui/components/radio-group";
 import {
   Select,
   SelectContent,
@@ -74,6 +83,8 @@ export interface Picked {
   zone?: string | null | undefined;
   country?: string | null | undefined;
   currency?: string | undefined;
+  /** The way a new business starts (`SetupStart`), by its key. */
+  start?: string | undefined;
 }
 
 /**
@@ -165,6 +176,9 @@ export function OwnSetup({ setup }: { setup: Setup & { screen: NonNullable<Setup
   });
   const pick = (what: Parameters<typeof afterPick>[1]) =>
     setPicked((before) => afterPick(before, what, first));
+  // How a new business starts: only a first setup asks, and the first choice is picked already.
+  const starts = first ? screen.starts : null;
+  const start = picked.start ?? starts?.choices[0]?.key;
   const currencies = [...new Set([currency, current.baseCurrency, ...COMMON_CURRENCIES])];
 
   const busy = update.isPending || finish.isPending;
@@ -180,7 +194,10 @@ export function OwnSetup({ setup }: { setup: Setup & { screen: NonNullable<Setup
         baseCurrency: currency,
       });
       if (closing) {
-        await finish.mutateAsync({ outcome: "completed" });
+        await finish.mutateAsync({
+          outcome: "completed",
+          ...(starts && start ? { start } : {}),
+        });
         await navigate({ to: "/" });
       } else {
         toast.success("Saved");
@@ -263,6 +280,27 @@ export function OwnSetup({ setup }: { setup: Setup & { screen: NonNullable<Setup
             </Select>
           </Field>
         </div>
+        {starts && (
+          <FieldSet className="gap-2">
+            <FieldLegend variant="label">{starts.label}</FieldLegend>
+            <RadioGroup
+              value={start ?? ""}
+              onValueChange={(key) => setPicked((before) => ({ ...before, start: key }))}
+              aria-label={starts.label}
+            >
+              {starts.choices.map((choice) => (
+                <OptionCard
+                  key={choice.key}
+                  value={choice.key}
+                  title={choice.label}
+                  line={choice.line}
+                  kind={choice.key === start ? "chosen" : "open"}
+                />
+              ))}
+            </RadioGroup>
+            <FieldDescription>You can change any of this later in Settings.</FieldDescription>
+          </FieldSet>
+        )}
       </div>
       <div className="flex justify-end gap-2 max-sm:flex-col-reverse max-sm:[&>*]:h-11">
         {!closing && (

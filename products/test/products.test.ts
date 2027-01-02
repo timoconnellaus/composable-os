@@ -228,7 +228,13 @@ describe("Settings → Platform (ADR 1430)", () => {
 
 describe("the check refuses", () => {
   it("a setup screen without its words, or a Get started item that opens nothing the product has", () => {
-    expect(gym.setupScreen?.getStarted.map((i) => i.key)).toEqual(["class", "plan", "members"]);
+    expect(gym.setupScreen?.getStarted.map((i) => i.key)).toEqual([
+      "class",
+      "plan",
+      "members",
+      "hours",
+      "gettingIn",
+    ]);
     expect(crm.setupScreen).toBeUndefined();
     expect(fixture.setupScreen).toBeUndefined();
     const broken = copy(gym);
@@ -248,6 +254,42 @@ describe("the check refuses", () => {
     expect(found).toContain(
       "setupScreen.getStarted.class: names pack jobs, which the product does not list",
     );
+  });
+
+  it("a way to start that could be made twice, sets what no pack has, or calls an operation", () => {
+    expect(gym.setupScreen?.starts?.choices.map((s) => s.label)).toEqual(["Classes", "Open gym"]);
+    const broken = copy(gym);
+    broken.setupScreen = {
+      title: "Your gym",
+      nameLabel: "Gym name",
+      nameMissing: "Enter the gym's name",
+      getStarted: [],
+      starts: {
+        label: "How do people use your gym?",
+        choices: [
+          {
+            key: "only",
+            label: "Only",
+            line: " ",
+            getStarted: ["class"],
+            entries: [
+              { key: "a", settings: { pack: "bookings", values: { nothing: 1 } } },
+              { key: "b", record: { object: "bookings.classtype", values: { name: "Open gym" } } },
+              { key: "c", call: { op: "fieldOptions.add", input: {} } },
+            ],
+          },
+        ],
+      },
+    };
+    const found = messages(broken).join("\n");
+    expect(found).toContain("setupScreen.starts: a choice is of two or more");
+    expect(found).toContain("setupScreen.starts.only: a start says its name and a line");
+    expect(found).toContain(
+      'setupScreen.starts.only: "class" is not an item of the Get started list',
+    );
+    expect(found).toMatch(/setupScreen\.starts\.only\.a: .*nothing/);
+    expect(found).toContain("setupScreen.starts.only.b: a start's record says how to find it");
+    expect(found).toContain("setupScreen.starts.only.c: a start sets settings and makes records");
   });
 
   it("a glossary with a word for something that is not a term, or a term without both forms", () => {
