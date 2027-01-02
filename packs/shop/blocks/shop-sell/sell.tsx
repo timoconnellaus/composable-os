@@ -31,6 +31,7 @@ export type SellHooks = Pick<
   | "useFindPeople"
   | "useSaleQuote"
   | "useTheirCredit"
+  | "useMayTakePayments"
   | "useStartOrder"
   | "useCancelSale"
   | "useSpendCredit"

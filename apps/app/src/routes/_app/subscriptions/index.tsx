@@ -21,6 +21,7 @@ import { RepeatIcon } from "lucide-react";
 import { useMemo } from "react";
 import { EmptyState, ErrorState } from "#/components/empty-state";
 import { PageLayout } from "#/components/layout/page-layout";
+import { PersonName } from "#/components/person-name";
 import { OffersTable } from "#/components/subscriptions/offers-table";
 import { SubscriptionStateBadge } from "#/components/subscriptions/subscription-state-badge";
 import { formatDate } from "#/lib/format";
@@ -152,6 +153,7 @@ function SubscriptionsTable({ view }: { view: ListView }) {
           <TableHeader>
             <TableRow>
               <TableHead>Plan</TableHead>
+              <TableHead>Name</TableHead>
               <TableHead>State</TableHead>
               <TableHead className="text-right">Price</TableHead>
               <TableHead>Email</TableHead>
@@ -173,6 +175,9 @@ function SubscriptionsTable({ view }: { view: ListView }) {
                   {s.cancelAtPeriodEnd || s.cancelAt ? (
                     <span className="ml-2 text-xs text-muted-foreground">ending</span>
                   ) : null}
+                </TableCell>
+                <TableCell>
+                  <PersonName id={s.holderPersonId ?? s.payerPersonId} otherwise="" />
                 </TableCell>
                 <TableCell>
                   <SubscriptionStateBadge subscription={s} />

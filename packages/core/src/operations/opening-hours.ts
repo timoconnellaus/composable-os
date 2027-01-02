@@ -439,7 +439,7 @@ export const openingHoursDayGet = defineOperation({
         staffed: spansOf(staffedOn(usual, input.date), loaded.place.timezone),
       },
       classes,
-      canCloseTimetable: await oneLocation(ctx),
+      canCloseTimetable: closureObjects().every((c) => c.at) || (await oneLocation(ctx)),
     };
   },
 });
@@ -590,6 +590,8 @@ async function stopClasses(
       object,
       {
         ...(object.titleField ? { [object.titleField]: input.name } : {}),
+        // The day's name is what customers read, so it is why each of theirs is cancelled too.
+        ...Object.fromEntries(closure.said.map((field) => [field, input.name])),
         [closure.from]: input.date,
         [closure.until]: input.date,
         // Only here, while there is anywhere else (ADR 2285).

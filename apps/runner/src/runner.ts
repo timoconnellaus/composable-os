@@ -107,6 +107,7 @@ import { packsProblem } from "./extensions/shipped-list.ts";
 import { recordInstall, stampedInstall } from "./extensions/shipped-stamp.ts";
 import { extensionWorkspace } from "./extensions/workspace.ts";
 import { seedInboxMessage } from "./integrations/fake-inbox.ts";
+import { moveFakeSubscription } from "./integrations/fake-subscription.ts";
 import { runOrdersTick } from "./integrations/payments.ts";
 import { integrationRuntime } from "./integrations/runtime.ts";
 import { runNotificationCron } from "./notifications/deliver.ts";
@@ -333,6 +334,13 @@ export class ClientRunner implements RunnerRpc {
       // one, so a test can open the inbox's screens on a real conversation.
       if (new URL(request.url).pathname === "/gatekeeper/fake/inbox" && request.method === "POST") {
         return seedInboxMessage(this.#env, request);
+      }
+      // A pretend subscription's next payment falls due, fails or is retried (piece 51).
+      if (
+        new URL(request.url).pathname === "/gatekeeper/fake/subscription" &&
+        request.method === "POST"
+      ) {
+        return moveFakeSubscription(this.#env, request);
       }
     }
     // Every gatekeeper's path, the fake provider's own pages included, goes to the connections

@@ -50,6 +50,7 @@ function isMarkdownPath(path, ctx) {
   if (["index.md", "versions.md", "planned.md", "reference/glossary.md"].includes(path))
     return true;
   if (path.startsWith("guides/")) return true;
+  if (ctx.productHelp[path.split("/")[0]]) return true;
   const pack = path.match(/^packs\/([a-z0-9]+)\/(index|decisions)\.md$/);
   if (pack) return Boolean(ctx.packOverviews[pack[1]]);
   return /^capabilities\/[a-z0-9-]+\/(index|decisions|screens)\.md$/.test(path);
@@ -108,6 +109,7 @@ export async function generate({ root, markdownOnly = false, config = defaultCon
     packOverviews: sources.packOverviews(root),
     capabilityOverviews: sources.capabilityOverviews(root),
     guides: sources.guides(root),
+    productHelp: sources.productHelp(root),
     adrs: sources.adrs(root),
     glossary: sources.glossary(root),
     stages: sources.roadmapStages(root),
@@ -121,6 +123,9 @@ export async function generate({ root, markdownOnly = false, config = defaultCon
   const routes = new Map([
     ["CONTEXT.md", "/reference/glossary/"],
     ...ctx.guides.map((g) => [g.path, `/guides/${g.id}/`]),
+    ...Object.entries(ctx.productHelp).flatMap(([product, pages]) =>
+      pages.map((h) => [h.path, h.id === "index" ? `/${product}/` : `/${product}/${h.id}/`]),
+    ),
     ...Object.values(ctx.packOverviews).map((o) => [o.path, `/packs/${o.id}/`]),
     ...Object.values(ctx.capabilityOverviews).map((o) => [o.path, `/capabilities/${o.id}/`]),
   ]);
@@ -197,6 +202,13 @@ export async function generate({ root, markdownOnly = false, config = defaultCon
       const [path, hash] = link.split("#");
       const url = path.endsWith("/") ? path : `${path}/`;
       const target = byUrl.get(url);
+      // A picture of a help page (products/<id>/help) is a file of the site, not a page.
+      if (!target && path.startsWith("/help/")) {
+        if (!existsSync(join(root, "apps/docs/public", path))) {
+          problems.push(`${p.path}: shows ${link}, and there is no such picture`);
+        }
+        continue;
+      }
       if (!target) {
         problems.push(`${p.path}: links to ${link}, which is no page`);
         continue;
@@ -230,7 +242,7 @@ export async function generate({ root, markdownOnly = false, config = defaultCon
     }
   }
 
-  const llms = llmsTxt(pages, config);
+  const llms = llmsTxt(pages, config, Object.keys(ctx.productHelp));
   const side = ctx.facts ? `${JSON.stringify(sidebar(ctx), null, 2)}\n` : null;
   return { pages, llms, sidebar: side, problems };
 }
@@ -239,7 +251,7 @@ export async function generate({ root, markdownOnly = false, config = defaultCon
 const TERMS_EXPLAINED = new Set(["guides/products.md", "reference/glossary.md"]);
 
 /** llms.txt (llmstxt.org): the site's pages, each with its description, from the same pages. */
-function llmsTxt(pages, config) {
+function llmsTxt(pages, config, help) {
   const entry = (p) => {
     const { data } = frontMatter(p.content);
     const title = data.title || p.path;
@@ -256,6 +268,7 @@ function llmsTxt(pages, config) {
     "> A platform for composing products on a trusted host on Cloudflare. These docs follow the main branch: reference pages are generated from the code, and guides and overviews are written beside it.\n",
     section("Start", (p) => ["index.md", "versions.md", "planned.md"].includes(p)),
     section("Guides", (p) => p.startsWith("guides/")),
+    ...help.map((product) => section(`Running a ${product}`, (p) => p.startsWith(`${product}/`))),
     section("Packs", (p) => p.startsWith("packs/")),
     section("Capabilities", (p) => p.startsWith("capabilities/")),
     section("Solutions", (p) => p.startsWith("solutions/")),

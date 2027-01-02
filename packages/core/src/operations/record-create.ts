@@ -250,7 +250,7 @@ export async function createRecord(
   ctx.write(...(await redirectWrites(ctx, object, id, null, valuesOf(prepared))));
   // A new series is due now; a new closure cancels what it covers (ADR 0500).
   seriesCreated(ctx, object, id, valuesOf(prepared));
-  await closureWritten(ctx, object, null, valuesOf(prepared), options.recurringConfirm);
+  await closureWritten(ctx, object, id, null, valuesOf(prepared), options.recurringConfirm);
   const assigned = assignment
     ? recordAssignment(ctx, object, id, assignment, {
         timeline: options.assignmentTimeline !== false,

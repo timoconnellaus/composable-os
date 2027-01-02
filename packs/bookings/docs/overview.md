@@ -114,7 +114,7 @@ training, requires Bookings and assigns its class programs to Bookings' class ty
   It takes the scheduled archetype with its own states, each one of the archetype's three: held
   while paying, not paid yet and booked are scheduled, attended and no-show done, the rest
   cancelled.
-  Staff book one from its list with "Book an appointment", which calls `bookAppointment`: the
+  Staff book one from its list with "Book a one to one", which calls `bookAppointment`: the
   coach and room must be free, and it spends a session of what the client holds unless they paid
   at the desk.
 

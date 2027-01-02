@@ -48,7 +48,10 @@ export default defineExtension({
       label: "Note",
       plural: "Notes",
       titleField: "name",
-      fields: { name: { type: "text", label: "Name" } },
+      fields: {
+        name: { type: "text", label: "Name" },
+        at: { type: "text", label: "Where" },
+      },
     },
   },
   parts: {
@@ -155,6 +158,8 @@ describe("a part that needs another pack (stage 78 step 5)", () => {
     const { manifest, partsOn } = await live(USER);
     expect(partsOn).toEqual(["visits"]);
     expect(Object.keys(manifest.tools)).toEqual(["countVisits"]);
+    // A form shows them in the order the pack wrote them, which the part turning on keeps.
+    expect(Object.keys(manifest.objects.note?.fields ?? {})).toEqual(["name", "at", "mood"]);
     expect(Object.keys(manifest.views)).toEqual(["moods"]);
     expect(manifest.permissions.read).toEqual([`${BASE}.visit`]);
     await call(admin, "record.update", {

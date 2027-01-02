@@ -46,11 +46,11 @@ test("Settings: your business by place, people and access, the platform, and you
   await expect(page.getByTestId("settings-list-deals.stage")).toBeVisible();
   await expect(page.getByTestId("settings-list-deals.pipeline")).toBeVisible();
 
-  // Platform: what is installed, by its new name; its old URL still opens it.
+  // Platform: what is installed, by the name the menu gives it; its old URL still opens it.
   await open(page, "/settings");
   await main.getByTestId("settings-platform-installedFeatures").click();
   await expect(page).toHaveURL(/\/settings\/extensions$/);
-  await expect(page.getByRole("heading", { level: 1, name: "Installed features" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Features" })).toBeVisible();
   await open(page, "/settings");
   await main.getByRole("link", { name: /^System status/ }).click();
   await expect(page).toHaveURL(/\/status$/);

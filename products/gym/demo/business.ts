@@ -230,7 +230,8 @@ export function shopSteps(o: DemoOptions): DemoStep[] {
       stock,
       values: {
         item: ref(`item:${i.key}`),
-        name,
+        // The whole name, as a receipt reads it.
+        name: `${i.name}, ${name}`,
         ...(i.options ? { option1: name } : {}),
         price,
         reorderAt: 4,
@@ -391,18 +392,23 @@ export function teamSteps(o: DemoOptions, r: Random): DemoStep[] {
       at: at(-22),
       makes: { object: "checklist", idField: "id" },
     });
-    for (let day = -21; day <= -1; day++) {
-      // Most days done in full, the odd one missed.
-      if (r.chance(0.1)) continue;
-      const date = addDays(o.anchor, day);
+    // Most days done in full, the odd one missed.
+    const done = Array.from({ length: 21 }, (_, i) => addDays(o.anchor, i - 21)).filter(
+      () => !r.chance(0.1),
+    );
+    // A few days at a time, a step of each at once: a day left half ticked is soon closed as missed.
+    for (let from = 0; from < done.length; from += 6) {
       for (const [step] of l.steps.entries()) {
-        steps.push({
-          key: `tick:${l.key}:${date}:${step}`,
-          op: "x.dailychecks.tick",
-          input: { template: ref(`checklist:${l.key}`), date, step, state: "done" },
-          at: localInstant(date, l.key === "opening" ? "05:50" : "21:10", o.timeZone),
-          tolerate: ["refused"],
-        });
+        for (const date of done.slice(from, from + 6)) {
+          steps.push({
+            key: `tick:${l.key}:${date}:${step}`,
+            op: "x.dailychecks.tick",
+            input: { template: ref(`checklist:${l.key}`), date, step, state: "done" },
+            at: localInstant(date, l.key === "opening" ? "05:50" : "21:10", o.timeZone),
+            tolerate: ["refused", "conflict"],
+            together: `tick:${l.key}:${from}:${step}`,
+          });
+        }
       }
     }
   }
@@ -815,7 +821,7 @@ export function appointmentSteps(o: DemoOptions, r: Random, list: Member[]): Dem
       },
     ]),
     ...imports("bookings.staffmember", [
-      { key: "coach:me", values: { name: "You (private coaching)", user: me, active: true } },
+      { key: "coach:me", values: { name: "Robin Vale", user: me, active: true } },
     ]),
     // Opened to members from their set-up screen, as a person does it.
     ...(

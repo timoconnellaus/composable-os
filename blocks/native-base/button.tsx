@@ -97,7 +97,7 @@ const styles = StyleSheet.create({
     borderColor: theme.color.danger,
   },
   off: { opacity: 0.5 },
-  label: { fontSize: theme.font.body, fontWeight: "600" },
+  label: { fontSize: theme.font.body, fontWeight: "600", textAlign: "center" },
   largeLabel: { fontSize: theme.font.body + 1 },
   primaryLabel: { color: theme.color.onPrimary, fontFamily: theme.font.family },
   quietLabel: { color: theme.color.text, fontFamily: theme.font.family },

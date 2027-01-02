@@ -143,7 +143,7 @@ function RevokeButton({
   binding: NonNullable<ConnectionSlot["binding"]>;
 }) {
   const [open, setOpen] = useState(false);
-  const unbind = useOpMutation("automation.unbindConnection");
+  const unbind = useOpMutation("automation.unbindConnection", { invalidates: ["routineMail."] });
   async function run() {
     try {
       await unbind.mutateAsync({ id: automation.id, slot: slot.slot });
@@ -204,7 +204,7 @@ export function SlotBinder({
   const { user, isAdmin } = useRouteContext({ from: "/_app" });
   const id = useId();
   const list = useOp("connection.list", { scope: "usable" }, { staleTime: 15_000 });
-  const bind = useOpMutation("automation.bindConnection");
+  const bind = useOpMutation("automation.bindConnection", { invalidates: ["routineMail."] });
   const options = bindableConnections(list.data?.items ?? [], slot.gatekeeper, {
     userId: user.id,
     isAdmin,

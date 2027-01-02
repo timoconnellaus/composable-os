@@ -100,19 +100,18 @@ export function bringSteps(classes: PlannedClass[], booked: DemoStep[]): DemoSte
   const said = ["borrow", "borrow", "buy", "own", "own"] as const;
   for (const c of classes) {
     if (c.offset < 0 || c.series.type !== "mobility") continue;
-    booked
-      .filter(
-        (s) => s.makes?.object === "bookings.booking" && s.key.startsWith(`booking:${c.key}:`),
-      )
-      .slice(0, said.length)
-      .forEach((s, i) => {
-        steps.push({
-          key: `gear:${s.key}`,
-          op: "x.bookings.changeGear",
-          input: { bookingId: ref(s.key), gear: [{ item: ref(SOCKS), way: said[i] }] },
-          tolerate: ["refused"],
-        });
+    const made = booked.find((s) => s.key === `bookings:${c.key}`)?.input as
+      | { create: { key: string }[] }
+      | undefined;
+    for (const [i, one] of (made?.create ?? []).slice(0, said.length).entries()) {
+      steps.push({
+        key: `gear:${one.key}`,
+        op: "x.bookings.changeGear",
+        input: { bookingId: ref(one.key), gear: [{ item: ref(SOCKS), way: said[i] }] },
+        tolerate: ["refused"],
+        together: "gear",
       });
+    }
   }
   return steps;
 }

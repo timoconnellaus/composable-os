@@ -67,6 +67,8 @@ export interface EventPageProps extends Pick<BookProps, "pay" | "agreements"> {
   ticketing: EventHooks;
   /** Opens a message to the business: for more people than the page books, and for a friend. */
   onMessage?: (() => void) | undefined;
+  /** The child it was opened for, a grading they are invited to: chosen in place of the parent. */
+  opensFor?: string | null;
 }
 
 type Shared = EventPageProps & {
@@ -240,6 +242,7 @@ function ToBook({
   agreements,
   onMessage,
   said,
+  opensFor,
   onBooked,
   onPaying,
   ...frame
@@ -251,7 +254,7 @@ function ToBook({
   onPaying: (words: string) => void;
 }) {
   const family = familyOf(ticketing.useFamily().data);
-  const choice = useEventChoice({ useState }, ticketing, sale, places);
+  const choice = useEventChoice({ useState }, ticketing, sale, places, opensFor);
   const { type } = choice;
   const closed = type ? notNowWords(sale, type) : t("event.notOn");
   return (

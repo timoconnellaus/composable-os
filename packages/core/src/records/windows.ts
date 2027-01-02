@@ -14,6 +14,7 @@
 import { type CoreDatabase, jsonColumn } from "@composable-os/db";
 import { type Kysely, sql } from "kysely";
 import { type HeldCache, heldCache, heldTerms } from "../allowance/held.ts";
+import { clientState } from "../client-scope.ts";
 import { registryFieldName } from "../extensions/naming.ts";
 import { getObject } from "../fields/index.ts";
 import type {
@@ -211,31 +212,56 @@ export function pathTarget(object: ObjectDefinition, path: string): string | nul
   return to;
 }
 
+/**
+ * Each installed extension's declared defaults as last read, with the install they were read from:
+ * a manifest is large, and every write that follows a rule asks for these. The install is asked
+ * each time, so a new one is read at once.
+ */
+const declaredSettings = clientState<
+  Map<string, { stamp: string; defaults: Record<string, unknown> }>
+>(() => new Map());
+
+async function settingDefaultsOf(
+  db: Kysely<CoreDatabase>,
+  ext: string,
+): Promise<Record<string, unknown>> {
+  const known = declaredSettings.get();
+  const held = known.get(ext);
+  const stamp = sql<string>`CAST(updated_at AS text) || ':' || commit_oid || ':' || CAST(features AS text)`;
+  const row = await db
+    .selectFrom("core_extensions")
+    .select([
+      stamp.as("stamp"),
+      // Only the declared settings, not the whole manifest, and only when it has changed.
+      sql<unknown>`CASE WHEN ${stamp} = ${held?.stamp ?? ""} THEN NULL ELSE manifest -> 'settings' END`.as(
+        "settings",
+      ),
+    ])
+    .where("id", "=", ext)
+    .executeTakeFirst();
+  if (held && row?.stamp === held.stamp) return held.defaults;
+  const defaults = Object.fromEntries(
+    Object.entries(
+      row?.settings == null ? {} : jsonColumn<Record<string, { default?: unknown }>>(row.settings),
+    ).map(([name, s]) => [name, s.default ?? null]),
+  );
+  if (row) known.set(ext, { stamp: row.stamp, defaults });
+  return defaults;
+}
+
 /** An extension's settings by name: each stored value, else its declared default (ADR 0505). */
 export async function extensionSettingValues(
   db: Kysely<CoreDatabase>,
   ext: string,
 ): Promise<Record<string, unknown>> {
-  const [stored, declared] = await Promise.all([
+  const [stored, defaults] = await Promise.all([
     db
       .selectFrom("core_extension_settings")
       .select("value")
       .where("extension_id", "=", ext)
       .executeTakeFirst(),
-    // Only the declared settings, not the whole manifest: the minute cron reads this.
-    db
-      .selectFrom("core_extensions")
-      .select(sql<unknown>`manifest -> 'settings'`.as("settings"))
-      .where("id", "=", ext)
-      .executeTakeFirst(),
+    settingDefaultsOf(db, ext),
   ]);
-  const defaults = Object.fromEntries(
-    Object.entries(
-      declared?.settings == null
-        ? {}
-        : jsonColumn<Record<string, { default?: unknown }>>(declared.settings),
-    ).map(([name, s]) => [name, s.default ?? null]),
-  );
   return { ...defaults, ...(stored ? jsonColumn<Record<string, unknown>>(stored.value) : {}) };
 }
 

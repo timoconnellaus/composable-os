@@ -121,12 +121,13 @@ export const roomSetup = defineTool({
       sort: { field: "name", direction: "asc" },
       limit: 100,
     });
-    const [lengths, open, booked] = await Promise.all([
+    const [lengths, settings, open, booked] = await Promise.all([
       lengthsOfRooms(
         ctx,
         "record.list",
         found.items.map((r) => r.id),
       ),
+      ctx.ops.call<{ currency: string | null }>("order.settings.get", {}),
       ctx.ops.call<{ items: { id: string; name: string; state: string }[] }>("location.list", {}),
       ctx.ops.call<ListShape>("record.list", {
         object: "bookings.roombooking",
@@ -143,7 +144,7 @@ export const roomSetup = defineTool({
     const places = open.items.filter((l) => l.state === "open");
     const several = places.length > 1;
     return {
-      currency: found.currency ?? null,
+      currency: settings.currency,
       locations: several ? places.map(({ id: at, name }) => ({ id: at, name })) : [],
       rooms: found.items.map((r) => {
         const v = r.values;

@@ -71,10 +71,10 @@
   },
   "user.list": {
     "rowsRead": 35,
-    "statements": 4,
+    "statements": 5,
     "output": "504cc49546b50a6e2588795b63a688cdd0b0fc11cb1a3d8709c16ba52cac1566",
     "items": 2,
-    "canonical": "2dfb54b1317e4297e57cded5ac9adbd37fa80253343ae44df1108a7fece831d8"
+    "canonical": "86dc2fc9e5da6f090b086df4efcbe4ea5b55fe1a3e5036a9fef6b01bd50d5099"
   },
   "record.list deals": {
     "rowsRead": 431,

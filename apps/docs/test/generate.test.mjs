@@ -241,6 +241,21 @@ describe("the checks", () => {
     );
   });
 
+  it("publishes a product's help at /<product>/, and fails on a page with no title (stage 191)", async () => {
+    const root = fixture({
+      "packs/demo/docs/overview.md": OVERVIEW,
+      "products/studio/help/index.md":
+        "---\ntitle: Running a studio\norder: 1\n---\n\nStart here.\n",
+      "products/studio/help/hours.md": "---\norder: 2\n---\n\nWhen you are open.\n",
+    });
+    const { problems, pages } = await generate({ root, markdownOnly: true, config: CONFIG });
+    assert.ok(pages.some((p) => p.path === "studio/index.md" && p.content.includes("Start here.")));
+    assert.ok(
+      problems.some((p) => p.includes("products/studio/help/hours.md: front matter needs a title")),
+      problems.join("\n"),
+    );
+  });
+
   it("finds stale and missing pages", async () => {
     const root = fixture({ "packs/demo/docs/overview.md": OVERVIEW });
     const result = await generate({ root, markdownOnly: true, config: CONFIG });

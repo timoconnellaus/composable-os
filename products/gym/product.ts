@@ -527,7 +527,11 @@ export const gym = defineProduct({
       label: "Manager",
       description: "What Front desk does, plus the roster, refunds and reports",
     },
-    member: { label: "Front desk", description: "Bookings, check-in, selling" },
+    member: {
+      label: "Front desk",
+      // Taking money is let person by person (`orders:payments`, ADR 0694), never by a role.
+      description: "Bookings and check-in, and selling once you let them take payments",
+    },
   },
   packRoleLines: {
     staffmember: "Their classes, their clients and their shifts",
@@ -557,6 +561,67 @@ export const gym = defineProduct({
         opens: { screen: "memberships/plans" },
       },
       { key: "members", label: "Import members", in: "Members", opens: { import: "person" } },
+      {
+        key: "hours",
+        label: "Set your opening hours",
+        in: "Settings",
+        opens: { settings: "opening-hours" },
+      },
+      {
+        key: "gettingIn",
+        label: "Say how people get in",
+        in: "Settings",
+        opens: { settings: "getting-in" },
+      },
     ],
+    // Two ways to start (stage 191, ADR 2513): each only sets what Settings already has, and is
+    // changed there. Where a start says nothing, it is as every new gym starts (setup.ts).
+    starts: {
+      label: "How do people use your gym?",
+      choices: [
+        {
+          key: "classes",
+          label: "Classes",
+          line:
+            "People book a class. Booking opens 7 days before, ten people can wait for a full " +
+            "class, and cancelling is free until 4 hours before.",
+          entries: [
+            {
+              key: "start:classes:bookings",
+              settings: {
+                pack: "bookings",
+                values: { opensDays: 7, waitlistMost: 10, lateMinutes: 240 },
+              },
+            },
+          ],
+          getStarted: ["class", "plan", "members"],
+        },
+        {
+          key: "openGym",
+          label: "Open gym",
+          line:
+            "People come in whenever you are open. If you run classes too, cancelling one is free " +
+            "until 1 hour before, and a class type called Open gym is there for times with a coach.",
+          entries: [
+            {
+              key: "start:openGym:bookings",
+              settings: {
+                pack: "bookings",
+                values: { opensDays: 7, waitlistMost: 10, lateMinutes: 60 },
+              },
+            },
+            {
+              key: "start:openGym:type",
+              record: {
+                object: "bookings.classtype",
+                find: { name: "Open gym" },
+                values: { name: "Open gym", lateMinutes: 0 },
+              },
+            },
+          ],
+          getStarted: ["hours", "gettingIn", "plan", "members"],
+        },
+      ],
+    },
   },
 });

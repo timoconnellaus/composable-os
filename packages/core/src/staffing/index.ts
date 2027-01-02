@@ -35,6 +35,7 @@ import {
 import { shiftRemoved, shiftWritten } from "./changes.ts";
 import { openCovers, WEEKDAYS } from "./hours.ts";
 import { kindObjectOf } from "./kinds.ts";
+import { whenOf } from "./offers.ts";
 import {
   actingAccount,
   assertMayRoster,
@@ -354,8 +355,9 @@ export async function doubleBooked(
 ): Promise<ConflictError> {
   const other = await described(ctx, clash);
   const name = await nameOf(ctx, claim.account);
+  const when = await whenOf(ctx, clash.starts, null);
   return new ConflictError(
-    `${name} is already on another shift at that time: ${other.title}, ${other.startsAt} to ${other.endsAt}. Nothing was changed.`,
+    `${name} is already on another shift at that time: ${other.title}, ${when}. Nothing was changed.`,
     {
       rule: "double_booked",
       account: claim.account,

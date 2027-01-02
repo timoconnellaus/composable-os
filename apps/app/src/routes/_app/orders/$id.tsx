@@ -99,11 +99,13 @@ function OrderPage() {
   const { id } = Route.useParams();
   const order = useOp("order.get", { id });
   const payments = useOp("order.payments", { id });
+  const personId = order.data?.personId ?? "";
+  const person = useOp("person.get", { id: personId }, { enabled: Boolean(personId) }).data;
   const [refundOpen, setRefundOpen] = useState(false);
 
   if (order.isPending) {
     return (
-      <PageLayout title={`Order ${id}`} back={{ to: "/orders", label: "Orders" }}>
+      <PageLayout title="Order" back={{ to: "/orders", label: "Orders" }}>
         <div className="grid gap-3" aria-busy="true">
           <Skeleton className="h-32" />
           <Skeleton className="h-48" />
@@ -113,7 +115,7 @@ function OrderPage() {
   }
   if (order.isError) {
     return (
-      <PageLayout title={`Order ${id}`} back={{ to: "/orders", label: "Orders" }}>
+      <PageLayout title="Order" back={{ to: "/orders", label: "Orders" }}>
         <ErrorState
           title="Could not load this order"
           error={order.error}
@@ -131,7 +133,7 @@ function OrderPage() {
 
   return (
     <PageLayout
-      title={`Order ${o.id}`}
+      title={person ? `Order for ${person.displayName}` : "Order"}
       titleAddon={<OrderStateBadge state={o.state} testId="order-state" />}
       back={{ to: "/orders", label: "Orders" }}
       actions={
@@ -174,13 +176,14 @@ function OrderPage() {
                     params={{ id: o.personId }}
                     className="font-medium hover:underline"
                   >
-                    Open person
+                    {person?.displayName ?? "Open person"}
                   </Link>
                 ) : (
                   "No one yet"
                 )}
               </Detail>
               <Detail label="Created">{formatDateTime(o.createdAt)}</Detail>
+              <Detail label="Order number">{o.id}</Detail>
             </dl>
           </CardContent>
         </Card>

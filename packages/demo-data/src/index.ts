@@ -13,6 +13,7 @@ export { defined, IMPORT_BATCH, type ImportRecord, imports } from "./build.ts";
 export { type Random, random } from "./random.ts";
 export { addDays, addMinutes, localInstant, WEEKDAY_KEYS, weekday } from "./time.ts";
 export {
+  DEMO_RECORDS_STEP,
   type DemoActor,
   type DemoDataset,
   type DemoOptions,

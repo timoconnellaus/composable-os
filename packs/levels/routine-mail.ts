@@ -14,9 +14,11 @@ const WHEN = {
     optional: true,
   },
 } satisfies Record<string, RoutineSlotSpec>;
+// The level's own name, which somebody at the business wrote, and not the copy on the record: the
+// host made that one, so a message showing it waited for a person to approve it.
 const LEVEL = {
-  level: { field: "name" },
-  mark: { field: "name", max: 40 },
+  level: { field: "level.name" },
+  mark: { field: "level.name", max: 40 },
 } satisfies Record<string, RoutineSlotSpec>;
 
 /** Texts, alerts and the Training tab, for every kind. */

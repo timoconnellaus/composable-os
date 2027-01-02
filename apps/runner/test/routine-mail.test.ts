@@ -25,6 +25,7 @@ import { integrationRuntime } from "../src/integrations/runtime.ts";
 import { setPreset } from "./automation-fixture.ts";
 import { rawSql } from "./database.ts";
 import { db, run, unique } from "./helpers.ts";
+import { waitWithJobs } from "./jobs.ts";
 import {
   admin,
   book,
@@ -692,8 +693,8 @@ async function seriesClass(ctx: InvocationContext, title?: string): Promise<stri
         time: "06:00",
         length: 60,
         places: 10,
+        // No last day, as most weekly classes have none: an empty field needs nobody behind it.
         firstDate,
-        lastDate: firstDate,
         timezone: "Australia/Sydney",
       },
     },
@@ -841,5 +842,40 @@ describe("the pack switch when a row is claimed (the second review)", { timeout:
     } finally {
       await run("routineMail.settings.update", { packs: { bookings: true } }, staff());
     }
+  });
+});
+
+// Last: it takes that day from every class the tests above made.
+describe("why a class was cancelled, taken from a closure (stage 191)", { timeout: 60_000 }, () => {
+  it("is the closure's own words, a person's, so everyone booked is emailed", async () => {
+    const { who } = await booked("closure-person", await seriesClass(staff(), "Floor work"));
+    const day = new Date(Date.now() + 2 * DAY).toISOString().slice(0, 10);
+    const close = (confirm: number) =>
+      run(
+        "recurring.close",
+        {
+          object: "bookings.closure",
+          values: {
+            name: "Floor",
+            fromDate: day,
+            untilDate: new Date(Date.parse(day) + DAY).toISOString().slice(0, 10),
+            membersReason: "The floor is being sanded",
+          },
+          confirm,
+        },
+        staff(),
+      );
+    // A count that is never right, to be told the one that is.
+    const asked = await close(10_000).then(
+      () => 0,
+      (error: { details?: { count?: number } }) => error.details?.count,
+    );
+    expect(asked).toBeGreaterThan(0);
+    await close(asked ?? 0);
+    await waitWithJobs(
+      async () =>
+        expect((await mailTo(who.email)).at(-1)?.text).toContain("The floor is being sanded"),
+      { timeout: 50_000, interval: 200 },
+    );
   });
 });

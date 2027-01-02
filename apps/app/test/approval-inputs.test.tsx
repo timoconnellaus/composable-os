@@ -29,6 +29,20 @@ describe("a queued call with no preview", () => {
     expect(html).not.toContain("aut_1");
   });
 
+  it("shows an amount kept in cents as money", () => {
+    const html = renderToStaticMarkup(
+      <ToolCallPreview
+        input={{ amount: 2000, why: "Helped pack up" }}
+        pending
+        ranAtQueue={false}
+        tool={false}
+        cents="AUD"
+      />,
+    );
+    expect(html).toContain("20.00");
+    expect(html).not.toContain("2000");
+  });
+
   it("titles a bulk call by its count", () => {
     expect(actionTitle("automation.run", [], {}, 500)).toBe("Run automation (500 records)");
   });

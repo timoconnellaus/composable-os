@@ -244,8 +244,7 @@ const limits = (readOnly: boolean, covers: typeof COVERS = COVERS) =>
       type: "multiSelect",
       label: "Pays for",
       options: covers,
-      description:
-        "Classes, one-to-one sessions (Bookings' appointments), or both. Empty: classes only.",
+      description: "Classes, one to ones, or both. Empty: classes only.",
       ...(readOnly ? { readOnly: true } : {}),
     },
     services: {
@@ -1775,7 +1774,7 @@ export default defineExtension({
       label: "Where your plans are",
       description:
         "The page on your site with your plans (https), linked from the email sent before an " +
-        "intro pass ends, when it is on your site (Settings → Routine email). Empty: no link.",
+        "intro pass ends, when it is on your site (Settings → Messages). Empty: no link.",
       personApproves: true,
     },
     bookUrl: {
@@ -1783,7 +1782,7 @@ export default defineExtension({
       label: "Where people book",
       description:
         "The page on your site where people book (https), linked from the email sent before a pass " +
-        "runs out, when it is on your site (Settings → Routine email). Empty: no link.",
+        "runs out, when it is on your site (Settings → Messages). Empty: no link.",
       personApproves: true,
     },
     // One payment day (stage 151, ADR 2112). It changes nothing for a member who has joined.

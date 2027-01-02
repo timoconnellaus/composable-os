@@ -1473,7 +1473,7 @@ export function attentionWords(
     case "agree":
       return words(
         `Agree to ${title}`,
-        "Read it and agree before the next booking.",
+        "Read it and agree before you next book, buy or come in.",
         "Read and agree",
       );
     case "agree_soon":
@@ -1624,6 +1624,23 @@ export function attentionTarget(
     default:
       return null;
   }
+}
+
+/**
+ * Where the app sends someone whose plan payment failed and is owed: the plan's own section, which
+ * has its Pay button. Payment method in the app only says that the card is changed on the website,
+ * so without this the row led nowhere they could pay. Null where nothing is owed on a plan, or the
+ * app shows no such section: `attentionTarget` answers then.
+ */
+export function owedPlanTarget(
+  item: AttentionItem,
+  shown: readonly { key: string }[],
+  subscriptions: readonly Pick<AccountSubscription, "id" | "planObject">[] = [],
+): AttentionTarget | null {
+  if (item.kind !== "card_failing" || !item.amount) return null;
+  const pack = packOf(subscriptions.find((s) => s.id === item.record.id)?.planObject ?? "");
+  const found = pack ? shown.find((s) => s.key.startsWith(`${pack}.`)) : undefined;
+  return found ? { kind: "section", key: found.key } : null;
 }
 
 // --- Hooks ---------------------------------------------------------------------------------------

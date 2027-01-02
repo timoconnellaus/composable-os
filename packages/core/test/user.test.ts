@@ -34,6 +34,21 @@ describe("user.list", () => {
   });
 });
 
+describe("somebody who left", () => {
+  it("is listed with the day their sign-in was turned off, until it is turned on again", async () => {
+    const leaver = await createUser("member");
+    const listed = async () =>
+      (await invoke("user.list", { limit: 200 }, context(admin))).items.find(
+        (u) => u.id === leaver.id,
+      );
+    expect((await listed())?.deactivatedAt).toBeNull();
+    await invoke("user.deactivate", { id: leaver.id }, context(admin));
+    expect((await listed())?.deactivatedAt).toEqual(expect.any(String));
+    await invoke("user.reactivate", { id: leaver.id }, context(admin));
+    expect((await listed())?.deactivatedAt).toBeNull();
+  });
+});
+
 describe("user.updateRole", () => {
   it("lets an admin change a role, and audits it", async () => {
     const target = await createUser("member");

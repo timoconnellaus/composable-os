@@ -230,13 +230,23 @@ export async function allWith(
   field: string,
   ids: readonly string[],
 ): Promise<RecordShape[]> {
-  if (!ids.length) return [];
-  const found = await ctx.ops.call<ListShape>(operation, {
+  return (await listWith(ctx, operation, object, field, ids)).items;
+}
+
+/** The same, with the currency the host gives beside a list a customer reads. */
+export async function listWith(
+  ctx: Ctx,
+  operation: "public.list" | "record.list",
+  object: string,
+  field: string,
+  ids: readonly string[],
+): Promise<ListShape> {
+  if (!ids.length) return { items: [] };
+  return ctx.ops.call<ListShape>(operation, {
     object,
     filter: { field, op: "in", value: [...ids] },
     limit: 200,
   });
-  return found.items;
 }
 
 // --- What is offered -------------------------------------------------------------------------------

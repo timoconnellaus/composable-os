@@ -6,7 +6,7 @@ editUrl: false
 
 Covering a coach who is away (stage 174, ADR 2346): who is away with people booked, then each booking with a coach who is free then and gives it. Follows the owner's drawing (.kim/mockups/gym/coaching/, "cover-a-coach"). A day's-work screen. The drawing covers classes too: a class's cover is Rostering's own. Who is free, and who may be told, are the host's.
 
-<img class="cos-screen" src="/screens/bookings-cover.png" alt="bookings-cover, drawn with dummy data" width="1000" height="560" loading="lazy" decoding="async" />
+<img class="cos-screen" src="/screens/bookings-cover.png" alt="bookings-cover, drawn with dummy data" width="1000" height="580" loading="lazy" decoding="async" />
 
 Drawn with dummy data.
 

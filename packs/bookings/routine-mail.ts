@@ -1082,7 +1082,7 @@ export const bookingsRoutineMail = {
     label: "Weekly bookings",
     description:
       "When a class someone has every week could not be booked for them (with the reason) or put " +
-      "them on the waiting list, when it was moved for one week, when its time has changed for " +
+      "them on the waitlist, when it was moved for one week, when its time has changed for " +
       "good and they are asked whether to follow it, and when a pack is down to its last two " +
       "classes. To the {term:customer} and their parents or guardians.",
     about: "repeat",
@@ -1137,25 +1137,25 @@ export const bookingsRoutineMail = {
         },
       },
       waiting: {
-        subject: "On the waiting list: {class}",
+        subject: "On the waitlist: {class}",
         text: [
-          "{class} on {when} is full, so you are on its waiting list.",
+          "{class} on {when} is full, so you are on its waitlist.",
           "If a place comes free, you are moved in and we email you.",
           "",
           SIGN_IN,
         ].join("\n"),
-        textMessage: "{short}, {day} at {time}, is full: you are on the waiting list.",
-        push: { title: "On the waiting list", body: "{short}, {day} at {time}." },
+        textMessage: "{short}, {day} at {time}, is full: you are on the waitlist.",
+        push: { title: "On the waitlist", body: "{short}, {day} at {time}." },
         guardian: {
-          subject: "On the waiting list: {class} ({member})",
+          subject: "On the waitlist: {class} ({member})",
           text: [
-            "{class} on {when} is full, so {member} is on its waiting list.",
+            "{class} on {when} is full, so {member} is on its waitlist.",
             "If a place comes free, {member} is moved in and we email you.",
             "",
             SIGN_IN,
           ].join("\n"),
-          textMessage: "{short}, {day} at {time}, is full: {member} is on the waiting list.",
-          push: { title: "On the waiting list", body: "{member}: {short} is full." },
+          textMessage: "{short}, {day} at {time}, is full: {member} is on the waitlist.",
+          push: { title: "On the waitlist", body: "{member}: {short} is full." },
         },
       },
       movedOnce: {

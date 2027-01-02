@@ -89,7 +89,7 @@ Web. The coaches of a business on its website: everyone with a page, and each on
 
 Web. Covering a coach who is away (stage 174, ADR 2346): who is away with people booked, then each booking with a coach who is free then and gives it. [The block](/reference/blocks/bookings-cover/).
 
-<img class="cos-screen" src="/screens/bookings-cover.png" alt="bookings-cover, drawn with dummy data" width="1000" height="560" loading="lazy" decoding="async" />
+<img class="cos-screen" src="/screens/bookings-cover.png" alt="bookings-cover, drawn with dummy data" width="1000" height="580" loading="lazy" decoding="async" />
 
 ### bookings-desk
 

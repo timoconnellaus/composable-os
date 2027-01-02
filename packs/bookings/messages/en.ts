@@ -46,7 +46,7 @@ export const WORDS: Record<string, string> = {
   "gym.adult.tickMissing": "Tick this to book",
   "gym.adult.under": "Under {age}",
   "gym.adult.watching": "Watching",
-  "gym.adult.whatYouNeed": "What you need",
+  "gym.adult.whatYouNeed": "Gear",
   "gym.adult.whoComes": "Which adult is coming with {name}?",
   "gym.adult.whoStays": "Who is staying with {name}?",
   "gym.adult.with": "{name}, with {adult}",
@@ -394,7 +394,7 @@ export const WORDS: Record<string, string> = {
   "gym.classes.cancelledDot": "Cancelled.",
   "gym.classes.cancelledWhy": "Cancelled. {reason}",
   "gym.classes.clear": "Clear",
-  "gym.classes.dayBooked": "you are booked",
+  "gym.classes.dayBooked": "booked",
   "gym.classes.dayEmpty": "no classes",
   "gym.classes.days": "Days",
   "gym.classes.evening": "Evening",
@@ -682,7 +682,7 @@ export const WORDS: Record<string, string> = {
   "gym.cover.save":
     "{count, plural, one {Cover # booking and tell them} other {Cover # and tell people}}",
   "gym.cover.saveSays":
-    "Each keeps its time and price, and people can cancel for free. Everybody gets one message.",
+    "Each keeps its time and price, and people can cancel for free. Everybody gets one message, at once or from Approvals, as Messages in Settings says.",
   "gym.cover.notSaved": "We could not finish. Look at what is left and try again.",
   "gym.cover.notRead": "We could not load the bookings. Try again.",
   "gym.cover.isAsked": "asked to pick another time",

@@ -17,8 +17,11 @@ import { theme } from "../native-base/theme.ts";
 import { Mark } from "./mark.tsx";
 
 export type GradingHooks = Pick<LevelsHooks, "useMyGradings" | "useAnswerInvitation">;
-/** An event's own page, over the tab. */
-export type OpenEvent = (eventId: string, page: { back: string; onBack: () => void }) => ReactNode;
+/** An event's own page, over the tab. `opensFor`: the child it is to be booked for. */
+export type OpenEvent = (
+  eventId: string,
+  page: { back: string; onBack: () => void; opensFor: string | null },
+) => ReactNode;
 
 export function Invitations({
   levels,
@@ -47,6 +50,7 @@ export function Invitations({
     show((onBack) =>
       event?.(one.event.id, {
         back: from,
+        opensFor: one.self ? null : one.personId,
         onBack: () => {
           onBack();
           // They may have booked it there.

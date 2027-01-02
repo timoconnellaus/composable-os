@@ -16,14 +16,15 @@ import {
 } from "@composable-os/demo-data";
 import { LEO } from "./family.ts";
 import type { Member } from "./members.ts";
+import { AT_MAIN } from "./places.ts";
 import { classRef, type PlannedClass, type SeriesPlan } from "./timetable.ts";
 
 const SKILL = "levels.skill";
 const LEVEL = "levels.level";
 
 /** The weekly classes that need something, or are asked for. Nobody came to them before today. */
-const NEEDING = [
-  { key: "heavy", days: [1, 4], time: "18:30", length: 60, coach: "marcus", places: 8 },
+export const NEEDING = [
+  { key: "heavy", days: [1, 4], time: "18:30", length: 45, coach: "marcus", places: 8 },
   { key: "masters", days: [5], time: "13:00", length: 75, coach: "dana", places: 6 },
   { key: "sparring", days: [4], time: "16:00", length: 45, coach: "ana", places: 10 },
 ] as const;
@@ -121,6 +122,7 @@ export function needSteps(o: DemoOptions, people: Member[]): DemoStep[] {
           time: s.time,
           length: s.length,
           room: ref(s.key === "sparring" ? "room:studio" : "room:rig"),
+          location: AT_MAIN,
           staffMember: ref(`coach:${s.coach}`),
           places: s.places,
           firstDate: o.anchor,

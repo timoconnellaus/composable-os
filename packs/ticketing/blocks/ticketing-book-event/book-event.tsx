@@ -95,6 +95,8 @@ export interface BookEventProps {
   signInUrl?: string | undefined;
   /** Where they write to the business: for more people than the page books. */
   messageUrl?: string | undefined;
+  /** The child it was opened for, a grading they are invited to: chosen in place of the parent. */
+  opensFor?: string | null | undefined;
 }
 
 export function BookEvent(props: BookEventProps) {
@@ -199,10 +201,11 @@ function ToBook({
   onStarted,
   signInUrl,
   messageUrl,
+  opensFor,
   places,
 }: BookEventProps & { places: readonly Coming[] }) {
   const id = useId();
-  const choice = useEventChoice({ useState }, ticketing, event, places);
+  const choice = useEventChoice({ useState }, ticketing, event, places, opensFor);
   const { type } = choice;
   const start = ticketing.useStartOrder();
   const checkout = ticketing.useCheckout();

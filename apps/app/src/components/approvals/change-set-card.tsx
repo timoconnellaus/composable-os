@@ -53,6 +53,7 @@ import {
 } from "./hooks.ts";
 import { OutboundPreview } from "./outbound-preview.tsx";
 import { DryRunNotes, ToolCallPreview } from "./tool-call-preview.tsx";
+import { useCents } from "./use-cents.ts";
 import { VerdictNote } from "./verdict-note.tsx";
 
 type ChangeSet = CoreOutput<"approval.get">;
@@ -124,6 +125,8 @@ export function ChangeSetCard({
 }
 
 function setHeading(set: ChangeSetSummary): string {
+  // Somebody's own change, over a limit of theirs: it is from them, not from a connection.
+  if (set.actor === "human") return set.userName ?? "Somebody on the team";
   return set.clientName ?? (set.actor === "mcp" ? "MCP client" : set.actor);
 }
 
@@ -265,7 +268,7 @@ function ChangeSetView({
             {set.title && <span> · “{set.title}”</span>}
           </div>
           <div className="text-xs text-muted-foreground">
-            {set.userName ? `${set.userName}'s connection · ` : ""}
+            {set.userName && set.actor !== "human" ? `${set.userName}'s connection · ` : ""}
             <span data-testid="change-set-counts">
               {actions === NO_ACTIONS ? summaryCountsLine(set) : countsLine(shown)}
             </span>{" "}
@@ -402,6 +405,7 @@ function ChangeSetView({
                 })
               }
               isAdmin={isAdmin}
+              byPerson={set.actor === "human"}
               readAgain={readAgain[action.id]}
               onReadAgain={(value) =>
                 setReadAgain((current) => ({ ...current, [action.id]: value }))
@@ -424,6 +428,7 @@ function ActionItem({
   selected,
   onSelect,
   isAdmin,
+  byPerson,
   readAgain,
   onReadAgain,
 }: {
@@ -436,6 +441,8 @@ function ActionItem({
   selected: boolean;
   onSelect: (checked: boolean) => void;
   isAdmin: boolean;
+  /** Asked for by a person, whose own reason (if any) is among what it runs with. */
+  byPerson: boolean;
   readAgain: boolean | undefined;
   onReadAgain: (value: boolean) => void;
 }) {
@@ -447,10 +454,11 @@ function ActionItem({
     [action.preview, names, objects, currency, listFacts],
   );
   const named = titleNamesRecord(action, names);
+  const cents = useCents(action.operation);
   // The details' input, in words: never JSON, an id or an object's key (U14).
   const inputs = useMemo(
-    () => readableInputs(action.input, { names, objects, currency }),
-    [action.input, names, objects, currency],
+    () => readableInputs(action.input, { names, objects, currency, cents }),
+    [action.input, names, objects, currency, cents],
   );
   const pending = action.status === "pending";
   const checkboxId = `select-${action.id}`;
@@ -482,7 +490,9 @@ function ActionItem({
           <RiskPhrase phrase={riskPhrase(action)} />
           {!pending && <StatusBadge status={action.status} />}
         </Field>
-        <p className="text-sm text-muted-foreground">Agent's reason: {action.reason}</p>
+        {byPerson ? null : (
+          <p className="text-sm text-muted-foreground">Agent's reason: {action.reason}</p>
+        )}
         {action.adjudication && <VerdictNote verdict={action.adjudication} />}
         {action.outbound ? (
           <OutboundPreview outbound={action.outbound} />
@@ -506,6 +516,7 @@ function ActionItem({
                 names={names}
                 objects={objects}
                 currency={currency}
+                cents={cents}
                 tool={false}
               />
             )}

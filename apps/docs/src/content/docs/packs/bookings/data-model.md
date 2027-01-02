@@ -4140,7 +4140,7 @@ One booked one-to-one session: a client, a staff member, a service, a start and 
     ]
   },
   "byHand": {
-    "label": "Book an appointment",
+    "label": "Book a one to one",
     "help": "One session with a staff member for a client. It uses a session of a pass or membership they hold, unless they paid at the desk.",
     "fields": [
       "person",
@@ -4555,7 +4555,7 @@ One booked one-to-one session: a client, a staff member, a service, a start and 
   },
   "agreements": {
     "point": "appointment",
-    "label": "Before an appointment",
+    "label": "Before a one to one",
     "suggests": [
       "waiver",
       "health",

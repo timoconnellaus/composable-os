@@ -104,8 +104,14 @@ export function DayStrip({
             onPress={() => onChoose(d.date)}
             style={[styles.choice, styles.day, on ? styles.on : d.free ? null : styles.none]}
           >
-            <Text style={[styles.weekday, on ? styles.onLabel : null]}>{d.weekday}</Text>
             <Text
+              style={[styles.weekday, on ? styles.onLabel : null]}
+              maxFontSizeMultiplier={DAY_GROWS}
+            >
+              {d.weekday}
+            </Text>
+            <Text
+              maxFontSizeMultiplier={DAY_GROWS}
               style={[
                 styles.number,
                 on ? styles.onLabel : null,
@@ -122,6 +128,8 @@ export function DayStrip({
 }
 
 const DAY_WIDTH = 60;
+/** A day keeps its width, so its words stop growing here. The whole date is its spoken name. */
+const DAY_GROWS = 1.6;
 
 const styles = StyleSheet.create({
   group: { gap: theme.space.sm },

@@ -5,6 +5,8 @@
 // - automation.bindConnection: a person binds a declared slot to a connection they own (personal)
 //   or, as an admin, to an org connection. The row records who consented and when. Binding the
 //   last slot lifts the "Waiting for connections" pause.
+// - automation.bindConnections: an admin binds an org connection to every automation they were
+//   shown waiting for one of its kind, in one consent (ADR 2511).
 // - automation.unbindConnection: the binder, the connection's owner or an admin withdraws it. The
 //   automation waits for connections again and the admins are told.
 // - user.deactivate / user.reactivate: admins, humans only. Deactivation revokes the bindings on
@@ -153,6 +155,116 @@ export async function connectionViews(
   });
 }
 
+/** The connection, when this person may let an automation use it. */
+async function bindable(ctx: HandlerContext, connectionId: string) {
+  const connection = await ctx.db
+    .selectFrom("core_integration_connection")
+    .select(["id", "vendor", "scope", "owner_user_id", "status", "title"])
+    .where("id", "=", connectionId)
+    .executeTakeFirst();
+  if (!connection) throw new NotFoundError("connection", connectionId);
+  if (connection.scope === "personal" && connection.owner_user_id !== ctx.user.id) {
+    throw new ForbiddenError("You can bind only your own personal connections", {
+      connectionId: connection.id,
+    });
+  }
+  if (connection.scope === "org" && !roleHasPermission(ctx.user.role, "integrations:manage")) {
+    throw new ForbiddenError("Only an admin can bind an org connection to an automation", {
+      connectionId: connection.id,
+    });
+  }
+  if (connection.status !== "active") {
+    throw new ConflictError(`${connection.title} is ${connection.status}; reconnect it first`, {
+      connectionId: connection.id,
+    });
+  }
+  return connection;
+}
+
+/**
+ * Binds `slots` of one automation to the connection, and lets it run once nothing is unbound. One
+ * stopped by a revoked connection stays stopped, unless `resume`: an admin's yes to all of them.
+ */
+function bindSlots(
+  ctx: HandlerContext,
+  {
+    row,
+    spec,
+  }: {
+    row: { id: string; paused_reason: string | null };
+    spec: Parameters<typeof unboundSlots>[0];
+  },
+  slots: readonly { id: string; gatekeeper: string; purpose: string }[],
+  connection: { id: string },
+  before: readonly AutomationBinding[],
+  resume = false,
+): { bindings: AutomationBinding[]; pausedReason: string | null } {
+  const consent = {
+    connection_id: connection.id,
+    bound_by: ctx.user.id,
+    bound_at: ctx.now,
+    revoked_at: null,
+    revoked_by: null,
+    revoke_reason: null,
+  };
+  const change: { was: Record<string, string | null>; is: Record<string, string> } = {
+    was: {},
+    is: {},
+  };
+  let bindings = [...before];
+  for (const slot of slots) {
+    const previous = before.find((b) => b.slot === slot.id);
+    const asked = { gatekeeper: slot.gatekeeper, purpose: slot.purpose };
+    ctx.write(
+      ctx.db
+        .insertInto("core_automation_binding")
+        .values({ automation_id: row.id, slot: slot.id, ...asked, ...consent })
+        .onConflict((oc) =>
+          oc.columns(["automation_id", "slot"]).doUpdateSet({ ...asked, ...consent }),
+        ),
+    );
+    bindings = [
+      ...bindings.filter((b) => b.slot !== slot.id),
+      {
+        automationId: row.id,
+        slot: slot.id,
+        ...asked,
+        connectionId: connection.id,
+        boundBy: ctx.user.id,
+        boundAt: ctx.now,
+        revokedAt: null,
+        revokedBy: null,
+        revokeReason: null,
+      },
+    ];
+    change.was[`connection:${slot.id}`] =
+      previous && previous.revokedAt === null ? previous.connectionId : null;
+    change.is[`connection:${slot.id}`] = connection.id;
+  }
+  let pausedReason = row.paused_reason;
+  const lifts = resume
+    ? waitsForConnections(pausedReason)
+    : pausedReason === WAITING_FOR_CONNECTIONS;
+  if (lifts && !unboundSlots(spec, bindings).length) {
+    ctx.write(
+      ctx.db
+        .updateTable("core_automations")
+        .set({ paused_reason: null, paused_at: null, updated_at: ctx.now })
+        .where("id", "=", row.id)
+        .where("paused_reason", "=", pausedReason),
+    );
+    pausedReason = null;
+  }
+  ctx.recordChange({
+    object: "automation",
+    id: row.id,
+    action: "update",
+    before: change.was,
+    after: change.is,
+  });
+  return { bindings, pausedReason };
+}
+
 export const automationBindConnection = defineOperation({
   name: "automation.bindConnection",
   description:
@@ -178,27 +290,7 @@ export const automationBindConnection = defineOperation({
         { field: "slot" },
       );
     }
-    const connection = await ctx.db
-      .selectFrom("core_integration_connection")
-      .select(["id", "vendor", "scope", "owner_user_id", "status", "title"])
-      .where("id", "=", input.connectionId)
-      .executeTakeFirst();
-    if (!connection) throw new NotFoundError("connection", input.connectionId);
-    if (connection.scope === "personal" && connection.owner_user_id !== ctx.user.id) {
-      throw new ForbiddenError("You can bind only your own personal connections", {
-        connectionId: connection.id,
-      });
-    }
-    if (connection.scope === "org" && !roleHasPermission(ctx.user.role, "integrations:manage")) {
-      throw new ForbiddenError("Only an admin can bind an org connection to an automation", {
-        connectionId: connection.id,
-      });
-    }
-    if (connection.status !== "active") {
-      throw new ConflictError(`${connection.title} is ${connection.status}; reconnect it first`, {
-        connectionId: connection.id,
-      });
-    }
+    const connection = await bindable(ctx, input.connectionId);
     if (!connectionServes(connection.vendor, slot.gatekeeper)) {
       throw new ValidationError(
         `“${slot.id}” needs a ${slot.gatekeeper} connection; ${connection.title} is ${connection.vendor}`,
@@ -206,74 +298,65 @@ export const automationBindConnection = defineOperation({
       );
     }
     const before = await loadBindings(ctx.db, [row.id]);
-    const previous = before.find((b) => b.slot === slot.id);
-    ctx.write(
-      ctx.db
-        .insertInto("core_automation_binding")
-        .values({
-          automation_id: row.id,
-          slot: slot.id,
-          gatekeeper: slot.gatekeeper,
-          purpose: slot.purpose,
-          connection_id: connection.id,
-          bound_by: ctx.user.id,
-          bound_at: ctx.now,
-          revoked_at: null,
-          revoked_by: null,
-          revoke_reason: null,
-        })
-        .onConflict((oc) =>
-          oc.columns(["automation_id", "slot"]).doUpdateSet({
-            gatekeeper: slot.gatekeeper,
-            purpose: slot.purpose,
-            connection_id: connection.id,
-            bound_by: ctx.user.id,
-            bound_at: ctx.now,
-            revoked_at: null,
-            revoked_by: null,
-            revoke_reason: null,
-          }),
-        ),
-    );
-    const after: AutomationBinding = {
-      automationId: row.id,
-      slot: slot.id,
-      gatekeeper: slot.gatekeeper,
-      purpose: slot.purpose,
-      connectionId: connection.id,
-      boundBy: ctx.user.id,
-      boundAt: ctx.now,
-      revokedAt: null,
-      revokedBy: null,
-      revokeReason: null,
-    };
-    const bindings = [...before.filter((b) => b.slot !== slot.id), after];
-    let pausedReason = row.paused_reason;
-    if (pausedReason === WAITING_FOR_CONNECTIONS && !unboundSlots(spec, bindings).length) {
-      pausedReason = null;
-      ctx.write(
-        ctx.db
-          .updateTable("core_automations")
-          .set({ paused_reason: null, paused_at: null, updated_at: ctx.now })
-          .where("id", "=", row.id)
-          .where("paused_reason", "=", WAITING_FOR_CONNECTIONS),
-      );
-    }
-    ctx.recordChange({
-      object: "automation",
-      id: row.id,
-      action: "update",
-      before: {
-        [`connection:${slot.id}`]:
-          previous && previous.revokedAt === null ? previous.connectionId : null,
-      },
-      after: { [`connection:${slot.id}`]: connection.id },
-    });
+    const { bindings, pausedReason } = bindSlots(ctx, { row, spec }, [slot], connection, before);
     return {
       id: row.id,
       pausedReason,
       connections: await connectionViews(ctx, row.id, declared, bindings),
     };
+  },
+});
+
+export const automationBindConnections = defineOperation({
+  name: "automation.bindConnections",
+  description:
+    "Let several automations use one org connection in a single consent: each one named gets the " +
+    "connection for every slot of its kind that has none (the business's own address for every email " +
+    "waiting for one), and one left with nothing unbound runs again. Slots already bound are left " +
+    "alone. Pass the automations the person was shown (`routineMail.get`'s `unconnected`). Each " +
+    "consent is recorded on its automation and can be withdrawn there. Admins only. People only.",
+  input: z.object({
+    connectionId: z.string().max(64),
+    ids: z.array(automationIdSchema).min(1).max(200),
+  }),
+  output: z.object({
+    bound: z.array(z.string()).describe("The automations that got the connection"),
+  }),
+  permission: "integrations:manage",
+  risk: "write",
+  actors: ["human"],
+  mcp: { expose: false },
+  async handler(input, ctx) {
+    const connection = await bindable(ctx, input.connectionId);
+    if (connection.scope !== "org") {
+      throw new ValidationError("Only an org connection can be given to several automations", {
+        field: "connectionId",
+      });
+    }
+    const ids = [...new Set(input.ids)];
+    const rows = await ctx.db
+      .selectFrom("core_automations")
+      .select(["id", "spec", "paused_reason"])
+      .where("id", "in", jsonList(ids))
+      .where("removed_at", "is", null)
+      .orderBy("id")
+      .execute();
+    const missing = ids.find((id) => !rows.some((row) => row.id === id));
+    if (missing) throw new NotFoundError("automation", missing);
+    const all = await loadBindings(ctx.db, ids);
+    const bound: string[] = [];
+    for (const row of rows) {
+      const spec = parseSpec(row.spec);
+      if (!spec) continue;
+      const before = all.filter((b) => b.automationId === row.id);
+      const slots = unboundSlots(spec, before).filter((slot) =>
+        connectionServes(connection.vendor, slot.gatekeeper),
+      );
+      if (!slots.length) continue;
+      bindSlots(ctx, { row, spec }, slots, connection, before, true);
+      bound.push(row.id);
+    }
+    return { bound };
   },
 });
 
@@ -523,6 +606,7 @@ export async function assertConnectionsBound(
 
 export const automationBindingOperations = [
   automationBindConnection,
+  automationBindConnections,
   automationUnbindConnection,
   userDeactivate,
   userReactivate,

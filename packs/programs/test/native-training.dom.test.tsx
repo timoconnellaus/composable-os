@@ -281,7 +281,7 @@ describe("the Training tab", () => {
   it("where the gym has own workouts off, there is nothing to start", async () => {
     await open();
     expect(el.textContent).not.toContain("Start a workout");
-    expect(el.textContent).not.toContain("Your workouts");
+    expect(el.textContent).not.toContain("Kept to do again");
   });
 
   it("a session that did not load still has a way back", async () => {

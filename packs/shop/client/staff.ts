@@ -105,6 +105,8 @@ export type ShopStaffOperations = {
     input: { object: string; id: string; values: Record<string, unknown> };
     output: { id: string };
   };
+  /** What the person at the desk may do, for the sale to say before it starts what they can't. */
+  "user.me": { kind: "query"; input: Record<string, never>; output: { permissions: string[] } };
   "credit.get": {
     kind: "query";
     input: { personId: string };
@@ -252,6 +254,7 @@ export const SHOP_STAFF_HOOKS_CALL = {
   useCorrectCount: ["stock.adjust"],
   useSetValue: ["record.update"],
   useTheirCredit: ["credit.get"],
+  useMayTakePayments: ["user.me"],
   useCancelSale: ["order.cancel"],
   useSpendCredit: ["order.useCredit"],
   useTakePayment: ["order.recordPayment"],
@@ -304,6 +307,11 @@ export function staffHooks(
         ...api.query("credit.get", { personId: personId ?? "none" }),
         enabled: personId !== null,
       }),
+    /** Whether the account may take a payment, so a sale says so before it starts; the host decides. */
+    useMayTakePayments: () => {
+      const me = useQuery(api.query("user.me", {})).data;
+      return me ? me.permissions.includes("orders:payments") : true;
+    },
     useCancelSale: () => useMutation(api.mutation("order.cancel")),
     useSpendCredit: () => useMutation(api.mutation("order.useCredit")),
     useTakePayment: () => useMutation(api.mutation("order.recordPayment")),

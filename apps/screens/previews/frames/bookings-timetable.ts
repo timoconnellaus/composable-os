@@ -11,7 +11,7 @@ const days: TimetableViewProps["days"] = Array.from({ length: 14 }, (_, i) => ({
   date: `2026-12-${String(8 + i).padStart(2, "0")}`,
   weekday: WEEKDAYS[i % 7] ?? "",
   number: String(8 + i),
-  said: `${WEEKDAYS[i % 7]} ${8 + i} Dec${i < 2 ? ", you are booked" : ""}`,
+  said: `${WEEKDAYS[i % 7]} ${8 + i} Dec${i < 2 ? ", booked" : ""}`,
   mine: i < 2,
   empty: i % 7 === 5,
 }));

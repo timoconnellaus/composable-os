@@ -19,7 +19,7 @@ import { Sheet } from "../native-base/sheet.tsx";
 import { Stepper, stepperNext } from "../native-base/stepper.tsx";
 import { TabBar } from "../native-base/tab-bar.tsx";
 import { isDark, palettes, readsOn, theme } from "../native-base/theme.ts";
-import { adjustables, keyboard, modalBack } from "./react-native-shim.tsx";
+import { adjustables, keyboard, modalBack, motion } from "./react-native-shim.tsx";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -88,6 +88,19 @@ describe("the tab bar's colours", () => {
 });
 
 describe("Sheet", () => {
+  it("slides up, and opens at once for somebody who asked for less motion", () => {
+    draw(
+      <Sheet open onClose={() => {}}>
+        <Button label="Cancel" onPress={() => {}} />
+      </Sheet>,
+    );
+    expect(motion.opening).toBe("slide");
+    act(() => motion.less(true));
+    expect(motion.opening).toBe("none");
+    act(() => motion.less(false));
+    expect(motion.opening).toBe("slide");
+  });
+
   it("Android's back puts the keyboard away first, and then closes the sheet", () => {
     let closed = 0;
     draw(

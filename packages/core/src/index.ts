@@ -198,6 +198,7 @@ export * from "./entitlements.ts";
 export * from "./errors.ts";
 export * from "./extensions/host.ts";
 export * from "./extensions/install.ts";
+export { installedExtensions } from "./extensions/installed.ts";
 export * from "./extensions/naming.ts";
 export * from "./extensions/product-setup.ts";
 export * from "./extensions/proposal.ts";

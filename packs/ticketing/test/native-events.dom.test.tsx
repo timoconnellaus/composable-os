@@ -38,12 +38,14 @@ async function open({
   answers = {} as Answers<TicketingOperations>,
   pays = {} as Answers<PayInAppOperations>,
   onMessage = undefined as (() => void) | undefined,
+  opensFor = null as string | null,
 }: {
   event?: EventOnSale;
   coming?: Coming[];
   answers?: Answers<TicketingOperations>;
   pays?: Answers<PayInAppOperations>;
   onMessage?: () => void;
+  opensFor?: string | null;
 } = {}) {
   const started: PayInAppOperations["order.startInApp"]["input"][] = [];
   const booked = { people: coming };
@@ -81,6 +83,7 @@ async function open({
       back="Home"
       onBack={() => {}}
       onMessage={onMessage}
+      opensFor={opensFor}
     />,
   );
   return { started, booked };
@@ -101,6 +104,12 @@ describe("booking an event", () => {
     says("It's in your calendar.");
     says("Can't make it");
     says("Leo");
+  });
+
+  it("opens on the child it was opened for, not the parent", async () => {
+    const { started } = await open({ opensFor: "per_leo" });
+    await at.press("Book 1");
+    expect(started[0]?.lines[0]?.people).toEqual([{ personId: "per_leo" }]);
   });
 
   it("asks a guest's name before it books, then shows what there is to pay", async () => {

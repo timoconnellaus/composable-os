@@ -169,6 +169,25 @@ describe("can't make it", () => {
     }
   });
 
+  it("is told of it before they say so, where only chosen class types give one", async () => {
+    // Which class types give one is staff's to read: the member is still told what they will get.
+    await settings({ makeUps: "chosen" });
+    const chosen = await create("bookings.classtype", { name: unique("Juniors "), makeUps: true });
+    const who = await member("chosen");
+    await give(
+      who,
+      await passType(unique("Two kinds "), { validDays: 20, classTypes: [chosen, yoga] }),
+    );
+    const gives = await book(who, await klass(8, chosen));
+    expect((await cancel(who, gives.bookingId, false)).message).toMatch(
+      /^You'll get a make-up class\./,
+    );
+    const none = await book(who, await klass(12, yoga));
+    expect((await cancel(who, none.bookingId, false)).message).toBe(
+      "Cancelling now is free: the class goes back on your membership or pass.",
+    );
+  });
+
   it("is told the most there is, and gets the class back instead", async () => {
     const who = await member("most");
     await give(who, pack);

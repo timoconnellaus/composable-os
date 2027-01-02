@@ -261,8 +261,8 @@ export function GiveCreditDialog({
         {waits ? (
           <div className="grid gap-4">
             <p className="text-sm" role="status">
-              This is over what you can give in 30 days without an admin, so it waits for one to
-              approve it.{" "}
+              With what you gave in the last 30 days, this is over the limit in the payment
+              settings. It waits in Approvals for an admin to approve it.{" "}
               <Link to="/approvals" className="font-medium underline underline-offset-4">
                 Open Approvals
               </Link>

@@ -1,6 +1,6 @@
 // Shared steps for the integration specs (stage 6a): the dev-only fake gatekeeper with its fake
 // OAuth provider (INTEGRATIONS_FAKE_PROVIDER=true in apps/runner/.dev.vars), connected through
-// the real popup flow on Settings → Integrations, plus its seed and "sent" helper routes.
+// the real popup flow on Settings → Connections, plus its seed and "sent" helper routes.
 import { createHmac, randomUUID } from "node:crypto";
 import { type APIRequestContext, expect, type Locator, type Page } from "@playwright/test";
 import { open, unique } from "./helpers.ts";
@@ -12,10 +12,10 @@ export function fakeAddress(prefix = "e2e"): string {
   return `${prefix}-${unique()}@example.com`;
 }
 
-/** Opens Settings → Integrations and enables the fake provider if it is off (admin). */
+/** Opens Settings → Connections and enables the fake provider if it is off (admin). */
 export async function openIntegrations(page: Page): Promise<void> {
   await open(page, "/settings/integrations");
-  await expect(page.getByRole("heading", { level: 1, name: "Integrations" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Connections" })).toBeVisible();
   const card = page.locator('[data-testid=catalogue-item][data-vendor="fake"]');
   const enable = card.getByRole("switch", { name: `Enable ${FAKE_TITLE}` });
   await expect(enable).toBeVisible();

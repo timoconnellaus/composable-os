@@ -27,6 +27,7 @@ export function careSteps(o: DemoOptions, people: Member[]): DemoStep[] {
       key: `care:${key}`,
       op: "person.care.update",
       input: { personId: ref(key), ...input },
+      together: "care",
       at: localInstant(addDays(o.anchor, -daysAgo), "10:00", o.timeZone),
     });
 

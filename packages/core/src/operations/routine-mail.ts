@@ -32,6 +32,7 @@ import {
 import { TEXT_COUNTRY_CODES } from "../routine-mail/numbers.ts";
 import { quietHoursSchema } from "../routine-mail/quiet.ts";
 import { textSpend } from "../routine-mail/texts.ts";
+import { unconnectedMail } from "../routine-mail/unconnected.ts";
 import { isTimezone, loadApprovalPolicy } from "../settings.ts";
 
 const kindSchema = z.object({
@@ -89,6 +90,12 @@ const packSchema = z.object({
 
 const settingsOutput = z.object({
   packs: z.array(packSchema),
+  unconnected: z
+    .array(z.object({ id: z.string(), label: z.string(), extensionLabel: z.string() }))
+    .describe(
+      "The packs' automations that send email and have no connection to send it from yet: none of " +
+        "theirs goes out until an admin gives them one (automation.bindConnections)",
+    ),
   kinds: z.array(kindSchema),
   orgDailyCap: z
     .number()
@@ -188,6 +195,7 @@ export const routineMailGet = defineOperation({
     }
     return {
       packs: [...packs.values()],
+      unconnected: await unconnectedMail(ctx.db),
       orgDailyCap: settings.orgDailyCap,
       receiptDailyCap: settings.receiptDailyCap,
       retentionMonths: settings.retentionMonths,

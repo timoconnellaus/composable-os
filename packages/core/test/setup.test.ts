@@ -185,7 +185,12 @@ describe("a product with a setup screen of its own (the gym's Your gym)", () => 
     status: string;
     open: boolean;
     needs: string[];
-    screen: { title: string; nameLabel: string; nameMissing: string } | null;
+    screen: {
+      title: string;
+      nameLabel: string;
+      nameMissing: string;
+      starts: { choices: { key: string }[] } | null;
+    } | null;
     getStarted: { key: string; label: string; in: string; route: string }[];
     data: Record<string, unknown>;
   };
@@ -210,7 +215,9 @@ describe("a product with a setup screen of its own (the gym's Your gym)", () => 
 
   it("is the gym's, with its words; the other products keep the wizard", async () => {
     await setDeployedProduct({ [PRODUCT_VAR]: "gym" });
-    expect((await status()).screen).toEqual({
+    const { starts, ...words } = (await status()).screen ?? { starts: null };
+    expect(starts?.choices.map((s) => s.key)).toEqual(["classes", "openGym"]);
+    expect(words).toEqual({
       title: "Your gym",
       nameLabel: "Gym name",
       nameMissing: "Enter the gym's name",
@@ -283,6 +290,22 @@ describe("a product with a setup screen of its own (the gym's Your gym)", () => 
     await invokeByName("settings.update", { timezone: "Pacific/Auckland" }, context(admin));
     await invokeByName("setup.finish", { outcome: "completed" }, context(admin));
     expect((await status()).getStarted.map((i) => i.key)).toEqual(["members"]);
+  });
+
+  it("the way a gym starts decides what its list says first, and one it has not is refused", async () => {
+    await setDeployedProduct({ [PRODUCT_VAR]: "gym" });
+    await fresh();
+    await invokeByName("settings.update", { timezone: "Australia/Hobart" }, context(admin));
+    await expect(
+      invokeByName("setup.finish", { outcome: "completed", start: "swimming" }, context(admin)),
+    ).rejects.toMatchObject({ code: "invalid_input" });
+    expect((await status()).status).toBe("pending");
+    await invokeByName("setup.finish", { outcome: "completed", start: "openGym" }, context(admin));
+    expect((await status()).getStarted.map((i) => i.route)).toEqual([
+      "/settings/opening-hours",
+      "/settings/getting-in",
+      "/import?object=person",
+    ]);
   });
 
   it("a gym already set up is not asked again and gets no Get started list", async () => {

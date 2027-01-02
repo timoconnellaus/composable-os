@@ -7,6 +7,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite --port 4323",
+    "phone": "vite --config phone/vite.config.ts",
     "build": "vite build",
     "shoot": "node scripts/shoot.mjs",
     "check": "node scripts/shoot.mjs --check",

@@ -393,6 +393,24 @@ export async function locationsOf(
   return new Map(items.length > 1 ? items.map((l) => [l.id, text(l.values.name) ?? ""]) : []);
 }
 
+/**
+ * Where something new is: the location named, or nothing when its room says it or the business has
+ * one open location (the host fills both), else the first one open, the main one first.
+ */
+async function placeOf(
+  ctx: Ctx,
+  input: { location?: string; roomId?: string },
+): Promise<{ location?: string }> {
+  if (input.location) return { location: input.location };
+  if (input.roomId) return {};
+  const { items } = await ctx.ops.call<{ items: { id: string; state: string }[] }>(
+    "location.list",
+    {},
+  );
+  const open = items.filter((l) => l.state === "open");
+  return open.length > 1 ? { location: open[0]?.id } : {};
+}
+
 /** Where something is, as it is said; null when it is not. */
 export const placeIn = (found: Map<string, string>, value: unknown) => {
   const id = text(value);
@@ -472,38 +490,36 @@ export async function describeClasses(
   classes: RecordShape[],
   person?: string,
 ): Promise<ClassOut[]> {
-  // Coaches and rooms are public (their names); a class's other people are never read here.
-  const staffMembers = await byIds(
-    ctx,
-    "public.list",
-    STAFF_MEMBER,
-    // Who usually takes it too: named when somebody stands in (stage 154).
-    classes.flatMap((c) => [text(c.values.staffMember), text(c.values.usualStaffMember)]),
-  );
-  const rooms = await byIds(
-    ctx,
-    "public.list",
-    ROOM,
-    classes.map((c) => text(c.values.room)),
-  );
-  // A class type the public can book shows its name and stream (ADR 1350); one booked by staff
-  // only is not read here, so its class shows with no stream.
-  const types = await byIds(
-    ctx,
-    "public.list",
-    CLASS_TYPE,
-    classes.map((c) => text(c.values.classType)),
-  );
-  const streams = await streamsOf(ctx, "public.list", types);
-  const adults = await adultsAsked(ctx, CLASS_TYPE, [...types.keys()]);
-  const locations = await locationsOf(ctx, "public.list", classes);
-  const labels = await byIds(
-    ctx,
-    "public.list",
-    LABEL,
-    classes.flatMap((c) => labelIds(c, types)),
-  );
-  const next = await nextOfKind(ctx, classes);
+  const ids = (of: (values: Record<string, unknown>) => unknown[]) =>
+    classes.flatMap((c) => of(c.values).map(text));
+  // What does not wait on another read goes together: a timetable is read at every press of a day.
+  const [staffMembers, rooms, types, locations, next, placed] = await Promise.all([
+    // Coaches and rooms are public (their names); a class's other people are never read here. Who
+    // usually takes it too: named when somebody stands in (stage 154).
+    byIds(
+      ctx,
+      "public.list",
+      STAFF_MEMBER,
+      ids((v) => [v.staffMember, v.usualStaffMember]),
+    ),
+    byIds(
+      ctx,
+      "public.list",
+      ROOM,
+      ids((v) => [v.room]),
+    ),
+    // A class type the public can book shows its name and stream (ADR 1350); one booked by staff
+    // only is not read here, so its class shows with no stream.
+    byIds(
+      ctx,
+      "public.list",
+      CLASS_TYPE,
+      ids((v) => [v.classType]),
+    ),
+    locationsOf(ctx, "public.list", classes),
+    nextOfKind(ctx, classes),
+    Promise.all(classes.map((c) => placesOf(ctx, c.id))),
+  ]);
   // Whose they are: the child named, else the customer; nobody for a visitor (stage 157).
   let own: Promise<string | null> | null = null;
   const whose = () => {
@@ -515,19 +531,27 @@ export async function describeClasses(
     return own;
   };
   const askedFor = classes.filter((c) => flag(types.get(text(c.values.classType) ?? "")?.askFirst));
-  const [needs, asks] = await Promise.all([
+  const now = Date.now();
+  const [streams, adults, labels, needs, asks, entries] = await Promise.all([
+    streamsOf(ctx, "public.list", types),
+    adultsAsked(ctx, CLASS_TYPE, [...types.keys()]),
+    byIds(
+      ctx,
+      "public.list",
+      LABEL,
+      classes.flatMap((c) => labelIds(c, types)),
+    ),
     needsLines(ctx, CLASS_TYPE, types, whose),
     askedFor.length ? whose().then((id) => asksOf(ctx, askedFor, id)) : new Map<string, AskOf>(),
+    // A class that is off is not booked, so nobody is told when it opens.
+    entriesOf(
+      ctx,
+      classes.filter((c) => text(c.values.state) !== "cancelled").map((c) => c.id),
+      { person },
+    ),
   ]);
-  const now = Date.now();
-  // A class that is off is not booked, so nobody is told when it opens.
-  const entries = await entriesOf(
-    ctx,
-    classes.filter((c) => text(c.values.state) !== "cancelled").map((c) => c.id),
-    { person },
-  );
   const out: ClassOut[] = [];
-  for (const klass of classes) {
+  for (const [at, klass] of classes.entries()) {
     const v = klass.values;
     const staffMemberId = text(v.staffMember);
     const roomId = text(v.room);
@@ -537,7 +561,7 @@ export async function describeClasses(
     const cancelled = text(v.state) === "cancelled";
     const mode = onlineMode(v, types.get(text(v.classType) ?? ""));
     const turnUp = flag(types.get(text(v.classType) ?? "")?.turnUp);
-    const { link, ...counts } = await placesOf(ctx, klass.id);
+    const { link, ...counts } = placed[at] as (typeof placed)[number];
     out.push({
       id: klass.id,
       title: text(v.title) ?? text(klass.title),
@@ -2972,6 +2996,7 @@ interface SpecialDay {
   usual: boolean;
   open: { as: "usual" | "hours" | "closed" };
   staffed: { as: "usual" | "hours" | "closed" };
+  closures?: unknown[];
 }
 
 export const day = defineTool({
@@ -3015,6 +3040,11 @@ export const day = defineTool({
         "The special day set on Settings, Opening hours, when its hours differ and its classes " +
           "are on",
       ),
+    partly: z
+      .array(z.string())
+      .describe(
+        "The locations closed that day, when every location is asked for and some are open",
+      ),
   }),
   risk: "read",
   // The coach role holds it (ADR 0436), today's only; the desk any day, so a coach granted the
@@ -3056,6 +3086,9 @@ export const day = defineTool({
       const at = texts(c.values.locations);
       return !at.length || (input.location !== undefined && at.includes(input.location));
     });
+    const partly = closure
+      ? []
+      : [...new Set(closures.items.flatMap((c) => texts(c.values.locations)))];
     // Its hours are the host's (stage 145): the day's name and whether anyone can come in.
     const { day: hours } = await ctx.ops.call<{ day: SpecialDay | null }>("openingHours.day.get", {
       date: input.date,
@@ -3065,7 +3098,7 @@ export const day = defineTool({
     return {
       date: input.date,
       special:
-        hours && !hours.usual && !closure
+        hours && !hours.usual && !closure && !hours.closures?.length
           ? {
               name: hours.name,
               shut: hours.open.as === "closed",
@@ -3081,6 +3114,8 @@ export const day = defineTool({
             until: text(closure.values.untilDate) ?? input.date,
           }
         : null,
+      // Asked at one location, the others' closures are not its day.
+      partly: input.location === undefined ? partly : [],
     };
   },
 });
@@ -3316,6 +3351,7 @@ export const classAdd = defineTool({
       }
     }
     if (input.roomId) await refuseOverBooked(ctx, input.roomId, input.times, input.firstDate);
+    const place = await placeOf(ctx, input);
     // A class of this name with nothing on is taken up again (a call that stopped half way, or a
     // class whose times all ended); one that is on already is another class.
     const name = input.name;
@@ -3331,8 +3367,8 @@ export const classAdd = defineTool({
             { field: "classType", op: "eq", value: type.id },
             { field: "state", op: "eq", value: "active" },
             // The same class may be on at another location, with times of its own.
-            ...(input.location
-              ? [{ field: "location", op: "eq", value: input.location } as const]
+            ...(place.location
+              ? [{ field: "location", op: "eq", value: place.location } as const]
               : []),
           ],
         },
@@ -3373,7 +3409,7 @@ export const classAdd = defineTool({
         places: input.places,
         firstDate: input.firstDate,
         ...(input.roomId ? { room: input.roomId } : {}),
-        ...(input.location ? { location: input.location } : {}),
+        ...place,
       })),
     });
     return { result: "added" as const, classTypeId: classTypeId as string, seriesIds: ids };
@@ -3447,6 +3483,7 @@ export const classOnce = defineTool({
         timezone: input.timeZone,
         places: input.places,
         ...(input.roomId ? { room: input.roomId } : {}),
+        ...(await placeOf(ctx, input)),
         ...(input.staffMemberId ? { staffMember: input.staffMemberId } : {}),
         ...(input.notes ? { notes: input.notes } : {}),
         ...(input.wetPlace ? { wetPlace: input.wetPlace } : {}),
@@ -5495,7 +5532,10 @@ export const bookAppointment = defineTool({
   permission: ["bookings:desk", "bookings:appointments"],
   async handler(input, ctx) {
     try {
-      const length = await minutesFor(ctx, input.serviceId, input.lengthId);
+      const [length, place] = await Promise.all([
+        minutesFor(ctx, input.serviceId, input.lengthId),
+        placeOf(ctx, input),
+      ]);
       const starts = Date.parse(input.startsAt);
       const staffMember =
         input.staffMemberId ??
@@ -5504,7 +5544,7 @@ export const bookAppointment = defineTool({
           input.serviceId,
           starts,
           input.personId,
-          input.location,
+          place.location,
           input.lengthId,
         ));
       if (!staffMember) {
@@ -5525,7 +5565,7 @@ export const bookAppointment = defineTool({
             startsAt: new Date(starts).toISOString(),
             endsAt: new Date(starts + length * MINUTE).toISOString(),
             ...(input.roomId ? { room: input.roomId } : {}),
-            ...(input.location ? { location: input.location } : {}),
+            ...place,
             ...(input.holderId ? { holder: input.holderId } : {}),
             ...(input.paidAtDesk ? { paidOtherwise: true } : {}),
             ...(input.secondPersonId ? { secondPerson: input.secondPersonId } : {}),

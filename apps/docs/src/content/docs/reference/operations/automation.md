@@ -52,6 +52,31 @@ Bind one connection an automation declares (its `connections[].id`) to a connect
 | `connections[].revoked.revokedByName` | string or null | yes |   |   |
 | `connections[].revoked.reason` | string or null | yes |   |   |
 
+## automation.bindConnections
+
+Let several automations use one org connection in a single consent: each one named gets the connection for every slot of its kind that has none (the business's own address for every email waiting for one), and one left with nothing unbound runs again. Slots already bound are left alone. Pass the automations the person was shown (`routineMail.get`'s `unconnected`). Each consent is recorded on its automation and can be withdrawn there. Admins only. People only.
+
+|  |  |
+| --- | --- |
+| Permission | `integrations:manage` |
+| Risk | `write` |
+| Audiences | `staff` |
+| Actors | `human` |
+| Also | not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `connectionId` | string | yes | max length 64 |   |
+| `ids` | array of string | yes | at least 1, at most 200 |   |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `bound` | array of string | yes |   | The automations that got the connection |
+
 ## automation.cancel
 
 Cancel a running or waiting automation run. Steps already done stay done.

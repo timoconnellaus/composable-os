@@ -30,6 +30,7 @@ export function MySubscriptions<S extends AccountSubscription>({
   only,
   about,
   below,
+  title = (sub) => sub.planTitle,
   status = subscriptionStatus,
   manageWords = "Manage it on the business's website.",
   empty = "You have no subscription.",
@@ -45,6 +46,8 @@ export function MySubscriptions<S extends AccountSubscription>({
   about?: (sub: S) => string | null;
   /** A pack's own lines and buttons for one subscription, under it. */
   below?: (sub: S) => ReactNode;
+  /** What one is called: the plan's name, or a pack's own words ("Kids for Leo"). */
+  title?: (sub: S) => string;
   /** A subscription's state in words (a pack's own, which knows its pauses). */
   status?: (sub: S) => string;
   /** Said where there is no website link to press. */
@@ -84,7 +87,7 @@ export function MySubscriptions<S extends AccountSubscription>({
           return (
             <Row
               key={sub.id}
-              title={sub.planTitle}
+              title={title(sub)}
               detail={more ? `${status(sub)}. ${more}` : status(sub)}
             />
           );

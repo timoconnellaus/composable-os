@@ -186,4 +186,6 @@ anything any more; they are kept below as the record of what was proposed.
   that mounts inside the portal (`DialogContentOpen`, `SheetContentOpen`,
   `AlertDialogContentOpen`) and give focus back on close to what had it when they opened
   (`hooks/use-return-focus.ts`, ours): Radix gives it back only to the dialog's own Trigger, and
-  most dialogs here are opened through app state. Keep it when they are regenerated.
+  most dialogs here are opened through app state. Keep it when they are regenerated. 2027-01-02:
+  `dialog.tsx` and `alert-dialog.tsx` are never taller than the screen and scroll inside
+  (`max-h-[calc(100dvh-2rem)] overflow-y-auto`): the permissions dialog's Save was off the bottom.

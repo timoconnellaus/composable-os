@@ -17,6 +17,7 @@ import {
   needsRefusalWords,
   pauseErrorWords,
   pauseRule,
+  rereadSoon,
   subscriptionStatus,
   worksWhere,
 } from "@composable-os/pack-memberships/client";
@@ -177,12 +178,16 @@ export function PersonHoldings({
   if (held.error || !held.data)
     return <FieldError>We could not load their memberships.</FieldError>;
 
+  /** After anything done here: what they hold, and what their plan is doing, read again. */
+  const reread = () => rereadSoon(held, subs);
+
   async function act<T>(run: () => Promise<T>, done: string | ((out: T) => string)) {
     setProblem(null);
     setSaid(null);
     try {
       const out = await run();
       setSaid(typeof done === "string" ? done : done(out));
+      reread();
     } catch (e) {
       setProblem(e instanceof Error ? e.message : "That did not work");
     }
@@ -203,6 +208,7 @@ export function PersonHoldings({
       setAged(null);
       setAfter("");
       setSaid("The pass is given.");
+      reread();
     } catch (e) {
       const age = ageRefusal(e);
       const without = needsRefusalWords(e);
@@ -233,6 +239,7 @@ export function PersonHoldings({
           "Asked to pause it. It shows paused once the payment provider confirms.",
         ),
       );
+      reread();
     } catch (e) {
       const rule = pauseRule(e);
       setRuled(
@@ -266,7 +273,11 @@ export function PersonHoldings({
           <CardHeader>
             <CardTitle>{h.title}</CardTitle>
             <CardDescription>
-              {[h.status, allowsWords(h), worksWhere(h, "Home location")]
+              {[
+                t(`gym.memberships.holding.${h.status}`),
+                allowsWords(h),
+                worksWhere(h, "Home location"),
+              ]
                 .filter(Boolean)
                 .join(" · ")}
             </CardDescription>
@@ -281,19 +292,14 @@ export function PersonHoldings({
                 onPick={() => {
                   waiting.current = null;
                 }}
-                onMove={(days) =>
-                  withReason(
-                    (why) =>
-                      void act(
-                        () => move.mutateAsync({ passId: h.id, reason: why, ...days }),
-                        t(
-                          h.waits
-                            ? "gym.memberships.passes.started"
-                            : "gym.memberships.passes.moved",
-                        ),
-                      ),
-                  )
-                }
+                onMove={(days) => {
+                  const go = (reason: string, done: string) =>
+                    void act(() => move.mutateAsync({ passId: h.id, reason, ...days }), done);
+                  // Starting a pass is what staff are there to do: nobody is asked why.
+                  if (h.waits) {
+                    go(t("gym.memberships.passes.startedWhy"), t("gym.memberships.passes.started"));
+                  } else withReason((why) => go(why, t("gym.memberships.passes.moved")));
+                }}
               />
             ) : null}
             {h.kind === "pass" && h.status === "active" ? (

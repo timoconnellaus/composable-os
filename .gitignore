@@ -9,6 +9,9 @@ playwright-report/
 test-results/
 apps/app/e2e/.auth/
 apps/app/e2e/.dev-server/
+apps/app/e2e-gym/.auth/
+# The phone app's generated files for the gym's days (apps/screens/phone/generate.ts)
+apps/screens/phone/.generated/
 apps/app/e2e/live/.state.json
 # Release builds (scripts/release/build-release.ts)
 release-out/

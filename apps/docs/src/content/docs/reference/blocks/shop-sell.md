@@ -32,5 +32,6 @@ Through its hooks; the host decides what each caller may do.
 - [`order.useCredit`](/reference/operations/order/#orderusecredit)
 - [`order.recordPayment`](/reference/operations/order/#orderrecordpayment)
 - [`credit.get`](/reference/operations/credit/#creditget)
+- [`user.me`](/reference/operations/user/#userme)
 
 Source: [packs/shop/blocks/shop-sell](https://github.com/timoconnellaus/composable-os/tree/main/packs/shop/blocks/shop-sell).

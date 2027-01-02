@@ -50,6 +50,13 @@ export function stillOnLine(day: {
   return `${formatDay(day.date, { weekday: "short", year: false })}, ${day.name}: ${how}. Classes are still on.`;
 }
 
+/** One location of several closed, over the calendar of them all: "Thu 14 Jan: Mill Street is closed." */
+export function partlyLine(date: string, names: readonly string[]): string {
+  const on = formatDay(date, { weekday: "short", year: false });
+  const all = names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : names[0];
+  return `${on}: ${all} ${names.length > 1 ? "are" : "is"} closed.`;
+}
+
 /** "2 bookings in 1 class are cancelled. Everyone booked is emailed." */
 export function cancelledLine(cancelled: { classes: number; bookings: number }): string {
   const n = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;

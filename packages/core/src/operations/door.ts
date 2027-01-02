@@ -67,8 +67,10 @@ import { hostView } from "../orders/moves.ts";
 import { loadOrderCurrency } from "../orders/settings.ts";
 import { CHECKIN_ROLE } from "../pack-roles.ts";
 import { identifyPerson } from "../people-codes/identify.ts";
+import { bookedThing } from "../person-stops/enforce.ts";
 import { hearsOf } from "../person-stops/hears.ts";
 import { inProductWords } from "../product.ts";
+import { viewColumnOf } from "../records/columns.ts";
 import { jsonList } from "../records/common.ts";
 import { loadGeneralSettings } from "../settings.ts";
 import { orgReader, visibleSource } from "../visibility/index.ts";
@@ -938,24 +940,38 @@ const jsonOf = (value: unknown): string[] => {
   return Array.isArray(list) ? list.map(String) : [];
 };
 
-/** What each visit's booking is called, by the booking's id: one read for each kind. */
+/**
+ * What each visit was for, by its booking's id: the class or the room that was booked, and the
+ * booking's own name where it is of nothing else. One read for each kind, and one for each thing.
+ */
 async function titlesOf(
   ctx: HandlerContext,
   rows: readonly { object_type: string | null; record_id: string | null }[],
 ): Promise<Map<string, string>> {
   const out = new Map<string, string>();
+  const things = new Map<string, string | null>();
   for (const name of new Set(rows.flatMap((r) => r.object_type ?? []))) {
     const object = getObject(name);
     const column = object?.fields.find((f) => f.name === object.titleField)?.column;
     if (!object || !column) continue;
     const ids = rows.filter((r) => r.object_type === name).flatMap((r) => r.record_id ?? []);
-    const found = await ctx.db
+    const found = (await ctx.db
       .selectFrom(visibleSource(ctx, object))
-      .select(["id", `${column} as title`])
+      .selectAll()
       .where("id", "in", jsonList(ids))
-      .execute();
-    for (const row of found as { id: string; title: string | null }[]) {
-      if (row.title) out.set(row.id, row.title);
+      .execute()) as Record<string, unknown>[];
+    for (const row of found) {
+      const values: Record<string, unknown> = {};
+      for (const field of object.fields) {
+        const from = viewColumnOf(field);
+        if (from && Object.hasOwn(row, from)) values[field.name] = row[from];
+      }
+      const thing = (await bookedThing(ctx, object, values)).what[0];
+      if (thing && !things.has(thing.id)) {
+        things.set(thing.id, await titleOf(ctx, thing.object, thing.id));
+      }
+      const title = thing ? things.get(thing.id) : row[column];
+      if (typeof title === "string" && title) out.set(String(row.id), title);
     }
   }
   return out;

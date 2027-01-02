@@ -658,6 +658,8 @@ How stage 3a built it ([ADR 0040](adr/0040-extension-runtime-build.md)):
   path at boot: on an isolate's first request, which waits for it at most 2 s (a call to a pack
   not installed yet answers a retryable 503 meanwhile), and once installed checked with one read
   of the client's database ([ADR 0040](adr/0040-extension-runtime-build.md), amended 2026-11-28).
+  An installed pack's manifest is kept in the process between calls, by the row it was read from
+  ([ADR 2514](adr/2514-a-packs-manifest-is-kept-between-calls.md)).
   A pack's `client/` and `blocks/` are client code and are not bundled.
 - **Leads** ([ADR 0246](adr/0246-leads-as-an-extension-and-assignment-rules-in-core.md)) is built on
   the public contract like Deals. A relation to `deals.deal` refuses the install where Deals is

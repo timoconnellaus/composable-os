@@ -33,6 +33,7 @@ import type { FormEvent } from "react";
 import { toast } from "sonner";
 import { ErrorState } from "#/components/empty-state";
 import { PageLayout } from "#/components/layout/page-layout";
+import { MailToConnect } from "#/components/settings/mail-to-connect";
 import { formatDateTime } from "#/lib/format";
 import {
   goesBy,
@@ -42,6 +43,7 @@ import {
   wayChange,
 } from "#/lib/message-ways";
 import { opensWith, read } from "#/lib/page-reads";
+import { useSettingName } from "#/lib/places";
 import { errorMessage, useOp, useOpMutation } from "#/lib/query";
 
 export const Route = createFileRoute("/_app/settings/routine-email")({
@@ -56,10 +58,11 @@ export const Route = createFileRoute("/_app/settings/routine-email")({
 });
 
 function RoutineEmailPage() {
+  const title = useSettingName("/settings/routine-email", "Messages");
   const { isAdmin } = Route.useRouteContext();
   return (
     <PageLayout
-      title="Messages"
+      title={title}
       back={{ to: "/settings", label: "Settings" }}
       description={say(
         "What {term:customers} are sent without anyone pressing send: confirmations, changes, cancellations and reminders.",
@@ -67,6 +70,7 @@ function RoutineEmailPage() {
     >
       {isAdmin ? (
         <div className="grid gap-6">
+          <MailToConnect />
           <PacksCard />
           <KindsCard />
           <QuietHoursCard />
@@ -315,8 +319,8 @@ function PacksCard() {
       });
       toast.success(
         on
-          ? `${label}'s messages now go out on their own`
-          : `${label}'s messages wait for approval again`,
+          ? `Messages from ${label} now go out on their own`
+          : `Messages from ${label} wait for approval again`,
       );
     } catch (error) {
       toast.error(errorMessage(error));
@@ -350,7 +354,7 @@ function PacksCard() {
               checked={pack.on}
               disabled={update.isPending}
               onCheckedChange={(on) => void toggle(pack.id, pack.label, on)}
-              aria-label={`Send ${pack.label}'s messages without approval`}
+              aria-label={`Send messages from ${pack.label} without approval`}
             />
           </Field>
         ))}

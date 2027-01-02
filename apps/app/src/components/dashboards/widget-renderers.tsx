@@ -3,7 +3,7 @@
 // chart mapping. Charts use the shadcn chart components (Recharts) and the --chart-N colours,
 // which are redefined for dark mode. Clicking a KPI, a bar, a point, a segment or a row calls
 // `onSelect` with the result row behind it (the click-through).
-import { formatDay, formatMajor } from "@composable-os/client";
+import { formatDay, formatMajor, monthName } from "@composable-os/client";
 import type { WidgetSpec } from "@composable-os/core/client";
 import { Button } from "@composable-os/ui/components/button";
 import {
@@ -68,6 +68,24 @@ export function formatNumber(value: unknown, widget: Pick<WidgetSpec, "options">
   return new Intl.NumberFormat("en", { maximumFractionDigits: 2 }).format(n);
 }
 
+const sentence = (words: string) => `${words.charAt(0).toUpperCase()}${words.slice(1)}`;
+
+/** A result column as a person reads it: "late_cancels" is "Late cancels". A name somebody wrote stays. */
+export function columnWords(column: string): string {
+  return /^[a-z][a-z0-9_]*$/.test(column) ? sentence(column.replaceAll("_", " ").trim()) : column;
+}
+
+/** A value under a chart or in a row: a month, a day, a time and a state are words, never the query's. */
+export function valueWords(value: unknown): string {
+  if (value === null || value === undefined) return "—";
+  const text = String(value);
+  if (/^\d{4}-(0[1-9]|1[0-2])$/.test(text)) {
+    return `${monthName(Number(text.slice(5)), { short: true })} ${text.slice(0, 4)}`;
+  }
+  if (looksLikeDate(value)) return formatDay(text) || text;
+  return /^[a-z]+(_[a-z]+)+$/.test(text) ? columnWords(text) : text;
+}
+
 const asArray = (y: string | string[] | undefined) =>
   y === undefined ? [] : Array.isArray(y) ? y : [y];
 const isNumeric = (rows: Row[], column: string) =>
@@ -100,8 +118,8 @@ function plot(widget: WidgetSpec, data: WidgetData): Plot & { x: string } {
   if (!series) {
     return {
       x,
-      data: data.rows.map((row) => ({ ...row, __x: row[x] == null ? "—" : String(row[x]) })),
-      keys: ys.map((y) => ({ key: y, label: y })),
+      data: data.rows.map((row) => ({ ...row, __x: valueWords(row[x]) })),
+      keys: ys.map((y) => ({ key: y, label: columnWords(y) })),
       rowAt: (index) => data.rows[index],
     };
   }
@@ -111,7 +129,7 @@ function plot(widget: WidgetSpec, data: WidgetData): Plot & { x: string } {
   const byX = new Map<string, Row>();
   const source = new Map<string, Row>();
   for (const row of data.rows) {
-    const xv = row[x] == null ? "—" : String(row[x]);
+    const xv = valueWords(row[x]);
     const key = keyOf.get(String(row[series] ?? "—")) as string;
     const entry = byX.get(xv) ?? { __x: xv };
     entry[key] = row[y];
@@ -122,7 +140,7 @@ function plot(widget: WidgetSpec, data: WidgetData): Plot & { x: string } {
   return {
     x,
     data: rows,
-    keys: names.map((name) => ({ key: keyOf.get(name) as string, label: name })),
+    keys: names.map((name) => ({ key: keyOf.get(name) as string, label: valueWords(name) })),
     rowAt: (index, key) => source.get(`${String(rows[index]?.__x)}\u0000${key}`),
   };
 }
@@ -342,7 +360,7 @@ function DonutWidget({ widget, data, onSelect }: Props) {
   const { label, value } = labelValue(widget, data);
   const slices = data.rows.map((row, i) => ({
     key: `k${i}`,
-    name: row[label] == null ? "—" : String(row[label]),
+    name: valueWords(row[label]),
     value: Number(row[value] ?? 0),
     fill: `var(--color-k${i})`,
   }));
@@ -394,7 +412,7 @@ function RankedBars({ widget, data, onSelect, funnel }: Props & { funnel?: boole
       {data.rows.map((row, i) => {
         const n = Number(row[value] ?? 0);
         const width = `${Math.max(2, (n / max) * 100)}%`;
-        const name = row[label] == null ? "—" : String(row[label]);
+        const name = valueWords(row[label]);
         const inner = (
           <>
             <span className="flex items-baseline justify-between gap-2 text-xs">
@@ -455,8 +473,7 @@ function TableWidget({ widget, data, onSelect }: Props) {
     if (value === null || value === undefined || value === "")
       return <span className="text-muted-foreground">—</span>;
     if (typeof value === "number") return formatNumber(value, widget);
-    if (looksLikeDate(value)) return formatDay(String(value)) || String(value);
-    return String(value);
+    return valueWords(value);
   };
   return (
     <div className="h-full overflow-auto">
@@ -465,7 +482,7 @@ function TableWidget({ widget, data, onSelect }: Props) {
           <TableRow className="border-b text-left text-xs text-muted-foreground">
             {columns.map((c) => (
               <TableHead key={c} className="px-2 py-1.5 font-medium whitespace-normal">
-                {c}
+                {columnWords(c)}
               </TableHead>
             ))}
           </TableRow>

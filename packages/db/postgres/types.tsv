@@ -1183,6 +1183,7 @@ core_extensions	updated_at	TEXT	timestamptz	name-instant
 core_extensions	declared	TEXT	jsonb	check-json	
 core_extensions	features	TEXT	jsonb	check-json	
 core_extensions	parts_on	TEXT	jsonb	check-json	
+core_extensions	declared_as_written	TEXT	json	judgment	the declaration with its keys in the order the pack wrote them, as `manifest` has them: jsonb reorders them (stage 191)
 core_field_options	object_type	TEXT	text	kysely-text	
 core_field_options	field	TEXT	text	kysely-text	
 core_field_options	options	TEXT	jsonb	comment-json	

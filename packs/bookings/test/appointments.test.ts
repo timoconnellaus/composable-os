@@ -42,6 +42,8 @@ function host(operations: Record<string, (input: Record<string, unknown>) => unk
       person: [{ id: "per_ann", displayName: "Ann" }],
     },
     operations: {
+      // The one place there is, open.
+      "location.list": () => ({ items: [{ id: "loc_main", name: "Main", state: "open" }] }),
       "person.get": (input) =>
         input.id === "per_ann" ? { id: "per_ann", displayName: "Ann" } : null,
       ...operations,

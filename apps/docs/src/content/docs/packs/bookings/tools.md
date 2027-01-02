@@ -1048,6 +1048,7 @@ Staff's day view: every class on one local date (scheduled, cancelled or done), 
 | `special.name` | string | yes |   |   |
 | `special.shut` | boolean | yes |   | Nobody can come in that day |
 | `special.staffed` | boolean | yes |   | Whether anyone is on that day |
+| `partly` | array of string | yes |   | The locations closed that day, when every location is asked for and some are open |
 
 ### dayLocations
 
@@ -5189,7 +5190,7 @@ No fields.
 
 ### weeklyBooking
 
-**Weekly booking not booked, or nearly out of classes.** When a class someone has every week could not be booked, went on its waiting list or was at another time this week, emails them why (once, not every week, while nothing they hold covers it or they are without what it needs); and when it was booked with a pass that has two classes left, says so. Routine email: Weekly bookings.
+**Weekly booking not booked, or nearly out of classes.** When a class someone has every week could not be booked, went on its waitlist or was at another time this week, emails them why (once, not every week, while nothing they hold covers it or they are without what it needs); and when it was booked with a pass that has two classes left, says so. Routine email: Weekly bookings.
 
 |  |  |
 | --- | --- |

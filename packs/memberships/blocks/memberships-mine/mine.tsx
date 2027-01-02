@@ -51,6 +51,7 @@ import {
   pauseOffer,
   pausingNow,
   subscriptionStatus,
+  useHoldingsFollow,
   worksWhere,
 } from "@composable-os/pack-memberships/client";
 import { t } from "@composable-os/pack-memberships/messages";
@@ -105,10 +106,17 @@ export function MyMemberships({
   cancelOf?: { subscription: string } | undefined;
 }) {
   const mine = memberships.useMine();
+  const children = memberships.useFamily?.().data?.dependants ?? [];
+  // What they pay for a child says whose it is: it sits above their own, by the plan's name alone.
+  const titleOf = (sub: { planTitle: string; holderPersonId?: string | null }) => {
+    const child = children.find((c) => c.personId === sub.holderPersonId);
+    return child ? `${sub.planTitle} for ${child.name}` : sub.planTitle;
+  };
   const subs = memberships.useMySubscriptions();
   const plans = memberships.usePlans();
   const change = memberships.useChangePlan();
   const coolOff = memberships.useCoolOff();
+  useHoldingsFollow({ useEffect }, mine, subs.data?.items);
   const all = subs.data?.items ?? [];
   // The host's answer for each: offered or not, and a cooling off asked for.
   const cooling = memberships.useCoolingOff(all.map((sub) => sub.id));
@@ -446,7 +454,7 @@ export function MyMemberships({
   }
 
   return (
-    <section className="grid gap-4" aria-label="My memberships">
+    <section className="grid gap-4" aria-label={t("gym.memberships.mine.title")}>
       {mine.data.holdings.length ? null : <p>You have no membership or pass yet.</p>}
       <Holdings holdings={mine.data.holdings} oneToOnesHref={oneToOnesHref} />
       <MySubscriptions<MembershipSubscription>
@@ -457,6 +465,7 @@ export function MyMemberships({
         }}
         label="Your membership's billing"
         empty={null}
+        title={titleOf}
         // How long it is paused for is said once, here.
         status={(sub) =>
           (sub.state === "paused" && pausingNow(pausingOf(sub.id), sub.currency)?.title) ||

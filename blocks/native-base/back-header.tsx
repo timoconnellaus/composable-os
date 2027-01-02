@@ -65,13 +65,17 @@ export function BackHeader({
       {over ? <Text style={styles.over}>{over}</Text> : null}
       {beside ? (
         <View style={styles.titled}>
-          <Text style={[styles.title, styles.grows]} accessibilityRole="header">
+          <Text
+            style={[styles.title, styles.grows]}
+            maxFontSizeMultiplier={TITLE_GROWS}
+            accessibilityRole="header"
+          >
             {title}
           </Text>
           {beside}
         </View>
       ) : (
-        <Text style={styles.title} accessibilityRole="header">
+        <Text style={styles.title} maxFontSizeMultiplier={TITLE_GROWS} accessibilityRole="header">
           {title}
         </Text>
       )}
@@ -79,6 +83,9 @@ export function BackHeader({
     </View>
   );
 }
+
+/** A title is large already: it grows less than the words, so a long one still fits a small phone. */
+const TITLE_GROWS = 1.4;
 
 const styles = StyleSheet.create({
   header: { gap: theme.space.xs },

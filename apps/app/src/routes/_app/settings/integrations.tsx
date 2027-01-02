@@ -15,7 +15,9 @@ import { AvailableIntegrations, type CatalogueItem } from "#/components/integrat
 import { type Connection, ConnectionCard } from "#/components/integrations/connection-card";
 import { useConnectFlow } from "#/components/integrations/use-connect";
 import { PageLayout } from "#/components/layout/page-layout";
+import { MailToConnect } from "#/components/settings/mail-to-connect";
 import { opensWith, read } from "#/lib/page-reads";
+import { useSettingName } from "#/lib/places";
 import { useOp } from "#/lib/query";
 
 export const Route = createFileRoute("/_app/settings/integrations")({
@@ -34,6 +36,7 @@ export const Route = createFileRoute("/_app/settings/integrations")({
 });
 
 function IntegrationsPage() {
+  const title = useSettingName("/settings/integrations", "Integrations");
   const { isAdmin, user } = Route.useRouteContext();
   const [includeDisconnected, setIncludeDisconnected] = useState(false);
   const flow = useConnectFlow();
@@ -83,7 +86,7 @@ function IntegrationsPage() {
 
   return (
     <PageLayout
-      title="Integrations"
+      title={title}
       back={{ to: "/settings", label: "Settings" }}
       description="Connect your mailbox, calendar and other services. Agents reach them only through the resources you add, outbound actions wait in Approvals, and you choose what syncs here."
       actions={
@@ -118,6 +121,7 @@ function IntegrationsPage() {
         description="Shared by everyone, set up by admins: a shared inbox, payments, a webhook."
       >
         <HostMailNotice />
+        {isAdmin && <MailToConnect />}
         {list(
           org,
           org.data?.items,

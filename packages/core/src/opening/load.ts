@@ -4,7 +4,8 @@
 // A closure made on the timetable and a special day are one thing to a person, kept as two
 // records: the closure stops the classes, the special day says the hours. They are put together
 // here, every time they are read, so neither can fall behind the other:
-//   - a date inside a closure no special day names is a day the place is closed;
+//   - a date inside a closure no special day names is a day the place is closed; a day set up
+//     before it was closed on the timetable keeps the name members read, and its rooms;
 //   - a special day that names the closures covering its date says that day's hours;
 //   - a special day whose closure is gone (reopened on the timetable) no longer counts.
 import { type DayAs, jsonColumn, jsonColumnOr } from "@composable-os/db";
@@ -247,7 +248,12 @@ export function dayEntries(
   for (const closure of closures) {
     // A closure of one day that a special day speaks for is that day.
     if (closure.from === closure.until && said.has(closure.from)) continue;
-    const single = closure.from === closure.until ? holidayName(closure.from) : null;
+    const oneDay = closure.from === closure.until;
+    // Set up first and closed on the timetable after: the day's own name is still what people read.
+    const own = oneDay
+      ? rows.find((r) => r.date === closure.from && !r.closures.length)
+      : undefined;
+    const single = own?.name ?? (oneDay ? holidayName(closure.from) : null);
     for (let d = closure.from < from ? from : closure.from; d <= closure.until && d <= until; ) {
       closed.add(d);
       d = addDaysToDate(d, 1);
@@ -255,12 +261,12 @@ export function dayEntries(
     entries.push({
       date: closure.from,
       until: closure.until,
-      name: closure.name,
+      name: own?.name ?? closure.name,
       publicName: single,
-      holiday: single !== null,
+      holiday: oneDay && holidayName(closure.from) !== null,
       open: CLOSED,
       staffed: CLOSED,
-      things: [],
+      things: own?.things ?? [],
       closures: [{ object: closure.object, id: closure.id }],
     });
   }

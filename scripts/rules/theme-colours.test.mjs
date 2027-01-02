@@ -13,3 +13,13 @@ test("lets the theme's roles, sizes and comments through", () => {
     [],
   );
 });
+
+test("refuses the brand's fill on words, and lets it draw an icon", () => {
+  assert.match(coloursIn('<Button className="w-fit text-primary">')[0]?.say ?? "", /primary-ink/);
+  assert.deepEqual(
+    coloursIn(
+      '<CheckIcon className="size-4 text-primary" />\n<b className="text-primary-ink">\n<i className="bg-primary-foreground text-primary">',
+    ),
+    [],
+  );
+});

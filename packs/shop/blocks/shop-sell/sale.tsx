@@ -38,6 +38,7 @@ export function SalePanel({
     | "useFindPeople"
     | "useSaleQuote"
     | "useTheirCredit"
+    | "useMayTakePayments"
     | "useStartOrder"
     | "useCancelSale"
     | "useSpendCredit"
@@ -63,6 +64,8 @@ export function SalePanel({
   const useCredit = shop.useSpendCredit();
   const pay = shop.useTakePayment();
   const price = quote.data;
+  // Only an account let to take payments can finish a sale: said before one is started.
+  const mayTake = shop.useMayTakePayments();
   const { credit: has, fromCredit, toPay } = saleToPay(price, credit, spend);
 
   async function take() {
@@ -208,7 +211,7 @@ export function SalePanel({
           ) : null}
         </dl>
       ) : null}
-      {toPay ? (
+      {toPay && mayTake ? (
         <div className="grid gap-2">
           <FieldTitle>{t("shop.paidBy")}</FieldTitle>
           <ToggleGroup
@@ -228,7 +231,8 @@ export function SalePanel({
       ) : null}
       {price?.problems.length ? <FieldError>{price.problems[0]?.message}</FieldError> : null}
       {problem ? <FieldError>{problem}</FieldError> : null}
-      <Button size="touch" disabled={busy || !price?.ready} onClick={() => void take()}>
+      {mayTake ? null : <p className="text-muted-foreground text-sm">{t("shop.mayNotTake")}</p>}
+      <Button size="touch" disabled={busy || !price?.ready || !mayTake} onClick={() => void take()}>
         {toPay && price
           ? t("shop.take", { amount: formatMinor(toPay, price.currency) })
           : t("shop.finish")}

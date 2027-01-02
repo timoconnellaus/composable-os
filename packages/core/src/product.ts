@@ -20,6 +20,7 @@
 
 import { host } from "@composable-os/hosts/active";
 import {
+  GET_STARTED_SETTINGS,
   isProductTheme,
   isSideMenu,
   PRODUCT_THEMES,
@@ -159,6 +160,7 @@ function isSetupScreen(value: unknown): boolean {
   const words = (v: unknown) => typeof v === "string" && v.trim().length > 0;
   if (!words(value.title) || !words(value.nameLabel) || !words(value.nameMissing)) return false;
   if (!Array.isArray(value.getStarted)) return false;
+  if (value.starts !== undefined && !isStarts(value.starts)) return false;
   return value.getStarted.every((item) => {
     if (!isRecord(item) || !words(item.key) || !words(item.label) || !words(item.in)) return false;
     const opens = item.opens;
@@ -167,10 +169,37 @@ function isSetupScreen(value: unknown): boolean {
       (typeof opens.list === "string" && /^[a-z][a-z0-9]*\.[a-z][a-z0-9]*$/.test(opens.list)) ||
       (typeof opens.screen === "string" &&
         /^[a-z][a-z0-9]*\/[a-zA-Z][a-zA-Z0-9]*$/.test(opens.screen)) ||
+      (GET_STARTED_SETTINGS as readonly unknown[]).includes(opens.settings) ||
       opens.import === "person" ||
       opens.import === "organisation"
     );
   });
+}
+
+/** The ways to start a setup screen offers (`SetupScreen.starts`): words, and what each sets. */
+function isStarts(value: unknown): boolean {
+  if (!isRecord(value) || !isWords(value.label) || !Array.isArray(value.choices)) return false;
+  return value.choices.every(
+    (start) =>
+      isRecord(start) &&
+      isWords(start.key) &&
+      isWords(start.label) &&
+      isWords(start.line) &&
+      isStrings(start.getStarted) &&
+      Array.isArray(start.entries) &&
+      start.entries.every(
+        (entry) =>
+          isRecord(entry) &&
+          isWords(entry.key) &&
+          ((isRecord(entry.settings) &&
+            isWords(entry.settings.pack) &&
+            isRecord(entry.settings.values)) ||
+            (isRecord(entry.record) &&
+              isWords(entry.record.object) &&
+              isRecord(entry.record.values) &&
+              isRecord(entry.record.find))),
+      ),
+  );
 }
 
 // Set once per isolate by the host Worker's entry: the deployment's own value, never a client's.

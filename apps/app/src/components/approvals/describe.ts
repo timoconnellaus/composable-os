@@ -13,6 +13,7 @@ import {
   type PreviewEntry,
 } from "@composable-os/core/client";
 import { diffValue, formatDate, formatDateTime, formatNumberIn, formatTextIn } from "#/lib/format";
+import { formatMoney } from "#/lib/money";
 
 export {
   actionTitle,
@@ -48,12 +49,24 @@ export interface PreviewContext {
   objects?: ObjectLookup;
   /** The deployment's base currency (`useBaseCurrency`), for money fields. */
   currency?: string;
+  /** What orders are in, for a call whose `amount` is in cents (`AMOUNT_IN_CENTS`). */
+  cents?: string;
   /**
    * The fields an object's list row shows (`listRowFacts`), by object: a deletion shows only
    * these (COS-13). Absent, or none for its object: a deletion shows its name only.
    */
   listFacts?: (object: string) => readonly string[] | undefined;
 }
+
+/** The calls whose `amount` is money in the minor unit, as orders and credit keep it. */
+export const AMOUNT_IN_CENTS: ReadonlySet<string> = new Set([
+  "credit.give",
+  "credit.takeBack",
+  "order.recordPayment",
+  "order.recordRefund",
+  "order.refund",
+  "order.refundAsCredit",
+]);
 
 /** What the formatter reads of a field: its type and options (the core's or an extension's). */
 interface FieldWords {
@@ -341,7 +354,11 @@ function inputRows(
           : key === "id" || key === "record"
             ? "Record"
             : inputLabel(key);
-    rows.push({ name, value: inputText(value, context, ids, to) });
+    const text =
+      context.cents && key === "amount" && typeof value === "number"
+        ? formatMoney(value, context.cents)
+        : inputText(value, context, ids, to);
+    rows.push({ name, value: text });
   }
   return rows;
 }

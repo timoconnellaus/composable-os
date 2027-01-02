@@ -1019,7 +1019,7 @@ function AdultPick({
       <Button
         type="button"
         variant="ghost"
-        className="-ml-3 w-fit text-primary max-md:h-11"
+        className="-ml-3 w-fit text-primary-ink max-md:h-11"
         disabled={disabled}
         onClick={() => onChange(8)}
       >

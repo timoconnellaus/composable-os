@@ -9,6 +9,7 @@ import {
   Text,
   View,
 } from "react-native";
+import { useOpening } from "./motion.ts";
 import { theme } from "./theme.ts";
 import { SheetFoot } from "./whole-screen.ts";
 
@@ -48,6 +49,7 @@ export function Sheet({
   // next one closes the sheet.
   const typing = useRef(false);
   const foot = useContext(SheetFoot);
+  const opening = useOpening("slide");
   useEffect(() => {
     // Only while it is open: a keyboard up for a field on the screen behind is not the sheet's.
     if (!open) return;
@@ -72,7 +74,7 @@ export function Sheet({
     } else onClose();
   };
   return (
-    <Modal visible={open} transparent animationType="slide" onRequestClose={back}>
+    <Modal visible={open} transparent animationType={opening} onRequestClose={back}>
       <KeyboardAvoidingView behavior="padding" style={styles.over}>
         <Scrim onPress={onClose} />
         <View style={styles.hold}>

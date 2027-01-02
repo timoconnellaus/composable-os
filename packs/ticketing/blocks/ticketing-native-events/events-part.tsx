@@ -123,9 +123,10 @@ export function OpenEvent({
  */
 export const openEvent =
   (props: EventPageProps) =>
-  (eventId: string, page: { back: string; onBack: () => void }): ReactNode => (
-    <EventNamed {...props} {...page} eventId={eventId} />
-  );
+  (
+    eventId: string,
+    page: { back: string; onBack: () => void; opensFor?: string | null },
+  ): ReactNode => <EventNamed {...props} {...page} eventId={eventId} />;
 
 function EventNamed({
   eventId,

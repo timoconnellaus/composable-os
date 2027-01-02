@@ -83,7 +83,7 @@ export function ChatRow({
     >
       <ChatFace name={name} business={business} />
       <View style={styles.words}>
-        <Text size="body" weight={unread ? "semibold" : "regular"} numberOfLines={1}>
+        <Text size="body" weight={unread ? "semibold" : "regular"} numberOfLines={2}>
           {name}
         </Text>
         {line ? (

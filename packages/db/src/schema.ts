@@ -615,6 +615,12 @@ export interface CoreExtensionsTable {
    * declaration with the parts that are on merged in.
    */
   declared: ColumnType<string | null, string | null | undefined, string | null>;
+  /**
+   * The same declaration, its keys in the order the pack wrote them, which `declared` (jsonb) does
+   * not keep (migration 2710): what a part turning on makes the live manifest from. Null on a row
+   * written before it, until the pack is next installed.
+   */
+  declared_as_written: ColumnType<string | null, string | null | undefined, string | null>;
   /** The switchable parts the product turns on for it: a JSON array of part names. */
   features: ColumnType<string, string | undefined, string>;
   /** The parts on at its last install or reconcile: a JSON array of part names. */

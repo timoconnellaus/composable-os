@@ -1,5 +1,5 @@
 // The Bookings dashboard (stage 31a step 9, the spec's "Reports"): attendance by class type, hour
-// and coach; how full classes are; late cancels and no-shows by month and by member; waiting-list
+// and coach; how full classes are; late cancels and no-shows by month and by member; waitlist
 // joins and how many got in; first visits and whether they came back. Read-only SQL over the
 // rec_* views, every number over the classes that start in the chosen dates (a class the gym
 // cancelled counts for none of them). A class's places are the host's counters (rec_capacity).
@@ -29,7 +29,7 @@ export const bookingsOverview: DashboardDeclaration = {
   title: "Bookings",
   description:
     "Attendance by class type, hour and {term:staffmember}; how full classes are; late cancels and no-shows " +
-    "by month and {term:customer}; waiting-list joins and how many got in; first visits and whether " +
+    "by month and {term:customer}; waitlist joins and how many got in; first visits and whether " +
     "they came back.",
   filters: [
     { type: "dateRange", id: "dates", label: "Classes from", default: "this_month" },
@@ -135,7 +135,7 @@ GROUP BY month ORDER BY month`,
     {
       id: "waitlist",
       type: "table",
-      title: "Waiting lists",
+      title: "Waitlists",
       description:
         "Bookings that joined a waitlist, and how many were moved in from it, per class type.",
       sql: `SELECT coalesce(t.name, 'No class type') AS type, count(*) AS joined,

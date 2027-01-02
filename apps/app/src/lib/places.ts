@@ -143,6 +143,15 @@ export function useSide(): NonNullable<MyPlaces["side"]> | null {
 }
 
 /**
+ * What the settings menu calls one of its pages, for the page's own title: a gym presses "Gym
+ * details" and reads that at the top. The page's own name where the menu leaves it out.
+ */
+export function useSettingName(route: string, name: string): string {
+  const entries = useSide()?.settings?.groups.flatMap((group) => group.entries);
+  return entries?.find((entry) => entry.route === route)?.label ?? name;
+}
+
+/**
  * The place and tab the current page is in (`whereIs`), from the caller's `places.mine`. A screen
  * on a record is in the place of the screens beside it (a class's levels, where its list is), and
  * is a page under their tab: the strip then holds the record's own screens (ADR 2071).

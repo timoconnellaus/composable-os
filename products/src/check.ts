@@ -37,6 +37,7 @@ import { type Catalog, coreTabsOf, type PackFacts } from "./catalog.ts";
 import { CORE_PAGES, CORE_ROLE_KEYS, CORE_SCREEN_KEYS } from "./core-pages.ts";
 import { platformProblems } from "./platform-pages.ts";
 import {
+  GET_STARTED_SETTINGS,
   isProductTheme,
   itemRef,
   type Menu,
@@ -46,7 +47,7 @@ import {
   sliceOfPlace,
   tabItems,
 } from "./product.ts";
-import { type SetupKind, setupEntryHash, setupKind } from "./setup.ts";
+import { type SetupKind, setupEntryHash, setupKind, setupReferences } from "./setup.ts";
 import { checkSetup } from "./setup-check.ts";
 import { checkSideMenu, type SideFacts } from "./side-check.ts";
 
@@ -552,10 +553,15 @@ export function checkProduct(product: Product, catalog: Catalog): ProductIssue[]
         const why = missing({ screen: item.opens.screen }, catalog);
         if (why) issue(at, why);
         else unlisted(item.opens.screen.split("/")[0] ?? null, at);
+      } else if ("settings" in item.opens) {
+        if (!GET_STARTED_SETTINGS.includes(item.opens.settings)) {
+          issue(at, `"${item.opens.settings}" is not a settings page an item opens`);
+        }
       } else if (item.opens.import !== "person" && item.opens.import !== "organisation") {
         issue(at, "an import is of person or organisation");
       }
     }
+    if (screen.starts) checkStarts(product, screen.starts, catalog, seen, issue);
   }
 
   // Record pages (step 9, U26): the keys that exist, each once, each label once; and every key a
@@ -649,6 +655,45 @@ function checkFeatures(product: Product, catalog: Catalog): ProductIssue[] {
     }
   }
   return issues;
+}
+
+/**
+ * The ways a new business can start: words on each, entries that hold to what the packs offer (as
+ * the product's setup does) and can run again, and Get started items the product has.
+ */
+function checkStarts(
+  product: Product,
+  starts: NonNullable<NonNullable<Product["setupScreen"]>["starts"]>,
+  catalog: Catalog,
+  items: ReadonlySet<string>,
+  issue: (path: string, message: string) => void,
+): void {
+  if (!starts.label.trim()) issue("setupScreen.starts.label", "the question is words");
+  if (starts.choices.length < 2) issue("setupScreen.starts", "a choice is of two or more");
+  const seen = new Set<string>();
+  for (const start of starts.choices) {
+    const at = `setupScreen.starts.${start.key}`;
+    if (!PLACE_KEY_RE.test(start.key)) issue(at, `"${start.key}" is not a key (camelCase)`);
+    if (seen.has(start.key)) issue(at, `start "${start.key}" is listed twice`);
+    seen.add(start.key);
+    if (!start.label.trim() || !start.line.trim()) issue(at, "a start says its name and a line");
+    for (const key of start.getStarted) {
+      if (!items.has(key)) issue(at, `"${key}" is not an item of the Get started list`);
+    }
+    for (const entry of start.entries) {
+      const where = `${at}.${entry.key}`;
+      const { refs, seeds } = setupReferences(entry);
+      if (refs.length || seeds.length) issue(where, "a start's entry refers to no other record");
+      if ("call" in entry)
+        issue(where, "a start sets settings and makes records: it calls nothing");
+      if ("record" in entry && !entry.record.find) {
+        issue(where, "a start's record says how to find it, so it is never made twice");
+      }
+    }
+    for (const found of checkSetup({ ...product, setup: start.entries }, catalog)) {
+      issue(found.path.replace(/^setup/, at), found.message);
+    }
+  }
 }
 
 /** A setup entry as a release shipped it: its kind and the hash of what it does. */

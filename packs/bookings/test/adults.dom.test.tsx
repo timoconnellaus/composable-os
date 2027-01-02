@@ -328,7 +328,7 @@ describe("on the phone", () => {
     );
     await press("Kids Gymnastics");
     await press("Book class");
-    await says("What you need");
+    await says("Gear");
     await press("Book class");
     await says("Choose an option.");
     await press("Borrow, $3.00");

@@ -48,6 +48,7 @@ export function MySubscriptions<S extends AccountSubscription>({
   cancellable,
   resumable,
   onCancel,
+  title = (sub) => sub.planTitle,
   status = subscriptionStatus,
   words = {},
   empty = "You have no subscription.",
@@ -69,6 +70,8 @@ export function MySubscriptions<S extends AccountSubscription>({
    * (stage 161). Left out, it asks here and ends with the period.
    */
   onCancel?: (sub: S) => void;
+  /** What one is called: the plan's name, or a pack's own words ("Kids for Leo"). */
+  title?: (sub: S) => string;
   /** A subscription's state in words (a pack's own, which knows its pauses). */
   status?: (sub: S) => string;
   words?: SubscriptionsPartWords;
@@ -112,7 +115,7 @@ export function MySubscriptions<S extends AccountSubscription>({
       {live.map((sub) => (
         <Card key={sub.id} data-subscription={sub.id} data-state={sub.state}>
           <CardHeader>
-            <CardTitle>{sub.planTitle}</CardTitle>
+            <CardTitle>{title(sub)}</CardTitle>
             <CardDescription>
               {words.description ? words.description(sub) : subscriptionPrice(sub)}
             </CardDescription>

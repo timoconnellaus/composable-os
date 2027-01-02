@@ -469,7 +469,7 @@ function toldAlready(event: AutomationEvent, why: string | undefined): boolean {
 export const weeklyBooking = defineAutomation({
   label: "Weekly booking not booked, or nearly out of classes",
   description:
-    "When a class someone has every week could not be booked, went on its waiting list or was at " +
+    "When a class someone has every week could not be booked, went on its waitlist or was at " +
     "another time this week, emails them why (once, not every week, while nothing they hold " +
     "covers it or they are without what it needs); and when it was booked with a pass that has two " +
     "classes left, says so. Routine email: Weekly bookings.",

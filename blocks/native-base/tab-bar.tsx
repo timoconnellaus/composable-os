@@ -83,7 +83,16 @@ export function TabBarTab({
           />
         </View>
       ) : null}
-      <Text style={[styles.label, selected ? styles.current : null]}>{label}</Text>
+      {/* Five labels across a small phone: with the phone's text at its largest they ran over each
+          other, so they grow a little and never past their tab. A screen reader has the label. */}
+      <Text
+        style={[styles.label, selected ? styles.current : null]}
+        numberOfLines={1}
+        adjustsFontSizeToFit
+        maxFontSizeMultiplier={1.3}
+      >
+        {label}
+      </Text>
     </Pressable>
   );
 }

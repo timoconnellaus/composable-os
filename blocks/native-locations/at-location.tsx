@@ -178,8 +178,10 @@ const styles = StyleSheet.create({
     color: theme.color.text,
   },
   chipWordsOn: { fontWeight: "600", color: theme.color.background },
+  // With the phone's text large, "See more" goes under the words rather than squeezing them.
   card: {
     flexDirection: "row",
+    flexWrap: "wrap",
     alignItems: "center",
     gap: 12,
     minHeight: 60,
@@ -190,7 +192,7 @@ const styles = StyleSheet.create({
     borderColor: theme.color.border,
     backgroundColor: theme.color.surface,
   },
-  words: { flex: 1, minWidth: 0, gap: 2 },
+  words: { flexGrow: 1, flexShrink: 1, flexBasis: 140, minWidth: 0, gap: 2 },
   name: {
     fontFamily: theme.font.family,
     fontSize: theme.font.body,

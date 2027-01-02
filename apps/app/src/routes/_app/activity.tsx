@@ -17,6 +17,7 @@ import { TimelineEntry, TimelineFilter, TimelineSkeleton } from "#/components/re
 import { parseFilter } from "#/components/views/view-state";
 import { countQueryOptions, useRecordCount } from "#/lib/count";
 import { opensWith, readFirst, readQuery } from "#/lib/page-reads";
+import { useSettingName } from "#/lib/places";
 import { useInfiniteOp } from "#/lib/query";
 
 export const Route = createFileRoute("/_app/activity")({
@@ -44,6 +45,7 @@ function activityInput(filter: Filter | undefined) {
 }
 
 function ActivityPage() {
+  const title = useSettingName("/activity", "Activity");
   const { user } = Route.useRouteContext();
   const { filter: linked } = Route.useSearch();
   const navigate = useNavigate({ from: "/activity" });
@@ -68,7 +70,7 @@ function ActivityPage() {
 
   return (
     <PageLayout
-      title="Activity"
+      title={title}
       count={
         <PageCount
           value={count.data?.count}

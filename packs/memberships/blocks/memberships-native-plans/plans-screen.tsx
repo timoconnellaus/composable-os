@@ -155,6 +155,9 @@ export function PlansScreen({
   const over = (words: string) => {
     setOpen(null);
     setSaid(words);
+    // Somebody who has just bought is not new any more: what is on offer to them is asked again.
+    void refetch?.();
+    void passTypes.refetch?.();
   };
   const look = (id: string) => {
     setSaid(null);
@@ -209,7 +212,12 @@ export function PlansScreen({
     );
   }
   const groups = [...new Set(shown.map((p) => p.group))];
-  const title = t(passes.length ? "gym.memberships.plans.title" : "gym.memberships.plans.plans");
+  // The button that opened this says both, so it says so too until there are no passes to show.
+  const title = t(
+    passTypes.data && !passes.length
+      ? "gym.memberships.plans.plans"
+      : "gym.memberships.plans.title",
+  );
   return (
     <Screen {...(onBack ? {} : { title })}>
       {onBack ? <BackHeader back={back ?? ""} onBack={onBack} title={title} line={null} /> : null}
@@ -397,7 +405,7 @@ function PassPage({
         once: true,
         name,
         detail: passLine(pass),
-        ...(child ? { personId: child.personId } : {}),
+        ...(child ? { personId: child.personId, personName: child.name } : {}),
       }}
       onSaid={onSaid}
     >
@@ -468,8 +476,9 @@ function Group({
             title={p.title ?? ""}
             detail={[linesOf(p), offerLine(p, currency)].filter(Boolean).join("\n")}
             status={
-              (planOffer(p.prices, currency)?.crossed ? "Usually " : "") +
-              leadPriceWords(leadPrice(p.prices, currency, p.showAs))
+              planOffer(p.prices, currency)?.crossed
+                ? `Usually ${leadPriceWords(leadPrice(p.prices, currency, p.showAs)).replace(/^From /, "from ")}`
+                : leadPriceWords(leadPrice(p.prices, currency, p.showAs))
             }
             hasStatus={false}
             strongStatus
@@ -659,7 +668,7 @@ function PlanPage({
           once: price.unit === "once",
           name: plan.title ?? "",
           detail: plan.summary ?? allowsWords(plan),
-          ...(child ? { personId: child.personId } : {}),
+          ...(child ? { personId: child.personId, personName: child.name } : {}),
         }}
         onSaid={onSaid}
       >

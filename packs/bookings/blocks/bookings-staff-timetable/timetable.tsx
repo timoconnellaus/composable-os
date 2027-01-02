@@ -84,7 +84,7 @@ import { ToggleGroup, ToggleGroupItem } from "../ui-toggle-group/toggle-group.ts
 import { type CardHooks, ClassCard } from "./class-card.tsx";
 import { OneClassPanel } from "./class-details.tsx";
 import { AddAtSlot, ClassesSetup, type SetupHooks, type Slot, setupAt } from "./classes.tsx";
-import { type Closed, CloseGym, type CloseHooks, stillOnLine } from "./close-gym.tsx";
+import { type Closed, CloseGym, type CloseHooks, partlyLine, stillOnLine } from "./close-gym.tsx";
 import { StaffTimetableView, type StaffTimetableViewProps } from "./timetable-view.tsx";
 import { type MoveHooks, WeekCalendar, WeekStrip, weekDays } from "./week-calendar.tsx";
 
@@ -1105,6 +1105,10 @@ export function StaffTimetable({
   const specialDays = reads.flatMap((r, i) =>
     r.data?.special ? [{ date: addDays(monday, i), ...r.data.special }] : [],
   );
+  const partly = reads.flatMap((r, i) => {
+    const names = places.filter((l) => r.data?.partly?.includes(l.id)).map((l) => l.name);
+    return names.length ? [partlyLine(addDays(monday, i), names)] : [];
+  });
   const closes = Boolean(hours && bookings.useCloseGym && bookings.useOpenGym);
   const pick = placePick(true);
   const tools =
@@ -1150,13 +1154,16 @@ export function StaffTimetable({
           onNext={() => move(7)}
         />
       ) : null}
-      {specialDays.length ? (
+      {specialDays.length || partly.length ? (
         <ul
           className="flex flex-col gap-0.5 text-sm text-muted-foreground"
           data-slot="special-days"
         >
           {specialDays.map((d) => (
             <li key={d.date}>{stillOnLine(d)}</li>
+          ))}
+          {partly.map((line) => (
+            <li key={line}>{line}</li>
           ))}
         </ul>
       ) : null}

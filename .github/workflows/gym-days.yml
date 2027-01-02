@@ -1,0 +1,46 @@
+# The gym's days (stage 191): the Gym product filled with its demo, and eight days in its life, each
+# through the real screens of the website, the app and the admin (apps/app/e2e-gym/). The days read the
+# gym's own clock and need some of the day's classes behind them and some to come, so they run in
+# Sydney's daytime and not with the nightly suite, which runs at 2 am there.
+#
+# They take most of an hour, nearly all of it making the demo, so they run once a week and from the
+# Actions tab (Run workflow): do that after a change to what a member or the front desk does.
+name: Gym days
+
+on:
+  schedule:
+    # 01:00 UTC on a Wednesday: midday in Sydney under daylight saving, 11 am outside it.
+    - cron: "0 1 * * 3"
+  workflow_dispatch:
+
+concurrency:
+  group: gym-days-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  days:
+    name: Eight days in the life of a gym
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      # The throwaway container below: set, so no other is started (scripts/dev-postgres.mjs).
+      COS_POSTGRES_URL: postgres://postgres:postgres@127.0.0.1:54329/cos
+    steps:
+      - uses: actions/checkout@v5
+      - uses: ./.github/actions/setup
+        with:
+          playwright: "@composable-os/app"
+      - run: node scripts/postgres.mjs --throwaway
+      - run: node scripts/s3.mjs
+      - run: pnpm --filter @composable-os/app test:e2e:gym
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: gym-days-report
+          path: |
+            apps/app/playwright-report
+            apps/app/test-results
+          retention-days: 7

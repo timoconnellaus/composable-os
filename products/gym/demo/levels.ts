@@ -15,7 +15,7 @@ import {
 } from "@composable-os/demo-data";
 import { bornFor } from "./ages.ts";
 import { AVA, LEO, PARENT } from "./family.ts";
-import { HISTORY_DAYS } from "./timetable.ts";
+import { AT_MAIN } from "./places.ts";
 
 /** Mondays and Wednesdays after school. */
 const DAYS = [0, 2];
@@ -110,8 +110,11 @@ const NEW = [
   { key: "person:finn", givenName: "Finn", familyName: "Doyle", age: 7 },
 ] as const;
 
+/** How far back the juniors' class goes: nine weeks, what the belts below were earned in. */
+const JUNIOR_DAYS = 63;
+
 export function levelSteps(o: DemoOptions): DemoStep[] {
-  const first = addDays(o.anchor, -HISTORY_DAYS);
+  const first = addDays(o.anchor, -JUNIOR_DAYS);
   const startedAt = localInstant(first, "05:00", o.timeZone);
   const generate = (at?: string): DemoStep => ({
     key: `generate:juniors:${at?.slice(0, 10) ?? "now"}`,
@@ -133,6 +136,7 @@ export function levelSteps(o: DemoOptions): DemoStep[] {
             time: TIME,
             length: LENGTH,
             room: ref("room:studio"),
+            location: AT_MAIN,
             staffMember: ref("coach:ana"),
             places: 12,
             firstDate: first,
@@ -144,6 +148,7 @@ export function levelSteps(o: DemoOptions): DemoStep[] {
       { at: startedAt },
     ),
     generate(startedAt),
+    generate(localInstant(addDays(o.anchor, -35), "05:00", o.timeZone)),
     generate(localInstant(addDays(o.anchor, -7), "05:00", o.timeZone)),
     generate(),
     ...NEW.flatMap(({ key, age, ...input }): DemoStep[] => [
@@ -205,8 +210,8 @@ export function levelSteps(o: DemoOptions): DemoStep[] {
   ];
 
   // Two months of Juniors, each child booked the day before and ticked off on the day.
-  const dates = Array.from({ length: HISTORY_DAYS + 8 }, (_, i) =>
-    addDays(o.anchor, i - HISTORY_DAYS),
+  const dates = Array.from({ length: JUNIOR_DAYS + 8 }, (_, i) =>
+    addDays(o.anchor, i - JUNIOR_DAYS),
   ).filter((date) => DAYS.includes(weekday(date)));
   for (const [n, date] of dates.entries()) {
     const startsAt = localInstant(date, TIME, o.timeZone);
@@ -232,6 +237,7 @@ export function levelSteps(o: DemoOptions): DemoStep[] {
         ...(past ? { at: addMinutes(startsAt, -24 * 60) } : {}),
         makes: { object: "bookings.booking", idField: "bookingId" },
         tolerate: ["refused"],
+        together: `juniors:${date}`,
       });
     }
     if (past) {

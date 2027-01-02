@@ -26,7 +26,13 @@ function HeroLook({ image = "none", rootPress, kicker, title, line, picture }: H
       <ImageBackground style={[styles.root, image === "none" && styles.root2]} source={picture}>
         <View style={styles.words}>
           <Text style={[styles.kicker, image === "picture" && styles.kicker2]}>{kicker}</Text>
-          <Text style={[styles.title, image === "picture" && styles.title2]}>{title}</Text>
+          {/* Twice the size of the words round it already: it grows less, so one long word still fits. */}
+          <Text
+            style={[styles.title, image === "picture" && styles.title2]}
+            maxFontSizeMultiplier={1.3}
+          >
+            {title}
+          </Text>
           <Text style={[styles.line, image === "picture" && styles.line2]}>{line}</Text>
         </View>
         {image === "picture" ? (

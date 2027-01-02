@@ -31,7 +31,7 @@ import {
 
 type Hooks = Pick<PipelinesHooks, "useMoves" | "useSignals" | "useSaveMove" | "useRemoveMove">;
 
-/** A move's signals as a list reads them: "Class booked or Appointment booked". */
+/** A move's signals as a list reads them: "Class booked or One to one booked". */
 function whenWords(move: Move, signals: readonly Signal[]): string {
   const labels = move.signals.map(
     (id) => signals.find((s) => s.id === id)?.label ?? "Something no longer installed",

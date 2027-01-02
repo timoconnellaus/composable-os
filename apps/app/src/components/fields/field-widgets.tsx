@@ -925,11 +925,14 @@ export function FieldEditor({
       return <DateTimeEditor id={id} value={value} onChange={onChange} zone={zone} />;
     case "checkbox":
       return (
-        <Checkbox
-          id={id}
-          checked={value === true}
-          onCheckedChange={(on) => onChange(on === true)}
-        />
+        // A Field stretches what is straight inside it: the box is a box, not a bar.
+        <div className="flex">
+          <Checkbox
+            id={id}
+            checked={value === true}
+            onCheckedChange={(on) => onChange(on === true)}
+          />
+        </div>
       );
     case "select":
     case "multiSelect":

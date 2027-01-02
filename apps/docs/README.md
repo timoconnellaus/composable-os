@@ -54,6 +54,8 @@ the pages; `scripts/generate.mjs` writes or checks them.
 - **An overview** has front matter (`title`, `summary`, `stage`, `spec`, `adrs`) and the sections
   "What it is for", "Concepts", "How the pieces fit", "Main flows" and "What is built", in that
   order. It documents what the code does, plainly: no status badges or caveats.
+- **A product's help** is `products/<id>/help/*.md`, a page for each part, in the product's own words. Its
+  pictures are of the product's demo, in `public/help/<id>/`.
 - **No client's name, business details or prices.** A name in `privateNames`, in any case and
   inside identifiers, fails the check, except on the glossary and Planned, whose sources
   (`CONTEXT.md`, the roadmap) name a client: there it becomes "the first client". A price in

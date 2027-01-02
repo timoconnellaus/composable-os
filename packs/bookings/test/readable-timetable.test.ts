@@ -108,6 +108,8 @@ function host(
   return createTestHost(bookings, {
     records: { "bookings.class": classes, "bookings.classtype": TYPES },
     operations: {
+      // The one place there is, open.
+      "location.list": () => ({ items: [{ id: "loc_main", name: "Main", state: "open" }] }),
       "public.list": list,
       // Open to everybody already (booking-rules.test.ts has when a class opens).
       "capacity.entry": () => ({ entries: [] }),

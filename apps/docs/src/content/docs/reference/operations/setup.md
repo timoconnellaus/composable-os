@@ -36,6 +36,12 @@ No fields.
 | `screen.title` | string | yes |   |   |
 | `screen.nameLabel` | string | yes |   |   |
 | `screen.nameMissing` | string | yes |   |   |
+| `screen.starts` | object or null | yes |   | The ways a new business can start (setup.finish `start`). Null: no choice |
+| `screen.starts.label` | string | yes |   |   |
+| `screen.starts.choices` | array of object | yes |   |   |
+| `screen.starts.choices[].key` | string | yes |   |   |
+| `screen.starts.choices[].label` | string | yes |   |   |
+| `screen.starts.choices[].line` | string | yes |   |   |
 | `getStarted` | array of object | yes |   | Today's Get started list for an admin after a first setup on the product's own screen, until dismissed: what to do, where the menu has it, and the page it opens. Else empty |
 | `getStarted[].key` | string | yes |   |   |
 | `getStarted[].label` | string | yes |   |   |
@@ -44,7 +50,7 @@ No fields.
 
 ## setup.finish
 
-Close the setup wizard: completed (every step done) or skipped (the admin chose to set up later; Settings → General can reopen it). Refused while the product requires something not chosen yet (setup.status `needs`: the time zone, the name). Human admins only.
+Close the setup wizard: completed (every step done) or skipped (the admin chose to set up later; Settings → General can reopen it). Refused while the product requires something not chosen yet (setup.status `needs`: the time zone, the name). `start` is the way a new business starts (setup.status `screen.starts`): its settings are set and its records made, on a first setup only. Human admins only.
 
 |  |  |
 | --- | --- |
@@ -59,6 +65,7 @@ Close the setup wizard: completed (every step done) or skipped (the admin chose 
 | Field | Type | Required | Limits | Description |
 | --- | --- | --- | --- | --- |
 | `outcome` | `"completed"`, `"skipped"` | yes |   |   |
+| `start` | string |   | max length 60 |   |
 
 ### Output
 
@@ -74,6 +81,12 @@ Close the setup wizard: completed (every step done) or skipped (the admin chose 
 | `screen.title` | string | yes |   |   |
 | `screen.nameLabel` | string | yes |   |   |
 | `screen.nameMissing` | string | yes |   |   |
+| `screen.starts` | object or null | yes |   | The ways a new business can start (setup.finish `start`). Null: no choice |
+| `screen.starts.label` | string | yes |   |   |
+| `screen.starts.choices` | array of object | yes |   |   |
+| `screen.starts.choices[].key` | string | yes |   |   |
+| `screen.starts.choices[].label` | string | yes |   |   |
+| `screen.starts.choices[].line` | string | yes |   |   |
 | `getStarted` | array of object | yes |   | Today's Get started list for an admin after a first setup on the product's own screen, until dismissed: what to do, where the menu has it, and the page it opens. Else empty |
 | `getStarted[].key` | string | yes |   |   |
 | `getStarted[].label` | string | yes |   |   |
@@ -110,6 +123,12 @@ No fields.
 | `screen.title` | string | yes |   |   |
 | `screen.nameLabel` | string | yes |   |   |
 | `screen.nameMissing` | string | yes |   |   |
+| `screen.starts` | object or null | yes |   | The ways a new business can start (setup.finish `start`). Null: no choice |
+| `screen.starts.label` | string | yes |   |   |
+| `screen.starts.choices` | array of object | yes |   |   |
+| `screen.starts.choices[].key` | string | yes |   |   |
+| `screen.starts.choices[].label` | string | yes |   |   |
+| `screen.starts.choices[].line` | string | yes |   |   |
 | `getStarted` | array of object | yes |   | Today's Get started list for an admin after a first setup on the product's own screen, until dismissed: what to do, where the menu has it, and the page it opens. Else empty |
 | `getStarted[].key` | string | yes |   |   |
 | `getStarted[].label` | string | yes |   |   |
@@ -149,6 +168,12 @@ Record the wizard's progress: the step reached and non-secret answers so far, so
 | `screen.title` | string | yes |   |   |
 | `screen.nameLabel` | string | yes |   |   |
 | `screen.nameMissing` | string | yes |   |   |
+| `screen.starts` | object or null | yes |   | The ways a new business can start (setup.finish `start`). Null: no choice |
+| `screen.starts.label` | string | yes |   |   |
+| `screen.starts.choices` | array of object | yes |   |   |
+| `screen.starts.choices[].key` | string | yes |   |   |
+| `screen.starts.choices[].label` | string | yes |   |   |
+| `screen.starts.choices[].line` | string | yes |   |   |
 | `getStarted` | array of object | yes |   | Today's Get started list for an admin after a first setup on the product's own screen, until dismissed: what to do, where the menu has it, and the page it opens. Else empty |
 | `getStarted[].key` | string | yes |   |   |
 | `getStarted[].label` | string | yes |   |   |
@@ -184,6 +209,12 @@ No fields.
 | `screen.title` | string | yes |   |   |
 | `screen.nameLabel` | string | yes |   |   |
 | `screen.nameMissing` | string | yes |   |   |
+| `screen.starts` | object or null | yes |   | The ways a new business can start (setup.finish `start`). Null: no choice |
+| `screen.starts.label` | string | yes |   |   |
+| `screen.starts.choices` | array of object | yes |   |   |
+| `screen.starts.choices[].key` | string | yes |   |   |
+| `screen.starts.choices[].label` | string | yes |   |   |
+| `screen.starts.choices[].line` | string | yes |   |   |
 | `getStarted` | array of object | yes |   | Today's Get started list for an admin after a first setup on the product's own screen, until dismissed: what to do, where the menu has it, and the page it opens. Else empty |
 | `getStarted[].key` | string | yes |   |   |
 | `getStarted[].label` | string | yes |   |   |
