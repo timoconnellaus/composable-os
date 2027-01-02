@@ -2,6 +2,7 @@
 title: Waivers and photos
 description: How long a waiver lasts, who signs it, photo permission, emergency contacts and accidents.
 order: 9
+screen: /settings/waivers
 ---
 
 ![How long a waiver lasts, who signs, and the photo questions](/help/gym/waivers.png)

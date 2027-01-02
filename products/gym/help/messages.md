@@ -2,6 +2,7 @@
 title: Messages we send
 description: Which messages go out on their own, and whether each is an app alert, an email or a text.
 order: 7
+screen: /settings/routine-email
 ---
 
 ![The list of messages, each with a tick for app, email and text](/help/gym/messages.png)

@@ -2,6 +2,7 @@
 title: Money
 description: Failed payments, credit, gift cards, paying in the app, and tax.
 order: 24
+screen: /settings/orders
 ---
 
 ![What happens when a payment fails, and gym credit](/help/gym/money.png)

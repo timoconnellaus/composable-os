@@ -4,8 +4,6 @@ description: Everything a new gym needs before its first member joins, in order.
 order: 2
 ---
 
-![The Get started list on Today, with the steps a new gym ticks off](/help/gym/set-up-in-a-day.png)
-
 You can do all of this in one sitting, and change any of it later. Leave out what your gym doesn't
 offer.
 
@@ -13,10 +11,11 @@ offer.
 
 The first screen asks how people use your gym.
 
-- **Classes** suits a gym with a timetable. Booking opens seven days ahead, a waitlist holds ten, and
-  cancelling is free until four hours before.
-- **Open gym** suits a gym people come to when they like. It makes a class type called Open gym, and
-  cancelling is free until an hour before.
+- **Classes** suits a gym with a timetable. Booking opens seven days ahead, ten people can wait for a
+  full class, and cancelling is free until four hours before.
+- **Open gym** suits a gym people come to when they like. It makes a class type
+  called Open gym, for times with a coach. If you run classes too, cancelling one is free until an hour
+  before.
 
 This only fills in starting values. Every one of them has its own place in Settings.
 
@@ -59,8 +58,8 @@ Have a lawyer read them first.
 ## 8. Invite your team
 
 Open [Users and roles](users-and-roles.md). Invite each person with the role that fits. A coach sees
-their own classes and clients, the front desk sees bookings and the till, and a manager also sees the
-roster and refunds.
+their own classes and clients, the front desk books people in, and a manager also sees the roster
+and refunds.
 
 ## 9. Turn on your messages
 

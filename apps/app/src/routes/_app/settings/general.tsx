@@ -29,7 +29,7 @@ import { toast } from "sonner";
 import { PageLayout, SaveBar } from "#/components/layout/page-layout";
 import { DemoDataCard } from "#/components/settings/demo-data-card";
 import { opensWith, read } from "#/lib/page-reads";
-import { useGlossary } from "#/lib/places";
+import { useGlossary, useSettingName } from "#/lib/places";
 import { errorMessage, useOp, useOpMutation } from "#/lib/query";
 
 export const Route = createFileRoute("/_app/settings/general")({
@@ -53,6 +53,7 @@ function currencyName(code: string): string {
 }
 
 function GeneralPage() {
+  const title = useSettingName("/settings/general", "General");
   const { isAdmin, ai } = Route.useRouteContext();
   const settings = useOp("settings.get", {});
   const update = useOpMutation("settings.update", { invalidates: ["settings."] });
@@ -74,7 +75,7 @@ function GeneralPage() {
 
   return (
     <PageLayout
-      title="General"
+      title={title}
       back={{ to: "/settings", label: "Settings" }}
       description="Settings for the whole organisation."
       footer={

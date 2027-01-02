@@ -2,6 +2,7 @@
 title: Classes
 description: When booking opens, cancelling, waitlists, make-ups, check-in, one to ones and rooms.
 order: 13
+screen: /settings/business/classes
 ---
 
 ![Class settings, with the card that shows what a member sees](/help/gym/classes.png)

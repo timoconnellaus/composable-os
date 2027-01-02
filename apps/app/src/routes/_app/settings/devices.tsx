@@ -32,6 +32,7 @@ import { toast } from "sonner";
 import { PageLayout } from "#/components/layout/page-layout";
 import { formatDateTime } from "#/lib/format";
 import { opensWith, read } from "#/lib/page-reads";
+import { useSettingName } from "#/lib/places";
 import { errorMessage, useOp, useOpMutation } from "#/lib/query";
 
 export const Route = createFileRoute("/_app/settings/devices")({
@@ -65,11 +66,12 @@ const REVOKE_WORDS: Record<string, string> = {
 };
 
 function DevicesPage() {
+  const title = useSettingName("/settings/devices", "Devices");
   const list = useOp("device.list", {});
   const [enrolling, setEnrolling] = useState(false);
   return (
     <PageLayout
-      title="Devices"
+      title={title}
       back={{ to: "/settings", label: "Settings" }}
       description={say(
         "The business's own tablets, each enrolled by an admin for one use. A tablet holds no sign-in of anyone's.",

@@ -2,6 +2,7 @@
 title: Warnings and fees
 description: What happens when someone breaks a rule, and fees staff can add.
 order: 19
+screen: /settings/warnings
 ---
 
 ![What happens the first, second and third time](/help/gym/warnings.png)

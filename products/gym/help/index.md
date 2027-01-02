@@ -31,8 +31,7 @@ beside its switch: notice and leaving fees, fees for late cancels and no-shows, 
 posts and chats, photos in children's chats, body scans, a parent signing for a child, holding
 bookings on a health answer, and raising the price of people who have already joined.
 
-They are off because the rules differ from place to place. Nobody can turn them on by accident: each
-is a switch you press yourself.
+They are off because the rules differ from place to place. An owner turns each one on.
 
 ## Trying it with made-up people
 

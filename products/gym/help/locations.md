@@ -2,6 +2,7 @@
 title: Locations
 description: Each place the gym runs, and how a member's home location works.
 order: 5
+screen: /settings/locations
 ---
 
 ![Two locations, and the rules for a member's home location](/help/gym/locations.png)

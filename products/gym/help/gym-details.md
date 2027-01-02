@@ -2,6 +2,7 @@
 title: Gym details
 description: The gym's name, country, currency and time zone, and how the member app looks.
 order: 3
+screen: /settings/general
 ---
 
 ![Gym details, with the name, country and member app](/help/gym/gym-details.png)

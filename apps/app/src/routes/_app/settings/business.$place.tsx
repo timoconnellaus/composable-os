@@ -23,7 +23,7 @@ import {
 } from "#/components/screens/screens";
 import { ExtensionSettingsForm } from "#/components/settings/extension-settings";
 import { opensWith, read } from "#/lib/page-reads";
-import { readMyPlaces, useMyPlaces } from "#/lib/places";
+import { readMyPlaces, useMyPlaces, useSettingName } from "#/lib/places";
 
 export const Route = createFileRoute("/_app/settings/business/$place")({
   staticData: { pageWidth: "narrow", skeleton: "form" },
@@ -75,6 +75,7 @@ function BusinessPlacePage() {
   const places = useMyPlaces();
   const screens = useMyScreens();
   const group = places.data?.settings.find((g) => g.place === place);
+  const title = useSettingName(`/settings/business/${place}`, group?.label ?? "Settings");
   const back = { to: "/settings" as const, label: "Settings" };
   if (places.isPending || screens.isPending) {
     return (
@@ -103,10 +104,10 @@ function BusinessPlacePage() {
   const own = packs.map(pageOf).find((screen) => screen !== undefined);
   return (
     <PageLayout
-      title={group.label}
+      title={title}
       back={back}
       {...(own ? { width: screenWidth(own.pack, own.key) } : {})}
-      description={`What ${group.label} offers and its rules.`}
+      description={`What ${title} offers and its rules.`}
     >
       <div className="grid gap-6" data-testid={`settings-business-${group.place}`}>
         {packs.map((entry) => {

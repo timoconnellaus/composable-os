@@ -2,6 +2,7 @@
 title: Website
 description: Forms, help topics and news.
 order: 26
+screen: /settings/business/website
 ---
 
 ![Website settings](/help/gym/website.png)

@@ -2,6 +2,7 @@
 title: Courses
 description: Online courses, and how they look.
 order: 22
+screen: /settings/business/online
 ---
 
 ![Course settings](/help/gym/courses.png)
@@ -11,5 +12,5 @@ order: 22
 You write a course from Programs, Courses. This page holds what they share:
 
 - **Course plans** sell several courses together, or by the month.
-- **Progress** lists how far each person has got.
-- **Themes** set the colours and the type of your course pages.
+- **Progress** lists how far each student has got.
+- **Themes** set how your course pages look.

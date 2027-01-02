@@ -2,6 +2,7 @@
 title: Recent activity
 description: Everything that happened, newest first.
 order: 33
+screen: /activity
 ---
 
 ![Recent activity](/help/gym/recent-activity.png)

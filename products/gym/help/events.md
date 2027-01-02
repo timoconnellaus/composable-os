@@ -2,13 +2,14 @@
 title: Events
 description: Ticket types, and where people see their tickets.
 order: 14
+screen: /settings/business/events
 ---
 
 ![Event settings](/help/gym/events.png)
 
 **Settings, Events**
 
-You make an event from Classes, Events. This page holds what every event shares.
+Make an event from Classes, Events. This page holds what every event shares.
 
 - **Where buyers see their tickets** and **where buyers pay a balance** are pages on your website that
   the ticket emails link to. Leave them empty to send the tickets with no link.

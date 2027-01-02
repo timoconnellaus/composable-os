@@ -2,6 +2,7 @@
 title: Getting in
 description: How the door works, who can come in and when, and what happens when nobody is on.
 order: 6
+screen: /settings/getting-in
 ---
 
 ![Getting in, with a door code and the hours each plan gets in](/help/gym/getting-in.png)

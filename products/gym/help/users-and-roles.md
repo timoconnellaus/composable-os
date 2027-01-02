@@ -2,6 +2,7 @@
 title: Users and roles
 description: Who can sign in as staff, and what each role can do.
 order: 29
+screen: /settings/users
 ---
 
 ![Inviting someone, with the roles to pick from](/help/gym/users-and-roles.png)
@@ -26,4 +27,6 @@ An invitation works for seven days.
 - **Also allowed** adds one thing at a time, such as giving refunds or reading health answers. Reading
   something private is written down each time.
 
-When someone leaves, turn off their sign-in here. What they did stays on record.
+When someone leaves, press **Turn off sign-in** beside their name. They are signed out everywhere. If they
+are on shifts to come, you are told how many before you go on. What they did stays on record, and you can let
+them sign in again.

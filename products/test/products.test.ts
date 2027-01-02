@@ -1,6 +1,7 @@
 // Stage 79 step 3 (ADR 1000) and stage 81 step 2 (ADR 1002): the gym and crm products hold to
 // every pack the release carries, and the check refuses each way a product can drift from them.
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { iconNames } from "lucide-react/dynamic";
 import { beforeAll, describe, expect, it } from "vitest";
 import { PRODUCT_IDS, PRODUCTS, productById, releasedProducts } from "../src/built.ts";
@@ -979,5 +980,18 @@ describe("a side menu (ADR 2700)", () => {
         "it is not a side menu",
       );
     });
+  });
+});
+
+describe("the gym's help pages", () => {
+  const folder = join(import.meta.dirname, "../gym/help");
+  const titles = readdirSync(folder).map(
+    (file) => /^title: (.+)$/m.exec(readFileSync(join(folder, file), "utf8"))?.[1],
+  );
+
+  it("has a page for every page of the settings menu, by the menu's own name", () => {
+    const items = gym.menu.sideMenu?.settings?.groups.flatMap((g) => g.items) ?? [];
+    expect(items.length).toBeGreaterThan(20);
+    expect(items.map((item) => item.label).filter((label) => !titles.includes(label))).toEqual([]);
   });
 });

@@ -2,6 +2,7 @@
 title: Rewards
 description: Thank members who bring a friend, mark milestones, and list perks nearby.
 order: 11
+screen: /settings/rewards
 ---
 
 ![Bring a friend, milestones and perks](/help/gym/rewards.png)
@@ -19,7 +20,7 @@ You can also let each member give away a free visit.
 
 ## Milestones
 
-Pick numbers of visits worth marking, and what happens: a message, a shout-out, or something you hand
+Pick the visits or years worth marking, and what happens: a message, a shout-out, or something you hand
 over. Counting starts on the day you turn this on. A shout-out goes up only for a member who said yes
 to it, and never for anyone under 18.
 

@@ -2,6 +2,7 @@
 title: Ages and families
 description: Who can join at what age, when an adult must be there, and what happens on a birthday.
 order: 17
+screen: /settings/ages
 ---
 
 ![Ages and families](/help/gym/ages.png)

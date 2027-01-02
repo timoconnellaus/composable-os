@@ -38,7 +38,7 @@ import { FieldOptionsEditor } from "#/components/settings/field-options-editor";
 import { formatDateTime } from "#/lib/format";
 import { OperationCallError } from "#/lib/operations";
 import { opensWith, read } from "#/lib/page-reads";
-import { useMyPlaces } from "#/lib/places";
+import { useMyPlaces, useSettingName } from "#/lib/places";
 import { errorMessage, useOp, useOpMutation } from "#/lib/query";
 
 export const Route = createFileRoute("/_app/settings/extensions")({
@@ -56,13 +56,14 @@ const STATUS_VARIANT = {
 } as const;
 
 function ExtensionsPage() {
+  const title = useSettingName("/settings/extensions", "Installed features");
   const { isAdmin } = Route.useRouteContext();
   const list = useOp("extension.list", {});
   const items = list.data?.items ?? [];
   const quarantined = items.filter((i) => i.status === "quarantined");
   return (
     <PageLayout
-      title="Installed features"
+      title={title}
       back={{ to: "/settings", label: "Settings" }}
       description="Objects, fields and tools added as code. Each runs in a sandbox with only the permissions it declares."
     >

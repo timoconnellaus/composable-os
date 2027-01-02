@@ -626,7 +626,7 @@ function LeavingDialog({ user, onClose }: { user: ListedUser; onClose: () => voi
           <AlertDialogTitle>Turn off {name}'s sign-in?</AlertDialogTitle>
           <AlertDialogDescription>
             {shifts
-              ? `They are on ${shifts === 1 ? "1 shift" : `${shifts} shifts`} to come, counting each one that repeats once. ${shifts === 1 ? "It is" : "They are"} left with nobody on, and whoever does the roster is told.`
+              ? `They are on ${shifts === 1 ? "1 shift" : `${shifts} shifts`} to come, counting one that repeats as one. Each is left with nobody on it, and whoever does the roster is told.`
               : "They are signed out everywhere and can't sign in until you let them again. What they did stays on record."}
           </AlertDialogDescription>
         </AlertDialogHeader>

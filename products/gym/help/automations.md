@@ -2,6 +2,7 @@
 title: Automations
 description: What the gym does by itself, and when it last did.
 order: 32
+screen: /automations
 ---
 
 ![Automations, each with when it last ran](/help/gym/automations.png)

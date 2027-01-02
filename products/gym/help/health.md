@@ -2,6 +2,7 @@
 title: Health and waivers
 description: What a yes on a health question does, who can read the answers and how long they are kept.
 order: 12
+screen: /settings/health
 ---
 
 ![What a yes on each health question does](/help/gym/health.png)

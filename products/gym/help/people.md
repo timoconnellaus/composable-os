@@ -2,6 +2,7 @@
 title: People
 description: Ages, proof for prices, warnings, notices, notes, levels and enquiries.
 order: 16
+screen: /settings/business/people
 ---
 
 ![The list of settings about people](/help/gym/people.png)

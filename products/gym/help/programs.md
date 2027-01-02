@@ -2,6 +2,7 @@
 title: Programs
 description: Workouts, weekly updates, tests and body scans.
 order: 21
+screen: /settings/business/programs
 ---
 
 ![Program settings](/help/gym/programs.png)

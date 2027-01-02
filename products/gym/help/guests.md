@@ -2,6 +2,7 @@
 title: Guests
 description: Whether members can bring someone, how often, from what age and what it costs.
 order: 10
+screen: /settings/guests
 ---
 
 ![The limits on bringing a guest, and what a guest pays](/help/gym/guests.png)

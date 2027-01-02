@@ -2,6 +2,7 @@
 title: Members
 description: Payment days, contracts, notice, the cooling-off period, and what members can post.
 order: 15
+screen: /settings/business/members
 ---
 
 ![Membership and community settings](/help/gym/members.png)

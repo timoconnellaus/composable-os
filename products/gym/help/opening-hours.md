@@ -2,6 +2,7 @@
 title: Opening hours
 description: When members can be there, when staff are on, rooms with their own hours, and special days.
 order: 4
+screen: /settings/opening-hours
 ---
 
 ![Opening hours for a week, with staffed hours, rooms and special days](/help/gym/opening-hours.png)

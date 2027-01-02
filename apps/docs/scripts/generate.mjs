@@ -202,6 +202,13 @@ export async function generate({ root, markdownOnly = false, config = defaultCon
       const [path, hash] = link.split("#");
       const url = path.endsWith("/") ? path : `${path}/`;
       const target = byUrl.get(url);
+      // A picture of a help page (products/<id>/help) is a file of the site, not a page.
+      if (!target && path.startsWith("/help/")) {
+        if (!existsSync(join(root, "apps/docs/public", path))) {
+          problems.push(`${p.path}: shows ${link}, and there is no such picture`);
+        }
+        continue;
+      }
       if (!target) {
         problems.push(`${p.path}: links to ${link}, which is no page`);
         continue;

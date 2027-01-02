@@ -2,6 +2,7 @@
 title: Team
 description: Shifts, time off, pay periods and certificates.
 order: 25
+screen: /settings/business/team
 ---
 
 ![Team settings](/help/gym/team.png)

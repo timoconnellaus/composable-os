@@ -43,6 +43,7 @@ import {
   wayChange,
 } from "#/lib/message-ways";
 import { opensWith, read } from "#/lib/page-reads";
+import { useSettingName } from "#/lib/places";
 import { errorMessage, useOp, useOpMutation } from "#/lib/query";
 
 export const Route = createFileRoute("/_app/settings/routine-email")({
@@ -57,10 +58,11 @@ export const Route = createFileRoute("/_app/settings/routine-email")({
 });
 
 function RoutineEmailPage() {
+  const title = useSettingName("/settings/routine-email", "Messages");
   const { isAdmin } = Route.useRouteContext();
   return (
     <PageLayout
-      title="Messages"
+      title={title}
       back={{ to: "/settings", label: "Settings" }}
       description={say(
         "What {term:customers} are sent without anyone pressing send: confirmations, changes, cancellations and reminders.",
