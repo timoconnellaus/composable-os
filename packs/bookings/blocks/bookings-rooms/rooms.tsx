@@ -145,7 +145,7 @@ export function Rooms({ bookings, agreements, mediaUrl }: RoomsProps) {
                 ) : null}
                 <ItemContent>
                   <ItemTitle>{r.name}</ItemTitle>
-                  <ItemDescription>{roomFits(r)}</ItemDescription>
+                  <ItemDescription className="line-clamp-none">{roomFits(r)}</ItemDescription>
                 </ItemContent>
                 <span className={r.next ? "font-medium text-sm" : "text-muted-foreground text-sm"}>
                   {nextFreeLabel(r.next, offered.data?.timeZone ?? null)}

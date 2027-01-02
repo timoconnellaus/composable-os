@@ -165,10 +165,29 @@ export const Keyboard = {
 };
 /** The phone's own bar: nothing is drawn for it. */
 export const StatusBar = (_props: Props) => null;
+/** What the person asked of their phone: `motion.less(true)` is Reduce motion turned on. */
+const lessMotion = new Set<(on: boolean) => void>();
+export const motion = {
+  on: false,
+  opening: "" as unknown,
+  less(on: boolean) {
+    motion.on = on;
+    for (const tell of lessMotion) tell(on);
+  },
+};
+export const AccessibilityInfo = {
+  isReduceMotionEnabled: () => Promise.resolve(motion.on),
+  addEventListener: (_event: "reduceMotionChanged", tell: (on: boolean) => void) => {
+    lessMotion.add(tell);
+    return { remove: () => void lessMotion.delete(tell) };
+  },
+};
+
 /** Android's back while a Modal is open, as the phone gives it to the Modal: `modalBack.press()`. */
 export const modalBack = { press: () => {} };
 export const Modal = (props: Props) => {
   if (props.visible === false) return null;
+  motion.opening = props.animationType;
   modalBack.press = () => (props.onRequestClose as (() => void) | undefined)?.();
   return <Host name="modal" props={props} />;
 };

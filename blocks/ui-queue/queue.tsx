@@ -53,10 +53,10 @@ export function QueueGroup({
       className={cn("flex flex-col gap-2 items-start", className)}
       {...props}
     >
-      <div className="flex gap-2 items-center">
+      <div className="flex flex-wrap gap-x-2 gap-y-1 items-center">
         <span
           className={cn(
-            "shrink-0 text-sm font-medium",
+            "text-sm font-medium",
             tone === "plain" && "text-foreground",
             tone === "attention" && "text-destructive",
           )}
@@ -64,7 +64,7 @@ export function QueueGroup({
           {label}
         </span>
         <Badge variant="secondary">{count}</Badge>
-        {hasNote && <span className="shrink-0 text-xs text-muted-foreground">{note}</span>}
+        {hasNote && <span className="text-xs text-muted-foreground">{note}</span>}
       </div>
       <div className="flex flex-col items-start self-stretch bg-card border border-border rounded-md overflow-hidden">
         {rows}

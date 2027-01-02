@@ -8,6 +8,7 @@ import { type ReactNode, useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Image, Modal, Pressable, StyleSheet, View } from "react-native";
 import { Button } from "../native-base/button.tsx";
 import type { LucideIcon } from "../native-base/icon.tsx";
+import { useOpening } from "../native-base/motion.ts";
 import { Scrim, SheetPanel } from "../native-base/sheet.tsx";
 import { Text } from "../native-base/text.tsx";
 import { theme } from "../native-base/theme.ts";
@@ -46,8 +47,9 @@ export function PhotoViewer({
   /** The phone's own bars. */
   inset?: { top: number; bottom: number };
 }) {
+  const opening = useOpening("fade");
   return (
-    <Modal visible={open !== null} animationType="fade" onRequestClose={onClose}>
+    <Modal visible={open !== null} animationType={opening} onRequestClose={onClose}>
       {open !== null ? (
         <Viewing
           // A photo's own state (its words, its question) starts again with each.

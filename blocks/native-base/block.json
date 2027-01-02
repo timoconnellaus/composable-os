@@ -23,6 +23,7 @@
     "use-back.ts",
     "whole-screen.ts",
     "mode.ts",
+    "motion.ts",
     "tab-head.ts",
     "tab-parts.tsx",
     "switch-row.tsx",
