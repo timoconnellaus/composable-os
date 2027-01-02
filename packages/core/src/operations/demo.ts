@@ -72,7 +72,7 @@ const STEP_BUDGET_MS = 15_000;
 /** At most this many steps in one call. */
 const STEP_MAX = 200;
 /** How many steps that may go side by side (`DemoStep.together`) are under way at once. */
-const SIDE_BY_SIDE = 6;
+const SIDE_BY_SIDE = 12;
 /** The most records one `demo.records` writes. */
 const RECORDS_MAX = 50;
 
@@ -948,6 +948,9 @@ async function removeOne(
   else throw new ValidationError(`No way to remove a demo's ${object}`);
 }
 
+/** The kinds whose records don't point at each other, so Clear may remove a few at once. */
+const CLEARED_TOGETHER = new Set(["subscription", "bookings.booking", "marker", "kept"]);
+
 export const demoClear = defineOperation({
   name: "demo.clear",
   description:
@@ -991,8 +994,7 @@ export const demoClear = defineOperation({
     const failed: string[] = [];
     const kept = new Set<string>();
     let waiting = false;
-    for (const row of rows) {
-      if (Date.now() > until) break;
+    const clearOne = async (row: (typeof rows)[number]) => {
       // The pretend provider's connection goes once the subscriptions it ended have ended here:
       // disconnecting drops the provider's events still on their way. Waited for, not forever.
       if (
@@ -1001,10 +1003,10 @@ export const demoClear = defineOperation({
         (await waited(ctx, dataset.key, "clear:connection")) < WAIT_MS
       ) {
         waiting = true;
-        continue;
+        return;
       }
       // The wait's own mark stays while it waits.
-      if (waiting && row.step_key.startsWith("wait:")) continue;
+      if (waiting && row.step_key.startsWith("wait:")) return;
       // A mark, a record only used: nothing to remove. What stays is said once, below.
       const leave = row.object_type === "marker" || row.object_type === "kept";
       const keep =
@@ -1044,6 +1046,16 @@ export const demoClear = defineOperation({
         .where("dataset", "=", row.dataset)
         .where("step_key", "=", row.step_key)
         .execute();
+    };
+    // What ends on its own, what was booked and the job's own marks go a few at a time, a run of
+    // one kind at once; anything else may be what the next row points at, and goes alone.
+    for (let i = 0; i < rows.length && Date.now() < until; ) {
+      const kind = rows[i]?.object_type as string;
+      const most = CLEARED_TOGETHER.has(kind) ? SIDE_BY_SIDE : 1;
+      let end = i + 1;
+      while (end < rows.length && end - i < most && rows[end]?.object_type === kind) end++;
+      await Promise.all(rows.slice(i, end).map(clearOne));
+      i = end;
     }
     const left = await ctx.db
       .selectFrom("core_demo_records")

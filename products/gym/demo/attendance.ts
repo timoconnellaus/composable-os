@@ -1,8 +1,8 @@
 // Six months of bookings and attendance, and two weeks booked ahead, at a carried clock (ADR 1060):
-// each class's bookings made the day before it and ticked during it, a few of them no-shows, by the
-// object's own rules (its places, one a person, each member's uses as they were). They are written by
-// the host a class at a time (`demo.records`): thousands of runs of Bookings' tools would take the
-// best part of an hour. Now and then someone cancels an hour before. One evening class next week is full with a
+// each class's bookings as its list stood once ticked, a few of them no-shows, by the object's own
+// rules (its places, one a person, each member's uses as they were). They are written by the host a
+// class at a time (`demo.records`): thousands of runs of Bookings' tools would take the best part of
+// an hour. Now and then someone cancels an hour before. One evening class next week is full with a
 // waitlist. A booking the host refuses (no use left that week) is left out, as the desk is told.
 import {
   addMinutes,
@@ -28,14 +28,14 @@ function covered(m: Member, offset: number): boolean {
 
 export function attendanceSteps(r: Random, list: Member[], classes: PlannedClass[]): DemoStep[] {
   const steps: DemoStep[] = [];
-  // A week at a time: everyone booked, then whoever called off, then the lists ticked, so classes
-  // that have nothing to do with each other are written side by side.
-  let week: { at: number; booked: DemoStep[]; off: DemoStep[]; ticked: DemoStep[] } | null = null;
+  // A week at a time: everyone booked, then whoever called off, so classes that have nothing to do
+  // with each other are written side by side.
+  let week: { at: number; booked: DemoStep[]; off: DemoStep[] } | null = null;
   const weekOf = (c: PlannedClass) => {
     const at = Math.floor((c.offset + HISTORY_DAYS) / 7);
     if (week?.at !== at) {
-      if (week) steps.push(...week.booked, ...week.off, ...week.ticked);
-      week = { at, booked: [], off: [], ticked: [] };
+      if (week) steps.push(...week.booked, ...week.off);
+      week = { at, booked: [], off: [] };
     }
     return week;
   };
@@ -71,60 +71,66 @@ export function attendanceSteps(r: Random, list: Member[], classes: PlannedClass
     if (!booked.length) continue;
     const cls = classRef(c);
     const of = (m: Member) => `booking:${c.key}:${m.n}`;
-    // On the list from the day before (now, for a class still to come), paid at the desk or from
-    // what they held then: written by the host itself, a class at a time.
+    // Every so often someone rings the desk an hour before to call off: a late cancel.
+    const calledOff = past && late++ % 12 === 5 ? booked[0] : undefined;
+    const record = (m: Member, state?: string) => ({
+      key: of(m),
+      values: {
+        class: cls,
+        person: ref(m.key),
+        bookedBy: me,
+        ...(state ? { state } : {}),
+        ...(paysAtDesk(m) ? { paidOtherwise: true } : {}),
+      },
+    });
     const these = weekOf(c);
-    these.booked.push({
-      key: `bookings:${c.key}`,
+    const write = (key: string, create: ReturnType<typeof record>[], at?: string): DemoStep => ({
+      key,
       together: `bookings:${these.at}`,
       op: DEMO_RECORDS_STEP,
-      input: {
-        object: "bookings.booking",
-        create: booked.map((m) => ({
-          key: of(m),
-          values: {
-            class: cls,
-            person: ref(m.key),
-            bookedBy: me,
-            ...(paysAtDesk(m) ? { paidOtherwise: true } : {}),
-          },
-        })),
-      },
+      input: { object: "bookings.booking", create },
       actor: "host",
-      ...(past ? { at: addMinutes(c.startsAt, -r.int(18 * 60, 30 * 60)) } : {}),
+      ...(at ? { at } : {}),
     });
-    if (!past) continue;
-    // Every so often someone rings the desk an hour before to call off: a late cancel.
-    const calledOff = late++ % 12 === 5 ? booked[0] : undefined;
+    if (!past) {
+      these.booked.push(
+        write(
+          `bookings:${c.key}`,
+          booked.map((m) => record(m)),
+        ),
+      );
+      continue;
+    }
     if (calledOff) {
+      these.booked.push(
+        write(
+          `calledoff:${c.key}`,
+          [record(calledOff)],
+          addMinutes(c.startsAt, -r.int(18 * 60, 30 * 60)),
+        ),
+      );
       these.off.push({
         key: `latecancel:${c.key}:${calledOff.n}`,
         op: "x.bookings.cancelFor",
         input: { bookingId: ref(of(calledOff)) },
         at: addMinutes(c.startsAt, -60),
         tolerate: ["refused"],
+        together: `calledoff:${these.at}`,
       });
     }
-    // During the class its list is ticked: a no-show or two marked, then everyone else.
+    // Who came, as its list stood when it was ticked: nearly everyone, and now and then a no-show.
     const there = booked.filter((m) => m !== calledOff);
     if (!there.length) continue;
-    these.ticked.push({
-      key: `ticked:${c.key}`,
-      together: `ticked:${these.at}`,
-      op: DEMO_RECORDS_STEP,
-      input: {
-        object: "bookings.booking",
-        update: there.map((m) => ({
-          id: ref(of(m)),
-          values: { state: r.chance(0.07) ? "no_show" : "attended" },
-        })),
-      },
-      actor: "host",
-      at: addMinutes(c.startsAt, 20),
-    });
+    these.booked.push(
+      write(
+        `bookings:${c.key}`,
+        there.map((m) => record(m, r.chance(0.07) ? "no_show" : "attended")),
+        addMinutes(c.startsAt, 20),
+      ),
+    );
   }
-  const last = week as { booked: DemoStep[]; off: DemoStep[]; ticked: DemoStep[] } | null;
-  if (last) steps.push(...last.booked, ...last.off, ...last.ticked);
+  const last = week as { booked: DemoStep[]; off: DemoStep[] } | null;
+  if (last) steps.push(...last.booked, ...last.off);
   return steps;
 }
 

@@ -56,13 +56,22 @@ export function getObject(name: string): ObjectDefinition | undefined {
     : undefined;
 }
 
+/** Each registry's objects in order, kept while it is the one in use: every write asks for them. */
+const listed = new WeakMap<ReadonlyMap<string, ObjectDefinition>, readonly ObjectDefinition[]>();
+
 /** Every object in the registry: core objects first, then extension objects by name. */
 export function listObjects(): ObjectDefinition[] {
-  const core = Object.keys(CORE_OBJECTS).map((name) => getObject(name) as ObjectDefinition);
-  const ext = [...extensionObjects.get().objects.values()]
-    .filter((object) => !Object.hasOwn(CORE_OBJECTS, object.name))
-    .sort((a, b) => a.name.localeCompare(b.name));
-  return [...core, ...ext];
+  const { objects } = extensionObjects.get();
+  let all = listed.get(objects);
+  if (!all) {
+    const core = Object.keys(CORE_OBJECTS).map((name) => getObject(name) as ObjectDefinition);
+    const ext = [...objects.values()]
+      .filter((object) => !Object.hasOwn(CORE_OBJECTS, object.name))
+      .sort((a, b) => a.name.localeCompare(b.name));
+    all = [...core, ...ext];
+    listed.set(objects, all);
+  }
+  return [...all];
 }
 
 /**

@@ -395,17 +395,19 @@ export function teamSteps(o: DemoOptions, r: Random): DemoStep[] {
     const done = Array.from({ length: 21 }, (_, i) => addDays(o.anchor, i - 21)).filter(
       () => !r.chance(0.1),
     );
-    for (const [step] of l.steps.entries()) {
-      for (const date of done) {
-        steps.push({
-          key: `tick:${l.key}:${date}:${step}`,
-          op: "x.dailychecks.tick",
-          input: { template: ref(`checklist:${l.key}`), date, step, state: "done" },
-          at: localInstant(date, l.key === "opening" ? "05:50" : "21:10", o.timeZone),
-          tolerate: ["refused"],
-          // A step of each day's own list: no two are the same list.
-          together: `tick:${l.key}:${step}`,
-        });
+    // A few days at a time, a step of each at once: a day left half ticked is soon closed as missed.
+    for (let from = 0; from < done.length; from += 6) {
+      for (const [step] of l.steps.entries()) {
+        for (const date of done.slice(from, from + 6)) {
+          steps.push({
+            key: `tick:${l.key}:${date}:${step}`,
+            op: "x.dailychecks.tick",
+            input: { template: ref(`checklist:${l.key}`), date, step, state: "done" },
+            at: localInstant(date, l.key === "opening" ? "05:50" : "21:10", o.timeZone),
+            tolerate: ["refused", "conflict"],
+            together: `tick:${l.key}:${from}:${step}`,
+          });
+        }
       }
     }
   }

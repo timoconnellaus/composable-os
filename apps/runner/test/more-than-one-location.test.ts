@@ -211,6 +211,51 @@ describe("different at a location", () => {
   });
 });
 
+describe("a place nobody named (stage 191)", () => {
+  it("is the main location, for a class, a weekly class and a one to one", async () => {
+    const day = new Date(Date.now() + 9 * DAY).toISOString().slice(0, 10);
+    const zone = { timeZone: "Australia/Sydney" };
+    const once = await run<{ classId: string }>(
+      "x.bookings.classOnce",
+      { name: unique("Open day "), date: day, time: "10:00", length: 60, places: 8, ...zone },
+      staff(),
+    );
+    expect((await read("bookings.class", once.classId)).values.location).toBe(MAIN_LOCATION_ID);
+    const weekly = await run<{ seriesIds: string[] }>(
+      "x.bookings.classAdd",
+      {
+        name: unique("Early "),
+        times: [{ weekdays: ["mon"], time: "06:00", length: 45 }],
+        places: 8,
+        firstDate: day,
+      },
+      staff(),
+    );
+    const [series] = weekly.seriesIds;
+    expect((await read("bookings.series", series as string)).values.location).toBe(
+      MAIN_LOCATION_ID,
+    );
+    const coach = await createMember();
+    const appointment = await run<{ result: string; appointmentId: string }>(
+      "x.bookings.bookAppointment",
+      {
+        serviceId: await create("bookings.service", { title: unique("Coaching "), length: 60 }),
+        startsAt: new Date(Date.now() + 3 * DAY).toISOString(),
+        personId: (await member("private")).personId,
+        staffMemberId: await create("bookings.staffmember", {
+          name: unique("Coach "),
+          user: coach.id,
+        }),
+        paidAtDesk: true,
+      },
+      staff(),
+    );
+    expect(appointment).toMatchObject({ result: "booked" });
+    const made = await read("bookings.appointment", appointment.appointmentId);
+    expect(made.values.location).toBe(MAIN_LOCATION_ID);
+  });
+});
+
 describe("when booking opens", () => {
   interface Listed {
     classes: { id: string; opensAt: string | null }[];

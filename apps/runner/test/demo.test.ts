@@ -279,6 +279,36 @@ describe("the fixture's demo", () => {
     expect(status.datasets.map((d) => d.dataset)).toEqual(["fixture"]);
   });
 
+  it("writes a history in bulk only for a demo that is loading", async () => {
+    const stage = (name: string) => ({ key: `bulk:${name}`, values: { name } });
+    const write = (actor: "human" | "automation") =>
+      invokeByName(
+        "demo.records",
+        {
+          object: "bookings.label",
+          create: [stage("Bulk one"), { key: "bulk:bad", values: {} }],
+        },
+        { ...staff(), actor },
+      ) as Promise<{ results: { key: string; id: string }[]; refused: string[] }>;
+    const job = () =>
+      rawSql.run(
+        "INSERT INTO core_demo_job (dataset, cursor, total, anchor, timezone, currency, seed, finished_at, started_by, started_at) VALUES ('bulk', 0, 1, '2027-01-01', 'UTC', 'AUD', 1, NULL, ?, ?)",
+        admin.id,
+        new Date().toISOString(),
+      );
+    await expect(write("automation")).rejects.toMatchObject({ code: "forbidden" });
+    await job();
+    try {
+      await expect(write("human")).rejects.toMatchObject({ code: "forbidden" });
+      const { results, refused } = await write("automation");
+      expect(results.map((r) => r.key)).toEqual(["bulk:Bulk one"]);
+      expect(refused).toHaveLength(1);
+      await run("record.delete", { object: "bookings.label", id: results[0]?.id });
+    } finally {
+      await rawSql.run("DELETE FROM core_demo_job WHERE dataset = 'bulk'");
+    }
+  });
+
   it("is refused on a live client", async () => {
     setDeployedTestEnvironment(null);
     try {
