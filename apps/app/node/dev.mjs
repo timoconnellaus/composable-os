@@ -56,6 +56,7 @@ const LOCAL_STAND_INS = {
 const postgres = devPostgresTarget(process.env, REPO);
 const origin = `http://localhost:${PORT}`;
 const e2e = process.env.COS_E2E_DEV_SERVER === "1";
+const product = e2e ? process.env.COS_DEV_PRODUCT : setupFile("cos-product");
 
 const source = {
   // The local S3 (scripts/s3.mjs) unless the developer names another bucket.
@@ -80,8 +81,9 @@ const source = {
   // A client-shaped local host (COS_DEV_PACKS, scripts/dev-setup.mjs).
   ...(setupFile("cos-packs") ? { COS_PACKS: setupFile("cos-packs") } : {}),
   // The product local dev runs (COS_DEV_PRODUCT, scripts/dev-setup.mjs), as a deployed client of it
-  // does; never for the e2e suite's own server, whose specs expect the fixture.
-  ...(!e2e && setupFile("cos-product") ? { COS_PRODUCT: setupFile("cos-product") } : {}),
+  // does; never for the e2e suite's own server, whose specs expect the fixture, unless the server
+  // names one itself (e2e-gym/server.mjs).
+  ...(product ? { COS_PRODUCT: product } : {}),
 };
 // The e2e suite's browser-only build of the client template (e2e/browser-build.spec.ts) calls this
 // host from its own static server's origin, as a client's web address would: that origin is let in.
