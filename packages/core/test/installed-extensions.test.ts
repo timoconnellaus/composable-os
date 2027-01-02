@@ -51,6 +51,39 @@ describe("an installed extension's manifest", () => {
     expect(await label()).toBe(before);
   });
 
+  it("is never missing from an answer, however often another one's row is written", async () => {
+    const others = Array.from({ length: 13 }, (_, n) => `other${n}`);
+    for (const id of others) {
+      await rawSql.run(
+        "INSERT INTO core_extensions (id, source, status, version, commit_oid, manifest, user_id, installed_at, updated_at) SELECT ?, source, status, version, commit_oid, manifest, user_id, installed_at, updated_at FROM core_extensions WHERE id = 'kept'",
+        id,
+      );
+    }
+    const everyone = [...others, "kept"].sort();
+    const all = async () => (await installedExtensions(db.query, {})).map((one) => one.id).sort();
+    expect(await all()).toEqual(everyone);
+    let count = 0;
+    for (const times of [44, 45, 46, 47, 48, 70]) {
+      for (let n = 0; n < times; n++) {
+        await rawSql.run("UPDATE core_extensions SET failure_count = ? WHERE id = 'kept'", ++count);
+        await installedExtensions(db.query, { id: "kept" });
+      }
+      // The write that nobody has read yet, and then everyone read at once.
+      await rawSql.run("UPDATE core_extensions SET failure_count = ? WHERE id = 'kept'", ++count);
+      expect(await all(), `after ${times}`).toEqual(everyone);
+    }
+    // Read by many at once while it is written.
+    const answers = await Promise.all(
+      Array.from({ length: 20 }, async (_, n) => {
+        if (n % 4 === 0) {
+          await rawSql.run("UPDATE core_extensions SET failure_count = ? WHERE id = 'kept'", n);
+        }
+        return all();
+      }),
+    );
+    for (const answer of answers) expect(answer).toEqual(everyone);
+  });
+
   it("is gone once it is removed", async () => {
     await rawSql.run("DELETE FROM core_extensions WHERE id = 'kept'");
     expect(await installedExtensions(db.query, { id: "kept" })).toEqual([]);

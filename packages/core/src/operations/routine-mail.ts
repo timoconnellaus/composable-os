@@ -94,7 +94,8 @@ const settingsOutput = z.object({
     .array(z.object({ id: z.string(), label: z.string(), extensionLabel: z.string() }))
     .describe(
       "The packs' automations that send email and have no connection to send it from yet: none of " +
-        "theirs goes out until an admin gives them one (automation.bindConnections)",
+        "theirs goes out until an admin gives them one (automation.bindConnections). Leaves out one " +
+        "a person turned off or took the connection from",
     ),
   kinds: z.array(kindSchema),
   orgDailyCap: z

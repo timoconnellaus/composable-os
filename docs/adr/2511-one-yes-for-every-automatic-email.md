@@ -25,6 +25,8 @@ times are worked out from it (ADR 0590).
    at a time still doesn't: there, a person resumes it after reading why it stopped.
 4. **`routineMail.get` names the automations waiting for an address** (`unconnected`). Settings, Messages and
    Settings, Integrations say how many emails aren't being sent, list them, and ask once.
+   One that somebody turned off, or took the connection from, isn't named: that was their answer, and it is
+   started again on its own page.
 5. **A field nobody ever wrote needs nobody behind it.** Where a copied or worked-out value rests on a field
    that is empty and has no mark, that field counts as a default. One that somebody emptied keeps their
    mark, so an AI that clears a field still has its email held.

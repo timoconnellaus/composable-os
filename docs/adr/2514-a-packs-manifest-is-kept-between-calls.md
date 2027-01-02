@@ -14,7 +14,8 @@ and spent most of its time there.
 1. **A manifest is kept in the process, by the row it was read from** (`extensions/installed.ts`). Each read
    asks Postgres for the row's address and writer (`ctid`, `xmin`) and nothing else. Any write changes them,
    so an upgrade, a changed word or a rolled back install is never answered with another's manifest.
-2. **Each client keeps its own** (`clientState`), and at most sixty.
+2. **Each client keeps its own** (`clientState`), one for each extension: the newest. A removed extension's goes
+   the next time it is asked for.
 3. **It is frozen.** Whoever reads one shares it, so nobody may change it.
 4. **The same goes for a manifest in the product's words:** it is worded once for a glossary.
 

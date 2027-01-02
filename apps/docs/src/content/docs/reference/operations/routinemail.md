@@ -28,7 +28,7 @@ No fields.
 | `packs[].id` | string | yes |   |   |
 | `packs[].label` | string | yes |   |   |
 | `packs[].on` | boolean | yes |   | Turned on by a human admin: its kinds send without approval. Off (the default): each of its emails is an ordinary send the approval policy decides, as before routine mail |
-| `unconnected` | array of object | yes |   | The packs' automations that send email and have no connection to send it from yet: none of theirs goes out until an admin gives them one (automation.bindConnections) |
+| `unconnected` | array of object | yes |   | The packs' automations that send email and have no connection to send it from yet: none of theirs goes out until an admin gives them one (automation.bindConnections). Leaves out one a person turned off or took the connection from |
 | `unconnected[].id` | string | yes |   |   |
 | `unconnected[].label` | string | yes |   |   |
 | `unconnected[].extensionLabel` | string | yes |   |   |

@@ -117,19 +117,19 @@ it("gives the address to those the admin was shown, and no others", async () => 
   ).resolves.toEqual({ bound: [] });
 });
 
-it("one is withdrawn by itself, and one yes brings it back, also after the address was disconnected", async () => {
+it("leaves one a person stopped alone, and one yes brings the rest back after the address was disconnected", async () => {
   await run(
     "automation.unbindConnection",
     { id: "bookings.classCancelled", slot: "mail" },
     by(admin),
   );
-  expect((await waiting()).map((a) => a.id)).toEqual([
-    "bookings.classCancelled",
-    "bookings.classReminder",
-  ]);
+  await run("automation.disable", { id: "bookings.bookingConfirmed" }, by(admin));
+  expect((await waiting()).map((a) => a.id)).toEqual(["bookings.classReminder"]);
   await run("connection.disconnect", { id: mailbox }, by(admin));
   const all = await waiting();
   expect(all.length).toBeGreaterThan(10);
+  const stopped = ["bookings.bookingConfirmed", "bookings.classCancelled"];
+  expect(all.map((a) => a.id).filter((id) => stopped.includes(id))).toEqual([]);
   const again = await run<{ connection: { id: string } }>(
     "connection.create",
     { vendor: "email-send", scope: "org" },
@@ -149,6 +149,6 @@ it("one is withdrawn by itself, and one yes brings it back, also after the addre
     by(admin),
   );
   expect(await waiting()).toEqual([]);
-  expect(await paused("bookings.classCancelled")).toBeNull();
-  expect(await paused("bookings.bookingConfirmed")).toBeNull();
+  for (const { id } of all) expect(await paused(id)).toBeNull();
+  for (const id of stopped) expect(await paused(id)).not.toBeNull();
 });

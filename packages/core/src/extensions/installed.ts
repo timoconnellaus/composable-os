@@ -12,10 +12,9 @@ import { type Kysely, sql } from "kysely";
 import { clientState } from "../client-scope.ts";
 import { currentProduct, inProductWords } from "../product.ts";
 
-/** More than any client installs; past it the one read longest ago goes. */
-const MOST_KEPT = 60;
 const manifests = clientState(() => ({
-  kept: new Map<string, ExtensionManifest>(),
+  /** By extension id, the newest one only: writing a row pushes no other pack's out. */
+  kept: new Map<string, { key: string; stored: ExtensionManifest }>(),
   /** What `wordedManifest` answered last for a stored one, with the glossary it was worded in. */
   worded: new WeakMap<object, { glossary: unknown; manifest: ExtensionManifest }>(),
 }));
@@ -43,21 +42,29 @@ export async function installedExtensions(
     .select(version);
   if (which.id !== undefined) query = query.where("id", "=", which.id);
   if (which.userId !== undefined) query = query.where("user_id", "=", which.userId);
-  const rows = (await query.execute()).map((row) => ({
-    id: row.id,
-    source: row.source,
-    status: row.status,
-    row: row.row_version,
-    key: JSON.stringify([
+  const rows = (await query.execute()).map((row) => {
+    const key = JSON.stringify([
       row.id,
       row.row_version,
       row.version,
       row.commit_oid,
       row.installed_at,
       row.updated_at,
-    ]),
-  }));
-  const missing = rows.filter((row) => !kept.has(row.key)).map((row) => row.id);
+    ]);
+    const held = kept.get(row.id);
+    return {
+      extension: { id: row.id, source: row.source, status: row.status },
+      row: row.row_version,
+      key,
+      // Held from here on, so nothing another call does to what is kept changes this answer.
+      stored: held?.key === key ? held.stored : undefined,
+    };
+  });
+  // A removed pack's goes with it.
+  const there = new Set(rows.map((row) => row.extension.id));
+  const asked = which.id !== undefined ? [which.id] : which.userId === undefined ? kept.keys() : [];
+  for (const id of asked) if (!there.has(id)) kept.delete(id);
+  const missing = rows.filter((row) => !row.stored).map((row) => row.extension.id);
   const read = missing.length
     ? await db
         .selectFrom("core_extensions")
@@ -66,18 +73,15 @@ export async function installedExtensions(
         .where("id", "in", missing)
         .execute()
     : [];
-  return rows.flatMap(({ key, row, ...extension }) => {
+  return rows.flatMap(({ extension, row, key, stored }) => {
+    if (stored) return [{ ...extension, stored }];
     const now = read.find((one) => one.id === extension.id);
-    const stored = kept.get(key) ?? (now && frozen(jsonColumn<ExtensionManifest>(now.manifest)));
     // Removed between the two reads: gone.
-    if (!stored) return [];
+    if (!now) return [];
+    const manifest = frozen(jsonColumn<ExtensionManifest>(now.manifest));
     // Written between the two reads: answered as it is now, not kept under the older row.
-    if (!now || now.row_version === row) {
-      kept.delete(key);
-      kept.set(key, stored);
-      if (kept.size > MOST_KEPT) kept.delete(kept.keys().next().value as string);
-    }
-    return [{ ...extension, stored }];
+    if (now.row_version === row) kept.set(extension.id, { key, stored: manifest });
+    return [{ ...extension, stored: manifest }];
   });
 }
 
