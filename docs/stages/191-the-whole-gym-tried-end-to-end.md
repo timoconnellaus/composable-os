@@ -51,7 +51,7 @@ Users and roles gains "Turn off sign-in", for somebody who has left.
 
 ## Not met
 
-- **The demo in under two minutes.** It takes about six. Nearly all of it is the host's own rules, run on
+- **The demo in under two minutes.** It takes five to six. Nearly all of it is the host's own rules, run on
   every booking, and a demo made around them would not be the same gym.
 - **Home in under a second,** measured on one machine that ran the server, the database and the browser
   together: about three, for 23 calls at once. Each call alone is under 0.4.
