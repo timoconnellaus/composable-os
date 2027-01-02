@@ -4,7 +4,17 @@
 import type { Browser, Page } from "@playwright/test";
 import { localInstant } from "../../../packages/demo-data/src/index.ts";
 import { choose, open, staffAccount } from "../e2e/helpers.ts";
-import { expect, gymDay, member, op, openApp, openTab, signInToApp, test } from "./gym.ts";
+import {
+  classSoon,
+  expect,
+  gymDay,
+  member,
+  op,
+  openApp,
+  openTab,
+  signInToApp,
+  test,
+} from "./gym.ts";
 
 const COACH = "Marcus Ferreira";
 const ZONE = "Australia/Sydney";
@@ -55,30 +65,8 @@ test("a coach ticks a class with no signal, and a stand-in takes their one to on
   const quarter = 15 * 60_000;
   const now = Math.floor(Date.now() / quarter) * quarter;
   const at = (minutes: number) => new Date(now + minutes * 60_000).toISOString();
-  const types = await op<{ items: { id: string; values: { location?: string } }[] }>(
-    page.request,
-    "record.list",
-    {
-      object: "bookings.class",
-      filter: { field: "title", op: "eq", value: "Kettlebell Conditioning" },
-      limit: 1,
-    },
-  );
-  const like = (types.items[0]?.values ?? {}) as Record<string, unknown>;
   const title = "Kettlebell Conditioning";
-  const klass = await op<{ id: string }>(page.request, "record.create", {
-    object: "bookings.class",
-    values: {
-      classType: like.classType,
-      title,
-      startsAt: at(60),
-      endsAt: at(105),
-      timezone: ZONE,
-      location: like.location,
-      staffMember: coachId,
-      places: 12,
-    },
-  });
+  const klass = await classSoon(page.request, title, 60, coachId);
   await op(page.request, "x.bookings.bookFor", {
     classId: klass.id,
     personId: grace.id,

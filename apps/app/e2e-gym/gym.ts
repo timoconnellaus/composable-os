@@ -207,6 +207,43 @@ export async function openClass(app: Page, name: RegExp, last = 13): Promise<num
   throw new Error(`no class like ${name} in the next ${last} days`);
 }
 
+/**
+ * One more class of a kind the gym runs, `minutes` from the last quarter hour: whenever the days
+ * are run, there is one still to come today.
+ */
+export async function classSoon(
+  request: APIRequestContext,
+  title: string,
+  minutes: number,
+  staffMember?: string,
+): Promise<{ id: string }> {
+  const quarter = 15 * 60_000;
+  const starts = Math.floor(Date.now() / quarter) * quarter + minutes * 60_000;
+  const { items } = await op<{ items: { values: Record<string, unknown> }[] }>(
+    request,
+    "record.list",
+    {
+      object: "bookings.class",
+      filter: { field: "title", op: "eq", value: title },
+      limit: 1,
+    },
+  );
+  const like = items[0]?.values;
+  return op<{ id: string }>(request, "record.create", {
+    object: "bookings.class",
+    values: {
+      classType: like?.classType,
+      title,
+      startsAt: new Date(starts).toISOString(),
+      endsAt: new Date(starts + 45 * 60_000).toISOString(),
+      timezone: "Australia/Sydney",
+      location: like?.location,
+      staffMember: staffMember ?? like?.staffMember,
+      places: 12,
+    },
+  });
+}
+
 /** A day of the gym's, `days` from today, as its screens and its operations write it. */
 export function gymDay(days = 0): string {
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Australia/Sydney" }).format(
