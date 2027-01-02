@@ -231,7 +231,7 @@ const styles = StyleSheet.create({
   goalTop: { flexDirection: "row", alignItems: "baseline", gap: theme.space.sm },
   bars: { flexDirection: "row", gap: 6 },
   bar: { flex: 1, height: 10, borderRadius: 5, backgroundColor: theme.color.border },
-  barDone: { backgroundColor: theme.color.primary },
+  barDone: { backgroundColor: theme.color.mark },
   set: { flexDirection: "row", alignItems: "center", gap: 6, paddingVertical: 5 },
   n: { width: 24, flexShrink: 0, textAlign: "center" },
   last: { flex: 1, minWidth: 0 },

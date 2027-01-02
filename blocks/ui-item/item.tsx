@@ -86,7 +86,7 @@ function ItemButton({
       data-size={size}
       className={cn(
         itemVariants({ variant, size }),
-        "w-full text-left hover:bg-accent/50 disabled:pointer-events-none disabled:opacity-50 aria-pressed:border-primary aria-pressed:bg-accent max-sm:min-h-11 pointer-coarse:min-h-11",
+        "w-full text-left hover:bg-accent/50 disabled:pointer-events-none disabled:opacity-50 aria-pressed:border-mark aria-pressed:bg-accent max-sm:min-h-11 pointer-coarse:min-h-11",
         className,
       )}
       {...props}

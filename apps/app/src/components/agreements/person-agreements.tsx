@@ -628,7 +628,7 @@ function EmailCopyDialog({ acceptanceId, onClose }: { acceptanceId: string; onCl
                       <FieldLabel
                         key={g.personId}
                         htmlFor={itemId}
-                        className="flex cursor-pointer items-start gap-3 rounded-md border p-3 font-normal has-[[data-state=checked]]:border-primary"
+                        className="flex cursor-pointer items-start gap-3 rounded-md border p-3 font-normal has-[[data-state=checked]]:border-mark"
                       >
                         <RadioGroupItem id={itemId} value={g.personId} className="mt-0.5" />
                         <span className="grid min-w-0 gap-0.5">

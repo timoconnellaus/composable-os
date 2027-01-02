@@ -80,11 +80,12 @@ The top of the website is the shared part `SiteHeader`, in the client's brand.
 ## The themes
 
 - **Staff: the Gym brand, light and dark.** White and off-white (`#f5f5f3`) with near black
-  (`#141414`) for words; in dark, the same two change places. Orange (`#ff6a33`) is the one accent:
-  it fills the main action, marks the open place, counts what waits and shows progress. Words on
-  orange are near black, 6.5 to 1. Orange is never words on white (2.9 to 1); links, ticks and the
-  focus ring take near black, and off-white in dark. The members' phone app wears it too, until a
-  gym has a brand of its own. It was navy, lime and lavender until 2027-01-02.
+  (`#141414`) for words; in dark, the same two change places. Main buttons, counts and the "Next" card
+  are near black with white words; in dark a button is off-white with near black words, and the card a
+  raised dark grey. Orange (`#ff6b2c`, and `#f85616` on a light ground) is only for small marks with no
+  words on them: the open place, progress, focus, a chosen edge, dots and icons. The one exception is
+  the small label on the "Next" card, in `#ff7a40`. The members' phone app wears it too, until a gym
+  has a brand of its own. It was navy, lime and lavender until 2027-01-02.
 - **Member: the Ghetto Movement brand, light and dark.** Black (`#0b0b0b`) and off-white
   (`#f5f4f0`), with purple under the main action. The purple is `#7a3df5`, the gym's own darker
   purple, with white words at 5.5 to 1. The website's `#8c52ff` reaches 4.4 to 1 under white, short
@@ -94,7 +95,7 @@ The top of the website is the shared part `SiteHeader`, in the client's brand.
 
 A theme also sets the face, weight and case of a title and the corner of a button (`heading-family`,
 `heading-weight`, `heading-case`, `button-radius` on the web; `headingFamily`, `headingWeight`,
-`headingCase`, `buttonRadius` on the phone). The staff theme has heavy capitals and pill buttons.
+`headingCase`, `buttonRadius` on the phone). The staff theme has sentence case and the default corner.
 Ghetto Movement has condensed capitals and a corner of 4. Its headings are drawn in Impact until
 Anton is installed (GUESSES.md, 13).
 

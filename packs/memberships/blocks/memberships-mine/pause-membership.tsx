@@ -493,7 +493,7 @@ function Ask({
             {choices.map((c) => (
               <FieldLabel
                 key={c.id}
-                className="flex min-h-11 w-full cursor-pointer items-center gap-3 rounded-xl border border-border bg-card px-4 py-3 has-data-[state=checked]:border-primary has-data-[state=checked]:bg-card dark:has-data-[state=checked]:bg-card"
+                className="flex min-h-11 w-full cursor-pointer items-center gap-3 rounded-xl border border-border bg-card px-4 py-3 has-data-[state=checked]:border-mark has-data-[state=checked]:bg-card dark:has-data-[state=checked]:bg-card"
               >
                 <RadioGroupItem value={c.id} />
                 <span className="grid min-w-0 flex-1 gap-0.5">

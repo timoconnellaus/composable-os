@@ -203,7 +203,7 @@ export function Question({
     const optionClass =
       item.kind === "choice"
         ? "flex min-h-11 w-full items-center gap-2 font-normal"
-        : "flex min-h-11 items-center gap-2 rounded-md border border-input px-3 font-normal has-[[data-state=checked]]:border-primary has-[[data-state=checked]]:bg-accent";
+        : "flex min-h-11 items-center gap-2 rounded-md border border-input px-3 font-normal has-[[data-state=checked]]:border-mark has-[[data-state=checked]]:bg-accent";
     return (
       <fieldset className="grid gap-2" aria-describedby={describes}>
         <legend className="mb-1 whitespace-pre-line text-sm font-medium">

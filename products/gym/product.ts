@@ -38,7 +38,7 @@ export const gym = defineProduct({
   id: "gym",
   label: "Gym",
   // Its staff app's theme, web and phone (design/README.md, A product's theme): near black and
-  // off-white, with orange for the main action, the open place and what waits.
+  // off-white, with orange only for small marks: the open place, progress, focus and dots.
   theme: "Gym",
   // The gym's words for what the packs name generally (stage 78 step 10, ADR 1400): a label or a
   // message that says `{term:customer}` reads "member" in every gym. The menu's labels below are

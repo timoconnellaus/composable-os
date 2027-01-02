@@ -60,7 +60,7 @@ export function Along({
       </div>
       <div aria-hidden="true" className="h-2 overflow-hidden rounded-full bg-muted">
         <div
-          className="h-full rounded-full bg-primary"
+          className="h-full rounded-full bg-mark"
           style={{ width: `${Math.round((100 * value) / Math.max(max, 1))}%` }}
         />
       </div>

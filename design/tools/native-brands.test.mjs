@@ -58,6 +58,8 @@ const WORDS = [
   ["muted-foreground", "muted"],
   ["primary-foreground", "primary"],
   ["primary-ink", "background"],
+  ["hero-foreground", "hero"],
+  ["hero-mark", "hero"],
   ["destructive", "background"],
   ["topbar-foreground", "topbar"],
   ["topbar-muted-foreground", "topbar"],
@@ -68,9 +70,16 @@ const WORDS = [
 const MARKS = [
   ["ring", "background"],
   ["topbar-ring", "topbar"],
+  ["slice-current", "topbar"],
+  ["sidebar-current", "sidebar"],
+  ["attention", "topbar"],
+  ...["mark", "mark-ink", "tab-current", "native-markink"].flatMap((mark) => [
+    [mark, "background"],
+    [mark, "muted"],
+  ]),
 ];
 
-test("the Gym theme's words and focus rings are seen, and an error is not its orange", () => {
+test("the Gym theme's words and marks are seen, and no words sit on its orange", () => {
   const rules = rulesOf(readFileSync(new URL("../tokens/tokens.css", import.meta.url), "utf8"));
   for (const dark of [false, true]) {
     const at = resolve(rules, "Gym", dark);
@@ -81,6 +90,30 @@ test("the Gym theme's words and focus rings are seen, and an error is not its or
     for (const [mark, ground] of MARKS) {
       assert.ok(contrast(at(mark), at(ground)) >= 3, `${where}: ${mark} on ${ground}`);
     }
-    assert.ok(apart(at("destructive"), at("primary")) >= 9, `${where}: destructive and primary`);
+    assert.ok(apart(at("destructive"), at("mark")) >= 9, `${where}: destructive and mark`);
+    // The owner's rule of 2027-01-02: what carries words is black, white or grey, never the orange.
+    for (const fill of ["primary", "side-count", "hero", "sidebar-primary", "topbar-primary"]) {
+      const [r, g, b] = [1, 3, 5].map((i) => Number.parseInt(at(fill).slice(i, i + 2), 16));
+      assert.ok(Math.max(r, g, b) - Math.min(r, g, b) <= 8, `${where}: ${fill} has a colour`);
+    }
+  }
+});
+
+test("a brand that sets no mark or lead card keeps its own fill there", () => {
+  const rules = rulesOf(readFileSync(new URL("../tokens/tokens.css", import.meta.url), "utf8"));
+  for (const brand of ["Composable OS", "Tradies", "Ghetto Movement"]) {
+    for (const dark of [false, true]) {
+      const at = resolve(rules, brand, dark);
+      for (const [role, was] of [
+        ["mark", "primary"],
+        ["mark-ink", "primary-ink"],
+        ["hero", "primary"],
+        ["hero-foreground", "primary-foreground"],
+        ["hero-mark", "primary-foreground"],
+        ["native-markink", "native-primarytext"],
+      ]) {
+        assert.equal(at(role), at(was), `${brand}, ${dark ? "dark" : "light"}: ${role}`);
+      }
+    }
   }
 });

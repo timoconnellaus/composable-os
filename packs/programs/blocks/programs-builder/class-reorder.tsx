@@ -220,7 +220,7 @@ export function ReorderView({
             <div
               className={cn(
                 "flex min-h-11 items-center gap-2 rounded-lg",
-                isOver(blockKey) && "ring-2 ring-primary",
+                isOver(blockKey) && "ring-2 ring-mark",
               )}
               data-drop="block"
               data-block={b}
@@ -265,7 +265,7 @@ export function ReorderView({
                   className={cn(
                     "flex min-h-12 items-center gap-2 rounded-lg bg-muted px-2",
                     moving && "bg-transparent outline-1 outline-border outline-dashed",
-                    isOver(key) && "ring-2 ring-primary",
+                    isOver(key) && "ring-2 ring-mark",
                   )}
                   data-drop="card"
                   data-block={b}
@@ -294,7 +294,7 @@ export function ReorderView({
         className={cn(
           "grid min-h-16 place-items-center rounded-lg border border-dashed border-border text-sm text-muted-foreground",
           drag.dragged?.kind === "card" ? "visible" : "invisible",
-          isOver(`new:${JSON.stringify({ kind: "new" })}`) && "border-primary",
+          isOver(`new:${JSON.stringify({ kind: "new" })}`) && "border-mark",
         )}
         data-drop="new"
         data-testid="drop-new-block"

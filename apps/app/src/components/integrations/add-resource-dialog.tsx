@@ -94,7 +94,7 @@ function AddResourceBody({
               <FieldLabel
                 key={type.urlPattern}
                 htmlFor={id}
-                className="flex cursor-pointer items-start gap-3 rounded-md border p-3 font-normal has-[[data-state=checked]]:border-primary"
+                className="flex cursor-pointer items-start gap-3 rounded-md border p-3 font-normal has-[[data-state=checked]]:border-mark"
               >
                 <RadioGroupItem id={id} value={type.urlPattern} className="mt-0.5" />
                 <span className="grid min-w-0 gap-0.5">

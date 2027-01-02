@@ -8,7 +8,6 @@ import {
   Text,
   View,
 } from "react-native";
-import { Icon } from "./icon.tsx";
 import { theme } from "./theme.ts";
 
 interface HeroLookProps {
@@ -34,7 +33,9 @@ function HeroLook({ image = "none", rootPress, kicker, title, line, picture }: H
             <ChevronRight size={24} strokeWidth={2} color={theme.color.onImage} />
           </View>
         ) : (
-          <Icon icon={ChevronRight} tone="onPrimary" />
+          <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+            <ChevronRight size={24} strokeWidth={2} color={theme.color.heroMark} />
+          </View>
         )}
       </ImageBackground>
     </Pressable>
@@ -50,7 +51,7 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     overflow: "hidden",
   },
-  root2: { backgroundColor: theme.color.primary },
+  root2: { backgroundColor: theme.color.hero },
   words: {
     flexDirection: "column",
     gap: theme.space.xs,
@@ -64,7 +65,7 @@ const styles = StyleSheet.create({
     fontSize: theme.font.small,
     lineHeight: 16,
     fontWeight: "600",
-    color: theme.color.onPrimary,
+    color: theme.color.heroMark,
   },
   kicker2: { color: theme.color.onImage },
   title: {
@@ -74,7 +75,7 @@ const styles = StyleSheet.create({
     lineHeight: 34,
     fontWeight: "800",
     textTransform: theme.font.headingCase,
-    color: theme.color.onPrimary,
+    color: theme.color.onHero,
   },
   title2: { color: theme.color.onImage },
   line: {
@@ -82,7 +83,7 @@ const styles = StyleSheet.create({
     fontFamily: theme.font.family,
     fontSize: 14,
     lineHeight: 17,
-    color: theme.color.onPrimary,
+    color: theme.color.onHero,
   },
   line2: { color: theme.color.onImage },
 });

@@ -64,10 +64,7 @@ export function DigestEntry({
   );
   const dot = (
     <span
-      className={cn(
-        "mt-1.5 size-2 shrink-0 rounded-full",
-        unread ? "bg-primary" : "bg-transparent",
-      )}
+      className={cn("mt-1.5 size-2 shrink-0 rounded-full", unread ? "bg-mark" : "bg-transparent")}
       aria-hidden
     />
   );

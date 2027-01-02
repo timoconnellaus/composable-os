@@ -520,8 +520,9 @@ The members' app is light or dark as the gym picks, in Settings, General: "The m
 shows the second time the app is opened.
 
 The staff app wears the `Gym` brand, on the web and the phone: `theme: "Gym"` in `product.ts`
-(near black and off-white, with orange for the main action, the open place, what waits and progress,
-and never for words on a light ground; light and dark, as each person chooses). The colours are in `design/tokens/tokens.css` (`[data-brand="Gym"]`); change
+(near black and off-white; buttons, counts and the "Next" card are near black with white words, and
+orange is only for small marks with no words: the open place, progress, focus, dots and icons; light
+and dark, as each person chooses). The colours are in `design/tokens/tokens.css` (`[data-brand="Gym"]`); change
 them there, then run `node design/tools/native-brands.mjs` for the phone, never in the app. A gym's own brand
 (`Ghetto Movement`) is its member app's and website's; the staff app never takes it, only its
 logo and accent ([ADR 1041](../../docs/adr/1041-a-clients-brand-and-the-pages-it-hosts-for-buyers.md),

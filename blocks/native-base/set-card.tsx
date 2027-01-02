@@ -57,7 +57,7 @@ const styles = StyleSheet.create({
     padding: 12,
     borderRadius: theme.radius * 1.5,
     borderWidth: 1,
-    borderColor: theme.color.primary,
+    borderColor: theme.color.mark,
     backgroundColor: theme.color.surface,
   },
   head: {

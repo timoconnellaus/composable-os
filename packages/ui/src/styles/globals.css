@@ -49,6 +49,13 @@
   --primary-foreground: oklch(0.985 0 0);
   /* The brand's colour as ink: words and links on the page (the library's primary-ink). */
   --primary-ink: oklch(0.205 0 0);
+  /* A small mark with no words on it (a progress bar, a dot, a chosen edge), and the same where a
+     brand's fill is too light to be seen on the page; the lead card, its words and its accent. */
+  --mark: var(--primary);
+  --mark-ink: var(--primary-ink);
+  --hero: var(--primary);
+  --hero-foreground: var(--primary-foreground);
+  --hero-mark: var(--primary-foreground);
   --secondary: oklch(0.97 0 0);
   --secondary-foreground: oklch(0.205 0 0);
   --muted: oklch(0.97 0 0);
@@ -201,6 +208,11 @@
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
   --color-primary-ink: var(--primary-ink);
+  --color-mark: var(--mark);
+  --color-mark-ink: var(--mark-ink);
+  --color-hero: var(--hero);
+  --color-hero-foreground: var(--hero-foreground);
+  --color-hero-mark: var(--hero-mark);
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);
   --color-muted: var(--muted);

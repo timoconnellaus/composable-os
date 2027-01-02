@@ -196,8 +196,8 @@ export const PostCard = memo(function PostCard({
             <Heart
               size={22}
               strokeWidth={2}
-              color={likes.mine ? theme.color.primaryText : theme.color.text}
-              fill={likes.mine ? theme.color.primaryText : "none"}
+              color={likes.mine ? theme.color.markInk : theme.color.text}
+              fill={likes.mine ? theme.color.markInk : "none"}
             />
             <Text weight="semibold" style={likes.mine ? styles.liked : null}>
               {String(likes.count)}

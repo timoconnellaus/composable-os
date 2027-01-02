@@ -98,7 +98,7 @@ export function PlanPreview({
                   key={p.key}
                   className={cn(
                     "flex items-start justify-between gap-3 rounded-xl border bg-card px-3 py-2.5",
-                    at === 0 ? "border-primary" : "border-border",
+                    at === 0 ? "border-mark" : "border-border",
                   )}
                 >
                   <span className="flex min-w-0 flex-col">

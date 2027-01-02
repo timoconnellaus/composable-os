@@ -80,7 +80,7 @@ export function RoutineReadBackComponent({ props }: RendererProps<"routineReadBa
                     key={day}
                     className={cn(
                       "block min-w-0 flex-1 rounded-[1px]",
-                      fired ? "h-full bg-primary" : "h-1 bg-muted-foreground/30",
+                      fired ? "h-full bg-mark" : "h-1 bg-muted-foreground/30",
                     )}
                   />
                 ))}

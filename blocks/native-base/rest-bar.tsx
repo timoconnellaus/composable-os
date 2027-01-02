@@ -80,7 +80,7 @@ const styles = StyleSheet.create({
     left: 0,
     top: 0,
     bottom: 0,
-    backgroundColor: alpha(theme.color.primary, 0.22),
+    backgroundColor: alpha(theme.color.mark, 0.22),
   },
   time: { flex: 1, flexDirection: "row", alignItems: "center", gap: theme.space.sm },
   label: {

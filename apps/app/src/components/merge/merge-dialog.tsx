@@ -315,7 +315,7 @@ function MergeChooser({
                 }}
                 className={cn(
                   "grid gap-0.5 p-3 transition-colors",
-                  keep && "border-primary ring-2 ring-primary/30",
+                  keep && "border-mark ring-2 ring-mark/30",
                 )}
               >
                 <span className="flex items-center gap-2">
@@ -361,7 +361,7 @@ function MergeChooser({
                       key={side}
                       className={cn(
                         "flex min-w-0 cursor-pointer items-start gap-2 rounded-md border px-2.5 py-2 text-sm",
-                        chosen && "border-primary bg-primary/5",
+                        chosen && "border-mark bg-mark/5",
                       )}
                     >
                       <RadioGroupItem

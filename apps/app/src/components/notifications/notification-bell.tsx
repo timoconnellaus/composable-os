@@ -154,10 +154,7 @@ export function NotificationEntry({
       data-unread={unread || undefined}
     >
       <span
-        className={cn(
-          "mt-1.5 size-2 shrink-0 rounded-full",
-          unread ? "bg-primary" : "bg-transparent",
-        )}
+        className={cn("mt-1.5 size-2 shrink-0 rounded-full", unread ? "bg-mark" : "bg-transparent")}
         aria-hidden
       />
       <span className="grid min-w-0 flex-1 gap-0.5">

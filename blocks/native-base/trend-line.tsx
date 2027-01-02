@@ -56,14 +56,12 @@ export function TrendLine({ values, label }: TrendLineProps) {
             <Polyline
               points={at.map((p) => `${p.x},${p.y}`).join(" ")}
               fill="none"
-              stroke={theme.color.primary}
+              stroke={theme.color.mark}
               strokeWidth={3}
               strokeLinecap="round"
               strokeLinejoin="round"
             />
-            {latest ? (
-              <Circle cx={latest.x} cy={latest.y} r={DOT} fill={theme.color.primary} />
-            ) : null}
+            {latest ? <Circle cx={latest.x} cy={latest.y} r={DOT} fill={theme.color.mark} /> : null}
           </Svg>
         ) : null}
       </View>

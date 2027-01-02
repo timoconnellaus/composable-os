@@ -268,7 +268,7 @@ const styles = StyleSheet.create({
     gap: 2,
     paddingLeft: 10,
     borderLeftWidth: 2,
-    borderLeftColor: theme.color.primary,
+    borderLeftColor: theme.color.mark,
   },
   press: {
     width: theme.target,

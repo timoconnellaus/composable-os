@@ -82,7 +82,7 @@ export function Tiles({
           <ToggleGroupItem
             key={c.key}
             value={c.key}
-            className="h-auto min-h-11 flex-col gap-0 px-4 py-2 data-[state=on]:border-primary"
+            className="h-auto min-h-11 flex-col gap-0 px-4 py-2 data-[state=on]:border-mark"
           >
             {c.label}
             {c.line ? <span className="font-normal text-xs">{c.line}</span> : null}
