@@ -26,8 +26,9 @@ It requires no other pack.
 
 - **Form** (`forms.form`): questions in the platform's question schema, with a title, an address
   (its slug), thank-you words, who may answer (anyone, signed-in customers, a personal link, or
-  staff only), whether it is anonymous, and when it is open. Published as versions: people answer
-  the version last published.
+  staff only), whether it is anonymous, and when it is open. It may also have a line under its
+  title, a picture, and its own words on the button ("Send" when left empty). Published as
+  versions: people answer the version last published.
 - **Kind**: enquiry, sign-up, survey, feedback or staff. A staff form (an incident report) is
   answered by staff only.
 - **Submission** (`forms.submission`): one set of answers to one version of a form, made only by
@@ -99,6 +100,18 @@ It requires no other pack.
   never sees (the honeypot), the host's token of when the form was shown (kept through a redraw, so a
   quick correction is not taken for a bot), and on a public form a visitor's Turnstile token (the page draws Cloudflare's widget with the host's site key; a block
   is given the app's widget). What a person typed is kept nowhere but their screen.
+- **The picture** is the business's own, from its media. It is served to the public only while the
+  form is published, open and open to anyone. The title and the line sit on the theme's quiet
+  colour beside it, never on the picture itself, and a form with none, or whose picture does not
+  load, is drawn without it. The plain form page (`/f/<slug>`) shows the line and the button's
+  words, not the picture.
+- **The thank-you** says "Thanks" with the first name just typed, then the business's own words,
+  the mobile number and the question, as typed. None of it is looked up. An anonymous form shows
+  only "Thanks" and the business's words. When somebody will hear back is for the business's
+  words to promise.
+- **Something to do next** (`nextStep`, off by default) lets the page that mounts the block draw
+  another pack's block under the thank-you, by passing `next`. Forms names no other pack: a gym's
+  site passes Bookings' `FreeClassOffer`, which draws nothing when no free class can be had.
 - **A personal link's page** is sent with no referrer, loads nothing from anywhere else (no
   Turnstile: the host skips it for a link), and takes the token out of the address bar once
   loaded, keeping it only in the page for the send. Opening it uses nothing; the send uses it, once,

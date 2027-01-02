@@ -12,7 +12,7 @@ Each tool is called as `x.forms.<tool>`. Its description is the one a model read
 
 ### form
 
-A form by its address, as the caller may answer it now: its version, title, questions and thank-you words, whether it is anonymous, whether a Turnstile token is needed, and the host's token of when it was shown (send it back with the answers). A form that is not open to the caller now (a draft, closed, not published, out of its dates, for signed-in customers only, or no such address) is not found, the same answer whatever the reason. Or open the form a personal link is for: `link`, the token from its email (no sign-in needed; a signed-in customer's own link from Needs your attention is `linkedForm`). A link that cannot be used (used, expired, unknown) is one answer whatever is wrong, and opening it uses nothing. Read-only.
+A form by its address, as the caller may answer it now: its version, title, line, picture, questions, button and thank-you words, whether it is anonymous, whether a Turnstile token is needed, and the host's token of when it was shown (send it back with the answers). A form that is not open to the caller now (a draft, closed, not published, out of its dates, for signed-in customers only, or no such address) is not found, the same answer whatever the reason. Or open the form a personal link is for: `link`, the token from its email (no sign-in needed; a signed-in customer's own link from Needs your attention is `linkedForm`). A link that cannot be used (used, expired, unknown) is one answer whatever is wrong, and opening it uses nothing. Read-only.
 
 |  |  |
 | --- | --- |
@@ -36,7 +36,13 @@ A form by its address, as the caller may answer it now: its version, title, ques
 | `title` | string or null | yes |   |   |
 | `questions` | object | yes |   | The questions, in the platform's question schema, in order |
 | `questions.items` | array of map of any | yes |   |   |
+| `intro` | string or null | yes |   | A line under the title |
+| `picture` | object or null | yes |   | The form's picture, a media id to ask the media route for, with its words |
+| `picture.id` | string | yes |   |   |
+| `picture.alt` | string | yes |   |   |
+| `sendLabel` | string or null | yes |   | The send button's words; null for Send |
 | `thanks` | string or null | yes |   | The words to show once the answers are sent |
+| `nextStep` | boolean | yes |   | Once sent, offer what the page has to offer next (a free class), if it has one |
 | `anonymous` | boolean | yes |   | Nothing kept says who answered |
 | `turnstile` | boolean | yes |   | A Turnstile token must be sent with the answers |
 | `shown` | string or null | yes |   | Send back as `shown` with the answers |
@@ -115,7 +121,13 @@ The form a signed-in customer's own personal link is for (or a child's they are 
 | `title` | string or null | yes |   |   |
 | `questions` | object | yes |   | The questions, in the platform's question schema, in order |
 | `questions.items` | array of map of any | yes |   |   |
+| `intro` | string or null | yes |   | A line under the title |
+| `picture` | object or null | yes |   | The form's picture, a media id to ask the media route for, with its words |
+| `picture.id` | string | yes |   |   |
+| `picture.alt` | string | yes |   |   |
+| `sendLabel` | string or null | yes |   | The send button's words; null for Send |
 | `thanks` | string or null | yes |   | The words to show once the answers are sent |
+| `nextStep` | boolean | yes |   | Once sent, offer what the page has to offer next (a free class), if it has one |
 | `anonymous` | boolean | yes |   | Nothing kept says who answered |
 | `turnstile` | boolean | yes |   | A Turnstile token must be sent with the answers |
 | `shown` | string or null | yes |   | Send back as `shown` with the answers |

@@ -65,7 +65,7 @@ export const ALLOW = [
     "blocks/web-account/account.tsx",
     "packs/bookings/blocks/bookings-free-class/free-class.tsx",
     "packs/content/blocks/content-post/post-page.tsx",
-    "packs/forms/blocks/forms-form/form.tsx",
+    "packs/forms/blocks/forms-form/look.tsx",
     "packs/knowledge/blocks/knowledge-help-centre/help-centre.tsx",
     "packs/knowledge/blocks/knowledge-help-page/help-page.tsx",
     "packs/memberships/blocks/memberships-plans/plans.tsx",

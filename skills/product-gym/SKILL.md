@@ -730,6 +730,11 @@ it on, and a lawyer looks first: leave it off, and keep its warning wherever the
   days" is Bookings' "has stopped coming" (stage 173), not a list of its own.
 - "Feedback or a complaint" is a draft form. Opened, it shows in Account, and each answer is a task until done.
 - The free class page needs the site's Turnstile key, as every public form does.
+- The demo's "Ask us anything" form says "Send question" on its button, asks for offers by text with the offers
+  question (neither Yes nor No chosen at the start, and it must be answered), and has `nextStep` on. The gym's
+  site then offers a free class under the thank-you, and only when one can be had. "We'll text you back within a
+  day" is the gym's own promise, in the form's `intro` and `thanks`: never write it in a block. The demo's form
+  has no picture, as the demo loads no media.
 
 ## Where things live
 

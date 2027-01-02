@@ -10,6 +10,7 @@ const SCENES: Readonly<Record<string, readonly [string, string, string]>> = {
   med_market: ["#cfe3d4", "#7fae8c", "#3f6b4d"],
   med_hours: ["#f8e1d4", "#e2a07c", "#9c5537"],
   med_rye: ["#e8dcc8", "#a98a5e", "#5b4329"],
+  med_rack: ["#e7e2da", "#a8b3ac", "#4d5b57"],
   med_crumb: ["#fbf3e4", "#e4c48f", "#a8743b"],
 };
 

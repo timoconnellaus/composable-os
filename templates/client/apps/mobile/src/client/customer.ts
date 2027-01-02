@@ -981,7 +981,7 @@ export type Operations = {
     output: { id: string; token: string; expiresAt: string; hls: string; dash: string; iframe: string; poster: string; duration: (number) | (null); captions: { language: string; label: string }[] };
   };
   /**
-   * Whether the caller may be served one picture or downloadable file, and at what width: staff any live one; a customer or the public only one that a published record they may read shows in a part they may read. Anything else is not found, and so is a video (it plays with media.play). The media route (`/api/media/<id>`) streams it. Read-only.
+   * Whether the caller may be served one picture or downloadable file, and at what width: staff any live one; a customer or the public only one that a published record they may read shows in a part they may read, or a form they may answer now. Anything else is not found, and so is a video (it plays with media.play). The media route (`/api/media/<id>`) streams it. Read-only.
    */
   "media.serve": {
     kind: "query";

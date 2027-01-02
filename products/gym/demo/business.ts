@@ -678,15 +678,38 @@ export function websiteSteps(o: DemoOptions): DemoStep[] {
             title: "Ask us anything",
             kind: "enquiry",
             answeredBy: "public",
-            thanks: "Thanks, we will get back to you within a day.",
+            intro: "We'll text you back within a day.",
+            sendLabel: "Send question",
+            thanks: "We'll text you back within a day.",
+            nextStep: true,
             questions: {
               items: [
+                {
+                  kind: "choice",
+                  key: "about",
+                  label: "What's it about?",
+                  options: ["Classes", "Memberships", "Private coaching", "Something else"],
+                },
+                {
+                  kind: "text",
+                  key: "message",
+                  label: "Your question",
+                  long: true,
+                  required: true,
+                },
                 {
                   kind: "text",
                   key: "name",
                   label: "Your name",
                   required: true,
                   map: { to: "person", field: "name" },
+                },
+                {
+                  kind: "phone",
+                  key: "mobile",
+                  label: "Mobile",
+                  required: true,
+                  map: { to: "person", field: "phone" },
                 },
                 {
                   kind: "email",
@@ -696,12 +719,12 @@ export function websiteSteps(o: DemoOptions): DemoStep[] {
                   map: { to: "person", field: "email" },
                 },
                 {
-                  kind: "choice",
-                  key: "about",
-                  label: "About",
-                  options: ["Classes", "Memberships", "Private coaching", "Something else"],
+                  kind: "yesNo",
+                  key: "offers",
+                  label: "Want free trials and offers by text?",
+                  required: true,
+                  offers: true,
                 },
-                { kind: "text", key: "message", label: "Message", required: true },
               ],
             },
           },
@@ -731,24 +754,31 @@ export function websiteSteps(o: DemoOptions): DemoStep[] {
   return steps;
 }
 
-/** Answers to the enquiry form, entered by staff from phone calls and the desk. */
+/** Answers to the enquiry form, entered by staff from phone calls and the desk: none said yes to offers. */
 export function formAnswerSteps(o: DemoOptions, r: Random, list: Member[]): DemoStep[] {
   const asks = [
-    ["Classes", "Do you have anything for complete beginners on weekday evenings?"],
-    ["Memberships", "Can I pause my membership while I travel for three weeks?"],
-    ["Private coaching", "I'd like some one-on-one help with my first pull up."],
-    ["Classes", "Is the Saturday open gym suitable for teenagers?"],
-    ["Something else", "Do you sell gift cards?"],
-    ["Memberships", "What's the difference between three a week and unlimited?"],
+    ["Classes", "0491 570 006", "Do you have anything for complete beginners on weekday evenings?"],
+    ["Memberships", "0491 570 156", "Can I pause my membership while I travel for three weeks?"],
+    ["Private coaching", "0491 570 157", "I'd like some one-on-one help with my first pull up."],
+    ["Classes", "0491 570 158", "Is the Saturday open gym suitable for teenagers?"],
+    ["Something else", "0491 570 159", "Do you sell gift cards?"],
+    ["Memberships", "0491 570 110", "What's the difference between three a week and unlimited?"],
   ];
-  return asks.map(([about, message], i) => {
+  return asks.map(([about, mobile, message], i) => {
     const m = list[(i * 17 + 5) % list.length] as Member;
     return {
       key: `answer:${i}`,
       op: "x.forms.enter",
       input: {
         formId: ref("form:enquiry"),
-        answers: { name: `${m.given} ${m.family}`, email: m.email, about, message },
+        answers: {
+          about,
+          message,
+          name: `${m.given} ${m.family}`,
+          mobile,
+          email: m.email,
+          offers: false,
+        },
       },
       at: localInstant(addDays(o.anchor, -r.int(1, 18)), "14:00", o.timeZone),
       tolerate: ["refused"],

@@ -15068,6 +15068,16 @@
         "required": true,
         "type": "text"
       },
+      "intro": {
+        "description": "Shown before the questions, e.g. when you will reply.",
+        "label": "Line under the title",
+        "type": "text"
+      },
+      "picture": {
+        "description": "Shown with the title on your website. A form needs none.",
+        "label": "Picture",
+        "type": "image"
+      },
       "slug": {
         "description": "How a link or a QR code names the form. Made from the title. Changed after publishing, the old address still finds the form.",
         "label": "Address",
@@ -15704,6 +15714,16 @@
         "label": "Thank-you words",
         "type": "longText"
       },
+      "sendLabel": {
+        "description": "On the button that sends the answers. Left empty, it says Send.",
+        "label": "Button words",
+        "type": "text"
+      },
+      "nextStep": {
+        "description": "Under the thank-you words, your website offers what comes next, such as a free class. Nothing shows when you have none to offer.",
+        "label": "Offer something next",
+        "type": "boolean"
+      },
       "answeredBy": {
         "default": "public",
         "description": "Read from the version published: a change counts once it is published.",
@@ -15842,8 +15862,12 @@
     "publishable": {
       "content": [
         "title",
+        "intro",
+        "picture",
         "questions",
+        "sendLabel",
         "thanks",
+        "nextStep",
         "answeredBy",
         "anonymous",
         "destination"

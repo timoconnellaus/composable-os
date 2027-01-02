@@ -9,7 +9,8 @@
 // words beside each question. A member in the app is signed in, so the host asks no spam check of
 // them; for a visitor on a public form, the app passes its Turnstile widget (`Turnstile`, in a web
 // view), and the host's token of when the form was shown travels with the send. What a person
-// types stays in this screen's state and nowhere else.
+// types stays in this screen's state and nowhere else. No pack has an app block for what comes next
+// yet, so `next` is the app's to fill.
 import {
   askedYesOrNo,
   asksForName,
@@ -24,9 +25,11 @@ import {
   ratingValues,
   refusalOf,
 } from "@composable-os/pack-forms/client";
-import { type ComponentType, useState } from "react";
-import { Pressable, StyleSheet, View } from "react-native";
+import { Check } from "lucide-react-native";
+import { type ComponentType, type ReactNode, useState } from "react";
+import { Image, Pressable, StyleSheet, View } from "react-native";
 import { Button } from "../native-base/button.tsx";
+import { DoneMark } from "../native-base/done-mark.tsx";
 import { Field, fieldLabel, OPTIONAL } from "../native-base/field.tsx";
 import { PageSkeleton } from "../native-base/page-skeleton.tsx";
 import { Screen } from "../native-base/screen.tsx";
@@ -69,6 +72,47 @@ function Choice({
     >
       <View style={[styles.mark, several ? null : styles.round, checked ? styles.markOn : null]} />
       <Text style={styles.optionLabel}>{label}</Text>
+    </Pressable>
+  );
+}
+
+/**
+ * An option as a rounded button that turns dark with a tick, or (`half`) one side of Yes and No,
+ * joined in one control.
+ */
+function Chip({
+  label,
+  checked,
+  several,
+  invalid,
+  half,
+  onPress,
+}: {
+  label: string;
+  checked: boolean;
+  several: boolean;
+  invalid: boolean;
+  half?: "left" | "right" | undefined;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      accessibilityRole={several ? "checkbox" : "radio"}
+      aria-checked={checked}
+      accessibilityLabel={label}
+      onPress={onPress}
+      style={[
+        styles.chip,
+        half ? styles.half : null,
+        half === "left" ? styles.left : half === "right" ? styles.right : null,
+        invalid ? styles.invalid : null,
+        checked ? styles.chipOn : null,
+      ]}
+    >
+      {checked && !half ? (
+        <Check size={16} strokeWidth={2.5} color={theme.color.background} />
+      ) : null}
+      <Text style={[styles.optionLabel, checked ? styles.chipOnLabel : null]}>{label}</Text>
     </Pressable>
   );
 }
@@ -140,31 +184,59 @@ export function NativeQuestion({
     const several = item.kind === "choice" && item.multiple === true;
     const chosen = (v: string | number | boolean) =>
       several ? Array.isArray(value) && value.includes(v as string) : value === v;
+    const pick = (v: string | number | boolean) => {
+      if (!several) return onChange(v);
+      const now = Array.isArray(value) ? value : [];
+      onChange(now.includes(v as string) ? now.filter((x) => x !== v) : [...now, v as string]);
+    };
+    if (item.kind === "yesNo" || item.kind === "consent") {
+      const words = item.kind === "consent" ? item.words : item.label;
+      return (
+        <View style={styles.question} accessibilityRole="radiogroup" accessibilityLabel={words}>
+          <View style={styles.beside}>
+            <Text style={[styles.label, styles.fill]}>
+              {words}
+              {required}
+            </Text>
+            <View style={styles.halves}>
+              {options.map((option, i) => (
+                <Chip
+                  key={option.label}
+                  label={option.label}
+                  checked={chosen(option.value)}
+                  several={false}
+                  invalid={Boolean(error)}
+                  half={i ? "right" : "left"}
+                  onPress={() => pick(option.value)}
+                />
+              ))}
+            </View>
+          </View>
+          {notes}
+        </View>
+      );
+    }
+    const Drawn = item.kind === "choice" ? Chip : Choice;
     return (
       <View
         style={styles.question}
         accessibilityRole={several ? undefined : "radiogroup"}
-        accessibilityLabel={item.kind === "consent" ? item.words : item.label}
+        accessibilityLabel={item.label}
       >
         <Text style={styles.label}>
-          {item.kind === "consent" ? item.words : item.label}
+          {item.label}
           {required}
         </Text>
         {notes}
-        <View style={item.kind === "choice" ? styles.list : styles.row}>
+        <View style={styles.row}>
           {options.map((option) => (
-            <Choice
+            <Drawn
               key={String(option.value)}
               label={option.label}
               checked={chosen(option.value)}
               several={several}
               invalid={Boolean(error)}
-              onPress={() => {
-                if (!several) return onChange(option.value);
-                const now = Array.isArray(value) ? value : [];
-                const v = option.value as string;
-                onChange(now.includes(v) ? now.filter((x) => x !== v) : [...now, v]);
-              }}
+              onPress={() => pick(option.value)}
             />
           ))}
         </View>
@@ -177,34 +249,43 @@ export function NativeQuestion({
     const max = item.kind === "text" ? (item.max ?? 200) : 200;
     return (
       <View style={styles.question}>
-        <Text style={styles.label}>
-          {item.label}
-          {required}
-        </Text>
+        {/* "Your name" over First name and Last name says nothing more: it is heard, not drawn. */}
+        {/^(?:your |full )?name$/i.test(item.label.trim()) && item.required ? null : (
+          <Text style={styles.label}>
+            {item.label}
+            {required}
+          </Text>
+        )}
         {item.help ? <Text tone="muted">{item.help}</Text> : null}
-        <Field
-          label="First name"
-          // Heard with the question: its words are drawn apart from the boxes.
-          accessibilityLabel={fieldLabel(`${item.label}, First name`, need, error)}
-          {...(item.required
-            ? { need: "required" as const, missing: error ?? "" }
-            : { need: undefined })}
-          error={error ?? null}
-          value={firstName}
-          autoComplete="given-name"
-          autoCapitalize="words"
-          maxLength={max}
-          onChangeText={(v) => onChange([v, lastName])}
-        />
-        <Field
-          label="Last name"
-          {...(item.required ? { need: "optional" as const } : {})}
-          value={lastName}
-          autoComplete="family-name"
-          autoCapitalize="words"
-          maxLength={max}
-          onChangeText={(v) => onChange([firstName, v])}
-        />
+        <View style={styles.names}>
+          <View style={styles.fill}>
+            <Field
+              label="First name"
+              // Heard with the question: its words are drawn apart from the boxes.
+              accessibilityLabel={fieldLabel(`${item.label}, First name`, need, error)}
+              {...(item.required
+                ? { need: "required" as const, missing: error ?? "" }
+                : { need: undefined })}
+              error={error ?? null}
+              value={firstName}
+              autoComplete="given-name"
+              autoCapitalize="words"
+              maxLength={max}
+              onChangeText={(v) => onChange([v, lastName])}
+            />
+          </View>
+          <View style={styles.fill}>
+            <Field
+              label="Last name"
+              {...(item.required ? { need: "optional" as const } : {})}
+              value={lastName}
+              autoComplete="family-name"
+              autoCapitalize="words"
+              maxLength={max}
+              onChangeText={(v) => onChange([firstName, v])}
+            />
+          </View>
+        </View>
       </View>
     );
   }
@@ -291,14 +372,22 @@ export function NativeFormFields({
         Turnstile ? (
           <Turnstile
             key={filler.refused}
-            onToken={(next) => setCheck({ at: filler.refused, token: next })}
+            onToken={(next) =>
+              // The same token told again changes nothing: a widget may tell it on every draw.
+              setCheck((now) =>
+                now?.at === filler.refused && now.token === next
+                  ? now
+                  : { at: filler.refused, token: next },
+              )
+            }
           />
         ) : (
           <Text tone="muted">This form cannot be sent from the app just now.</Text>
         )
       ) : null}
       <Button
-        label="Send"
+        label={form.sendLabel ?? "Send"}
+        size="large"
         busy={filler.status === "sending"}
         disabled={form.turnstile && !Turnstile}
         onPress={() => {
@@ -309,28 +398,88 @@ export function NativeFormFields({
   );
 }
 
+/** What the app gives the form beside its hooks. */
+export interface NativeFormLook {
+  /** Where the form's picture is served from. Without it the form is drawn with none. */
+  mediaUrl?: (id: string, width: number) => string;
+  /**
+   * What the app offers once the answers are sent, for a form the business turned it on for
+   * (`nextStep`): another pack's block with its own hooks. It draws nothing with nothing to offer.
+   */
+  next?: (given: { picture: string | null }) => ReactNode;
+}
+
+/**
+ * The thank-you: by the name just typed, in the business's own words, with the mobile and the
+ * question as typed. When they will hear back is the business's to promise, so only its words say.
+ */
+function Thanks({ form, sent }: { form: OpenedForm; sent: Filler["sent"] }) {
+  return (
+    <View accessibilityLiveRegion="polite" style={styles.body}>
+      <DoneMark />
+      <Text accessibilityRole="header" size="title" weight="semibold">
+        {sent?.firstName ? `Thanks, ${sent.firstName}` : "Thanks"}
+      </Text>
+      <Text>{form.thanks ?? "Your answers were sent."}</Text>
+      {sent?.phone ? (
+        <Text>
+          {sent.phone.label}: <Text weight="semibold">{sent.phone.value}</Text>
+        </Text>
+      ) : null}
+      {sent?.message ? (
+        <View
+          accessible
+          accessibilityLabel={`${sent.message.label}: ${sent.message.value}`}
+          style={styles.bubble}
+        >
+          <Text>{sent.message.value}</Text>
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
 function Opened({
   form,
   filler,
   Turnstile,
   onDone,
+  mediaUrl,
+  next,
 }: {
   form: OpenedForm;
   filler: Filler;
   Turnstile?: NativeTurnstile | undefined;
   onDone?: (() => void) | undefined;
-}) {
-  const sent = filler.status === "sent";
-  return (
-    <Screen title={form.title ?? "Form"}>
-      {sent ? (
+} & NativeFormLook) {
+  const [broken, setBroken] = useState(false);
+  const picture = form.picture && mediaUrl && !broken ? mediaUrl(form.picture.id, 1200) : null;
+  if (filler.status === "sent") {
+    return (
+      <Screen>
         <View style={styles.body}>
-          <Text accessibilityLiveRegion="polite">{filler.thanks}</Text>
+          <Thanks form={form} sent={filler.sent} />
+          {form.nextStep ? next?.({ picture }) : null}
           {onDone ? <Button label="Done" onPress={onDone} /> : null}
         </View>
-      ) : (
-        <NativeFormFields form={form} filler={filler} Turnstile={Turnstile} />
-      )}
+      </Screen>
+    );
+  }
+  return (
+    <Screen title={form.title ?? "Form"}>
+      {form.intro ? <Text>{form.intro}</Text> : null}
+      {picture ? (
+        <Image
+          source={{ uri: picture }}
+          style={styles.picture}
+          accessibilityIgnoresInvertColors
+          {...(form.picture?.alt
+            ? { accessibilityLabel: form.picture.alt }
+            : { accessible: false })}
+          onError={() => setBroken(true)}
+        />
+      ) : null}
+      <NativeFormFields form={form} filler={filler} Turnstile={Turnstile} />
     </Screen>
   );
 }
@@ -363,16 +512,19 @@ export function FormScreen({
   slug,
   Turnstile,
   onDone,
+  ...look
 }: {
   forms: Pick<FormsHooks, "useForm" | "useAnswer">;
   slug: string;
   Turnstile?: NativeTurnstile;
   onDone?: () => void;
-}) {
+} & NativeFormLook) {
   const opened = forms.useForm({ slug });
-  const filler = forms.useAnswer(opened.data, { via: "app" });
+  const filler = forms.useAnswer(opened.data, { via: "app", reopen: opened.refetch });
   if (!opened.data) return <NotOpen error={opened.error} link={false} />;
-  return <Opened form={opened.data} filler={filler} Turnstile={Turnstile} onDone={onDone} />;
+  return (
+    <Opened form={opened.data} filler={filler} Turnstile={Turnstile} onDone={onDone} {...look} />
+  );
 }
 
 /**
@@ -383,15 +535,16 @@ export function LinkedFormScreen({
   forms,
   linkId,
   onDone,
+  ...look
 }: {
   forms: Pick<FormsHooks, "useLinkedForm" | "useAnswerLinked">;
   linkId: string;
   onDone?: () => void;
-}) {
+} & Omit<NativeFormLook, "next">) {
   const opened = forms.useLinkedForm(linkId);
-  const filler = forms.useAnswerLinked(opened.data, linkId);
+  const filler = forms.useAnswerLinked(opened.data, linkId, opened.refetch);
   if (!opened.data) return <NotOpen error={opened.error} link />;
-  return <Opened form={opened.data} filler={filler} onDone={onDone} />;
+  return <Opened form={opened.data} filler={filler} onDone={onDone} {...look} />;
 }
 
 const styles = StyleSheet.create({
@@ -409,7 +562,41 @@ const styles = StyleSheet.create({
     color: theme.color.text,
     fontFamily: theme.font.family,
   },
-  list: { gap: theme.space.xs },
+  fill: { flex: 1, minWidth: 0 },
+  names: { flexDirection: "row", gap: theme.space.sm, alignItems: "flex-start" },
+  beside: { flexDirection: "row", alignItems: "center", gap: theme.space.md },
+  halves: { flexDirection: "row" },
+  chip: {
+    minHeight: 44,
+    maxWidth: "100%",
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingHorizontal: theme.space.md,
+    paddingVertical: theme.space.xs,
+    borderWidth: 1,
+    borderColor: theme.color.border,
+    borderRadius: 22,
+  },
+  chipOn: { borderColor: theme.color.text, backgroundColor: theme.color.text },
+  chipOnLabel: { color: theme.color.background },
+  half: { minWidth: 56, justifyContent: "center", borderRadius: 0 },
+  left: { borderTopLeftRadius: theme.radius, borderBottomLeftRadius: theme.radius },
+  right: {
+    marginLeft: -1,
+    borderTopRightRadius: theme.radius,
+    borderBottomRightRadius: theme.radius,
+  },
+  picture: { width: "100%", height: 160, borderRadius: 12, backgroundColor: theme.color.surface },
+  bubble: {
+    alignSelf: "flex-end",
+    maxWidth: "85%",
+    paddingHorizontal: theme.space.md,
+    paddingVertical: theme.space.sm + 4,
+    borderRadius: 16,
+    borderBottomRightRadius: 4,
+    backgroundColor: theme.color.surface,
+  },
   row: { flexDirection: "row", flexWrap: "wrap", gap: theme.space.xs },
   option: {
     minHeight: 44,

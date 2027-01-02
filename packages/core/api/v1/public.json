@@ -3501,7 +3501,7 @@
     },
     {
       "name": "media.serve",
-      "description": "Whether the caller may be served one picture or downloadable file, and at what width: staff any live one; a customer or the public only one that a published record they may read shows in a part they may read. Anything else is not found, and so is a video (it plays with media.play). The media route (`/api/media/<id>`) streams it. Read-only.",
+      "description": "Whether the caller may be served one picture or downloadable file, and at what width: staff any live one; a customer or the public only one that a published record they may read shows in a part they may read, or a form they may answer now. Anything else is not found, and so is a video (it plays with media.play). The media route (`/api/media/<id>`) streams it. Read-only.",
       "risk": "read",
       "audiences": ["public"],
       "kind": "query",
@@ -12953,7 +12953,7 @@
     },
     {
       "name": "x.forms.form",
-      "description": "A form by its address, as the caller may answer it now: its version, title, questions and thank-you words, whether it is anonymous, whether a Turnstile token is needed, and the host's token of when it was shown (send it back with the answers). A form that is not open to the caller now (a draft, closed, not published, out of its dates, for signed-in customers only, or no such address) is not found, the same answer whatever the reason. Or open the form a personal link is for: `link`, the token from its email (no sign-in needed; a signed-in customer's own link from Needs your attention is `linkedForm`). A link that cannot be used (used, expired, unknown) is one answer whatever is wrong, and opening it uses nothing. Read-only. (Extension tool from Forms 0.1.0.)",
+      "description": "A form by its address, as the caller may answer it now: its version, title, line, picture, questions, button and thank-you words, whether it is anonymous, whether a Turnstile token is needed, and the host's token of when it was shown (send it back with the answers). A form that is not open to the caller now (a draft, closed, not published, out of its dates, for signed-in customers only, or no such address) is not found, the same answer whatever the reason. Or open the form a personal link is for: `link`, the token from its email (no sign-in needed; a signed-in customer's own link from Needs your attention is `linkedForm`). A link that cannot be used (used, expired, unknown) is one answer whatever is wrong, and opening it uses nothing. Read-only. (Extension tool from Forms 0.1.0.)",
       "risk": "read",
       "audiences": ["public"],
       "kind": "query",
@@ -13007,9 +13007,42 @@
             "additionalProperties": false,
             "description": "The questions, in the platform's question schema, in order"
           },
+          "intro": {
+            "description": "A line under the title",
+            "type": ["string", "null"]
+          },
+          "picture": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "alt": {
+                    "type": "string"
+                  }
+                },
+                "required": ["id", "alt"],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The form's picture, a media id to ask the media route for, with its words"
+          },
+          "sendLabel": {
+            "description": "The send button's words; null for Send",
+            "type": ["string", "null"]
+          },
           "thanks": {
             "description": "The words to show once the answers are sent",
             "type": ["string", "null"]
+          },
+          "nextStep": {
+            "type": "boolean",
+            "description": "Once sent, offer what the page has to offer next (a free class), if it has one"
           },
           "anonymous": {
             "type": "boolean",
@@ -13029,7 +13062,11 @@
           "version",
           "title",
           "questions",
+          "intro",
+          "picture",
+          "sendLabel",
           "thanks",
+          "nextStep",
           "anonymous",
           "turnstile",
           "shown"

@@ -4771,7 +4771,8 @@ A form drawn as a plain web page by the host, that works with no JavaScript: a f
 host's address and, forwarded over the binding, on the business's own site. A personal link's page
 sends no referrer, loads nothing from anywhere else and takes the token out of the address bar.
 The **form block** (`forms-form`, `forms-native-form`) is the same form in a client app's own
-screens.
+screens, with the form's picture. Where the form says so (`nextStep`), the app's page may draw
+another pack's block under the thank-you (the block's `next`).
 _Avoid_: hosted form (an outside service's), landing page, form embed (framing is a later step)
 
 **Submission** (stage 29, the Forms pack)

@@ -193,6 +193,155 @@ test("a visitor fills in a form on the business's website (the form block)", asy
   await guest.context().close();
 });
 
+const PICTURE = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
+  "base64",
+);
+
+/** The gym's question form: its picture, its line, its own words on the button and after it. */
+const question = {
+  intro: "We'll text you back within a day.",
+  sendLabel: "Send question",
+  thanks: "We'll text you back within a day.",
+  nextStep: true,
+  answeredBy: "public",
+  questions: {
+    items: [
+      { kind: "choice", key: "about", label: "What's it about?", options: ["Classes", "Parking"] },
+      { kind: "text", key: "message", label: "Your question", long: true, required: true },
+      {
+        kind: "text",
+        key: "name",
+        label: "Your name",
+        required: true,
+        map: { to: "person", field: "name" },
+      },
+      {
+        kind: "phone",
+        key: "mobile",
+        label: "Mobile",
+        required: true,
+        map: { to: "person", field: "phone" },
+      },
+      {
+        kind: "email",
+        key: "email",
+        label: "Email",
+        required: true,
+        map: { to: "person", field: "email" },
+      },
+      {
+        kind: "yesNo",
+        key: "offers",
+        label: "Want free trials and offers by text?",
+        required: true,
+        offers: true,
+      },
+    ],
+  },
+};
+
+test("a visitor asks the gym a question and is offered a free class", async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  await page.request.post("/api/v1/op/extension.install", {
+    data: { id: "bookings", shipped: true },
+    headers: { "idempotency-key": crypto.randomUUID() },
+  });
+  const uploaded = await page.request.post("/api/media?name=rack.png&alt=The+racks", {
+    data: PICTURE,
+    headers: { origin: new URL(baseURL ?? "").origin, "content-type": "image/png" },
+  });
+  expect(uploaded.ok(), await uploaded.text()).toBe(true);
+  const media = ((await uploaded.json()) as { data: { id: string } }).data.id;
+  const form = await publishedForm(page, {
+    ...question,
+    picture: { media, alt: "The racks" },
+  });
+  const classType = await staffOp<{ id: string }>(page, "record.create", {
+    object: "bookings.classtype",
+    values: { name: unique("Strength ") },
+  });
+  const startsAt = Date.now() + 26 * 3_600_000;
+  await staffOp(page, "record.create", {
+    object: "bookings.class",
+    values: {
+      classType: classType.id,
+      startsAt: new Date(startsAt).toISOString(),
+      endsAt: new Date(startsAt + 3_600_000).toISOString(),
+      timezone: "UTC",
+      places: 6,
+    },
+  });
+  const free = (freeClass: string) =>
+    staffOp(page, "extensionSettings.update", { extension: "bookings", values: { freeClass } });
+  await free("all");
+  try {
+    const guest = await visitor(browser, baseURL);
+    const props = JSON.stringify({
+      slug: form.slug,
+      business: "Fernbank Movement",
+      Turnstile: "test",
+      packs: ["bookings"],
+      next: {
+        block: "bookings-free-class",
+        component: "FreeClassOffer",
+        props: { url: "/free-class" },
+      },
+    });
+    await guest.goto(
+      `/blocks?block=forms-form&component=FormBlock&props=${encodeURIComponent(props)}`,
+    );
+    await expect(guest.getByRole("heading", { level: 1, name: form.title })).toBeVisible();
+    const shownAt = Date.now();
+    await expect(guest.getByText("Fernbank Movement")).toBeVisible();
+    await expect(guest.getByText("We'll text you back within a day.")).toBeVisible();
+    // The gym's picture reaches somebody with no account, through the form that is open.
+    const picture = guest.getByRole("img", { name: "The racks" });
+    await expect
+      .poll(() => picture.evaluate((img: HTMLImageElement) => img.naturalWidth))
+      .toBeGreaterThan(0);
+
+    await guest.getByRole("radio", { name: "Classes" }).check();
+    await guest.getByLabel("Your question").fill("Do you have classes for beginners?");
+    await guest.getByLabel("First name").fill("Ella");
+    await guest.getByLabel(/^Last name/).fill("Novak");
+    await guest.getByLabel("Mobile").fill("0491 570 006");
+    await guest.getByLabel("Email").fill(`${unique("ella")}@visitors.test`.toLowerCase());
+    // Offers by text start with neither chosen; left so, nothing is sent and nothing typed is lost.
+    const offers = guest.getByRole("group", { name: /^Want free trials/ });
+    await expect(offers.getByRole("radio", { checked: true })).toHaveCount(0);
+    await afterFillTime(shownAt);
+    await guest.getByRole("button", { name: "Send question" }).click();
+    await expect(guest.getByRole("alert")).toContainText("Choose Yes or No");
+    expect(await submissions(page, form.id)).toEqual([]);
+    await expect(guest.getByLabel("Your question")).toHaveValue(
+      "Do you have classes for beginners?",
+    );
+
+    await offers.getByRole("radio", { name: "No" }).check();
+    await guest.getByRole("button", { name: "Send question" }).click();
+    await expect(guest.getByRole("heading", { level: 1, name: "Thanks, Ella" })).toBeVisible();
+    const sent = guest.getByRole("status");
+    await expect(sent).toContainText("We'll text you back within a day.");
+    await expect(sent).toContainText("0491 570 006");
+    await expect(sent).toContainText("Do you have classes for beginners?");
+    await expect(guest.getByRole("link", { name: "Pick a free class" })).toHaveAttribute(
+      "href",
+      "/free-class",
+    );
+    await expect(guest.getByText("Your first one is free. No card needed.")).toBeVisible();
+    const [kept, ...more] = await submissions(page, form.id);
+    expect(more).toEqual([]);
+    expect(kept?.values).toMatchObject({ via: "site" });
+    await guest.context().close();
+  } finally {
+    await free("off");
+  }
+});
+
 /**
  * A personal link for `personId` to `formId`, and its token, as routine mail makes one when the
  * email that carries it goes (ADR 0723; Bookings' feedback after a class is its first sender).

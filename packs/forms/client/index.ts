@@ -13,7 +13,7 @@
 //
 // What a person types is kept in the screen's own state while they fill the form, and nowhere
 // else: never in a URL, browser storage or a log, and the send is forgotten by the app's cache
-// once it is over (`forgetAfter`).
+// once it is over (`forgetAfter`). Once sent, only what the thank-you says back to them is held.
 import {
   type ClientHolding,
   forgetAfter,
@@ -264,8 +264,10 @@ export function issueWords(issue: AnswerIssue, item: QuestionItem | undefined): 
   switch (issue.fault as AnswerIssue["fault"] | "consent") {
     case "required":
       if (item?.kind === "consent") return "Tick this box to send the form";
-      if (item?.kind === "choice" || item?.kind === "rating" || item?.kind === "yesNo")
-        return "Choose an answer";
+      if (item?.kind === "yesNo") return "Choose Yes or No";
+      if (item?.kind === "choice" || item?.kind === "rating") return "Choose an answer";
+      if (item?.kind === "phone") return "Add a phone number";
+      if (item?.kind === "email") return "Add an email address";
       if (item && asksForName(item)) return "Add a first name";
       return "Answer this question";
     case "type":
@@ -445,7 +447,7 @@ export type UseQuery = <T>(options: {
   staleTime?: number;
   refetchOnWindowFocus?: boolean;
   refetchOnReconnect?: boolean;
-}) => { data: T | undefined; isPending: boolean; error: unknown };
+}) => { data: T | undefined; isPending: boolean; error: unknown; refetch?: () => unknown };
 
 /**
  * How a form is kept once opened: never refetched while it is on the screen. A refetch would
@@ -495,11 +497,52 @@ export function createFormsHooks<C extends ClientHolding>(react: React, client: 
   return packHooks(client, FORMS_HOOKS_CALL, (api: FormsClient) => allFormsHooks(react, api));
 }
 
-/** One form's state while it is filled: the draft, what is shown, the faults and the send. */
+/**
+ * What the thank-you may say back to the person, from what they typed here and nowhere else (never
+ * looked up). Each is null when it was not typed, and the whole is null on an anonymous form.
+ */
+export interface SentWords {
+  firstName: string | null;
+  /** The mobile they gave, under its question's words. */
+  phone: { label: string; value: string } | null;
+  /** What they wrote: the first long answer. */
+  message: { label: string; value: string } | null;
+}
+
+/** What `SentWords` says of the answers just sent. */
+export function sentWords(
+  form: Pick<OpenedForm, "questions" | "anonymous">,
+  draft: Draft,
+): SentWords | null {
+  if (form.anonymous) return null;
+  const typed = shownItems(formQuestions(form), draft).filter(isAsked);
+  const name = typed.find(asksForName);
+  const said = (pick: (item: AskedItem) => boolean) => {
+    for (const item of typed) {
+      const value = pick(item) ? answerOf(item, draft[item.key]) : undefined;
+      if (typeof value === "string" && item.kind !== "consent") return { label: item.label, value };
+    }
+    return null;
+  };
+  return {
+    firstName: (name && nameParts(draft[name.key]).firstName.trim()) || null,
+    phone: said((item) => item.kind === "phone"),
+    message: said((item) => item.kind === "text" && item.long === true),
+  };
+}
+
+/** How long a form opened again stays on the screen before its answers go (see `useFiller`). */
+const SETTLE_MS = 3_500;
+
+/**
+ * One form's state while it is filled: the draft, what is shown, the faults and the send. `reopen`
+ * opens the form again in its place when the host says it changed, so nothing typed is lost.
+ */
 function useFiller(
   react: React,
   form: OpenedForm | undefined,
   send: (answers: Record<string, unknown>, checks: SendChecks) => Promise<unknown>,
+  reopen?: (() => unknown) | undefined,
 ) {
   const { useState } = react;
   const [draft, setDraft] = useState<Draft>({});
@@ -507,6 +550,8 @@ function useFiller(
   const [problem, setProblem] = useState<Refusal | null>(null);
   const [status, setStatus] = useState<FillStatus>("filling");
   const [refused, setRefused] = useState(0);
+  const [sent, setSent] = useState<SentWords | null>(null);
+  const [reopenedAt, setReopenedAt] = useState(0);
   const questions = form ? formQuestions(form) : { items: [] };
   return {
     draft,
@@ -526,6 +571,8 @@ function useFiller(
     refused,
     /** The words to show once sent: the form's own thank-you, or a plain one. */
     thanks: form?.thanks ?? "Thank you. Your answers were sent.",
+    /** What the thank-you may say back to them, once sent: never on an anonymous form. */
+    sent,
     set(key: string, value: DraftValue) {
       setDraft((previous) => ({ ...previous, [key]: value }));
       // A fault goes once the person changes that answer.
@@ -555,16 +602,35 @@ function useFiller(
       setErrors({});
       setStatus("sending");
       try {
+        // The host drops what comes within three seconds of a form being shown as a bot's, and a
+        // form just opened again is shown anew: the send waits rather than being lost.
+        const wait = reopenedAt + SETTLE_MS - Date.now();
+        if (reopenedAt && wait > 0) await new Promise<void>((done) => setTimeout(done, wait));
         await send(checked.answers, checks);
         setStatus("sent");
-        // Sent: nothing the person typed is kept on the screen any more.
+        // Sent: of what the person typed, only what the thank-you says back to them is kept, here
+        // and until they leave the page.
+        setSent(sentWords(form, draft));
         setDraft({});
         return true;
       } catch (error) {
         const refusal = refusalOf(error, questions);
         setRefused((n) => n + 1);
         if (refusal.kind === "answers") setErrors(refusal.byKey);
-        setProblem(refusal);
+        if (refusal.kind === "reload" && reopen) {
+          // Opened again in its place, with what they typed still in it.
+          const again = rec(await reopen());
+          setReopenedAt(Date.now());
+          setProblem(
+            again?.error
+              ? refusalOf(again.error)
+              : {
+                  kind: "reload",
+                  message:
+                    "Here is the latest version of the form. Check your answers and send them again.",
+                },
+          );
+        } else setProblem(refusal);
         setStatus("filling");
         return false;
       }
@@ -598,11 +664,14 @@ function allFormsHooks(react: React, api: FormsClient) {
     },
     /**
      * Filling in a form `useForm` opened, and sending it: on the business's website (`site`) or
-     * its app (`app`), or by a personal link's token (`link`).
+     * its app (`app`), or by a personal link's token (`link`). `reopen`: `useForm`'s `refetch`.
      */
-    useAnswer(form: OpenedForm | undefined, way: { via: Via; link?: string | null }) {
+    useAnswer(
+      form: OpenedForm | undefined,
+      way: { via: Via; link?: string | null; reopen?: (() => unknown) | undefined },
+    ) {
       const submitting = useMutation({ ...api.mutation("x.forms.submit"), gcTime: 0 });
-      return useFiller(react, form, (answers, checks) => {
+      const sendIt = (answers: Record<string, unknown>, checks: SendChecks) => {
         if (!form) throw new Error("No form to send");
         const input: SubmitInput = {
           id: form.id,
@@ -614,12 +683,17 @@ function allFormsHooks(react: React, api: FormsClient) {
           ...(checks.honeypot ? { honeypot: checks.honeypot } : {}),
         };
         return forgetAfter(submitting, input);
-      });
+      };
+      return useFiller(react, form, sendIt, way.reopen);
     },
     /** Filling in and sending the form of a signed-in member's own personal link, by its id. */
-    useAnswerLinked(form: OpenedForm | undefined, linkId: string | null) {
+    useAnswerLinked(
+      form: OpenedForm | undefined,
+      linkId: string | null,
+      reopen?: (() => unknown) | undefined,
+    ) {
       const submitting = useMutation({ ...api.mutation("x.forms.submitLinked"), gcTime: 0 });
-      return useFiller(react, form, (answers, checks) => {
+      const sendIt = (answers: Record<string, unknown>, checks: SendChecks) => {
         if (!form || !linkId) throw new Error("No form to send");
         return forgetAfter(submitting, {
           linkId,
@@ -628,7 +702,8 @@ function allFormsHooks(react: React, api: FormsClient) {
           answers,
           ...(checks.honeypot ? { honeypot: checks.honeypot } : {}),
         });
-      });
+      };
+      return useFiller(react, form, sendIt, reopen);
     },
   };
 }

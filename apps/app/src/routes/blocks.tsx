@@ -10,6 +10,9 @@
 // (Jobs' schedule reads the roster through Rostering's).
 // `"Turnstile": "test"` is a stand-in for the app's Turnstile widget (Forms' blocks, stage 29)
 // that gives Cloudflare's test token at once, which the local runner's test secret accepts.
+// `"next": {"block": "…", "component": "…", "props": {…}}` is a block of another pack named in
+// `packs`, drawn where the block calls its `next` (what a form offers once it is sent), as a client
+// app's page composes the two.
 //
 // The blocks are read where they sit (`packs/<id>/blocks/<block>/`), their base-layer imports
 // joined to `blocks/` by pack-blocks-plugin.ts. A production build mounts nothing. Each pack's
@@ -278,6 +281,37 @@ async function openLinkedForm(linkId: string) {
   window.location.assign(`/blocks?block=${block}&component=LinkedFormBlock&props=${props}`);
 }
 
+/** What `next` in a block's props names: another pack's block, drawn in the block's own slot. */
+interface NextBlock {
+  block: string;
+  component: string;
+  props?: Record<string, unknown>;
+}
+
+/** Another pack's block in a slot, with the hooks the page gives and what the slot passes it. */
+function InSlot({
+  spec,
+  hooks,
+  given,
+}: {
+  spec: NextBlock;
+  hooks: Record<string, AnyHooks>;
+  given: Record<string, unknown>;
+}) {
+  const [Found, setFound] = useState<ComponentType<Record<string, unknown>> | null>(null);
+  const pack = spec.block.split("-")[0] ?? "";
+  useEffect(() => {
+    const paths = Object.keys(files).filter((p) =>
+      p.includes(`/packs/${pack}/blocks/${spec.block}/`),
+    );
+    void Promise.all(paths.map((p) => files[p]?.())).then((modules) => {
+      const found = modules.map((m) => m?.[spec.component]).find(Boolean);
+      if (found) setFound(() => found as ComponentType<Record<string, unknown>>);
+    });
+  }, [pack, spec.block, spec.component]);
+  return Found ? <Found {...{ [pack]: hooks[pack] }} {...given} {...spec.props} /> : null;
+}
+
 /** The account shell with the packs' sections the host lists for the signed-in customer. */
 function WithPackSections({
   account,
@@ -354,7 +388,15 @@ function BlocksPage() {
   const { packs: _packs, ...extra } = props ? (JSON.parse(props) as Record<string, unknown>) : {};
   if (extra.signIn === "customer") extra.signIn = customerSignIn;
   if (extra.Turnstile === "test") extra.Turnstile = TestTurnstile;
+  if (extra.next) {
+    const spec = extra.next as NextBlock;
+    extra.next = (slot: Record<string, unknown>) => (
+      <InSlot spec={spec} hooks={more} given={slot} />
+    );
+  }
   const given = {
+    // The host's own media route, as a client app's serves a published picture.
+    mediaUrl: (id: string, width: number) => `/api/media/${id}?w=${width}`,
     ...(base ? { account } : { [pack]: hooks }),
     ...more,
     agreements,

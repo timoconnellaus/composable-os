@@ -44,8 +44,10 @@ import { Checkbox } from "../ui-checkbox/checkbox.tsx";
 import { FieldError, FieldLabel, OPTIONAL } from "../ui-field/field.tsx";
 import { Input } from "../ui-input/input.tsx";
 import { PageSkeleton } from "../ui-page-skeleton/page-skeleton.tsx";
-import { RadioGroup, RadioGroupItem } from "../ui-radio-group/radio-group.tsx";
+import { RadioGroupItem } from "../ui-radio-group/radio-group.tsx";
 import { Textarea } from "../ui-textarea/textarea.tsx";
+import { Chips, OneOf, type Option, YesOrNo } from "./choices.tsx";
+import { type MediaUrl, Page, Thanks } from "./look.tsx";
 
 /**
  * The app's Turnstile widget (for example `@marsidev/react-turnstile` with the site key of the
@@ -182,67 +184,72 @@ export function Question({
     item.kind === "yesNo" ||
     item.kind === "consent"
   ) {
-    const options =
-      item.kind === "choice"
-        ? item.options.map((o) => ({ value: o as string | number | boolean, label: o }))
-        : item.kind === "rating"
-          ? ratingValues(item).map((n) => ({ value: n, label: ratingLabel(item, n) }))
-          : [
-              { value: true, label: "Yes" },
-              { value: false, label: "No" },
-            ];
-    const several = item.kind === "choice" && item.multiple;
-    const chosen = (v: string | number | boolean) =>
+    const several = item.kind === "choice" && item.multiple === true;
+    const chosen = (v: Option["value"]) =>
       several ? Array.isArray(value) && value.includes(v as string) : value === v;
-    const pick = (v: string | number | boolean, on: boolean) => {
+    const pick = (v: Option["value"], on: boolean) => {
       if (!several) return onChange(v);
       const now = Array.isArray(value) ? value : [];
       onChange(on ? [...now, v as string] : now.filter((x) => x !== v));
     };
-    const layout = item.kind === "choice" ? "grid gap-1" : "flex flex-wrap gap-2";
-    const optionClass =
-      item.kind === "choice"
-        ? "flex min-h-11 w-full items-center gap-2 font-normal"
-        : "flex min-h-11 items-center gap-2 rounded-md border border-input px-3 font-normal has-[[data-state=checked]]:border-mark has-[[data-state=checked]]:bg-accent";
+    if (item.kind === "yesNo" || item.kind === "consent") {
+      return (
+        <fieldset
+          className="grid min-w-0 gap-2"
+          aria-labelledby={`${id}-words`}
+          aria-describedby={describes}
+        >
+          <YesOrNo
+            id={id}
+            words={
+              <>
+                {item.kind === "consent" ? item.words : item.label}
+                <Required on={item.required} />
+              </>
+            }
+            help={<Notes item={item} />}
+            chosen={chosen}
+            invalid={invalid}
+            onPick={pick}
+          />
+          {error ? <Notes item={{ key: item.key }} error={error} /> : null}
+        </fieldset>
+      );
+    }
     return (
-      <fieldset className="grid gap-2" aria-describedby={describes}>
+      <fieldset className="grid min-w-0 gap-2" aria-describedby={describes}>
         <legend className="mb-1 whitespace-pre-line text-sm font-medium">
-          {item.kind === "consent" ? item.words : item.label}
+          {item.label}
           <Required on={item.required} />
         </legend>
         <Notes item={item} error={error} />
-        {several ? (
-          <div className={layout}>
-            {options.map((option, i) => (
-              <FieldLabel key={String(option.value)} htmlFor={`${id}-${i}`} className={optionClass}>
-                <Checkbox
-                  id={`${id}-${i}`}
-                  checked={chosen(option.value)}
-                  aria-invalid={invalid}
-                  onCheckedChange={(on) => pick(option.value, on === true)}
-                />
-                {option.label}
-              </FieldLabel>
-            ))}
-          </div>
+        {item.kind === "choice" ? (
+          <Chips
+            id={id}
+            options={item.options.map((o) => ({ value: o, label: o }))}
+            several={several}
+            chosen={chosen}
+            invalid={invalid}
+            onPick={pick}
+          />
         ) : (
-          // The options' values are words, numbers or yes and no: the group holds which one by
-          // its place in the list.
-          <RadioGroup
-            className={layout}
-            value={String(options.findIndex((option) => chosen(option.value)))}
-            onValueChange={(at) => {
-              const option = options[Number(at)];
-              if (option) pick(option.value, true);
-            }}
+          <OneOf
+            options={ratingValues(item).map((n) => ({ value: n, label: ratingLabel(item, n) }))}
+            chosen={chosen}
+            onPick={pick}
+            className="flex flex-wrap gap-2"
           >
-            {options.map((option, i) => (
-              <FieldLabel key={String(option.value)} htmlFor={`${id}-${i}`} className={optionClass}>
+            {(option, i) => (
+              <FieldLabel
+                key={String(option.value)}
+                htmlFor={`${id}-${i}`}
+                className="flex min-h-11 items-center gap-2 rounded-md border border-input px-3 font-normal has-[[data-state=checked]]:border-mark has-[[data-state=checked]]:bg-accent"
+              >
                 <RadioGroupItem id={`${id}-${i}`} value={String(i)} aria-invalid={invalid} />
                 {option.label}
               </FieldLabel>
-            ))}
-          </RadioGroup>
+            )}
+          </OneOf>
         )}
       </fieldset>
     );
@@ -252,13 +259,20 @@ export function Question({
     const { firstName, lastName } = nameParts(value);
     const max = item.kind === "text" ? (item.max ?? 200) : 200;
     return (
-      <fieldset className="grid gap-2">
-        <legend className="mb-1 whitespace-pre-line text-sm font-medium">
+      <fieldset className="grid min-w-0 gap-2">
+        {/* "Your name" over First name and Last name says nothing more: it is heard, not drawn. */}
+        <legend
+          className={
+            /^(?:your |full )?name$/i.test(item.label.trim()) && item.required
+              ? "sr-only"
+              : "mb-1 whitespace-pre-line text-sm font-medium"
+          }
+        >
           {item.label}
           <Required on={item.required} />
         </legend>
         <Notes item={item} error={error} />
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid grid-cols-2 items-end gap-3">
           <div className="grid gap-2">
             <FieldLabel htmlFor={`${id}-0`}>First name</FieldLabel>
             <Input
@@ -351,6 +365,23 @@ export function Question({
   );
 }
 
+/**
+ * The items a line at a time: a mobile and an email asked one after the other share a line where
+ * there is room for both.
+ */
+function lines(items: QuestionItem[]): QuestionItem[][] {
+  const out: QuestionItem[][] = [];
+  const reach = (item: QuestionItem | undefined) =>
+    item?.kind === "phone" || item?.kind === "email";
+  for (const item of items) {
+    const last = out.at(-1);
+    if (last?.length === 1 && reach(last[0]) && reach(item) && last[0]?.kind !== item.kind) {
+      last.push(item);
+    } else out.push([item]);
+  }
+  return out;
+}
+
 /** What the person reads a question by, in the list of what to fix. */
 function nameOf(item: QuestionItem): string {
   if (!isAsked(item)) return "";
@@ -362,12 +393,13 @@ export function FormFields({
   form,
   filler,
   Turnstile,
-  sendLabel = "Send",
+  within,
 }: {
   form: OpenedForm;
   filler: Filler;
   Turnstile?: TurnstileWidget | undefined;
-  sendLabel?: string;
+  /** Part of a page of its own: the button is as wide as its words, not the whole form. */
+  within?: boolean | undefined;
 }) {
   // The spam check's token, and the send count it was given at: the host uses a token up when it
   // checks it, so after a send that was not taken the widget is drawn afresh (its `key`) and the
@@ -436,20 +468,36 @@ export function FormFields({
           defaultValue=""
         />
       </div>
-      {filler.items.map((item) => (
-        <Question
-          key={item.key}
-          item={item}
-          value={filler.draft[item.key]}
-          {...(filler.errors[item.key] ? { error: filler.errors[item.key] } : {})}
-          onChange={(v) => filler.set(item.key, v)}
-        />
-      ))}
+      {lines(filler.items).map((line) => {
+        const drawn = line.map((item) => (
+          <Question
+            key={item.key}
+            item={item}
+            value={filler.draft[item.key]}
+            {...(filler.errors[item.key] ? { error: filler.errors[item.key] } : {})}
+            onChange={(v) => filler.set(item.key, v)}
+          />
+        ));
+        return line.length === 1 ? (
+          drawn
+        ) : (
+          <div key={line[0]?.key} className="grid items-end gap-6 @md:grid-cols-2 @md:gap-3">
+            {drawn}
+          </div>
+        );
+      })}
       {needsCheck ? (
         Turnstile ? (
           <Turnstile
             key={filler.refused}
-            onToken={(next) => setCheck({ at: filler.refused, token: next })}
+            onToken={(next) =>
+              // The same token told again changes nothing: a widget may tell it on every draw.
+              setCheck((now) =>
+                now?.at === filler.refused && now.token === next
+                  ? now
+                  : { at: filler.refused, token: next },
+              )
+            }
           />
         ) : (
           <p className="text-sm text-muted-foreground" role="note">
@@ -458,37 +506,30 @@ export function FormFields({
         )
       ) : null}
       <div>
-        <Button type="submit" disabled={filler.status === "sending" || (needsCheck && !Turnstile)}>
-          {filler.status === "sending" ? "Sending…" : sendLabel}
+        <Button
+          type="submit"
+          className={within ? undefined : "h-auto min-h-13 w-full text-base whitespace-normal"}
+          disabled={filler.status === "sending" || (needsCheck && !Turnstile)}
+        >
+          {filler.status === "sending" ? "Sending…" : (form.sendLabel ?? "Send")}
         </Button>
       </div>
     </form>
   );
 }
 
-function Shell({
-  title,
-  within,
-  children,
-}: {
-  title?: string | null;
-  within?: boolean | undefined;
-  children: ReactNode;
-}) {
-  return (
-    <section
-      className={within ? "grid w-full max-w-xl gap-6" : "mx-auto grid w-full max-w-xl gap-6"}
-    >
-      {title ? (
-        within ? (
-          <h3 className="text-lg font-semibold">{title}</h3>
-        ) : (
-          <h1 className="text-2xl font-semibold">{title}</h1>
-        )
-      ) : null}
-      {children}
-    </section>
-  );
+/** What the page gives the form beside its hooks. */
+export interface FormLook {
+  /** Where the form's picture is served from. Without it the form is drawn with none. */
+  mediaUrl?: MediaUrl;
+  /** The business's name, over the title. */
+  business?: string;
+  /**
+   * What the page offers once the answers are sent, for a form the business turned it on for
+   * (`nextStep`): another pack's block with its own hooks, so Forms knows nothing of it. It draws
+   * nothing when it has nothing to offer.
+   */
+  next?: (given: { picture: string | null }) => ReactNode;
 }
 
 function Opened({
@@ -497,26 +538,48 @@ function Opened({
   Turnstile,
   within,
   onSent,
+  mediaUrl,
+  business,
+  next,
 }: {
   form: OpenedForm;
   filler: Filler;
   Turnstile?: TurnstileWidget | undefined;
   within?: boolean | undefined;
   onSent?: (() => void) | undefined;
-}) {
+} & FormLook) {
+  const sent = filler.status === "sent";
   useEffect(() => {
-    if (filler.status === "sent") onSent?.();
-  }, [filler.status, onSent]);
+    if (sent) onSent?.();
+  }, [sent, onSent]);
+  if (within) {
+    return (
+      <section className="@container grid w-full max-w-xl gap-6">
+        {form.title ? <h3 className="text-lg font-semibold">{form.title}</h3> : null}
+        {sent ? (
+          <p role="status" className="whitespace-pre-line">
+            {filler.thanks}
+          </p>
+        ) : (
+          <>
+            {form.intro ? <p>{form.intro}</p> : null}
+            <FormFields form={form} filler={filler} Turnstile={Turnstile} within />
+          </>
+        )}
+      </section>
+    );
+  }
+  const picture = form.picture && mediaUrl ? mediaUrl(form.picture.id, 1200) : null;
   return (
-    <Shell title={form.title} within={within}>
-      {filler.status === "sent" ? (
-        <p role="status" className="whitespace-pre-line">
-          {filler.thanks}
-        </p>
+    <Page form={form} business={business} picture={picture} sent={sent}>
+      {sent ? (
+        <Thanks form={form} sent={filler.sent}>
+          {form.nextStep ? next?.({ picture }) : null}
+        </Thanks>
       ) : (
         <FormFields form={form} filler={filler} Turnstile={Turnstile} />
       )}
-    </Shell>
+    </Page>
   );
 }
 
@@ -539,7 +602,8 @@ function NotOpen({ error, link }: { error: unknown; link: boolean }) {
  * A form by its address (`slug`), or by a personal link's token (`link`, read once from the page's
  * address with `takeLinkToken` and kept in memory). `via` says where it is: the business's website
  * (`site`, the default) or its app. `Turnstile`: the app's widget, for a visitor on a public form.
- * `within`: it is part of a page with a heading of its own, so its title is a smaller one.
+ * `within`: it is part of a page with a heading of its own, so its title is a smaller one, with no
+ * picture and a plain thank-you. The rest is `FormLook`.
  */
 export function FormBlock({
   forms,
@@ -549,6 +613,7 @@ export function FormBlock({
   Turnstile,
   within,
   onSent,
+  ...look
 }: {
   forms: Pick<FormsHooks, "useForm" | "useAnswer">;
   slug?: string;
@@ -557,9 +622,13 @@ export function FormBlock({
   Turnstile?: TurnstileWidget;
   within?: boolean;
   onSent?: () => void;
-}) {
+} & FormLook) {
   const opened = forms.useForm(link ? { link } : slug ? { slug } : null);
-  const filler = forms.useAnswer(opened.data, { via, ...(link ? { link } : {}) });
+  const filler = forms.useAnswer(opened.data, {
+    via,
+    ...(link ? { link } : {}),
+    reopen: opened.refetch,
+  });
   if (!opened.data) return <NotOpen error={opened.error} link={Boolean(link)} />;
   return (
     <Opened
@@ -568,6 +637,7 @@ export function FormBlock({
       Turnstile={link ? undefined : Turnstile}
       within={within}
       onSent={onSent}
+      {...look}
     />
   );
 }
@@ -580,13 +650,14 @@ export function LinkedFormBlock({
   forms,
   linkId,
   onSent,
+  ...look
 }: {
   forms: Pick<FormsHooks, "useLinkedForm" | "useAnswerLinked">;
   linkId: string;
   onSent?: () => void;
-}) {
+} & Omit<FormLook, "next">) {
   const opened = forms.useLinkedForm(linkId);
-  const filler = forms.useAnswerLinked(opened.data, linkId);
+  const filler = forms.useAnswerLinked(opened.data, linkId, opened.refetch);
   if (!opened.data) return <NotOpen error={opened.error} link />;
-  return <Opened form={opened.data} filler={filler} onSent={onSent} />;
+  return <Opened form={opened.data} filler={filler} onSent={onSent} {...look} />;
 }

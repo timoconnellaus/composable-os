@@ -84,6 +84,16 @@ export default defineExtension({
       place: { key: "website", order: 40 },
       fields: {
         title: { type: "text", label: "Title", required: true },
+        intro: {
+          type: "text",
+          label: "Line under the title",
+          description: "Shown before the questions, e.g. when you will reply.",
+        },
+        picture: {
+          type: "image",
+          label: "Picture",
+          description: "Shown with the title on your website. A form needs none.",
+        },
         slug: {
           type: "slug",
           label: "Address",
@@ -115,6 +125,18 @@ export default defineExtension({
           type: "longText",
           label: "Thank-you words",
           description: "Shown once the answers are sent.",
+        },
+        sendLabel: {
+          type: "text",
+          label: "Button words",
+          description: "On the button that sends the answers. Left empty, it says Send.",
+        },
+        nextStep: {
+          type: "boolean",
+          label: "Offer something next",
+          description:
+            "Under the thank-you words, your website offers what comes next, such as a free " +
+            "class. Nothing shows when you have none to offer.",
         },
         answeredBy: {
           type: "select",
@@ -217,7 +239,18 @@ export default defineExtension({
         ],
       },
       publishable: {
-        content: ["title", "questions", "thanks", "answeredBy", "anonymous", "destination"],
+        content: [
+          "title",
+          "intro",
+          "picture",
+          "questions",
+          "sendLabel",
+          "thanks",
+          "nextStep",
+          "answeredBy",
+          "anonymous",
+          "destination",
+        ],
         slug: "slug",
       },
       intake: {
