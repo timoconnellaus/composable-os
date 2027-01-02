@@ -104,6 +104,46 @@ describe("the marks a run's writes leave", () => {
     expect(marks).toMatchObject({ name: "person", note: "host", $created: "host" });
   });
 
+  // A new enquiry's first text: staff type the number as people write it (issue #1489).
+  const withPhone = (number: string): MarkedChange => ({
+    ...change("rec_p", { phones: [{ number, primary: true }] }),
+    object: "person",
+  });
+
+  it("a shipped pack's run: a number the person typed with spaces is theirs", async () => {
+    for (const typed of ["0491 571 804", "(04) 9157-1804", "0491571804"]) {
+      const marks = await standings(
+        [withPhone(typed)],
+        "host",
+        givenValues({ person: { firstName: "Ada", mobile: typed } }),
+      );
+      expect(marks).toMatchObject({
+        "phones:0491571804": "person",
+        "phones:$primary": "person",
+      });
+    }
+  });
+
+  it("a number the person did not give as a number stays the host's", async () => {
+    for (const given of [
+      { note: "Call her on 0491 571 804 after five" },
+      { mobile: "0491 571 805" },
+      { id: "rec_x" },
+    ]) {
+      const marks = await standings([withPhone("0491 571 804")], "host", givenValues(given));
+      expect(marks).toMatchObject({ "phones:0491571804": "host", "phones:$primary": "host" });
+    }
+  });
+
+  it("an AI's run: a number equal to its input stays the AI's", async () => {
+    const marks = await standings(
+      [withPhone("0491 571 804")],
+      "ai",
+      givenValues({ mobile: "0491 571 804" }),
+    );
+    expect(marks).toMatchObject({ "phones:0491571804": "ai", "phones:$primary": "ai" });
+  });
+
   it("a value a run read back from its storage is the host's at best, never a person's", async () => {
     // The run's person gave nothing that equals it: what the code stored earlier is the code's.
     const marks = await standings(

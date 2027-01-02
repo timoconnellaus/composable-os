@@ -1,24 +1,29 @@
 // Stage 103 (ADR 1370) in the real host: the Pipelines pack installed as shipped, its tools run
 // in the sandbox, and the host's own follow-ups behind them. Real Postgres, Workflows and Worker
-// Loader. Nothing is sent: follow-ups do not send by themselves, and no text connection is bound.
+// Loader. Nothing is sent: a stand-in for the text provider, bound only where the first text goes,
+// records what it is handed.
 //   - an enquiry makes the person and their card in one write and lines up the step's follow-ups;
 //   - a second card for the same person on the same pipeline is refused by the host;
 //   - the board carries each card's next follow-up;
 //   - a move made on the record itself is followed by the pack's automation, which is a pack's
 //     own code to the host;
 //   - an ending stops what was left;
-//   - a runtime extension cannot ask for `followUp.start`.
+//   - a runtime extension cannot ask for `followUp.start`;
+//   - the first text to a new enquiry goes, its number typed with spaces (issue #1489).
 import {
   type ActingUser,
   type ExtensionHost,
+  type IntegrationRuntime,
   type InvocationContext,
   invokeByName,
   refreshSchemaRegistry,
+  runFollowUpsDue,
 } from "@composable-os/core";
 import { env } from "@composable-os/db/testing/env";
 import { beforeAll, describe, expect, it } from "vitest";
 import { automationHost } from "../src/automations/host.ts";
 import { dispatch, runWorkflows, withEvents } from "./automation-fixture.ts";
+import { rawSql } from "./database.ts";
 import { createAdmin, db, host, refusal, source, unique } from "./helpers.ts";
 import { packFiles } from "./pack-files.ts";
 
@@ -206,6 +211,49 @@ describe("Pipelines in the real host", () => {
     expect(checked.goesTo).toBe(0);
     expect(checked.people).toMatchObject([{ personId: added.personId, goes: false }]);
     expect(checked.people[0]?.why).toBeTruthy();
+  });
+
+  // From here a text connection is bound and follow-ups may go by themselves.
+  it("the first text to a new enquiry goes, its number typed with spaces", async () => {
+    const hours = 12 - new Date().getUTCHours();
+    await run("routineMail.settings.update", {
+      textCountries: ["AU"],
+      textSegmentPriceMinor: 8,
+      textLimitMinor: 100_000,
+      // Where it is about midday now: outside quiet hours whenever the test runs.
+      quietZone: hours === 0 ? "Etc/GMT" : `Etc/GMT${hours > 0 ? "-" : "+"}${Math.abs(hours)}`,
+      senderName: "Example Studio",
+    });
+    const now = new Date().toISOString();
+    await rawSql.run(
+      "INSERT INTO core_integration_connection (id, vendor, scope, owner_user_id, title, status, resources, created_at, updated_at) VALUES (?, 'text', 'org', ?, 'Texts', 'active', ?, ?, ?)",
+      unique("con_text_"),
+      admin.id,
+      JSON.stringify([{ key: "text://sender", pattern: "text://sender" }]),
+      now,
+      now,
+    );
+    await run("followUp.settings.update", { sendOnOwn: true });
+    const handed: string[] = [];
+    const integrations = {
+      callAsHost: async (input: { args: unknown[] }) => {
+        handed.push(JSON.stringify(input.args));
+        return { value: { status: "sent", segments: 1 }, pending: [], applied: [], failed: [] };
+      },
+    } as unknown as IntegrationRuntime;
+
+    const added = await run<{ cardId: string }>("x.pipelines.cardAdd", {
+      person: { firstName: "Priya", lastName: unique("N"), mobile: "0491 571 804" },
+      stepId: step("New"),
+    });
+    await runFollowUpsDue({ db, integrations }, new Date(Date.now() + 60_000).toISOString());
+    expect((await lined(added.cardId)).find((r) => r.item_id === "hello")).toMatchObject({
+      status: "sent",
+      reason: null,
+    });
+    const hers = handed.filter((args) => args.includes("+61491571804"));
+    expect(hers).toHaveLength(1);
+    expect(hers[0]).toContain("Hi Priya, thanks for getting in touch.");
   });
 
   it("someone already on file added by hand gets no text without a yes, and a deleted card nothing at all", async () => {

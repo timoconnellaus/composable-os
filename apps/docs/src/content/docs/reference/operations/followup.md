@@ -71,6 +71,7 @@ Follow-ups across every card, or one card's (group): coming up (soonest first; h
 | `items[].words` | string | yes |   | The words as written, details unfilled |
 | `items[].personId` | string | yes |   |   |
 | `items[].personName` | string | yes |   |   |
+| `items[].firstName` | string or null | yes |   | What {first name} is filled with when it goes |
 | `items[].label` | string or null | yes |   | The step |
 | `items[].about` | string or null | yes |   | The pipeline |
 | `items[].group` | string | yes |   |   |

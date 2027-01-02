@@ -310,6 +310,83 @@ describe("a board with a card for each quote", () => {
   });
 });
 
+describe("a follow-up's words and a reply on the board", () => {
+  const item = {
+    id: "fup_1",
+    kind: "text",
+    words: "Hi {first name}, thanks for getting in touch with {business name}.",
+    personId: "per_1",
+    personName: "Ruby Chen",
+    firstName: "Ruby",
+    label: "New",
+    about: "Quotes",
+    dueAt: "2026-03-04T09:00:00.000Z",
+    waitUntil: null,
+    status: "due",
+    held: false,
+    reason: null,
+  };
+  const pipelines = (card: Partial<BoardCard>) =>
+    ({
+      useBoard: () =>
+        answered({
+          pipelines: [{ id: "pip_quotes", name: "Quotes" }],
+          pipeline: PIPELINE,
+          cards: [{ ...CARD, ...card }],
+          openCard: null,
+          more: false,
+          now: "2026-03-03T09:00:00.000Z",
+        }),
+      useStaff: () => answered({ items: [] }),
+      useRecordBriefs: () => answered({ items: [] }),
+      useCard: () =>
+        answered({ card: CARD, pipeline: "Quotes", steps: PIPELINE.steps, history: [] }),
+      useFollowUps: () => answered({ items: [item], more: false }),
+      useOffers: () => answered({ items: [] }),
+      useMoveCard: () => sending(async () => ({})),
+      useUpdateCard: () => sending(async () => ({})),
+      useLogContact: () => sending(async () => ({})),
+      useSkipFollowUp: () => sending(async () => ({})),
+      useStopFollowUps: () => sending(async () => ({})),
+      useSendFollowUp: () => sending(async () => ({})),
+      useRecordOffers: () => sending(async () => ({})),
+    }) as unknown as PipelinesHooks;
+
+  it("puts the person's first name in what is coming up, on the card and in the list", async () => {
+    await mount(
+      <CardSheet
+        words={TRADE}
+        pipelines={pipelines({})}
+        texts={{} as never}
+        cardId="crd_1"
+        staff={[]}
+        onClose={() => {}}
+        onChanged={() => {}}
+        onMoved={() => {}}
+      />,
+    );
+    expect(said()).toContain("Hi Ruby, thanks for getting in touch");
+    expect(said()).not.toContain("{first name}");
+    act(() => root?.unmount());
+    await mount(<FollowUpsLog pipelines={pipelines({})} />);
+    expect(said()).toContain("Hi Ruby, thanks for getting in touch");
+    expect(said()).not.toContain("{first name}");
+  });
+
+  it("never draws a reply in the colour of an error, and keeps a quiet card in it", async () => {
+    const line = (words: string) =>
+      [...document.body.querySelectorAll("span")].find((s) => s.textContent === words)?.className;
+    await mount(<PipelinesBoard pipelines={pipelines({ replied: true })} texts={{} as never} />);
+    expect(line("Replied")).toContain("text-foreground");
+    expect(line("Replied")).not.toContain("text-destructive");
+    act(() => root?.unmount());
+    await mount(
+      <PipelinesBoard pipelines={pipelines({ replied: true, quietDays: 5 })} texts={{} as never} />,
+    );
+    expect(line("Quiet 5 days")).toContain("text-destructive");
+  });
+});
+
 describe("a card for work that is due again", () => {
   const facts = { object: "jobs.job", id: "job_1", label: "Job", number: "J-1204", next: null };
   const about = {
@@ -335,6 +412,7 @@ describe("the follow-ups that did not go", () => {
       words: "Your yearly service is due",
       personId: id,
       personName: id,
+      firstName: id,
       label: "Service due",
       settledAt: null,
       held: false,

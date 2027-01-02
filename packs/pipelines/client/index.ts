@@ -5,7 +5,13 @@
 // It holds no rules. Which step a card may move to, whether a text may go and what a follow-up
 // waits for are the host's; this reads, sends what a person pressed and words what came back.
 import type { ClientHolding, PackClient, UseMutation, UseQuery } from "@composable-os/client";
-import { formatDay, formatDayTime, formatMinor, packHooks } from "@composable-os/client";
+import {
+  fillTextDetails,
+  formatDay,
+  formatDayTime,
+  formatMinor,
+  packHooks,
+} from "@composable-os/client";
 import type { z } from "@composable-os/sdk";
 import { FOLLOW_UP_AFTER } from "../starters.ts";
 import type {
@@ -64,6 +70,8 @@ export interface FollowUp {
   words: string;
   personId: string;
   personName: string;
+  /** What `{first name}` is filled with when it goes. */
+  firstName: string | null;
   label: string | null;
   about: string | null;
   group: string;
@@ -398,6 +406,10 @@ export function nextWords(facts: Pick<RecordFacts, "next">): string {
   });
   return [`${next.label} ${at}`, next.who.join(", ")].filter(Boolean).join(" · ");
 }
+
+/** A follow-up's words as the person will read them: their own first name in its place. */
+export const followUpWords = (item: Pick<FollowUp, "words" | "firstName">) =>
+  fillTextDetails(item.words, [{ key: "first name", value: item.firstName }]);
 
 /** Why a follow-up did not go, with a refusal of offers said in the business's own words. */
 export const whyWords = (item: Pick<FollowUp, "reason" | "why" | "from">, words: PipelinesWords) =>

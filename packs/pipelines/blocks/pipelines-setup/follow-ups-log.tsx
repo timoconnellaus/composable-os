@@ -5,6 +5,7 @@ import { formatDayTime, type ScreenLinks } from "@composable-os/client";
 import {
   capital,
   type FollowUp,
+  followUpWords,
   type PipelinesHooks,
   type PipelinesWords,
   pipelinesWords,
@@ -121,7 +122,7 @@ export function FollowUpsLog({
                 <TableRow key={item.id}>
                   <TableCell className="font-medium">{item.personName}</TableCell>
                   <TableCell className="whitespace-normal">
-                    {item.kind === "text" ? "Text" : "Task"}: {brief(item.words)}
+                    {item.kind === "text" ? "Text" : "Task"}: {brief(followUpWords(item))}
                   </TableCell>
                   <TableCell>{item.label}</TableCell>
                   <TableCell className="whitespace-normal">{last(item, tab, words)}</TableCell>
