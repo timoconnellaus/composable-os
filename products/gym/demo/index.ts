@@ -37,7 +37,7 @@ import { holdSteps, memberSteps, members, warningSteps } from "./members.ts";
 import { needSteps } from "./needs.ts";
 import { offerSteps } from "./offers.ts";
 import { passSteps } from "./passes.ts";
-import { paymentSteps } from "./payments.ts";
+import { paymentSteps, planSteps } from "./payments.ts";
 import { rewardSteps } from "./rewards.ts";
 import { roomSteps } from "./rooms.ts";
 import { calledOff, plannedClasses, thisWeekSteps, timetableSteps } from "./timetable.ts";
@@ -60,6 +60,8 @@ function steps(o: DemoOptions): DemoStep[] {
   const attendance = attendanceSteps(r, people, classes);
   return [
     ...before,
+    // Before anybody is booked ahead, which their plan pays for.
+    ...planSteps(people),
     ...attendance,
     ...waitlistSteps(people, classes),
     ...weeklySteps(people, classes),

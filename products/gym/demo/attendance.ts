@@ -80,7 +80,8 @@ export function attendanceSteps(r: Random, list: Member[], classes: PlannedClass
         person: ref(m.key),
         bookedBy: me,
         ...(state ? { state } : {}),
-        ...(paysAtDesk(m) ? { paidOtherwise: true } : {}),
+        // A plan starts on the day of the demo: what came before it was paid for at the desk.
+        ...(past && m.holding?.kind !== "pass" ? { paidOtherwise: true } : {}),
       },
     });
     const these = weekOf(c);
@@ -138,9 +139,6 @@ export function attendanceSteps(r: Random, list: Member[], classes: PlannedClass
 const PAST = {
   rules: ["not_open", "closed", "overlap", "in_row", "most_in_day", "most_at_once"],
 };
-
-/** A member with no pass to spend pays for each class at the desk. */
-const paysAtDesk = (m: Member) => m.holding?.kind !== "pass";
 
 const waitlistClass = (classes: PlannedClass[]) =>
   classes.find((c) => c.offset >= 7 && c.series.key === "pm-strength");

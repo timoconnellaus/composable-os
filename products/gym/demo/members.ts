@@ -230,7 +230,6 @@ export function memberSteps(o: DemoOptions, r: Random, list: Member[]): DemoStep
           pauseFeeAmount: p.key === "unlimited" ? 5 : undefined,
           pauseStarts: "any",
           pauseAdds: true,
-          trialDays: p.key === "three" ? 7 : undefined,
           agesFrom: "ages" in p ? p.ages.from : undefined,
           agesTo: "ages" in p ? p.ages.to : undefined,
           agesIn: "ages" in p ? "years" : undefined,

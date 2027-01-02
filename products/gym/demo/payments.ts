@@ -30,14 +30,15 @@ const collect: Find = {
   },
 };
 
-export function paymentSteps(o: DemoOptions, r: Random, list: Member[]): DemoStep[] {
+/** Everybody's plan, started and paid, so it is their plan that pays for what they book next. */
+export function planSteps(list: Member[]): DemoStep[] {
   const steps: DemoStep[] = [{ key: "payments", op: PAYMENTS_STEP, input: {} }];
   // Memberships: a subscription to the member's plan, paid; a few whose next charge fails.
-  for (const m of list) {
+  const start = (m: Member) => {
     const h = m.holding;
-    if (h?.kind !== "membership" || h.status === "ended") continue;
+    if (h?.kind !== "membership" || h.status === "ended") return;
     const plan = PLANS.find((p) => p.key === h.plan);
-    if (!plan) continue;
+    if (!plan) return;
     steps.push({
       key: `subscription:${m.n}`,
       op: "subscription.start",
@@ -53,7 +54,21 @@ export function paymentSteps(o: DemoOptions, r: Random, list: Member[]): DemoSte
       tolerate: ["refused"],
       together: "subscriptions",
     });
-  }
+  };
+  // The plan's free week is for people who join now: those who came before it are paying members.
+  const trying = (m: Member) => m.holding?.kind === "membership" && m.holding.status === "trialing";
+  for (const m of list) if (!trying(m)) start(m);
+  steps.push({
+    key: "plan:three:trial",
+    op: "record.update",
+    input: { object: "memberships.plan", id: ref("plan:three"), values: { trialDays: 7 } },
+  });
+  for (const m of list) if (trying(m)) start(m);
+  return steps;
+}
+
+export function paymentSteps(o: DemoOptions, r: Random, list: Member[]): DemoStep[] {
+  const steps: DemoStep[] = [];
   // Leo's plan (stage 163): his mother pays for it from her account, and he holds it.
   steps.push({
     key: "subscription:leo",

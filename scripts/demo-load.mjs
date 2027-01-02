@@ -63,6 +63,18 @@ async function packsReady() {
 
 await signIn();
 await packsReady();
+// A new business needs its time zone and its name before anything else: the demo's hours are in it.
+const { needs } = await op("setup.status", {});
+if (needs.length) {
+  const zone = given("timezone") ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
+  await op("settings.update", {
+    orgName: given("name") ?? "Demo business",
+    ...(needs.includes("timezone") ? { timezone: zone } : {}),
+  });
+  // What its prices are in, chosen before the first order: orders keep the currency they start in.
+  await op("order.settings.update", { currency: given("currency") ?? "AUD" });
+  await op("setup.finish", { outcome: "skipped" });
+}
 const { datasets, refused } = await op("demo.status", {});
 const dataset = datasets[0]?.dataset;
 if (!dataset) {
