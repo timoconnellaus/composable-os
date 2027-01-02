@@ -337,6 +337,7 @@ describe("Sell", () => {
     "location.list": TWO_PLACES,
     "x.shop.shelf": { rows: [ROW, WATER], currency: "AUD", takeNow: "del_here" },
     "x.shop.findPeople": { people: [{ id: "per_tom", name: "Tom Ferreira", email: null }] },
+    "user.me": { permissions: ["orders:payments"] },
   };
   async function fill() {
     await press("Club shirt, Large");
@@ -372,6 +373,21 @@ describe("Sell", () => {
       ],
     ]);
     expect(words()).toContain("Sold to Tom Ferreira. $32");
+  });
+
+  it("starts no sale for someone who may not take payments, and says who can let them", async () => {
+    const { shop, wrote } = shopOver({
+      ...base,
+      "user.me": { permissions: ["records:read"] },
+      "credit.get": { balance: 0, currency: "AUD" },
+      "order.quote": price(4000),
+    });
+    await show(<SellAtDesk shop={shop} />);
+    await fill();
+    expect(words()).toContain("You can't take payments yet.");
+    expect(words()).not.toContain("Paid by");
+    await press("Take $40");
+    expect(wrote).toEqual([]);
   });
 
   it("finishes one that is free with their plan, and takes nothing", async () => {

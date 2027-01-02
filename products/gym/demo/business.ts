@@ -230,7 +230,8 @@ export function shopSteps(o: DemoOptions): DemoStep[] {
       stock,
       values: {
         item: ref(`item:${i.key}`),
-        name,
+        // The whole name, as a receipt reads it.
+        name: `${i.name}, ${name}`,
         ...(i.options ? { option1: name } : {}),
         price,
         reorderAt: 4,

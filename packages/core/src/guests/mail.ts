@@ -81,7 +81,7 @@ export async function queueOff(
   if (to) ctx.write(queueGuestMail(ctx, { what: "off_member", visitId: visit.id, to }).statement);
 }
 
-/** "Reformer on Thu 7 Jan, 5:30 pm", or "a visit on Thu 7 Jan". */
+/** Brought "to" "Reformer on Thu 7 Jan, 5:30 pm", or "for" "a visit on Thu 7 Jan". */
 export async function whenWords(
   db: Db,
   visit: {
@@ -91,7 +91,7 @@ export async function whenWords(
     starts_at: string;
     location_id: string;
   },
-): Promise<string> {
+): Promise<{ word: "to" | "for"; when: string }> {
   const { timezone: zone } = await db
     .selectFrom("core_location")
     .select("timezone")
@@ -102,8 +102,11 @@ export async function whenWords(
     visit.thing_type && visit.thing_id
       ? await titleOf(orgReader(db), visit.thing_type, visit.thing_id)
       : null;
-  if (!title) return `a visit on ${day}`;
-  return `${mailName(oneLine(title, 80), "a class")} on ${day}, ${formatClock(visit.starts_at, zone)}`;
+  if (!title) return { word: "for", when: `a visit on ${day}` };
+  return {
+    word: "to",
+    when: `${mailName(oneLine(title, 80), "a class")} on ${day}, ${formatClock(visit.starts_at, zone)}`,
+  };
 }
 
 async function message(
@@ -119,10 +122,11 @@ async function message(
     .executeTakeFirst();
   if (!visit || visit.ends_at <= now) return null;
   const business = await businessName(db);
-  const [guest, member, when] = [
+  const { word, when } = await whenWords(db, visit);
+  const brought = `${word} ${when}`;
+  const [guest, member] = [
     mailName(oneLine(visit.first_name, 80), "there"),
     mailName(oneLine((await memberFirstName(db, visit.member_id)) ?? "", 80), "A friend"),
-    await whenWords(db, visit),
   ];
   if (mail.what === "link") {
     if (visit.state !== "coming" || !mail.token) return null;
@@ -133,7 +137,7 @@ async function message(
       text: [
         `Hi ${guest},`,
         "",
-        `${member} is bringing you to ${when}, at ${business.name}.`,
+        `${member} is bringing you ${brought}, at ${business.name}.`,
         "",
         "Say you're coming, and read and sign what we need first:",
         "",
@@ -154,7 +158,7 @@ async function message(
         text: [
           `Hi ${guest},`,
           "",
-          `You were coming with ${member === "A friend" ? "a friend" : member} to ${when}, at ${business.name}. That is cancelled, so please don't come.`,
+          `You were coming with ${member === "A friend" ? "a friend" : member} ${brought}, at ${business.name}. That is cancelled, so please don't come.`,
         ].join("\n"),
       }
     : {
@@ -162,7 +166,7 @@ async function message(
         text: [
           `Hi ${member === "A friend" ? "there" : member},`,
           "",
-          `${guest === "there" ? "Your guest" : guest} was coming with you to ${when}, at ${business.name}. Their place is cancelled.`,
+          `${guest === "there" ? "Your guest" : guest} was coming with you ${brought}, at ${business.name}. Their place is cancelled.`,
         ].join("\n"),
       };
 }

@@ -11,7 +11,8 @@
     "order.cancel",
     "order.useCredit",
     "order.recordPayment",
-    "credit.get"
+    "credit.get",
+    "user.me"
   ],
   "files": ["sell.tsx", "sale.tsx", "LICENSE"],
   "dependsOn": [

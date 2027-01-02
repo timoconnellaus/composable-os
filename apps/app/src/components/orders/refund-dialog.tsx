@@ -3,7 +3,8 @@
 // amount is typed in major units and defaults to everything that can still be refunded.
 // What a card, cash or a transfer paid can go back as credit instead, when the buyer agreed
 // (order.refundAsCredit, stage 155): that happens at once. What credit or a gift card paid always
-// goes back onto it.
+// goes back onto it. What the desk took itself (cash, a transfer, its card machine) no provider can
+// send back: a person gives it back, and it is recorded here (order.recordRefund).
 import { creditNameInline } from "@composable-os/client";
 import { Button } from "@composable-os/ui/components/button";
 import { Checkbox } from "@composable-os/ui/components/checkbox";
@@ -24,6 +25,7 @@ import { Link } from "@tanstack/react-router";
 import { type FormEvent, useEffect, useState } from "react";
 import { formatMoney, fromMajorInput, toMajorInput } from "#/lib/money";
 import { errorMessage, useOp, useOpMutation } from "#/lib/query";
+import { byHandWords, refundParts } from "./refund-parts.ts";
 
 export function RefundDialog({
   orderId,
@@ -42,6 +44,7 @@ export function RefundDialog({
   const payments = useOp("order.payments", { id: orderId }, { enabled: open });
   const refund = useOpMutation("order.refund", { invalidates: ["approval."] });
   const asCredit = useOpMutation("order.refundAsCredit", { invalidates: ["credit."] });
+  const recordBack = useOpMutation("order.recordRefund");
   const [way, setWay] = useState<"back" | "credit">("back");
   const [agreed, setAgreed] = useState(false);
   const left = (methods: (method: string) => boolean) =>
@@ -71,6 +74,15 @@ export function RefundDialog({
   useEffect(() => {
     if (open && refundable !== undefined) setAmount(toMajorInput(refundable, currency));
   }, [open, refundable, currency]);
+
+  const money = (minor: number) => formatMoney(minor, currency);
+  const parts = refundParts(
+    fromMajorInput(amount, currency) ?? 0,
+    payments.data?.refundable ?? [],
+    payments.data?.payments ?? [],
+  );
+  const byHand = way === "back" ? parts.byHand : [];
+  const busy = refund.isPending || asCredit.isPending || recordBack.isPending;
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -103,10 +115,20 @@ export function RefundDialog({
         setDone(`${formatMoney(given.amount, currency)} added to their ${creditNameInline()}.`);
         return;
       }
-      const asked = await refund.mutateAsync(input);
+      const asked = parts.sent
+        ? await refund.mutateAsync({
+            id: orderId,
+            reason: input.reason,
+            ...(minor === refundable && !byHand.length ? {} : { amount: parts.sent }),
+          })
+        : { refunds: [], credited: 0 };
+      for (const part of byHand) {
+        await recordBack.mutateAsync({ id: orderId, reason: input.reason, ...part });
+      }
       setWaits(asked.refunds.length > 0);
       setDone(
         [
+          ...(byHand.length ? [`Recorded: you gave back ${byHandWords(byHand, money)}.`] : []),
           ...(asked.refunds.length ? ["Refund sent for approval."] : []),
           ...(asked.credited
             ? [
@@ -198,6 +220,11 @@ export function RefundDialog({
                 maxLength={500}
               />
             </Field>
+            {byHand.length > 0 && (
+              <p className="text-sm" data-testid="refund-by-hand">
+                Give back {byHandWords(byHand, money)} yourself. This records that you did.
+              </p>
+            )}
             {way === "credit" && (
               <FieldLabel className="min-h-11 items-center gap-3 font-normal">
                 <Checkbox checked={agreed} onCheckedChange={(on) => setAgreed(on === true)} />
@@ -211,16 +238,14 @@ export function RefundDialog({
               <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
                 Cancel
               </Button>
-              <Button
-                type="submit"
-                data-testid="refund-submit"
-                disabled={refund.isPending || asCredit.isPending}
-              >
-                {refund.isPending || asCredit.isPending
+              <Button type="submit" data-testid="refund-submit" disabled={busy}>
+                {busy
                   ? "Sending…"
                   : way === "credit"
                     ? "Give as credit"
-                    : "Ask for refund"}
+                    : byHand.length && !parts.sent
+                      ? "Record the refund"
+                      : "Ask for refund"}
               </Button>
             </DialogFooter>
           </Form>

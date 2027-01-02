@@ -25,6 +25,7 @@ import {
 } from "../../approvals/hooks.ts";
 import { OutboundPreview } from "../../approvals/outbound-preview.tsx";
 import { DryRunNotes, ToolCallPreview } from "../../approvals/tool-call-preview.tsx";
+import { useCents } from "../../approvals/use-cents.ts";
 import { VerdictNote } from "../../approvals/verdict-note.tsx";
 import { useCardHost } from "./host.tsx";
 import { Body, Footer, Frame, Header, LinkButton, TwoStepButton } from "./parts.tsx";
@@ -35,6 +36,7 @@ type Decision = "approve" | "reject";
 function ActionDetail({ action, names }: { action: Action; names: Map<string, string> }) {
   const objects = useObjectWords();
   const currency = useBaseCurrency();
+  const cents = useCents(action.operation);
   const groups = useMemo(
     () => groupPreview(action.preview, { names, objects, currency }),
     [action.preview, names, objects, currency],
@@ -63,6 +65,7 @@ function ActionDetail({ action, names }: { action: Action; names: Map<string, st
               names={names}
               objects={objects}
               currency={currency}
+              cents={cents}
               tool={false}
             />
           )}

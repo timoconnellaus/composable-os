@@ -598,6 +598,9 @@ export default defineExtension({
     },
   },
   grantable: ["courses:enrol"],
+  grantableLabels: {
+    "courses:enrol": "Courses: give someone a course without paying, and end it.",
+  },
   tools: {
     catalogue,
     course,

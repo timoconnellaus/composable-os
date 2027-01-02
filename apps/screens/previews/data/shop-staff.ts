@@ -319,6 +319,7 @@ export function shopHooks(answers: Answers<ShopOperations> = {}): ShopHooks {
       },
       "x.shop.shelf": shelf,
       "credit.get": { balance: 1500, currency: "AUD" },
+      "user.me": { permissions: ["orders:payments"] },
       "order.quote": quote,
       "x.shop.myHires": myHires,
       "x.shop.wantedMine": { variants: [] },

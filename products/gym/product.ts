@@ -527,7 +527,11 @@ export const gym = defineProduct({
       label: "Manager",
       description: "What Front desk does, plus the roster, refunds and reports",
     },
-    member: { label: "Front desk", description: "Bookings, check-in, selling" },
+    member: {
+      label: "Front desk",
+      // Taking money is let person by person (`orders:payments`, ADR 0694), never by a role.
+      description: "Bookings and check-in, and selling once you let them take payments",
+    },
   },
   packRoleLines: {
     staffmember: "Their classes, their clients and their shifts",

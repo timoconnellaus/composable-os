@@ -168,6 +168,7 @@ export const WORDS: Record<string, string> = {
   "shop.by.transfer": "Transfer",
   "shop.take": "Take {amount}",
   "shop.finish": "Finish",
+  "shop.mayNotTake": "You can't take payments yet. An admin can let you, in Users and roles.",
   "shop.sold": "Sold to {who}. {amount} paid.",
   "shop.soldFree": "Sold to {who}. Nothing to pay.",
   "shop.seeOrder": "See the order",
