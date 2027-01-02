@@ -94,9 +94,13 @@ async function letItSend(page: Page): Promise<void> {
   await open(page, "/settings/routine-email");
   const turnOn = page.getByRole("button", { name: "See them and turn them on" });
   await turnOn.click();
-  await page.getByRole("alertdialog").getByRole("button", { name: "Send them" }).click();
+  const asked = page.getByRole("alertdialog");
+  await asked.getByRole("button", { name: "Send them" }).click();
+  // While it is open nothing behind it has a role, so the page would read as done and empty.
+  await expect(asked).toHaveCount(0);
   await expect(turnOn).toHaveCount(0);
   const packs = page.getByTestId(/^routine-pack-/).getByRole("switch");
+  await expect(packs.first()).toBeVisible();
   for (const pack of await packs.all()) {
     await pack.click();
     await expect(pack).toBeChecked();

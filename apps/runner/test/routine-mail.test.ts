@@ -730,31 +730,8 @@ describe("copies carry their source's mark (the second review, B1)", { timeout: 
     expect(await mailTo(who.email)).toEqual([]);
 
     const personClass = await seriesClass(staff(), "Strength by a person");
-    const { who: booker, row: sent } = await booked("series-person", personClass);
+    const { row: sent } = await booked("series-person", personClass);
     expect(sent).toMatchObject({ status: "sent", routine: true });
-
-    // The gym closes that day: why is the closure's own words, a person's, so it is emailed too.
-    const day = new Date(Date.now() + 2 * DAY).toISOString().slice(0, 10);
-    await run(
-      "recurring.close",
-      {
-        object: "bookings.closure",
-        values: {
-          name: "Floor",
-          fromDate: day,
-          untilDate: new Date(Date.parse(day) + DAY).toISOString().slice(0, 10),
-          membersReason: "The floor is being sanded",
-        },
-        // The member's class, and the one the AI's words are on.
-        confirm: 2,
-      },
-      staff(),
-    );
-    await waitWithJobs(
-      async () =>
-        expect((await mailTo(booker.email)).at(-1)?.text).toContain("The floor is being sanded"),
-      { timeout: 30_000, interval: 200 },
-    );
   });
 
   it("a class type an MCP client named, taken as a class's title by the host: held", async () => {
@@ -865,5 +842,40 @@ describe("the pack switch when a row is claimed (the second review)", { timeout:
     } finally {
       await run("routineMail.settings.update", { packs: { bookings: true } }, staff());
     }
+  });
+});
+
+// Last: it takes that day from every class the tests above made.
+describe("why a class was cancelled, taken from a closure (stage 191)", { timeout: 60_000 }, () => {
+  it("is the closure's own words, a person's, so everyone booked is emailed", async () => {
+    const { who } = await booked("closure-person", await seriesClass(staff(), "Floor work"));
+    const day = new Date(Date.now() + 2 * DAY).toISOString().slice(0, 10);
+    const close = (confirm: number) =>
+      run(
+        "recurring.close",
+        {
+          object: "bookings.closure",
+          values: {
+            name: "Floor",
+            fromDate: day,
+            untilDate: new Date(Date.parse(day) + DAY).toISOString().slice(0, 10),
+            membersReason: "The floor is being sanded",
+          },
+          confirm,
+        },
+        staff(),
+      );
+    // A count that is never right, to be told the one that is.
+    const asked = await close(10_000).then(
+      () => 0,
+      (error: { details?: { count?: number } }) => error.details?.count,
+    );
+    expect(asked).toBeGreaterThan(0);
+    await close(asked ?? 0);
+    await waitWithJobs(
+      async () =>
+        expect((await mailTo(who.email)).at(-1)?.text).toContain("The floor is being sanded"),
+      { timeout: 50_000, interval: 200 },
+    );
   });
 });

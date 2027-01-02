@@ -45,6 +45,7 @@ import {
   type RunResponse,
   type StartedBy,
 } from "@composable-os/sdk";
+import { inClientScope } from "../client-scope.ts";
 import { runBuildRole } from "../extensions/ai.ts";
 import {
   buildScript,
@@ -330,7 +331,10 @@ export class Executor {
       ])
       .where("e.id", "=", input.id)
       .executeTakeFirst();
-    const [installed] = await installedExtensions(db, { id: input.id });
+    // What core keeps between calls is the client's own, also for a call from outside its scope.
+    const [installed] = await inClientScope(this.#env, () =>
+      installedExtensions(db, { id: input.id }),
+    );
     if (row?.status !== "active" || !installed) {
       return {
         ok: false,
