@@ -309,6 +309,10 @@ export const MODULE_STATE = {
     "independent",
     "a pure function of its key, the whole declaration the operation is made from",
   ],
+  "packages/core/src/fields/index.ts#listed": [
+    "client",
+    "keyed by the client's own registry of objects, gone when its schema is read again",
+  ],
   "packages/core/src/fields/field-types.ts#zones": ["independent", "the runtime's time zone names"],
   "packages/core/src/ids.ts#lastTime": ["independent", "the id clock: time and randomness only"],
   "packages/core/src/ids.ts#lastRandom": ["independent", "the id clock: time and randomness only"],

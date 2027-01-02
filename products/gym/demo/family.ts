@@ -96,7 +96,7 @@ export function familySteps(o: DemoOptions, classes: PlannedClass[]): DemoStep[]
       ],
       { at: began },
     ),
-    ...generateSteps(o, JUNIORS.key),
+    ...generateSteps(o, [JUNIORS.key]),
   ];
 
   // The three of them, joined up at the desk when the demo's history begins.

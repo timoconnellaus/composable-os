@@ -19,6 +19,7 @@
     "deploy": "node scripts/deploy.mjs",
     "cos": "node packages/create-composable-os/build.mjs && node packages/create-composable-os/dist/cli.js",
     "types": "turbo run types",
+    "demo:load": "node scripts/demo-load.mjs",
     "db:seed": "pnpm --filter @composable-os/db seed",
     "db:postgres": "node scripts/postgres.mjs",
     "upstream:check": "node scripts/upstream-sync-check.mjs",

@@ -103,8 +103,8 @@ export const gym: DemoDataset = {
   key: "gym",
   label: "Demo gym",
   summary:
-    "About 180 members with memberships and passes, a weekly timetable with eight weeks of " +
-    "classes and attendance and two weeks booked ahead, a parent with two children, children " +
+    "200 members with memberships and passes at two locations, a weekly timetable of 12 kinds of " +
+    "class with six months of attendance and two weeks booked ahead, a parent with two children, children " +
     "working through their belts with a grading day coming up, what members said about photos and whom to call, a class that needs Barbell Basics first and one that is asked " +
     "for, programs and test results, courses, an event, a shop, gear and lockers to hire, " +
     "the team's roster, equipment, procedures, a form and tasks, offers with a price for " +

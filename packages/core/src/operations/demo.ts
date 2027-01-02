@@ -72,7 +72,7 @@ const STEP_BUDGET_MS = 15_000;
 /** At most this many steps in one call. */
 const STEP_MAX = 200;
 /** How many steps that may go side by side (`DemoStep.together`) are under way at once. */
-const SIDE_BY_SIDE = 12;
+const SIDE_BY_SIDE = 8;
 /** The most records one `demo.records` writes. */
 const RECORDS_MAX = 50;
 
@@ -112,20 +112,34 @@ async function track(
   object: string,
   id: string,
 ): Promise<void> {
-  if (made.has(key)) return;
+  await trackAll(ctx, dataset, made, object, [{ key, id }]);
+}
+
+/** `track` for all the records of one object that a step made, in one write. */
+async function trackAll(
+  ctx: HandlerContext,
+  dataset: string,
+  made: Made,
+  object: string,
+  records: readonly { key: string; id: string }[],
+): Promise<void> {
+  const fresh = records.filter((r) => !made.has(r.key));
+  if (!fresh.length) return;
   await ctx.db
     .insertInto("core_demo_records")
-    .values({
-      dataset,
-      step_key: key,
-      object_type: object,
-      record_id: id,
-      position: made.size,
-      created_at: ctx.now,
-    })
+    .values(
+      fresh.map((r, i) => ({
+        dataset,
+        step_key: r.key,
+        object_type: object,
+        record_id: r.id,
+        position: made.size + i,
+        created_at: ctx.now,
+      })),
+    )
     .onConflict((oc) => oc.doNothing())
     .execute();
-  made.set(key, { object, id });
+  for (const r of fresh) made.set(r.key, { object, id: r.id });
 }
 
 /** A step's input with every reference replaced by the id it names. */
@@ -362,9 +376,8 @@ async function runStep(
     }
   }
   if (step.op === DEMO_RECORDS_STEP) {
-    for (const r of (out as { results: { key: string; id: string }[] }).results) {
-      await track(ctx, dataset, made, r.key, (step.input as { object: string }).object, r.id);
-    }
+    const { results } = out as { results: { key: string; id: string }[] };
+    await trackAll(ctx, dataset, made, (step.input as { object: string }).object, results);
     return;
   }
   if (step.op === "record.import") {
@@ -374,13 +387,17 @@ async function runStep(
       outcome: string;
       problems: string[];
     }[];
+    const good: { key: string; id: string }[] = [];
     for (const r of results) {
       if (r.outcome === "invalid" || r.outcome === "conflict") {
         if (r.outcome === "invalid" && step.tolerate?.includes("invalid")) continue;
+        // What was made is kept in the list, so Clear finds it.
+        if (step.makes) await trackAll(ctx, dataset, made, step.makes.object, good);
         throw new ValidationError(`${r.key}: ${r.problems.join("; ") || r.outcome}`);
       }
-      if (r.id && step.makes) await track(ctx, dataset, made, r.key, step.makes.object, r.id);
+      if (r.id) good.push({ key: r.key, id: r.id });
     }
+    if (step.makes) await trackAll(ctx, dataset, made, step.makes.object, good);
     return;
   }
   if (!step.makes) return;

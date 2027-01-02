@@ -226,16 +226,27 @@ export const began = (o: DemoOptions): string => addDays(o.anchor, -HISTORY_DAYS
  */
 const MADE_ON = [-HISTORY_DAYS, -154, -126, -98, -70, -42, -14];
 
-/** The host's steps that make a weekly class's dates, from the demo's start to eight weeks ahead. */
-export function generateSteps(o: DemoOptions, key: string, from = -HISTORY_DAYS): DemoStep[] {
+/**
+ * The host's steps that make each weekly class's dates, from the demo's start to eight weeks ahead:
+ * the same month of every class at once, a month after another.
+ */
+export function generateSteps(
+  o: DemoOptions,
+  keys: readonly string[],
+  from = -HISTORY_DAYS,
+): DemoStep[] {
   const past = MADE_ON.filter((day) => day >= from);
-  return [...past, null].map((day) => ({
-    key: `generate:${key}:${day === null ? "now" : addDays(o.anchor, day)}`,
-    op: "recurring.generate",
-    input: { object: "bookings.series", id: ref(`series:${key}`) },
-    actor: "host",
-    ...(day === null ? {} : { at: localInstant(addDays(o.anchor, day), "05:00", o.timeZone) }),
-  }));
+  return [...past, null].flatMap((day) => {
+    const on = day === null ? "now" : addDays(o.anchor, day);
+    return keys.map((key) => ({
+      key: `generate:${key}:${on}`,
+      op: "recurring.generate",
+      input: { object: "bookings.series", id: ref(`series:${key}`) },
+      actor: "host" as const,
+      ...(day === null ? {} : { at: localInstant(addDays(o.anchor, day), "05:00", o.timeZone) }),
+      together: `generate:${on}`,
+    }));
+  });
 }
 
 /** One class the timetable makes: its series, local date and start instant. */
@@ -362,7 +373,12 @@ export function timetableSteps(o: DemoOptions): DemoStep[] {
       { at: startedAt },
     ),
   ];
-  for (const s of EVERY_SERIES) steps.push(...generateSteps(o, s.key));
+  steps.push(
+    ...generateSteps(
+      o,
+      EVERY_SERIES.map((s) => s.key),
+    ),
+  );
   // A closure three weeks out: a repaint of the studio.
   steps.push(
     ...imports("bookings.closure", [
